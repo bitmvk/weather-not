@@ -71,7 +71,7 @@ cargo test
 
 ### The map's weather
 
-[A scheduled job](.github/workflows/weather.yml) runs [`tools/weather.py`](tools/weather.py) about three times an hour and keeps a week of what is over. It takes ECMWF's forecast and NOAA's satellite data for the whole world, cuts them into small pictures, and puts them on GitHub Pages, where the app gets the few it needs. A fork needs its own: switch on Pages with "GitHub Actions" as the source, and change `SERVER` in `src/map/weather.rs`. GitHub pauses scheduled jobs in a repository without any activity for 60 days.
+[A scheduled job](.github/workflows/weather.yml) runs [`tools/weather.py`](tools/weather.py) about three times an hour and keeps a week of what is over. It takes ECMWF's forecast and NOAA's satellite data for the whole world, cuts them into small pictures, and puts them on GitHub Pages, where the app gets the few it needs. Every run starts the next one 20 minutes later, because GitHub's own schedule is not reliable; cancel the waiting run to stop it. A fork needs its own: switch on Pages with "GitHub Actions" as the source, add an environment called `pause` with a wait timer of 20 minutes, and change `SERVER` in `src/map/weather.rs`. GitHub pauses scheduled jobs in a repository without any activity for 60 days.
 
 ## Credits
 

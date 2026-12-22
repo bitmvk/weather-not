@@ -3,7 +3,8 @@ name: Map weather
 
 on:
   schedule:
-    # Not on the hour, when GitHub is busiest and starts late.
+    # GitHub may start these late or not at all, so every run also starts the next one, see below.
+    # This gets it going again if that ever stops.
     - cron: "7,27,47 * * * *"
   workflow_dispatch:
   push:
@@ -16,13 +17,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-
 jobs:
   weather:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    concurrency:
+      group: pages
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p site
-          last=$(gh run list -R "$GITHUB_REPOSITORY" -w weather.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=1" -q '.artifacts[0].workflow_run.id')
           gh run download "$last" -R "$GITHUB_REPOSITORY" -n github-pages -D last
           tar -xf last/artifact.tar -C site
       - run: python tools/weather.py site/v1
@@ -48,3 +48,25 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  next:
+    # Also after a run that failed, but not after one that someone stopped.
+    if: ${{ !cancelled() }}
+    needs: weather
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # This environment makes the job wait for 20 minutes, without a machine that does nothing.
+    environment: pause
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next run, unless there is a newer one that will
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(gh run list -R "$GITHUB_REPOSITORY" -w weather.yml -L 1 --json databaseId -q '.[0].databaseId')
+          if [ "$newest" = "$GITHUB_RUN_ID" ]; then
+            gh workflow run weather.yml -R "$GITHUB_REPOSITORY" --ref main
+          else
+            echo "Run $newest goes on from here."
+          fi
