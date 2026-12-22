@@ -339,9 +339,9 @@ fn details(s: &State, place: &Place, hour: &Hour, mood: Mood, [width, dot, row_t
     let arrow = (dot - left).clamp(24.0, SIZE[0] - 24.0) - ARROW / 2.0;
     let top = if above { row_top - BUBBLE } else { row_top + ROW + 6.0 };
     col()
-        // The two sides are two elements: one shrinks away as the other grows, and neither has to
-        // cross the row.
-        .key(if above { "bubble above" } else { "bubble below" })
+        // One element wherever it goes, so it glides to the other side of the row, and to the next
+        // hour that is picked.
+        .key("bubble")
         .absolute(left, top)
         .size(SIZE[0], SIZE[1])
         .px(14.0)

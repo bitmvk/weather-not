@@ -73,6 +73,10 @@ pub fn view(s: &State, sheet: Sheet, look: &Look, moving: bool, picked: Option<f
             };
             if (hidden, hour) == (s.sky_hidden, s.hour) {
                 tx.live_only();
+            } else {
+                // What changes during a scroll lands at once unless told otherwise, and the bubble
+                // is meant to glide.
+                tx.animated();
             }
             (s.sky_hidden, s.hour) = (hidden, hour);
         });

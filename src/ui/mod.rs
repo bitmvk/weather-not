@@ -92,6 +92,8 @@ mod tests {
         let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
         set(&mut state);
         let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+        // As in a real window: only what a touch causes is animated without asking.
+        rt.core_mut().enable_motion_needs_cause();
         wait(&mut rt, 90);
         rt
     }
@@ -191,10 +193,9 @@ mod tests {
         while let Some(picked) = rt.state.hour {
             swipe(&mut rt, 20.0, 400.0, 380.0);
             wait(&mut rt, 40);
-            let key = if picked.above { "bubble above" } else { "bubble below" };
             if rt.state.hour == Some(picked) {
-                let bubble = tops(&rt, key)[0];
-                assert!((0.0..=600.0).contains(&bubble), "{key} at {bubble}");
+                let bubble = tops(&rt, "bubble")[0];
+                assert!((0.0..=600.0).contains(&bubble), "above: {}, at {bubble}", picked.above);
                 sides.push(picked.above);
             }
             frames += 1;
@@ -203,6 +204,33 @@ mod tests {
         sides.dedup();
         assert_eq!(sides, [true, false]);
         assert!(tops(&rt, &format!("hour{time}"))[0] < 0.0, "closed while its hour was on screen");
+    }
+
+    #[test]
+    fn a_bubble_glides_to_the_other_side() {
+        let mut rt = open("rain");
+        for _ in 0..3 {
+            swipe(&mut rt, 180.0, 600.0, 480.0);
+            wait(&mut rt, 120);
+        }
+        let &(time, y) = hours(&rt).last().expect("an hour on screen");
+        tap(&mut rt, 60.0, y);
+        wait(&mut rt, 60);
+        // The page moves on by itself, as it does when it coasts after a flick, until the bubble has
+        // no room left above its hour.
+        let start = tops(&open("rain"), "strip")[0];
+        let to = start - tops(&rt, "strip")[0] + tops(&rt, "bubble")[0] + 20.0;
+        rt.update(move |_, tx| tx.scroll_to("forecast", 0.0, to));
+        // How far the bubble is below its row, frame by frame.
+        let offset = |rt: &Runtime<State>| tops(rt, "bubble")[0] - tops(rt, &format!("hour{time}"))[0];
+        let mut path = vec![offset(&rt)];
+        for _ in 0..60 {
+            rt.frame(FRAME);
+            path.push(offset(&rt));
+        }
+        assert!(path[0] < -100.0 && path[path.len() - 1] > strip::ROW, "never moved over: {path:?}");
+        let steps: Vec<f32> = path.windows(2).map(|p| (p[1] - p[0]).abs()).collect();
+        assert!(steps.iter().all(|&step| step < 40.0), "jumped: {steps:?}");
     }
 
     #[test]
