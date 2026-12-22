@@ -1,29 +1,27 @@
-//! The hours, running down the page. Each row sits on its own sky; the temperature is a line
-//! between the columns and rain is water rising from the right edge.
+//! The hours, running down the page. They share one calm ground that is a little lighter by day;
+//! the temperature is a line between the columns and rain is water rising from the right edge.
 
 use super::app::State;
 use super::forecast::wind_arrow;
-use super::palette::{Mood, Rgb, WATER, print_on};
+use super::palette::{Mood, Rgb, WATER, WHITE};
 use super::parts::print;
 use crate::place::{Place, Zone};
 use crate::weather::{Day, Forecast, HOUR, Hour, sun};
-use rune::{Color, El, LineCap, Shape, ShapeGradient, Tx, canvas, el, row};
+use rune::{Color, El, LineCap, Shape, ShapeGradient, Spring, Transition, Tx, canvas, el, row};
 
 const ROW: f32 = 25.0;
-/// Extra height of the row whose details are open.
-const DRAWER: f32 = 50.0;
 /// Height of a sunrise or sunset row.
-const SUN_ROW: f32 = 24.0;
-/// Where the first hour starts, below the title and the column names.
-const TOP: f32 = 124.0;
+const SUN_ROW: f32 = 20.0;
 const TAIL: f32 = 48.0;
+/// How the marks of the picked hour move.
+const GLIDE: Spring = Spring::new(0.32, 0.0);
 
 /// Where things sit down the page. Positions are in hours from the first row and may fall
 /// between rows, so the curve and the water stretch with the rows.
 struct Rows {
+    /// Where the first hour starts, below the title and the column names.
+    top: f32,
     count: usize,
-    /// Row index of the open hour.
-    open: Option<usize>,
     /// Sunrise and sunset: position, time, and whether it is a sunset.
     suns: Vec<(f32, i64, bool)>,
 }
@@ -31,9 +29,8 @@ struct Rows {
 impl Rows {
     fn y(&self, at: f32) -> f32 {
         let part = |start: f32| (at - start).clamp(0.0, 1.0);
-        let open = self.open.map_or(0.0, |row| DRAWER * part(row as f32));
         let suns: f32 = self.suns.iter().map(|&(pos, ..)| SUN_ROW * part(pos.floor())).sum();
-        TOP + at * ROW + open + suns
+        self.top + at * ROW + suns
     }
 
     fn height(&self) -> f32 {
@@ -49,35 +46,28 @@ impl Rows {
     }
 }
 
-/// The sky colour of one hour, softened with its neighbours so a passing cloud is not a stripe.
-fn colors(place: &Place, hours: &[Hour]) -> Vec<Rgb> {
-    let raw: Vec<Rgb> =
-        hours.iter().map(|h| Mood::of(h).sky(sun::height(place.lat, place.lon, h.time + HOUR / 2))).collect();
-    (0..raw.len())
-        .map(|i| {
-            let around = raw[i.saturating_sub(1)].mix(raw[(i + 1).min(raw.len() - 1)], 0.5);
-            raw[i].mix(around, 0.5)
-        })
-        .collect()
+/// The ground at a time of day.
+pub fn ground(place: &Place, time: i64, mood: Mood) -> Rgb {
+    let (height, _) = sun::height(place.lat, place.lon, time);
+    mood.ground(((height + 6.0) / 12.0).clamp(0.0, 1.0))
 }
 
-#[allow(clippy::too_many_arguments)]
+/// `covered` is how much of the screen's bottom the bar takes when an hour's details are open.
 pub fn view(
     s: &State,
     place: &Place,
     forecast: &Forecast,
     zone: &Zone,
     days: &[Day],
-    above: Rgb,
-    foot: Rgb,
-    width: f32,
+    mood: Mood,
+    [width, covered]: [f32; 2],
 ) -> El {
     let units = s.units();
     let day = s.day.and_then(|i| days.get(i));
     let range = day.map_or_else(|| forecast.next_day(s.now), |d| d.hours.clone());
     let hours = &forecast.hours[range.clone()];
     let count = hours.len();
-    let skies = colors(place, hours);
+    let grounds: Vec<Rgb> = hours.iter().map(|hour| ground(place, hour.time + HOUR / 2, mood)).collect();
     let start = hours[0].time;
     let end = start + count as i64 * HOUR;
 
@@ -92,14 +82,16 @@ pub fn view(
         }
     }
     let open = s.hour.filter(|h| range.contains(h)).map(|h| h - range.start);
-    let rows = Rows { count, open, suns };
+    // Barry can need three lines; a printed title only one.
+    let top = if day.is_some() || s.is_serious() { 90.0 } else { 124.0 };
+    let rows = Rows { top, count, suns };
     let height = rows.height();
 
-    // Backdrop: a band from each hour's colour to the next. Bands overlap by a point, or the
-    // page's colour shows through where they meet.
-    let mut stops = vec![(0.0, above), (TOP - 40.0, skies[0])];
-    stops.extend(skies.iter().enumerate().map(|(i, &sky)| (rows.middle(i as f32), sky)));
-    stops.push((height, foot));
+    // A band from each hour's colour to the next. Bands overlap by a point, or the page's colour
+    // shows through where they meet.
+    let mut stops = vec![(0.0, ground(place, s.now, mood)), (top - 40.0, grounds[0])];
+    stops.extend(grounds.iter().enumerate().map(|(i, &color)| (rows.middle(i as f32), color)));
+    stops.push((height, mood.foot()));
     let mut shape = stops.windows(2).fold(Shape::new(), |shape, band| {
         let ((from, upper), (to, lower)) = (band[0], band[1]);
         let colors = [(0.0, upper.into()), (1.0, lower.into())];
@@ -131,57 +123,96 @@ pub fn view(
         mesh.extend([[x0, y0], [dry, y0], [dry, y1], [x0, y0], [dry, y1], [x1, y1]]);
     }
     if !mesh.is_empty() {
-        let colors = vec![WATER.alpha(0.34); mesh.len()];
-        shape = shape.triangles(mesh, colors).stroke(edge, 1.2, WATER.alpha(0.3));
+        let colors = vec![WATER.alpha(0.16); mesh.len()];
+        shape = shape.triangles(mesh, colors).stroke(edge, 1.2, WATER.alpha(0.22));
     }
 
-    // Temperature: a solid line, and dots for what it feels like.
-    let coldest = hours.iter().map(|h| h.temp.min(h.feels)).fold(f32::MAX, f32::min);
-    let warmest = hours.iter().map(|h| h.temp.max(h.feels)).fold(f32::MIN, f32::max);
-    let (left, right) = (146.0, width - 126.0);
-    let x = |t: f32| left + (t - coldest) / (warmest - coldest).max(1.0) * (right - left);
-    let last = count as f32 - 1.0;
+    // Temperature: a line in the page's accent colour, a band for where it is likely to end up,
+    // and dots for what it feels like.
+    // Smooth down the page as well, or the line kinks where a sunrise pushes two hours apart.
+    let middles: Vec<f32> = (0..count).map(|i| rows.middle(i as f32)).collect();
+    let y = |at: f32| smooth(&middles, at);
+    let is_wet = wet.iter().any(|&w| w > 0.0);
     let temps: Vec<f32> = hours.iter().map(|h| h.temp).collect();
     let feels: Vec<f32> = hours.iter().map(|h| h.feels).collect();
-    let hidden = |at: f32| open.is_some_and(|row| at > row as f32 && at < row as f32 + 1.0);
-    for i in 0..count - 1 {
-        if hidden(i as f32 + 0.5) {
-            continue;
+    let margins: Vec<f32> = hours.iter().map(|h| h.margin.unwrap_or(0.0)).collect();
+    let coldest = hours.iter().map(|h| (h.temp - h.margin.unwrap_or(0.0)).min(h.feels)).fold(f32::MAX, f32::min);
+    let warmest = hours.iter().map(|h| (h.temp + h.margin.unwrap_or(0.0)).max(h.feels)).fold(f32::MIN, f32::max);
+    let (left, right) = (146.0, width - if is_wet { 126.0 } else { 88.0 });
+    let x = |t: f32| left + (t - coldest) / (warmest - coldest).max(1.0) * (right - left);
+    let accent = mood.bar();
+    let has_margin = margins.iter().any(|&m| m > 0.0);
+    let steps: Vec<f32> = (0..=(count - 1) * 6).map(|k| k as f32 / 6.0).collect();
+    if has_margin {
+        let sides = |at: f32| {
+            let (temp, margin) = (smooth(&temps, at), smooth(&margins, at));
+            ([x(temp - margin), y(at)], [x(temp + margin), y(at)])
+        };
+        let mut band = Vec::new();
+        for pair in steps.windows(2) {
+            let ((a, b), (c, d)) = (sides(pair[0]), sides(pair[1]));
+            band.extend([a, b, d, a, d, c]);
         }
-        let ink = print_on(skies[i]).mix(print_on(skies[i + 1]), 0.5);
-        // Neighbouring hours can need opposite inks; switch cleanly instead of fading to grey.
-        let ink = if ink.contrast(skies[i]) < 3.0 { print_on(skies[i]) } else { ink };
-        let line: Vec<[f32; 2]> = (0..=6)
-            .map(|k| (i as f32 + k as f32 / 6.0).min(last))
-            .map(|at| [x(smooth(&temps, at)), rows.middle(at)])
-            .collect();
-        shape = shape.stroke_with_round(line, 3.0, ink.into());
-        for k in 0..4 {
-            let at = i as f32 + k as f32 / 4.0;
-            let dot = [x(smooth(&feels, at)), rows.middle(at)];
-            shape = shape.line(dot, [dot[0], dot[1] + 0.01], 1.9, LineCap::Round, ink.alpha(0.85));
-        }
+        let colors = vec![accent.alpha(0.2); band.len()];
+        shape = shape.triangles(band, colors);
     }
+    for k in 0..(count - 1) * 4 {
+        let at = k as f32 / 4.0;
+        let dot = [x(smooth(&feels, at)), y(at)];
+        shape = shape.line(dot, [dot[0], dot[1] + 0.01], 1.7, LineCap::Round, WHITE.alpha(0.5));
+    }
+    let line = steps.iter().map(|&at| [x(smooth(&temps, at)), y(at)]).collect();
+    shape = shape.stroke_with_round(line, 2.6, accent.into());
 
     let has_chance = hours.iter().any(|h| h.chance.is_some());
     let snowy = hours.iter().any(|h| h.snow >= 0.1);
     let mut page = el().key("strip").size(width, height).child(canvas(shape).absolute(0.0, 0.0).size(width, height));
-    page = page.child(title(s, zone, day, skies[0], width));
-    let head = |words: &str| print(words, 12.5, 400.0, print_on(skies[0]).alpha(0.9));
-    page = page.child(ends(head("Temp"), 100.0, TOP - 22.0)).child(ends(head("Feels"), 138.0, TOP - 22.0)).child(ends(
+    page = page.child(title(s, zone, day, [width - 46.0, top - 46.0]));
+    let head = |words: &str| print(words, 12.5, 400.0, WHITE.alpha(0.72));
+    page = page.child(ends(head("Temp"), 100.0, top - 22.0)).child(ends(head("Feels"), 138.0, top - 22.0)).child(ends(
         head(units.wind_unit()),
         width - 22.0,
-        TOP - 22.0,
+        top - 22.0,
     ));
-    if wet.iter().any(|&w| w > 0.0) {
+    if is_wet {
         let what = if snowy { "Snow" } else { "Rain" };
-        page = page.child(ends(head(what), width - 72.0, TOP - 22.0));
+        page = page.child(ends(head(what), width - 72.0, top - 22.0));
+    }
+
+    if has_margin && right - left > 80.0 {
+        page =
+            page.child(row().absolute(left, top - 22.0).w(right - left).justify_center().child(head("Likely range")));
+    }
+
+    if let Some(i) = open {
+        // These two keep their keys, so they glide when another hour is picked.
+        let top = rows.y(i as f32);
+        page = page
+            .child(
+                el().key("picked")
+                    .absolute(10.0, top)
+                    .size(width - 20.0, ROW)
+                    .radius(ROW / 2.0)
+                    .fill(WHITE.alpha(0.13))
+                    .motion(GLIDE)
+                    .transition(Transition::opacity()),
+            )
+            .child(
+                el().key("dot")
+                    .absolute(x(hours[i].temp) - 6.0, top + ROW / 2.0 - 6.0)
+                    .size(12.0, 12.0)
+                    .radius(6.0)
+                    .fill(WHITE.into())
+                    .border(2.6, accent.into())
+                    .motion(GLIDE)
+                    .transition(Transition::scale(0.3).combined(Transition::opacity())),
+            )
+            // Marks what has to stay in sight once the bar has grown.
+            .child(el().key("reach").absolute(0.0, top).size(1.0, ROW + covered));
     }
 
     for (i, hour) in hours.iter().enumerate() {
-        let ink = print_on(skies[i]);
         let top = rows.y(i as f32);
-        let is_open = open == Some(i);
         let name = if day.is_none() && i == 0 { "Now".to_owned() } else { units.clock(zone.hour(hour.time)) };
         let rain = match hour.chance {
             Some(chance) if chance >= 0.05 && hour.wetness() > 0.0 => format!("{:.0}%", chance * 100.0),
@@ -193,53 +224,43 @@ pub fn view(
         let rain = if rain.contains(|c: char| matches!(c, '1'..='9')) { rain } else { String::new() };
         let label = format!("{name}, {}, feels like {}", units.temp(hour.temp), units.temp(hour.feels));
         let index = range.start + i;
-        let mut line = el()
+        let line = el()
             .key(format!("hour{index}"))
             .absolute(10.0, top)
-            .size(width - 20.0, if is_open { ROW + DRAWER } else { ROW })
-            .radius(14.0)
-            .fill(ink.alpha(if is_open { 0.15 } else { 0.0 }))
+            .size(width - 20.0, ROW)
             .role("button")
             .label(label)
-            .on_press(move |s: &mut State| s.pick_hour(index))
-            .child(print(name, 14.0, 400.0, ink.alpha(0.88)).absolute(12.0, 3.0))
-            .child(ends(print(units.temp(hour.temp), 16.0, 700.0, ink), 90.0, 2.0))
-            .child(ends(print(units.temp(hour.feels), 14.0, 400.0, ink.alpha(0.85)), 124.0, 3.0))
-            .child(ends(print(rain, 14.0, 600.0, ink), width - 82.0, 3.0))
-            .child(wind_arrow(hour.wind_from, ink).absolute(width - 69.0, 6.0))
-            .child(ends(print(units.wind(hour.wind), 14.0, 400.0, ink), width - 32.0, 3.0));
-        if is_open {
-            line = line.child(drawer(s, hour, ink, width - 20.0));
-        }
+            .on_press(move |s: &mut State, tx: &mut Tx| s.pick_hour(index, tx))
+            .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
+            .child(ends(print(units.temp(hour.temp), 16.0, 700.0, WHITE), 90.0, 2.0))
+            .child(ends(print(units.temp(hour.feels), 14.0, 400.0, WHITE.alpha(0.72)), 124.0, 3.0))
+            .child(ends(print(rain, 14.0, 600.0, WHITE), width - 82.0, 3.0))
+            .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
+            .child(ends(print(units.wind(hour.wind), 14.0, 400.0, WHITE), width - 32.0, 3.0));
         page = page.child(line);
     }
     for &(at, time, sets) in &rows.suns {
-        let row_index = at.floor() as usize;
-        let top = rows.y(at.floor()) + ROW + if open == Some(row_index) { DRAWER } else { 0.0 };
-        let ink = print_on(skies[row_index]);
+        let top = rows.y(at.floor()) + ROW;
         let words = format!("{} {}", if sets { "Sunset" } else { "Sunrise" }, units.clock(zone.hour(time)));
         page = page.child(
-            row()
-                .absolute(22.0, top)
-                .h(SUN_ROW)
-                .gap(7.0)
-                .items_center()
-                .child(sun_icon(ink))
-                .child(print(words, 13.0, 600.0, ink)),
+            row().absolute(22.0, top).h(SUN_ROW).gap(7.0).items_center().child(sun_icon(accent)).child(print(
+                words,
+                13.0,
+                600.0,
+                WHITE.alpha(0.8),
+            )),
         );
     }
     page
 }
 
 /// Barry's line about the next 24 hours, or a printed title for a day picked in the week.
-fn title(s: &State, zone: &Zone, day: Option<&Day>, sky: Rgb, width: f32) -> El {
-    let room = [width - 46.0, 78.0];
-    let ink = print_on(sky);
+fn title(s: &State, zone: &Zone, day: Option<&Day>, room: [f32; 2]) -> El {
     let Some(day) = day else {
         let words = if s.is_serious() {
-            print("The next 24 hours", 19.0, 600.0, ink)
+            print("The next 24 hours", 19.0, 600.0, WHITE)
         } else {
-            s.hand().remark(&s.script.hours, room, 1.0, ink.into())
+            s.hand().remark(&s.script.hours, room, 1.0, WHITE.into())
         };
         return el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words);
     };
@@ -257,45 +278,20 @@ fn title(s: &State, zone: &Zone, day: Option<&Day>, sky: Rgb, width: f32) -> El 
         .size(room[0], room[1])
         .items_end()
         .justify_between()
-        .child(print(words, 19.0, 600.0, ink).wrap().w(room[0] - 76.0))
+        .child(print(words, 19.0, 600.0, WHITE).wrap().w(room[0] - 76.0))
         .child(
             el().size(66.0, 44.0)
                 .center()
                 .radius(22.0)
-                .fill(ink.alpha(0.14))
+                .fill(WHITE.alpha(0.14))
                 .role("button")
                 .label("Back to the next 24 hours")
                 .on_press(|s: &mut State, _: &mut Tx| {
                     s.day = None;
                     s.hour = None;
                 })
-                .child(print("Now", 15.0, 600.0, ink)),
+                .child(print("Now", 15.0, 600.0, WHITE)),
         )
-}
-
-/// The details of an open hour.
-fn drawer(s: &State, hour: &Hour, ink: Rgb, width: f32) -> El {
-    let units = s.units();
-    let mut facts: Vec<(&str, String)> = Vec::new();
-    if let Some(gust) = hour.gust {
-        facts.push(("Gusts", format!("{} {}", units.wind(gust), units.wind_unit())));
-    }
-    facts.push(("Humidity", format!("{:.0}%", hour.humidity)));
-    if hour.snow >= 0.05 {
-        facts.push(("Snow", units.snow(hour.snow)));
-    } else {
-        facts.push(("Rain", units.rain(hour.water)));
-    }
-    if let Some(uv) = hour.uv {
-        facts.push(("UV", format!("{uv:.0}")));
-    } else if let Some(cloud) = hour.cloud {
-        facts.push(("Cloud", format!("{:.0}%", cloud * 100.0)));
-    }
-    row().absolute(12.0, ROW + 2.0).w(width - 24.0).justify_between().children(facts.into_iter().map(
-        |(name, value)| {
-            rune::col().child(print(name, 12.5, 400.0, ink.alpha(0.88))).child(print(value, 15.0, 700.0, ink))
-        },
-    ))
 }
 
 /// Places an element so its right edge is at `right`.
@@ -338,11 +334,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rows_make_room() {
-        let rows = Rows { count: 24, open: Some(3), suns: vec![(5.4, 0, false)] };
-        assert_eq!(rows.y(3.0), TOP + 3.0 * ROW);
-        assert_eq!(rows.y(4.0), TOP + 4.0 * ROW + DRAWER);
-        assert_eq!(rows.y(6.0), TOP + 6.0 * ROW + DRAWER + SUN_ROW);
+    fn rows_make_room_for_the_sun() {
+        let rows = Rows { top: 100.0, count: 24, suns: vec![(5.4, 0, false)] };
+        assert_eq!(rows.y(3.0), 100.0 + 3.0 * ROW);
+        assert_eq!(rows.y(6.0), 100.0 + 6.0 * ROW + SUN_ROW);
         assert!((0..240).all(|k| rows.y(k as f32 / 10.0) < rows.y((k + 1) as f32 / 10.0)));
     }
 

@@ -36,6 +36,9 @@ struct Instant {
 #[derive(Deserialize)]
 struct Details {
     air_temperature: f32,
+    /// Only for the Nordics.
+    air_temperature_percentile_10: Option<f32>,
+    air_temperature_percentile_90: Option<f32>,
     apparent_air_temperature: Option<f32>,
     air_pressure_at_sea_level: Option<f32>,
     cloud_area_fraction: Option<f32>,
@@ -111,6 +114,10 @@ fn hour(step: &Step) -> Hour {
     Hour {
         time: time - time.rem_euclid(HOUR),
         temp: d.air_temperature,
+        margin: d
+            .air_temperature_percentile_10
+            .zip(d.air_temperature_percentile_90)
+            .map(|(low, high)| (high - low) / 2.0),
         feels: d.apparent_air_temperature.unwrap_or_else(|| feels_like(d.air_temperature, humidity, wind)),
         sky,
         chance: period.and_then(|p| p.details.probability_of_precipitation).map(|p| p / 100.0),

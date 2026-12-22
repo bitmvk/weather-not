@@ -95,7 +95,7 @@ pub struct State {
 
     /// A day picked in the week, or the next 24 hours.
     pub day: Option<usize>,
-    /// The hour whose details are open, as an index into the forecast's hours.
+    /// The hour whose details are in the bottom bar, as an index into the forecast's hours.
     pub hour: Option<usize>,
     /// Whether the headline has been scrolled out of sight.
     pub hero_hidden: bool,
@@ -278,7 +278,7 @@ impl State {
             if page == Page::Settings {
                 self.save_server();
             }
-        } else {
+        } else if self.hour.take().is_none() {
             match self.step {
                 Some(Step::Place) => self.step = Some(Step::Level),
                 Some(Step::Source) => self.step = Some(Step::Place),
@@ -318,8 +318,13 @@ impl State {
         self.hour = None;
     }
 
-    pub fn pick_hour(&mut self, hour: usize) {
+    /// Shows an hour's details in the bottom bar; picking it again puts them away.
+    pub fn pick_hour(&mut self, hour: usize, tx: &mut Tx) {
+        tx.haptic(Haptic::Selection);
         self.hour = if self.hour == Some(hour) { None } else { Some(hour) };
+        if self.hour.is_some() {
+            tx.scroll_into_view("reach");
+        }
     }
 
     // Places

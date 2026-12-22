@@ -1,5 +1,5 @@
-//! The colours of the sky. They follow the sun's height and the weather, so every hour in the
-//! forecast has its own.
+//! The colours of the sky, which follow the sun's height and the weather, and of the calm ground
+//! under the forecast.
 
 use crate::weather::{Hour, Sky};
 use rune::Color;
@@ -181,6 +181,11 @@ impl Mood {
         sky.ink(rgb(light), rgb(dark))
     }
 
+    /// Under the hours: the foot, lifted a touch while the sun is up. `daylight` is 0 to 1.
+    pub fn ground(self, daylight: f32) -> Rgb {
+        self.foot().mix(self.bar(), 0.06 * daylight)
+    }
+
     pub fn foot(self) -> Rgb {
         rgb(self.ramp().foot)
     }
@@ -188,11 +193,6 @@ impl Mood {
     pub fn bar(self) -> Rgb {
         rgb(self.ramp().bar)
     }
-}
-
-/// Text colour for small print on any sky.
-pub fn print_on(sky: Rgb) -> Rgb {
-    sky.ink(WHITE, rgb(0x080304))
 }
 
 #[cfg(test)]
@@ -207,13 +207,13 @@ mod tests {
             for height in -20..60 {
                 for rising in [true, false] {
                     let sky = mood.sky((height as f32, rising));
-                    let (print, ink) = (print_on(sky).contrast(sky), mood.ink(sky).contrast(sky));
-                    assert!(print >= 4.5, "{mood:?} {height} {rising}: print {print}");
+                    let ink = mood.ink(sky).contrast(sky);
                     // The headline is huge, so it needs less.
                     assert!(ink >= 3.0, "{mood:?} {height} {rising}: ink {ink}");
                 }
             }
-            assert!(WHITE.contrast(mood.foot()) > 7.0);
+            assert!(WHITE.contrast(mood.ground(1.0)) > 7.0);
+            assert!(mood.bar().contrast(mood.ground(1.0)) > 4.5);
         }
     }
 

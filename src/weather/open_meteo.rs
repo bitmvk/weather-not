@@ -56,6 +56,17 @@ struct Hours {
 }
 
 #[derive(Deserialize)]
+struct SpreadBody {
+    hourly: Spreads,
+}
+
+#[derive(Deserialize)]
+struct Spreads {
+    time: Vec<i64>,
+    temperature_2m_spread: Series,
+}
+
+#[derive(Deserialize)]
 struct AirBody {
     current: AirNow,
 }
@@ -77,13 +88,32 @@ pub fn fetch(place: &Place, server: &str) -> Result<Forecast, Error> {
     );
     let answer = net::get::<Body>(&url)?;
     let mut forecast = read(answer.body)?;
-    // Air quality is a bonus: the forecast is fine without it. It has its own server, so someone
-    // running their own forecast server does not get it.
+    // Air quality and margins are a bonus: the forecast is fine without them. They have their own
+    // servers, so someone running their own forecast server does not get them.
     if server == SERVER {
         let url = format!("https://air-quality-api.open-meteo.com/v1/air-quality?{at}&current=european_aqi,us_aqi");
         forecast.air = net::get::<AirBody>(&url).ok().and_then(|a| air(a.body, &place.country));
+        // ECMWF runs its forecast fifty times over; this is how much those runs disagree.
+        let url = format!(
+            "https://ensemble-api.open-meteo.com/v1/ensemble?{at}&timezone=auto&forecast_days=8\
+             &models=ecmwf_ifs025_ensemble_mean&hourly=temperature_2m_spread"
+        );
+        if let Ok(answer) = net::get::<SpreadBody>(&url) {
+            add_margins(&mut forecast.hours, &answer.body.hourly);
+        }
     }
     Ok(forecast)
+}
+
+fn add_margins(hours: &mut [Hour], spreads: &Spreads) {
+    // The spread is one standard deviation. This many hold eight answers in ten.
+    const EIGHT_IN_TEN: f32 = 1.28;
+    let mut found = spreads.time.iter().zip(&spreads.temperature_2m_spread).peekable();
+    for hour in hours {
+        while found.next_if(|(time, _)| **time < hour.time).is_some() {}
+        hour.margin =
+            found.peek().filter(|(time, _)| **time == hour.time).and_then(|(_, s)| s.map(|s| s * EIGHT_IN_TEN));
+    }
 }
 
 fn air(body: AirBody, country: &str) -> Option<Air> {
@@ -104,6 +134,7 @@ fn read(body: Body) -> Result<Forecast, Error> {
             Some(Hour {
                 time: h.time[i],
                 temp,
+                margin: None,
                 feels: get(&h.apparent_temperature, i).unwrap_or_else(|| feels_like(temp, humidity, wind)),
                 sky: Sky::from_wmo(h.weather_code.get(i).copied().flatten().unwrap_or(3)),
                 chance: get(&h.precipitation_probability, i).map(|p| p / 100.0),
@@ -167,6 +198,14 @@ mod tests {
         assert!(forecast.soon.is_some());
         assert!(forecast.current.is_some());
         assert!(forecast.hours.iter().all(|h| h.chance.is_none_or(|c| (0.0..=1.0).contains(&c))));
+    }
+
+    #[test]
+    fn matches_margins_by_time() {
+        let mut hours = [0, 3600, 7200, 10800].map(|time| Hour { time, ..Hour::default() });
+        let spreads = r#"{"time": [3600, 7200, 14400], "temperature_2m_spread": [1.0, null, 2.0]}"#;
+        add_margins(&mut hours, &serde_json::from_str(spreads).unwrap());
+        assert_eq!(hours.map(|h| h.margin), [None, Some(1.28), None, None]);
     }
 
     #[test]

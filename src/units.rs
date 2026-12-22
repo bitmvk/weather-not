@@ -46,6 +46,13 @@ impl Units {
         format!("{}{}°", if value < 0 { "−" } else { "" }, value.abs())
     }
 
+    /// How far off a temperature may be, such as `±2°`. Never less than a degree, since
+    /// temperatures are rounded.
+    pub fn margin(self, celsius: f32) -> String {
+        let value = if self == Units::American { celsius * 1.8 } else { celsius };
+        format!("±{}°", value.round().max(1.0))
+    }
+
     pub fn wind_unit(self) -> &'static str {
         if self == Units::Metric { "km/h" } else { "mph" }
     }
@@ -94,6 +101,8 @@ mod tests {
         assert_eq!(Units::Metric.temp(-0.4), "0°");
         assert_eq!(Units::Metric.temp(-3.0), "−3°");
         assert_eq!(Units::American.temp(-40.0), "−40°");
+        assert_eq!(Units::Metric.margin(0.4), "±1°");
+        assert_eq!(Units::American.margin(2.0), "±4°");
         assert_eq!(Units::British.wind(100.0), "62");
         assert_eq!(Units::American.clock(0.0), "12 AM");
         assert_eq!(Units::American.clock(13.5), "1:30 PM");

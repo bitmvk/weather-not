@@ -163,6 +163,34 @@ mod tests {
     }
 
     #[test]
+    fn an_hour_opens_in_the_bar_and_closes_again() {
+        let mut rt = open("rain");
+        swipe(&mut rt, 180.0, 700.0, 500.0);
+        wait(&mut rt, 120);
+        let bar = tops(&rt, "bar")[0];
+        let middle = |rt: &Runtime<State>, hour: usize| tops(rt, &format!("hour{hour}"))[0] + 12.0;
+        // The lowest hour on screen, so the page has to move to keep it in sight.
+        let picked = (14..38).rfind(|&hour| middle(&rt, hour) < bar - 10.0).expect("an hour on screen");
+        let at = middle(&rt, picked);
+        tap(&mut rt, 150.0, at);
+        wait(&mut rt, 90);
+        assert_eq!(rt.state.hour, Some(picked));
+        let grown = tops(&rt, "bar")[0];
+        assert!((bar - grown - bar::DETAILS).abs() < 1.0, "the bar went from {bar} to {grown}");
+        assert!(middle(&rt, picked) < grown - 10.0, "the bar covers the hour");
+        // Swiping up on the details does nothing, swiping down puts them away.
+        swipe(&mut rt, 180.0, grown + 100.0, grown + 20.0);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour, Some(picked));
+        swipe(&mut rt, 180.0, grown + 20.0, grown + 100.0);
+        assert_eq!(rt.state.hour, None);
+        rt.state.hour = Some(picked);
+        assert!(rt.state.back());
+        assert_eq!(rt.state.hour, None);
+        assert!(!rt.state.back());
+    }
+
+    #[test]
     fn swiping_the_forecast_presses_nothing() {
         for (x, from) in [(180.0, 200.0), (180.0, 420.0), (180.0, 757.0), (42.0, 757.0), (318.0, 757.0)] {
             let mut rt = open("rain");

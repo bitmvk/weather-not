@@ -87,6 +87,20 @@ impl Sky {
         matches!(self, Sky::Drizzle | Sky::Rain | Sky::Ice | Sky::Snow | Sky::Thunder)
     }
 
+    pub fn name(self) -> &'static str {
+        match self {
+            Sky::Clear => "Clear",
+            Sky::Partly => "Partly cloudy",
+            Sky::Cloudy => "Cloudy",
+            Sky::Fog => "Fog",
+            Sky::Drizzle => "Drizzle",
+            Sky::Rain => "Rain",
+            Sky::Ice => "Freezing rain",
+            Sky::Snow => "Snow",
+            Sky::Thunder => "Thunderstorm",
+        }
+    }
+
     /// Reads a WMO weather code, as Open-Meteo sends.
     fn from_wmo(code: i32) -> Sky {
         match code {
@@ -109,6 +123,8 @@ pub struct Hour {
     /// Start of the hour, Unix seconds.
     pub time: i64,
     pub temp: f32,
+    /// How far off `temp` may be, either way: eight times in ten it lands within this.
+    pub margin: Option<f32>,
     pub feels: f32,
     pub sky: Sky,
     /// Chance of rain or snow, 0 to 1.
@@ -152,6 +168,7 @@ impl Hour {
         Hour {
             time: self.time + ((next.time - self.time) as f32 * f) as i64,
             temp: mix(self.temp, next.temp),
+            margin: maybe(self.margin, next.margin),
             feels: mix(self.feels, next.feels),
             wind: mix(self.wind, next.wind),
             gust: maybe(self.gust, next.gust),

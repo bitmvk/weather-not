@@ -1,6 +1,7 @@
 //! The page under everything: the headline, the next hours, the week and the details.
 
 use super::app::{Page, State};
+use super::bar;
 use super::hand::PRINT;
 use super::palette::{Mood, Rgb, WHITE, rgb};
 use super::parts::{Icon, button, print};
@@ -11,19 +12,30 @@ use crate::net::Error;
 use crate::place::{Place, Zone};
 use crate::units::compass;
 use crate::weather::{Day, Forecast, HOUR, Hour, Sky, Source, sun};
-use rune::{Cx, El, LineCap, ScrollPos, ScrollSpec, Shape, Tx, canvas, col, el, row};
+use rune::{Cx, El, LineCap, ScrollPos, ScrollSpec, Shape, Transition, Tx, canvas, col, el, row};
+use std::f32::consts::PI;
 
 /// Space on both sides of the page.
 const SIDE: f32 = 24.0;
 /// Room the bottom bar needs at the end of the page.
 const BAR_ROOM: f32 = 96.0;
+/// How far the sheet with the hours reaches up over the sky.
+const LIP: f32 = 28.0;
 
 pub fn view(s: &State, cx: &Cx<State>) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let width = cx.window_size().0;
     let moving = !s.hero_hidden && s.pages.is_empty() && !cx.is_reduced_motion();
+    // Keeps the words that scroll by out of the phone's own clock and icons.
+    let shade = |foot: Rgb| {
+        el().key("shade")
+            .pin(Some(0.0), Some(0.0), Some(0.0), None)
+            .h(top + 10.0)
+            .linear_gradient(PI, [(0.0, foot.alpha(0.96)), (0.6, foot.alpha(0.9)), (1.0, foot.alpha(0.0))])
+            .transition(Transition::opacity())
+    };
     let scroll = |content: El, foot: Rgb| {
-        el().w_full().h_full().fill(foot.into()).child(
+        let page = el().w_full().h_full().fill(foot.into()).child(
             col()
                 .key("forecast")
                 .w_full()
@@ -34,7 +46,8 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
                     if hidden == s.hero_hidden { tx.live_only() } else { s.hero_hidden = hidden }
                 })
                 .child(content),
-        )
+        );
+        page.children((s.hero_hidden && top > 0.0).then(|| shade(foot)))
     };
 
     let shown = s.place().zip(s.forecast()).and_then(|(place, f)| Some((place, f, s.conditions(place)?)));
@@ -43,16 +56,18 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     };
     let zone = place.zone();
     let days = forecast.days(&zone, s.now);
-    let foot = look.mood.foot();
+    // The bar with an hour's details open, and a little air above it.
+    let covered = bottom.max(6.0) + 8.0 + 56.0 + bar::DETAILS + 12.0;
+    let ground = strip::ground(place, s.now, look.mood);
     let content = col()
         .w_full()
         .pb(bottom + BAR_ROOM)
-        .child(hero(s, forecast, &now, &look, [width, top], moving))
-        .child(strip::view(s, place, forecast, &zone, &days, look.sky, foot, width))
+        .child(hero(s, forecast, &now, &look, ground, [width, top], moving))
+        .child(strip::view(s, place, forecast, &zone, &days, look.mood, [width, covered]))
         .child(week(s, &zone, &days, look.mood, width))
         .child(cards(s, place, forecast, &zone, &now))
         .child(footer(s, forecast, &zone));
-    scroll(content, foot)
+    scroll(content, look.mood.foot())
 }
 
 /// Barry's words on a moving sky. Also used by the line preview.
@@ -100,7 +115,15 @@ fn problem(error: &Error, source: Source) -> El {
     print(words, 15.0, 400.0, WHITE).wrap().w_full()
 }
 
-fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [f32; 2], moving: bool) -> El {
+fn hero(
+    s: &State,
+    forecast: &Forecast,
+    now: &Hour,
+    look: &Look,
+    ground: Rgb,
+    [width, top]: [f32; 2],
+    moving: bool,
+) -> El {
     let units = s.units();
     let ink: Rgb = look.ink();
     let serious = forecast.alerts.iter().find(|a| a.severe);
@@ -143,7 +166,7 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
     let mut extras = Vec::new();
     if let Some((sentence, rates)) = next_hours(forecast, now, s.now) {
         extras.push(print(sentence, 15.0, 600.0, ink).absolute(SIDE, top + 600.0));
-        extras.push(sky::water(&rates, [width, 62.0], moving).absolute(0.0, top + 626.0));
+        extras.push(sky::water(&rates, [width, 62.0 + LIP], moving).absolute(0.0, top + 626.0));
         height += 76.0;
     }
     if let (None, Some(alert)) = (serious, forecast.alerts.first()) {
@@ -161,8 +184,12 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
         extras.push(pill.absolute(SIDE - 4.0, height - 14.0));
         height += 46.0;
     }
+    height += LIP;
+    // The hours below are a sheet over the sky, and this is its rounded top. It runs on under
+    // them so its own bottom corners stay out of sight.
+    let sheet = el().absolute(0.0, height - LIP).size(width, 2.0 * LIP).radius(LIP).fill(ground.into());
     page = page.h(height).child(look.draw(moving)).child(words.absolute(0.0, 0.0));
-    page.child(reading.absolute(SIDE - 3.0, top + 508.0)).children(extras)
+    page.child(reading.absolute(SIDE - 3.0, top + 508.0)).children(extras).child(sheet)
 }
 
 /// Breaks a warning's name into at most three rows.
@@ -285,7 +312,7 @@ pub fn wind_arrow(from: f32, color: Rgb) -> El {
 }
 
 /// A small picture of the weather, on a 20 by 20 grid.
-fn sky_icon(sky: Sky, size: f32) -> El {
+pub fn sky_icon(sky: Sky, size: f32) -> El {
     const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
     const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
     let (white, blue, gold) = (WHITE.into(), rgb(0xBFE2FF).into(), rgb(0xFFD27A).into());

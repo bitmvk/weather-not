@@ -147,6 +147,7 @@ fn read(grid: &Layers, now: i64) -> Result<Forecast, Error> {
             Some(Hour {
                 time: start + i as i64 * HOUR,
                 temp,
+                margin: None,
                 feels: feels[i].unwrap_or_else(|| feels_like(temp, humidity, wind)),
                 sky: sky(weather[i].as_deref().unwrap_or(&[]), cloud, chance[i]),
                 chance: chance[i].map(|p| p / 100.0),

@@ -26,7 +26,7 @@ pub const SCENES: &[Sample] = &[
     }),
     ("rain-open", |s| {
         rain(s, 3);
-        s.pick_hour(14 + 4);
+        s.hour = Some(14 + 4);
     }),
     ("rain-day", |s| {
         rain(s, 3);
@@ -51,7 +51,7 @@ pub const SCENES: &[Sample] = &[
     ("american", |s| {
         s.settings.units = Units::American;
         hot(s, 1);
-        s.pick_hour(15 + 3);
+        s.hour = Some(15 + 3);
     }),
     ("warning", |s| {
         snow(s, 4);
@@ -107,7 +107,9 @@ fn forecast(start: i64, now: i64, hour: impl Fn(f32) -> Hour) -> Forecast {
         source: Source::OpenMeteo,
         fetched: now - 300,
         expires: None,
-        hours: (0..8 * 24).map(|i| Hour { time: start + i * HOUR, ..hour(i as f32) }).collect(),
+        hours: (0..8 * 24)
+            .map(|i| Hour { time: start + i * HOUR, margin: Some(0.6 + 0.02 * i as f32), ..hour(i as f32) })
+            .collect(),
         current: None,
         soon: None,
         air: Some(Air::European(18.0)),
@@ -218,5 +220,5 @@ fn warn(s: &mut State, severe: bool) {
         sender: "National Weather Service".into(),
         severe,
     }];
-    s.show_sample(place, forecast, s.now, 5);
+    s.show_sample(place, forecast, s.now, 4);
 }
