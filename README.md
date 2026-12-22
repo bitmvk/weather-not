@@ -76,7 +76,7 @@ cargo test
 ## Credits
 
 - Forecasts from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://api.met.no/) (CC BY 4.0) and the [US National Weather Service](https://www.weather.gov/) (public domain).
-- The map's forecast is based on data and products of the [European Centre for Medium-Range Weather Forecasts (ECMWF)](https://www.ecmwf.int/), © 2026 ECMWF, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut, rounded and blended in time. ECMWF does not accept any liability for errors or omissions in it.
+- The map's forecast is based on data and products of the [European Centre for Medium-Range Weather Forecasts (ECMWF)](https://www.ecmwf.int/), © 2026 ECMWF, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut, rounded and blended in time. It also fills in the past clouds near the poles, where the satellites do not see. ECMWF does not accept any liability for errors or omissions in it.
 - Rain and clouds seen by satellites from NOAA: the [Enterprise Rain Rate](https://registry.opendata.aws/noaa-ghe/) and the [Global Mosaic of Geostationary Satellite Imagery](https://registry.opendata.aws/noaa-gmgsi/). NOAA does not endorse this app.
 - The street map from [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). The satellite map from [VersaTiles](https://versatiles.org/sources/): Copernicus Sentinel-2, NASA Blue Marble and European mapping agencies.
 - Coasts, borders, lakes and the towns on the map from [Natural Earth](https://www.naturalearthdata.com/) (public domain), thinned out by [`tools/map.py`](tools/map.py).
