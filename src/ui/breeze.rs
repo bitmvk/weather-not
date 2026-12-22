@@ -52,7 +52,7 @@ impl Flow {
     }
 
     /// The wind at a place on the page, if there is any.
-    fn at(&self, page: [f32; 2], screen: [f32; 2]) -> Option<[f32; 2]> {
+    pub fn at(&self, page: [f32; 2], screen: [f32; 2]) -> Option<[f32; 2]> {
         let [x, y] = std::array::from_fn(|i| (page[i] + (self.size[i] - screen[i]) / 2.0) / Flow::CELL);
         if x < 0.0 || y < 0.0 || x as usize + 1 >= self.across {
             return None;
@@ -133,13 +133,14 @@ impl Breeze {
         }
     }
 
-    /// Moves every drop on for some seconds and draws them.
-    pub fn advance(&mut self, passed: f32, camera: &Camera, flow: &Flow, ink: Rgb) {
+    /// Moves every drop on for some seconds and draws them. `share` is how many there are, from 0 to
+    /// 1.
+    pub fn advance(&mut self, passed: f32, camera: &Camera, flow: &Flow, ink: Rgb, share: f32) {
         let ([dx, dy], scale) = (camera.offset.get(), camera.scale.get());
         // What the screen shows of the page.
         let corner = [-dx / scale, -dy / scale];
         let size = camera.size.map(|v| v / scale);
-        let count = (size[0] * size[1] / (APART / scale).powi(2)) as usize;
+        let count = (share * size[0] * size[1] / (APART / scale).powi(2)) as usize;
         self.drops.truncate(count);
         while self.drops.len() < count {
             let drop = self.fresh(corner, size);
@@ -260,13 +261,13 @@ mod tests {
             let is_near = |at: &[f32; 2]| (0..2).all(|i| (at[i] / SCREEN[i] - 0.5).abs() < 0.05);
             breeze.places().iter().filter(|at| is_near(at)).count() as f32 / breeze.drops.len() as f32
         };
-        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
+        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3]), 1.0));
         let from = camera.base;
         camera.jump(View { zoom: 1800.0, ..from });
         camera.rebase(camera.view);
         breeze.follow(from, camera.base, camera.size);
         assert!(crowd(&breeze) > 0.9);
-        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
+        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3]), 1.0));
         // Half a second later they are all over it again, instead of one in a hundred.
         assert!(crowd(&breeze) < 0.04, "{}", crowd(&breeze));
     }
@@ -276,10 +277,10 @@ mod tests {
         let camera = camera(9000.0);
         let moved = |speed: f32| {
             let mut breeze = Breeze::default();
-            breeze.advance(0.0, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
+            breeze.advance(0.0, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]), 1.0);
             breeze.drops.iter_mut().for_each(|drop| (drop.age, drop.life) = (0.5, 3.0));
             let before = breeze.drops[0].tail[0];
-            breeze.advance(0.05, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
+            breeze.advance(0.05, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]), 1.0);
             breeze.drops[0].tail[0][0] - before[0]
         };
         assert!((moved(20.0) / moved(2.0) - 10.0).abs() < 0.1);

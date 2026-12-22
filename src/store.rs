@@ -2,7 +2,7 @@
 //! app's private folder.
 
 use crate::barry::Level;
-use crate::map::Style;
+use crate::map::{Layers, Style};
 use crate::place::Place;
 use crate::units::Units;
 use crate::weather::{Forecast, Source, open_meteo};
@@ -23,6 +23,8 @@ pub struct Settings {
     pub open_meteo_server: String,
     /// What the map's weather is painted on.
     pub map_style: Style,
+    /// What is switched on over the map.
+    pub map_layers: Layers,
     pub places: Vec<Place>,
     /// Index into `places`.
     pub current: usize,
@@ -38,6 +40,7 @@ impl Default for Settings {
             source: Source::default(),
             open_meteo_server: open_meteo::SERVER.into(),
             map_style: Style::default(),
+            map_layers: Layers::default(),
             places: Vec::new(),
             current: 0,
         }

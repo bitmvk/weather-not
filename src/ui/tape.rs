@@ -2,13 +2,16 @@
 //! runs up and down under a head that stays where it is.
 
 use super::app::State;
-use super::map::{EDGE, Map, PANEL};
+use super::map::Map;
+use super::map_page::{EDGE, PANEL};
 use super::palette::{WHITE, rgb};
 use super::parts::print;
 use crate::weather::HOUR;
 use rune::{Drag, El, Haptic, LineCap, Live, Phase, Shape, Tx, canvas, el, row};
 
 pub const WIDE: f32 = 50.0;
+/// The winds of a storm, which stand beside it.
+pub const WINDS: f32 = 54.0;
 /// Points for an hour.
 pub const LONG: f32 = 12.0;
 /// How fast the tape comes to rest after a flick, and on the way to a time someone chose.
@@ -55,13 +58,13 @@ impl Tape {
 impl Map {
     /// The time under the head.
     pub fn head(&self, now: i64) -> i64 {
-        let [first, last] = self.index.reach(self.layer, now);
-        self.time.map_or_else(|| self.index.latest(self.layer, now), |time| time.clamp(first, last))
+        let [first, last] = self.index.reach(self.kind, now);
+        self.time.map_or_else(|| self.index.latest(self.kind, now), |time| time.clamp(first, last))
     }
 
     /// How far down the tape a time is.
     fn depth(&self, now: i64, time: i64) -> f32 {
-        (time - self.index.reach(self.layer, now)[0]) as f32 / HOUR as f32 * LONG
+        (time - self.index.reach(self.kind, now)[0]) as f32 / HOUR as f32 * LONG
     }
 
     /// Puts the tape where the time says.
@@ -71,7 +74,7 @@ impl Map {
 
     /// Lets the tape run on to the stop nearest to a time.
     pub fn glide(&mut self, time: i64, rate: f64, now: i64, clock: f64) {
-        let to = self.index.stop(self.layer, time);
+        let to = self.index.stop(self.kind, time);
         self.tape = Tape {
             glide: Some(Glide { to, left: (to - self.head(now)) as f64, rate, clock }),
             held: None,
@@ -87,7 +90,7 @@ impl Map {
         self.time = Some(glide.to - glide.left as i64);
         // A tenth of a point.
         if glide.left.abs() < 30.0 {
-            self.time = Some(glide.to).filter(|&time| time != self.index.latest(self.layer, now));
+            self.time = Some(glide.to).filter(|&time| time != self.index.latest(self.kind, now));
             self.tape.glide = None;
         }
         self.roll(now);
@@ -111,7 +114,7 @@ impl State {
             }
             Phase::Move => {
                 let Some(held) = map.tape.held else { return tx.live_only() };
-                let [first, last] = map.index.reach(map.layer, now);
+                let [first, last] = map.index.reach(map.kind, now);
                 map.time = Some((held - seconds(drag.dy)).clamp(first, last));
                 map.roll(now);
             }
@@ -156,8 +159,8 @@ pub fn view(s: &State, height: f32) -> El {
     let clock = |time: i64| zone.as_ref().map_or(String::new(), |zone| s.units().clock(zone.hour(time)));
     let day = |time: i64| zone.as_ref().map_or("", |zone| &zone.weekday(time)[..3]);
     let y = |time: i64| map.depth(s.now, time);
-    let [first, last] = map.index.reach(map.layer, s.now);
-    let latest = map.index.latest(map.layer, s.now);
+    let [first, last] = map.index.reach(map.kind, s.now);
+    let latest = map.index.latest(map.kind, s.now);
     let head = map.head(s.now);
     map.roll(s.now);
 
@@ -212,12 +215,13 @@ pub fn view(s: &State, height: f32) -> El {
         .children(names);
 
     let (_, picked) = map.key(s.now);
+    let storm = map.picked();
     let is_playing = map.playing.is_some();
     // While it plays, the time goes in whole steps, as a clock does.
     let round = if picked > latest { HOUR / 2 } else { 600 };
     let shown = if is_playing { picked.div_euclid(round) * round } else { picked };
     let says = match zone.as_ref() {
-        _ if picked == latest && map.index.last_seen(map.layer).is_none() => "Now".into(),
+        _ if picked == latest && map.index.last_seen(map.kind).is_none() => "Now".into(),
         Some(zone) if zone.midnight(shown) != zone.midnight(s.now) => format!("{} {}", day(shown), clock(shown)),
         _ => clock(shown),
     };
@@ -232,8 +236,39 @@ pub fn view(s: &State, height: f32) -> El {
         .radius(12.0)
         .fill(paper.into())
         .shadow(2.0, 8.0, rgb(0).alpha(0.3))
-        .child(print(&says, 13.0, 750.0, PANEL));
+        .child(print(&says, 13.0, 750.0, PANEL))
+        .children(
+            storm
+                .and_then(|storm| storm.at(shown))
+                .map(|fix| print(s.units().wind(fix.wind * 3.6), 13.0, 850.0, PANEL)),
+        );
+    let label = if storm.is_some() { label.w(WINDS + WIDE - 13.0).justify_between() } else { label };
     let needle = el().pin(None, Some(height / 2.0 - 1.5), Some(0.0), None).size(16.0, 3.0).fill(paper.into());
+    let winds = storm.map(|storm| {
+        // Six hours of the tape for each, solid where it was measured.
+        let strongest = storm.fixes().map(|fix| fix.wind).fold(33.0, f32::max);
+        let mut bars = Shape::new();
+        let mut names = Vec::new();
+        for fix in storm.fixes().filter(|fix| (from..=to).contains(&fix.time)) {
+            let (at, long) = (y(fix.time), 24.0 * fix.wind / strongest);
+            let is_seen = storm.seen.last().is_some_and(|last| fix.time <= last.time);
+            bars = bars.rounded_rect([7.0, at - 3.0, long, 6.0], 2.0, WHITE.alpha(if is_seen { 0.95 } else { 0.45 }));
+            names.push(print(s.units().wind(fix.wind * 3.6), 10.5, 650.0, WHITE).absolute(10.0 + long, at - 7.0));
+        }
+        let winds = el()
+            .absolute(0.0, height / 2.0)
+            .size(WINDS, y(last).max(1.0))
+            .live_offset(&map.tape.shift)
+            .child(canvas(bars).absolute(0.0, 0.0).size(WINDS, y(last).max(1.0)))
+            .children(names);
+        el().key("winds")
+            .absolute(-WINDS - 3.0, 0.0)
+            .size(WINDS, height)
+            .clip_rounded(14.0)
+            .fill(PANEL.into())
+            .border(1.0, WHITE.alpha(EDGE))
+            .child(winds)
+    });
     el().key("times")
         .size(WIDE, height)
         .role("slider")
@@ -241,6 +276,7 @@ pub fn view(s: &State, height: f32) -> El {
         .on_drag(|s: &mut State, drag: &mut Drag, tx: &mut Tx| s.slide_time(drag, tx))
         .child(el().absolute(0.0, 0.0).size(WIDE, height).clip_rounded(18.0).fill(PANEL.alpha(1.0)).child(tape))
         .child(el().absolute(0.0, 0.0).size(WIDE, height).radius(18.0).border(1.0, WHITE.alpha(EDGE)))
+        .children(winds)
         .child(needle)
         .child(label)
 }

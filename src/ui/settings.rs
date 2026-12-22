@@ -244,11 +244,19 @@ pub fn about(cx: &Cx<State>) -> El {
                 .child(note(
                     "The forecast on the map is based on data and products of the European Centre for Medium-Range Weather \
                      Forecasts (ECMWF), \u{a9} 2026 ECMWF, published under the Creative Commons Attribution 4.0 licence. \
-                     ECMWF does not accept any liability for errors or omissions in it. Rain and clouds that were seen come \
-                     from NOAA, the US weather agency, which works them out from the world's weather satellites. This \
-                     project cuts both into small pictures, rounds them and blends them in time. Neither endorses this app.",
+                     ECMWF does not accept any liability for errors or omissions in it. Rain and clouds for the next \
+                     three days come from the ICON model of Deutscher Wetterdienst (DWD), under the same licence. Rain and \
+                     clouds that were seen come from NOAA, the US weather agency, which works them out from the world's \
+                     weather satellites. This project cuts all of it into small pictures, rounds them and blends them in \
+                     time. Humidity is worked out from ECMWF's temperature and dew point.",
+                ))
+                .child(note(
+                    "Tropical systems are listed by NOAA, with positions from the US National Hurricane Center and the \
+                     Joint Typhoon Warning Center. Where they are expected comes from ECMWF's forecast. It is no official \
+                     warning. None of these agencies endorses this app.",
                 ))
                 .child(web("ECMWF", "https://www.ecmwf.int/"))
+                .child(web("DWD's open data", "https://www.dwd.de/EN/ourservices/opendata/opendata.html"))
                 .child(web("NOAA's satellite rain", "https://registry.opendata.aws/noaa-ghe/"))
                 .child(web("NOAA's satellite pictures", "https://registry.opendata.aws/noaa-gmgsi/"))
                 .child(note(

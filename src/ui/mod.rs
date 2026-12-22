@@ -11,6 +11,8 @@ mod demo;
 mod forecast;
 mod hand;
 mod map;
+mod map_foot;
+mod map_page;
 mod marks;
 mod onboarding;
 pub mod palette;
@@ -73,7 +75,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     let mut root = root.child(under(forecast, !s.pages.is_empty()));
     for (i, page) in s.pages.iter().enumerate() {
         let layer = match page {
-            Page::Map => map::view(s),
+            Page::Map => map_page::view(s),
             Page::Day(start) => day::view(s, cx, *start),
             Page::Settings => settings::view(s, cx),
             Page::Lines => settings::all_lines(s, cx),
@@ -91,8 +93,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 
 #[cfg(all(test, debug_assertions))]
 mod tests {
+    use super::map::Panel;
     use super::*;
-    use crate::map::Style;
+    use crate::map::{Layer, Style};
     use rune::{Env, Haptic, ImpactStrength, Runtime, TouchPhase};
 
     const FRAME: f64 = 1.0 / 60.0;
@@ -625,13 +628,12 @@ mod tests {
         tap(&mut rt, x, middle + 48.0);
         drift(&mut rt, 90);
         assert_eq!(rt.state.map.time, Some(time + 4 * 3600));
-        // Another layer keeps the time. The map underneath has not moved.
-        tap(&mut rt, 205.0, 27.0);
+        // Another map keeps the time. The ground has not moved.
+        tap(&mut rt, 131.0, 27.0);
         drift(&mut rt, 60);
-        assert_eq!((rt.state.map.layer, rt.state.map.time), (crate::map::Layer::Temperature, Some(time + 4 * 3600)));
+        assert_eq!((rt.state.map.kind, rt.state.map.time), (crate::map::Kind::Temperature, Some(time + 4 * 3600)));
         assert!((city(&rt)[0] - 180.0).abs() < 1.0);
-        let y = tops(&rt, "Now").first().copied().expect("a way back to now");
-        tap(&mut rt, scale[0] + 25.0, y + 15.0);
+        press(&mut rt, "Now");
         drift(&mut rt, 90);
         assert!(rt.state.map.time.is_none() && tops(&rt, "Now").is_empty());
         assert!(rt.state.back() && rt.state.pages.is_empty());
@@ -646,7 +648,7 @@ mod tests {
             drift(&mut rt, 120);
         }
         let now = rt.state.now;
-        let [first, _] = rt.state.map.index.reach(rt.state.map.layer, now);
+        let [first, _] = rt.state.map.index.reach(rt.state.map.kind, now);
         assert_eq!(rt.state.map.time, Some(first));
         assert!(now - first >= 7 * 86_400);
     }
@@ -661,10 +663,13 @@ mod tests {
         let before = drops(&rt);
         rt.update(|s, tx| assert!(!s.move_map(tx.clock(), tx)));
         assert!(!before.is_empty() && drops(&rt) != before);
-        // It belongs to its layer.
-        tap(&mut rt, 205.0, 27.0);
+        // It is a layer, which stays on another map until it is switched off.
+        tap(&mut rt, 131.0, 27.0);
         drift(&mut rt, 30);
-        assert!(drops(&rt).is_empty());
+        assert!(!drops(&rt).is_empty());
+        rt.update(|s, _| s.switch_layer(Layer::Flow));
+        drift(&mut rt, 30);
+        assert!(drops(&rt).is_empty() && !rt.state.settings.map_layers.flow);
     }
 
     #[test]
@@ -674,7 +679,7 @@ mod tests {
         wait(&mut rt, 120);
         let before = tops(&rt, "strip");
         assert!(!before.is_empty());
-        rt.update(|s, _| s.show_map(crate::map::Layer::Wind));
+        rt.update(|s, _| s.show_map(crate::map::Kind::Wind));
         wait(&mut rt, 30);
         assert!(tops(&rt, "tape").len() == 1);
         rt.update(|s, _| assert!(s.back()));
@@ -693,7 +698,7 @@ mod tests {
         }
         assert!(city(&rt)[1] < 100.0);
         let y = button(&rt).expect("a way back");
-        tap(&mut rt, 330.0, y + 19.0);
+        tap(&mut rt, 281.0, y + 19.0);
         drift(&mut rt, 120);
         assert!((city(&rt)[1] - 400.0).abs() < 1.0);
         assert_eq!(button(&rt), None);
@@ -734,6 +739,56 @@ mod tests {
         assert!(button(&rt, "Play").is_some());
         // It stops on a time that the scale has.
         assert_eq!(rt.state.map.time.unwrap_or(0) % 600, 0);
+    }
+
+    /// Presses the middle of the element with this key.
+    fn press(rt: &mut Runtime<State>, key: &str) {
+        let found = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key));
+        let [x, y, width, height] = found.unwrap_or_else(|| panic!("no {key}")).rect;
+        tap(rt, x + width / 2.0, y + height / 2.0);
+        wait(rt, 30);
+    }
+
+    #[test]
+    fn layers_are_switched_and_remembered() {
+        let mut rt = open("map");
+        assert!(tops(&rt, "grid").is_empty());
+        press(&mut rt, "Layers");
+        assert_eq!(rt.state.map.open, Some(Panel::Layers));
+        press(&mut rt, "switch Grid");
+        press(&mut rt, "switch Labels");
+        assert_eq!(tops(&rt, "grid").len(), 1);
+        let kept = rt.state.settings.map_layers;
+        assert!(kept.grid && !kept.labels && kept == rt.state.map.layers);
+        // Back closes what is open, and then the map.
+        rt.update(|s, _| assert!(s.back() && s.map.open.is_none() && s.pages.len() == 1));
+        rt.update(|s, _| assert!(s.back() && s.pages.is_empty()));
+    }
+
+    #[test]
+    fn a_storm_shows_its_card() {
+        let mut rt = open("map-storms");
+        let middle = |rt: &Runtime<State>, id: &str| {
+            let key = format!("storm {id}");
+            let mark = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&key)).expect("a storm on the map");
+            [mark.rect[0], mark.rect[1]]
+        };
+        let id = rt.state.map.index.storms[0].id.clone();
+        press(&mut rt, &format!("row {id}"));
+        drift(&mut rt, 200);
+        assert_eq!(rt.state.map.picked().map(|storm| &storm.id), Some(&id));
+        assert_eq!((tops(&rt, "storm card").len(), tops(&rt, "track").len()), (1, 1));
+        // Closed from its cross, and open again from its mark.
+        press(&mut rt, "Close");
+        assert!(rt.state.map.open.is_none());
+        let [x, y] = middle(&rt, &id);
+        tap(&mut rt, x, y);
+        wait(&mut rt, 30);
+        assert_eq!(rt.state.map.picked().map(|storm| &storm.id), Some(&id));
+        // A tap on nothing closes it.
+        tap(&mut rt, x - 110.0, y - 150.0);
+        wait(&mut rt, 30);
+        assert!(rt.state.map.open.is_none() && tops(&rt, "track").is_empty());
     }
 
     #[test]

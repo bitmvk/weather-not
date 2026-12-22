@@ -151,7 +151,7 @@ impl State {
             hour: None,
             marks: Marks::new(),
             sky_hidden: false,
-            map: Map::new(settings.map_style),
+            map: Map::new(settings.map_style, settings.map_layers),
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -303,6 +303,8 @@ impl State {
     pub fn back(&mut self) -> bool {
         if self.cities_open {
             self.close_cities();
+        } else if self.pages.last() == Some(&Page::Map) && self.map.close() {
+            // Closed what was open over the map.
         } else if matches!(self.pages.last(), None | Some(Page::Day(_))) && self.hour.take().is_some() {
             // Closed the hour's bubble.
         } else if let Some(page) = self.pages.pop() {

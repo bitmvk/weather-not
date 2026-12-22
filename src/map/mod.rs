@@ -1,36 +1,55 @@
 //! The weather map: what lies under the weather, the weather itself, and painting both.
 
 mod land;
+mod layers;
 pub mod paint;
+pub mod storms;
 mod street;
 mod tiles;
 mod weather;
 
 pub use land::{Town, towns};
+pub use layers::{FlowStyle, Layer, Layers};
+pub use storms::Storm;
 pub use tiles::{Tile, TileId, Tiles};
-pub use weather::{Fields, Index, Moment, PieceId, Pieces, fetch_pieces};
+pub use weather::{By, Fields, Index, Moment, Part, PieceId, Pieces, fetch_pieces};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Layer {
+/// A kind of weather that there are pictures of. All but the clouds colour a map of their own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Kind {
     #[default]
     Rain,
     Clouds,
     Temperature,
     Wind,
+    Humidity,
 }
 
-impl Layer {
-    pub const ALL: [Layer; 4] = [Layer::Rain, Layer::Clouds, Layer::Temperature, Layer::Wind];
+impl Kind {
+    pub const ALL: [Kind; 5] = [Kind::Rain, Kind::Clouds, Kind::Temperature, Kind::Wind, Kind::Humidity];
+    /// The maps to choose from.
+    pub const MAPS: [Kind; 4] = [Kind::Rain, Kind::Temperature, Kind::Wind, Kind::Humidity];
 
     pub fn name(self) -> &'static str {
         match self {
-            Layer::Rain => "Rain",
-            Layer::Clouds => "Clouds",
-            Layer::Temperature => "Temp",
-            Layer::Wind => "Wind",
+            Kind::Rain => "Rain",
+            Kind::Clouds => "Clouds",
+            Kind::Temperature => "Temp",
+            Kind::Wind => "Wind",
+            Kind::Humidity => "Humidity",
+        }
+    }
+
+    /// What the server calls it.
+    fn listed_as(self) -> &'static str {
+        match self {
+            Kind::Rain => "rain",
+            Kind::Clouds => "clouds",
+            Kind::Temperature => "temperature",
+            Kind::Wind => "wind",
+            Kind::Humidity => "humidity",
         }
     }
 }
@@ -94,7 +113,7 @@ fn rain_part(mm: f32) -> f32 {
     (mm.max(RAIN[0]) / RAIN[0]).ln() / (RAIN[1] / RAIN[0]).ln()
 }
 
-/// A layer's values over the world or a part of it, as rows from north to south.
+/// One kind of weather over the world or a part of it, as rows from north to south.
 pub struct Field {
     width: usize,
     height: usize,
@@ -146,7 +165,7 @@ impl Field {
         Blend::new((self.north - lat) / self.step, |i| i.clamp(0, last) as usize)
     }
 
-    /// A value from 0 to 1 on the layer's scale.
+    /// A value from 0 to 1 on its scale.
     fn at(&self, plane: usize, column: &Blend, row: &Blend) -> f32 {
         let values = &self.planes[plane];
         let mut sum = 0.0;

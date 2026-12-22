@@ -127,6 +127,12 @@ impl Camera {
         [((x - center[0]) * zoom) as f32 + self.size[0] / 2.0, ((y - center[1]) * zoom) as f32 + self.size[1] / 2.0]
     }
 
+    /// Where a point in the world is on screen right now.
+    pub fn drawn(&self, at: [f64; 2]) -> [f32; 2] {
+        let ([x, y], [dx, dy], scale) = (self.place(at), self.offset.get(), self.scale.get());
+        [x * scale + dx, y * scale + dy]
+    }
+
     /// The point in the world at a place on the page.
     #[cfg(test)]
     pub fn unplace(&self, at: [f32; 2]) -> [f64; 2] {
@@ -162,12 +168,6 @@ mod tests {
         camera
     }
 
-    /// Where a point in the world is drawn.
-    fn drawn(camera: &Camera, at: [f64; 2]) -> [f32; 2] {
-        let ([x, y], [dx, dy], scale) = (camera.place(at), camera.offset.get(), camera.scale.get());
-        [x * scale + dx, y * scale + dy]
-    }
-
     fn close(a: [f32; 2], b: [f32; 2]) -> bool {
         (a[0] - b[0]).abs() < 0.05 && (a[1] - b[1]).abs() < 0.05
     }
@@ -176,15 +176,15 @@ mod tests {
     fn fingers_stay_on_their_spot() {
         let mut camera = camera();
         let town = [0.4882, 0.3134];
-        let before = drawn(&camera, town);
+        let before = camera.drawn(town);
         camera.pan([30.0, -12.0]);
-        assert!(close(drawn(&camera, town), [before[0] + 30.0, before[1] - 12.0]));
-        let at = drawn(&camera, town);
+        assert!(close(camera.drawn(town), [before[0] + 30.0, before[1] - 12.0]));
+        let at = camera.drawn(town);
         camera.zoom(1.7, at);
-        assert!(close(drawn(&camera, town), at));
+        assert!(close(camera.drawn(town), at));
         // Building the page again moves nothing.
         camera.rebase(camera.view);
-        assert!(close(drawn(&camera, town), at));
+        assert!(close(camera.drawn(town), at));
     }
 
     #[test]

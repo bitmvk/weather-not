@@ -72,6 +72,16 @@ pub enum Icon {
     Play,
     Pause,
     Sheets,
+    Up,
+    Info,
+    Check,
+    Cloud,
+    Label,
+    Wind,
+    Night,
+    Grid,
+    Heat,
+    Storm,
 }
 
 impl Icon {
@@ -93,6 +103,20 @@ impl Icon {
             Icon::Play => "M8.5 5.5L18.5 12L8.5 18.5V5.5",
             Icon::Pause => "M8.5 6V18M15.5 6V18",
             Icon::Sheets => "M12 4L20.5 9L12 14L3.5 9L12 4M4.5 13.5L12 18L19.5 13.5",
+            Icon::Up => "M5 14.5L12 8.5L19 14.5",
+            Icon::Info => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M12 11V16.5M12 7.4V7.5",
+            Icon::Check => "M5 12.5L10 17.5L19 7",
+            Icon::Cloud => "M7 18.5A4.3 4.3 0 0 1 6.6 10A5.8 5.8 0 0 1 17.7 9.2A4.7 4.7 0 0 1 17.2 18.5H7",
+            Icon::Label => {
+                "M3.5 18L8.5 6L13.5 18M5.3 14H11.7M15.6 16A2.3 2.3 0 1 0 20.2 16A2.3 2.3 0 1 0 15.6 16M20.4 12.8V18.4"
+            }
+            Icon::Wind => "M3 9.5H13.5A2.7 2.7 0 1 0 10.9 6.2M3 13.5H18A2.7 2.7 0 1 1 15.4 17M3 17.5H10",
+            Icon::Night => "M19.5 14.6A8.2 8.2 0 1 1 10 4.5A6.6 6.6 0 0 0 19.5 14.6",
+            Icon::Grid => "M9 4V20M15.5 4V20M4 9H20M4 15.5H20",
+            Icon::Heat => "M9.5 14V5.8A2.3 2.3 0 0 1 14.1 5.8V14A4 4 0 1 1 9.5 14M11.8 10V16.8",
+            Icon::Storm => {
+                "M7.8 12A4.2 4.2 0 1 0 16.2 12A4.2 4.2 0 1 0 7.8 12M8.8 8.6C11 4 16 2.6 20 3.8C16 5 14.6 6.6 14.4 8.4M15.2 15.4C13 20 8 21.4 4 20.2C8 19 9.4 17.4 9.6 15.6"
+            }
         }
     }
 
@@ -100,6 +124,21 @@ impl Icon {
         let shape = Shape::new().stroke_svg(self.path(), 1.9, LineCap::Round, color.into()).view_box(24.0, 24.0);
         canvas(shape).size(size, size)
     }
+}
+
+/// The mark of a tropical storm on the map. Its arms turn as the storm does, which is the other way
+/// round in the south.
+pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
+    let path = rune::Path::from_svg(Icon::Storm.path());
+    let mut shape = Shape::new();
+    for (width, color) in [(5.4, around.alpha(0.75)), (2.5, ink.alpha(1.0))] {
+        for part in &path.subpaths {
+            let turn = |&[x, y]: &[f32; 2]| [if is_south { 24.0 - x } else { x }, y];
+            let points: Vec<[f32; 2]> = part.points.iter().map(turn).collect();
+            shape = shape.stroke_with(points, part.closed, width, LineCap::Round, color);
+        }
+    }
+    canvas(shape.view_box(24.0, 24.0)).size(size, size)
 }
 
 /// A square touch target holding an icon.

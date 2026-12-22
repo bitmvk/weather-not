@@ -1,40 +1,63 @@
-//! The weather map: a layer to choose at the top, the time down the right side, and the world to
-//! move with a finger or two.
+//! The weather map: what it shows, what it downloads and paints for that, and how fingers move it.
+//! `map_page` lays it out.
 
 use super::app::{Page, State};
 use super::breeze::{Breeze, Flow};
 use super::camera::Camera;
-use super::palette::{Rgb, WHITE, rgb};
-use super::parts::{Icon, Press, print};
-use super::tape::{self, Tape};
-use crate::map::paint::{self, Canvas, Ground, View, world};
-use crate::map::{Fields, Index, Layer, Moment, PieceId, Pieces, Style, Tile, TileId, Tiles, Town, fetch_pieces};
-use crate::net::Error;
-use crate::units::Units;
-use crate::weather::HOUR;
-use rune::{
-    AppHandle, Cx, Drag, El, GesturePhase, LineCap, Live, MagnifyEvent, Phase, Pixels, RetainedRegion, Shape, Tx,
-    WheelEvent, canvas, canvas_live, col, el, row,
+use super::tape::Tape;
+use crate::map::paint::{self, Canvas, Ground, Over, View, world};
+use crate::map::storms::Fix;
+use crate::map::{
+    Fields, FlowStyle, Index, Kind, Layer, Layers, Moment, Part, PieceId, Pieces, Storm, Style, Tile, TileId, Tiles,
+    Town, fetch_pieces,
 };
+use crate::net::Error;
+use crate::weather::HOUR;
+use rune::{AppHandle, Drag, GesturePhase, Haptic, Live, MagnifyEvent, Phase, Pixels, RetainedRegion, Tx, WheelEvent};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-/// Panels over the map.
-pub const PANEL: Rgb = rgb(0x2B3C55);
-/// Their edge, which sets them apart from dark land.
-pub const EDGE: f32 = 0.14;
 /// How much larger than the screen the picture is, so there is something to move into view.
 const ROOM: [f32; 2] = [1.5, 1.3];
 /// Pixels to a point. The sharpest phones have three, but nothing on the map is that fine.
 const SCALE: f32 = 2.0;
 /// How long the list of times is good for. A new one comes about three times an hour.
 const STALE: i64 = 10 * 60;
-/// The size of round buttons.
-const BUTTON: f32 = 38.0;
+/// Degrees of longitude on screen from which there is room for a temperature at every town.
+const CLOSE: f64 = 20.0;
+/// How far from a storm a finger may land, in points.
+const REACH: f32 = 26.0;
 
-/// The weather at a time.
-type Key = (Layer, i64);
+/// A kind of weather at a time.
+type Key = (Kind, i64);
+
+/// What goes into a picture.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hand {
+    key: Key,
+    /// What the layers need besides, as far as it is here.
+    extras: Vec<Key>,
+    /// How many pieces there are of all that.
+    pieces: usize,
+    /// Night is on.
+    night: bool,
+}
+
+/// What is open over the map, one at a time.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Panel {
+    Layers,
+    /// What the marks mean, and all sources.
+    Key,
+    /// The tropical storms, or only those under a finger.
+    Storms(Option<Vec<Arc<str>>>),
+    /// One of them, by its id. Its card goes to the top if it would cover the storm.
+    Storm {
+        id: Arc<str>,
+        on_top: bool,
+    },
+}
 
 /// The map while it plays.
 pub struct Playing {
@@ -46,25 +69,34 @@ pub struct Playing {
     rested: f64,
 }
 
-struct Painted {
-    ground: Arc<Ground>,
-    weather: Option<Key>,
-    /// How many pieces of weather went into it.
-    pieces: usize,
-    moment: Option<Moment>,
-    /// On a map of the wind.
-    flow: Option<Flow>,
+pub struct Painted {
+    pub ground: Arc<Ground>,
+    hand: Option<Hand>,
+    moments: Vec<(Kind, Moment)>,
+    /// While the wind is on.
+    pub flow: Option<Flow>,
+}
+
+impl Painted {
+    /// The map that is on it.
+    pub fn kind(&self) -> Option<Kind> {
+        self.hand.as_ref().map(|hand| hand.key.0)
+    }
+
+    pub fn moment(&self, kind: Kind) -> Option<&Moment> {
+        self.moments.iter().find(|(known, _)| *known == kind).map(|(_, moment)| moment)
+    }
 }
 
 /// The whole world, painted coarsely. It lies under the picture, which covers little of the screen
 /// when someone zooms out fast.
-struct Atlas {
-    picture: Pixels,
+pub struct Atlas {
+    pub picture: Pixels,
     /// Its style, how many tiles it has, and the weather on it.
-    painted: Option<(Style, usize, Option<Key>)>,
+    pub painted: Option<(Style, usize, Option<Hand>)>,
     painting: bool,
     /// It only shows where the picture ends.
-    opacity: Live<f32>,
+    pub opacity: Live<f32>,
 }
 
 impl Atlas {
@@ -88,22 +120,27 @@ struct Asked {
 
 pub struct Map {
     pub camera: Camera,
-    pub layer: Layer,
+    pub kind: Kind,
+    pub layers: Layers,
+    pub open: Option<Panel>,
     /// The time under the head of the tape. None for the latest, which goes on as time passes.
     pub time: Option<i64>,
     pub tape: Tape,
     pub playing: Option<Playing>,
-    style: Style,
+    pub style: Style,
     /// The list of styles is open.
-    choosing: bool,
+    pub choosing: bool,
     /// The weather over the land, and what is on it.
-    picture: Pixels,
-    painted: Option<Painted>,
+    pub picture: Pixels,
+    pub painted: Option<Painted>,
     painting: bool,
-    atlas: Atlas,
+    pub atlas: Atlas,
     /// The towns with a name on the picture, in the groups of `NAMES`.
-    towns: [Vec<Town>; 3],
-    names: [Live<f32>; 3],
+    pub towns: [Vec<Town>; 3],
+    pub names: [Live<f32>; 3],
+    /// What is laid out for the screen and not for the ground, and the view that was for.
+    pub fixed: Live<f32>,
+    pub laid_out: Cell<Option<View>>,
     pub index: Index,
     /// When that came.
     listed: i64,
@@ -119,18 +156,20 @@ pub struct Map {
     travel: [f32; 2],
     /// The page, which can be built again without the forecast under it.
     pub region: RetainedRegion,
-    breeze: Breeze,
+    pub breeze: Breeze,
     /// When the wind last moved.
     blown: f64,
     /// Someone asked their phone for less motion.
-    is_still: Cell<bool>,
+    pub is_still: Cell<bool>,
 }
 
 impl Map {
-    pub fn new(style: Style) -> Map {
+    pub fn new(style: Style, layers: Layers) -> Map {
         Map {
             camera: Camera::new(world(0.0, 30.0), style.deepest()),
-            layer: Layer::default(),
+            kind: Kind::default(),
+            layers,
+            open: None,
             time: None,
             tape: Tape::default(),
             playing: None,
@@ -142,6 +181,8 @@ impl Map {
             atlas: Atlas { picture: Pixels::new(), painted: None, painting: false, opacity: Live::new(0.0) },
             towns: Default::default(),
             names: std::array::from_fn(|_| Live::new(1.0)),
+            fixed: Live::new(1.0),
+            laid_out: Cell::new(None),
             index: Index::default(),
             listed: 0,
             pieces: Pieces::default(),
@@ -163,12 +204,59 @@ impl Map {
     pub fn key(&self, now: i64) -> Key {
         let head = self.head(now);
         let is_between = self.playing.is_some() || self.time.is_none();
-        (self.layer, if is_between { head } else { self.index.stop(self.layer, head) })
+        (self.kind, if is_between { head } else { self.index.stop(self.kind, head) })
+    }
+
+    /// Whether towns have room for a temperature.
+    pub fn is_close(&self) -> bool {
+        f64::from(self.camera.size[0]) / self.camera.view.zoom * 360.0 < CLOSE
+    }
+
+    /// What the layers need to go with a map, as far as the server has it.
+    pub fn extras(&self, (kind, time): Key) -> Vec<Key> {
+        let layers = self.layers;
+        let wanted = [
+            (Kind::Clouds, layers.clouds),
+            (Kind::Wind, layers.flow),
+            (Kind::Temperature, layers.temps && self.is_close()),
+        ];
+        let wanted = wanted.into_iter().filter(|&(extra, is_on)| is_on && extra != kind).map(|(extra, _)| extra);
+        // Two pictures of the clouds at once would show them twice.
+        let time_of = |extra: Kind| {
+            if extra == Kind::Clouds && self.playing.is_none() { self.index.stop(extra, time) } else { time }
+        };
+        let keys = wanted.map(|extra| (extra, time_of(extra)));
+        keys.filter(|key| !self.index.around(key.0, key.1).is_empty()).collect()
+    }
+
+    /// The storms there are at the time on the tape, with where they are.
+    pub fn storms(&self, now: i64) -> Vec<(&Storm, Fix)> {
+        let time = self.key(now).1;
+        self.index.storms.iter().filter_map(|storm| Some((storm, storm.at(time)?))).collect()
+    }
+
+    pub fn storm(&self, id: &str) -> Option<&Storm> {
+        self.index.storms.iter().find(|storm| &*storm.id == id)
+    }
+
+    /// The storm whose card is open.
+    pub fn picked(&self) -> Option<&Storm> {
+        match &self.open {
+            Some(Panel::Storm { id, .. }) => self.storm(id),
+            _ => None,
+        }
+    }
+
+    /// Closes what is open over the map. False if nothing is.
+    pub fn close(&mut self) -> bool {
+        std::mem::take(&mut self.choosing) | self.open.take().is_some()
     }
 
     /// Whether the picture on screen is of what it should be.
     pub fn is_current(&self, now: i64) -> bool {
-        self.painted.as_ref().is_some_and(|painted| painted.weather == Some(self.key(now)))
+        let key = self.key(now);
+        let hand = self.painted.as_ref().and_then(|painted| painted.hand.as_ref());
+        hand.is_some_and(|hand| hand.key == key && hand.extras == self.extras(key))
     }
 
     /// The canvas for what is looked at right now.
@@ -184,13 +272,24 @@ impl Map {
         wanted
     }
 
-    /// The weather that can be painted: what should be there, or another time of the same layer
-    /// until that is here.
-    fn at_hand(&self, canvas: &Canvas, now: i64) -> Option<(Key, usize)> {
+    /// The weather that can be painted: what should be there, or another time of the same map until
+    /// that is here. The same goes for what the layers need.
+    fn at_hand(&self, canvas: &Canvas, now: i64) -> Option<Hand> {
         let key = self.key(now);
-        let last = self.painted.as_ref().and_then(|painted| painted.weather);
-        let count = |key: Key| Some((key, self.pieces.count(&self.index.around(key.0, key.1), canvas)?));
-        count(key).or_else(|| count(last.filter(|last| last.0 == key.0)?))
+        let last = self.painted.as_ref().and_then(|painted| painted.hand.as_ref());
+        let mut pieces = 0;
+        let mut find = |key: Key, last: Option<Key>| {
+            let last = last.filter(|last| last.0 == key.0);
+            [Some(key), last].into_iter().flatten().find(|key| {
+                let count = self.pieces.count(&self.index.around(key.0, key.1), canvas);
+                pieces += count.unwrap_or(0);
+                count.is_some()
+            })
+        };
+        let found = find(key, last.map(|last| last.key))?;
+        let before = |kind: Kind| last?.extras.iter().find(|extra| extra.0 == kind).copied();
+        let extras = self.extras(key).into_iter().filter_map(|extra| find(extra, before(extra.0))).collect();
+        Some(Hand { key: found, extras, pieces, night: self.layers.night })
     }
 
     /// The canvas to paint next, if the picture on screen will not do any longer.
@@ -217,11 +316,7 @@ impl Map {
         }
         // The same view with more or other weather, or more under it.
         let tiles = self.tiles.best(&TileId::covering(self.style, &canvas)).len();
-        let is_fresh = match self.at_hand(&canvas, now) {
-            Some((key, pieces)) => painted.weather == Some(key) && painted.pieces == pieces,
-            None => painted.weather.is_none(),
-        };
-        (!is_fresh || painted.ground.tiles != tiles).then_some(canvas)
+        (painted.hand != self.at_hand(&canvas, now) || painted.ground.tiles != tiles).then_some(canvas)
     }
 
     /// Paints in the background, or right here without a handle. True if that changed the page.
@@ -231,21 +326,22 @@ impl Map {
         let is_same =
             |ground: &Arc<Ground>| ground.canvas == canvas && ground.style == style && ground.tiles == tiles.len();
         let ground = self.painted.as_ref().map(|painted| painted.ground.clone()).filter(is_same);
-        let weather = self.at_hand(&canvas, now);
-        let parts = weather.and_then(|(key, _)| self.pieces.gather(&self.index.around(key.0, key.1), &canvas));
-        let fields = self.fields.clone();
+        let hand = self.at_hand(&canvas, now);
+        let parts = self.parts(hand.as_ref(), &canvas);
+        let (fields, has_flow) = (self.fields.clone(), self.layers.flow);
         let work = move || {
             let ground = ground.unwrap_or_else(|| Arc::new(Ground::new(canvas, style, &tiles)));
-            let moment = parts.map(|parts| fields.unpack(&parts)).transpose();
-            let (moment, failed) = match moment {
-                Ok(moment) => (moment, None),
-                Err(error) => (None, Some(error)),
-            };
-            let picture = ground.paint(weather.map(|((layer, _), _)| layer).zip(moment.as_ref()));
-            let is_wind = weather.is_some_and(|((layer, _), _)| layer == Layer::Wind);
-            let flow = moment.as_ref().filter(|_| is_wind).map(|wind| Flow::new(&canvas, wind));
-            let (key, pieces) = weather.map_or((None, 0), |(key, pieces)| (Some(key), pieces));
-            (Painted { ground, weather: key, pieces, moment, flow }, picture, failed)
+            let (mut moments, mut failed) = (Vec::new(), None);
+            for (kind, parts) in parts {
+                match fields.unpack(&parts) {
+                    Ok(moment) => moments.push((kind, moment)),
+                    Err(error) => failed = Some(error),
+                }
+            }
+            let mut painted = Painted { ground, hand, moments, flow: None };
+            painted.flow = painted.moment(Kind::Wind).filter(|_| has_flow).map(|wind| Flow::new(&canvas, wind));
+            let picture = compose(&painted.ground, painted.hand.as_ref(), |kind| painted.moment(kind));
+            (painted, picture, failed)
         };
         self.painting = true;
         if let Some(handle) = handle.cloned() {
@@ -268,6 +364,13 @@ impl Map {
         false
     }
 
+    /// The pieces of all that goes into a picture.
+    fn parts(&self, hand: Option<&Hand>, canvas: &Canvas) -> Vec<(Kind, Parts)> {
+        let keys = hand.into_iter().flat_map(|hand| [&hand.key].into_iter().chain(&hand.extras));
+        let gather = |key: &Key| Some((key.0, self.pieces.gather(&self.index.around(key.0, key.1), canvas)?));
+        keys.filter_map(gather).collect()
+    }
+
     /// Paints the whole world to go under the picture, once there is nothing better to do.
     fn paint_atlas(&mut self, now: i64, handle: Option<&AppHandle<State>>) {
         let is_busy = self.painting || self.atlas.painting || self.playing.is_some() || self.tape.is_moving();
@@ -276,16 +379,20 @@ impl Map {
         }
         let canvas = Atlas::CANVAS;
         let (style, tiles) = (self.style, self.tiles.best(&TileId::covering(self.style, &canvas)));
-        let key = self.key(now);
-        let parts = self.pieces.gather(&self.index.around(key.0, key.1), &canvas);
-        let painted = Some((style, tiles.len(), parts.as_ref().map(|_| key)));
+        let mut hand = self.at_hand(&canvas, now);
+        // Only what shows from that far.
+        hand.iter_mut().for_each(|hand| hand.extras.retain(|extra| extra.0 == Kind::Clouds));
+        let parts = self.parts(hand.as_ref(), &canvas);
+        let painted = Some((style, tiles.len(), hand.clone()));
         if self.atlas.painted == painted {
             return;
         }
         let fields = self.fields.clone();
         let work = move || {
-            let moment = parts.and_then(|parts| fields.unpack(&parts).ok());
-            Ground::new(canvas, style, &tiles).without_lines().paint(moment.as_ref().map(|moment| (key.0, moment)))
+            let moments: Vec<_> =
+                parts.into_iter().filter_map(|(kind, parts)| Some((kind, fields.unpack(&parts).ok()?))).collect();
+            let find = |kind: Kind| moments.iter().find(|(known, _)| *known == kind).map(|(_, moment)| moment);
+            compose(&Ground::new(canvas, style, &tiles).without_lines(), hand.as_ref(), find)
         };
         let [width, height] = canvas.pixels();
         self.atlas.painted = painted;
@@ -316,6 +423,7 @@ impl Map {
             start <= 0.0 && start + size * scale >= screen
         });
         self.atlas.opacity.snap(if is_covered { 0.0 } else { 1.0 });
+        self.fixed.snap(if self.laid_out.get() == Some(self.camera.view) { 1.0 } else { 0.0 });
         for (names, least) in self.names.iter().zip(NAMES) {
             names.snap(((scale - least) / (0.15 * least) + 1.0).clamp(0.0, 1.0));
         }
@@ -345,18 +453,19 @@ impl Map {
     /// that follow. All of one frame go together.
     fn missing(&self, now: i64) -> Option<Vec<PieceId>> {
         let is_playing = self.playing.is_some();
-        let (layer, time) = self.key(now);
+        let (kind, time) = self.key(now);
         // Not for what a flick only passes by.
         let time = self.tape.goal().unwrap_or(time);
-        let next = self.index.after(layer, time).take(if is_playing { 5 } else { 2 }).map(|frame| frame.time);
+        let next = self.index.after(kind, time).take(if is_playing { 5 } else { 2 }).map(|frame| frame.time);
         // It goes round.
         let first = self.playing.as_ref().map(|playing| playing.from);
         let canvas = self.canvas();
-        if self.asked.pieces.len() >= if is_playing { 4 } else { 2 } {
+        if self.asked.pieces.len() >= if is_playing { 6 } else { 4 } {
             return None;
         }
         [time].into_iter().chain(next).chain(first).find_map(|t| {
-            self.index.around(layer, t).into_iter().find_map(|(frame, _)| {
+            let keys = [(kind, t)].into_iter().chain(self.extras((kind, t)));
+            keys.flat_map(|(kind, t)| self.index.around(kind, t)).find_map(|(frame, _)| {
                 let mut missing = self.pieces.missing(frame, &canvas, t == time && !is_playing);
                 missing.retain(|id| !self.asked.pieces.iter().flatten().any(|asked| asked == id));
                 (!missing.is_empty()).then_some(missing)
@@ -370,7 +479,7 @@ impl Map {
         let Some(playing) = &mut self.playing else { return };
         let passed = (clock - playing.clock).clamp(0.0, 0.1);
         playing.clock = clock;
-        let Some(next) = self.index.after(self.layer, head).next().map(|frame| frame.time) else {
+        let Some(next) = self.index.after(self.kind, head).next().map(|frame| frame.time) else {
             // The end stays for a moment.
             playing.rested += passed;
             if playing.rested > 1.0 {
@@ -378,11 +487,13 @@ impl Map {
             }
             return;
         };
-        if self.pieces.count(&self.index.around(self.layer, next), &self.canvas()).is_none() {
+        let canvas = self.canvas();
+        let is_here = |key: Key| self.pieces.count(&self.index.around(key.0, key.1), &canvas).is_some();
+        if ![(self.kind, next)].into_iter().chain(self.extras((self.kind, next))).all(is_here) {
             return;
         }
         // Hours a second. Pictures that lie close together pass slower.
-        let before = self.index.around(self.layer, head).first().map_or(head, |(frame, _)| frame.time);
+        let before = self.index.around(self.kind, head).first().map_or(head, |(frame, _)| frame.time);
         let speed = match next - before {
             ..=900 => 1.5,
             901..=HOUR => 5.0,
@@ -402,17 +513,31 @@ impl Map {
         self.blown = clock;
         let flow = self.painted.as_ref().and_then(|painted| painted.flow.as_ref());
         let (ink, is_still) = (paint::streak(self.style), self.is_still.get());
-        match flow.filter(|_| self.layer == Layer::Wind) {
-            Some(flow) if !is_still => self.breeze.advance(passed, &self.camera, flow, ink),
+        let style = self.layers.flow_style;
+        // Arrows need some of the room.
+        let share = if style == FlowStyle::Both { 0.55 } else { 1.0 };
+        match flow.filter(|_| self.layers.flow && style != FlowStyle::Arrows) {
+            Some(flow) if !is_still => self.breeze.advance(passed, &self.camera, flow, ink, share),
             // A picture of it, with the same tails.
             Some(flow) if self.breeze.is_empty() => {
-                (0..40).for_each(|_| self.breeze.advance(0.05, &self.camera, flow, ink));
+                (0..40).for_each(|_| self.breeze.advance(0.05, &self.camera, flow, ink, share));
             }
             Some(_) => {}
             None => self.breeze.clear(),
         }
         !is_still && !self.breeze.is_empty()
     }
+}
+
+/// All pieces of a kind of weather at a time, with how much each frame counts.
+type Parts = Vec<(Part, f32)>;
+
+/// Paints what is at hand over the ground.
+fn compose<'a>(ground: &Ground, hand: Option<&Hand>, find: impl Fn(Kind) -> Option<&'a Moment>) -> Vec<u8> {
+    let Some(Hand { key: (kind, time), extras, night, .. }) = hand else { return ground.paint(None, &Over::default()) };
+    let has_clouds = extras.iter().any(|extra| extra.0 == Kind::Clouds);
+    let over = Over { clouds: find(Kind::Clouds).filter(|_| has_clouds), night: night.then_some(*time) };
+    ground.paint(find(*kind).map(|moment| (*kind, moment)), &over)
 }
 
 /// The towns that get a name: the largest first, and none where there is one already. They come in
@@ -443,14 +568,15 @@ fn named(camera: &Camera, ground: &Ground) -> [Vec<Town>; 3] {
 impl State {
     pub fn open_map(&mut self) {
         self.open(Page::Map);
-        (self.map.failed, self.map.time, self.map.playing, self.map.choosing) = (None, None, None, false);
+        (self.map.failed, self.map.time, self.map.playing) = (None, None, None);
+        self.map.close();
         self.map.tape.stop();
         self.center_map();
         self.tend_map();
     }
 
     /// Where the current city is in the world.
-    fn city(&self) -> Option<[f64; 2]> {
+    pub fn city(&self) -> Option<[f64; 2]> {
         self.place().map(|place| world(place.lon, place.lat))
     }
 
@@ -555,8 +681,8 @@ impl State {
 
     /// Opens the map with made-up weather. Used for screenshots.
     #[cfg(debug_assertions)]
-    pub fn show_map(&mut self, layer: Layer) {
-        self.map.layer = layer;
+    pub fn show_map(&mut self, kind: Kind) {
+        self.map.kind = kind;
         self.map.index = Index::sample(self.now);
         self.map.listed = self.now;
         self.map.pieces = Pieces::sample(&self.map.index);
@@ -569,16 +695,104 @@ impl State {
         self.tend_map();
     }
 
-    fn pick_layer(&mut self, layer: Layer, tx: &mut Tx) {
-        if self.map.layer != layer {
-            self.map.layer = layer;
+    pub fn pick_map(&mut self, kind: Kind, tx: &mut Tx) {
+        if self.map.kind != kind {
+            self.map.kind = kind;
             self.map.failed = None;
             self.stop_playing(tx);
             self.tend_map();
         }
     }
 
-    /// Has the tape come to rest on a time that the layer has a picture for.
+    pub fn switch_layer(&mut self, layer: Layer) {
+        let switch = self.map.layers.switch(layer);
+        *switch = !*switch;
+        self.keep_layers();
+    }
+
+    /// Chooses how the wind is drawn, which also switches it on.
+    pub fn pick_flow(&mut self, style: FlowStyle) {
+        (self.map.layers.flow, self.map.layers.flow_style) = (true, style);
+        self.keep_layers();
+    }
+
+    fn keep_layers(&mut self) {
+        self.map.failed = None;
+        self.settings.map_layers = self.map.layers;
+        self.settings.save();
+        self.tend_map();
+    }
+
+    /// Opens something over the map, or closes it if it is open.
+    pub fn toggle_panel(&mut self, panel: Panel) {
+        let is_open = self.map.open.as_ref() == Some(&panel);
+        self.map.close();
+        self.map.open = (!is_open).then_some(panel);
+    }
+
+    /// Shows a storm's card, and goes there if it was found on the list.
+    pub fn pick_storm(&mut self, id: Arc<str>, travels: bool, tx: &mut Tx) {
+        let (map, now) = (&mut self.map, self.now);
+        let time = map.key(now).1;
+        let Some(fix) = map.storm(&id).and_then(|storm| storm.at(time)) else { return };
+        map.close();
+        let at = world(fix.lon, fix.lat);
+        let mut on_top = false;
+        if travels {
+            if !map.layers.tropical {
+                map.layers.tropical = true;
+                self.settings.map_layers = map.layers;
+                self.settings.save();
+            }
+            let view = map.camera.view;
+            // The short way round the world.
+            let center = [at[0] + (view.center[0] - at[0]).round(), at[1]];
+            map.camera.approach(View { center, zoom: view.zoom.clamp(3000.0, 9000.0) }, tx.clock());
+            tx.wake_at(tx.clock());
+        } else {
+            let ([x, y], [width, height]) = (map.camera.drawn(at), map.camera.size);
+            on_top = y > height - 250.0 && x < width * 0.75;
+        }
+        self.map.open = Some(Panel::Storm { id, on_top });
+    }
+
+    /// A tap on the map itself: on a storm, or somewhere else to close what is open.
+    fn tap_map(&mut self, at: [f32; 2], tx: &mut Tx) {
+        let map = &self.map;
+        let reach = |fix: &Fix| {
+            let [x, y] = map.camera.drawn(world(fix.lon, fix.lat));
+            (x - at[0]).hypot(y - at[1])
+        };
+        let near: Vec<Arc<str>> = if map.layers.tropical {
+            map.storms(self.now)
+                .iter()
+                .filter(|(_, fix)| reach(fix) < REACH)
+                .map(|(storm, _)| storm.id.clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let is_changed = match &near[..] {
+            [] => self.map.close(),
+            [only] => {
+                self.pick_storm(only.clone(), false, tx);
+                true
+            }
+            _ => {
+                self.map.close();
+                self.map.open = Some(Panel::Storms(Some(near.clone())));
+                true
+            }
+        };
+        if !near.is_empty() {
+            tx.haptic(Haptic::Selection);
+        }
+        if is_changed {
+            tx.retained_only(self.map.region.token());
+        }
+    }
+
+    /// Has the tape come to rest on a time that the map has a picture for.
     fn stop_playing(&mut self, tx: &mut Tx) {
         self.map.playing = None;
         if let Some(time) = self.map.time {
@@ -587,7 +801,7 @@ impl State {
         }
     }
 
-    fn glide_to(&mut self, time: i64, tx: &mut Tx) {
+    pub fn glide_to(&mut self, time: i64, tx: &mut Tx) {
         self.map.glide(time, 10.0, self.now, tx.clock());
         self.tend_map();
         tx.wake_at(tx.clock());
@@ -602,15 +816,15 @@ impl State {
         self.tend_map();
     }
 
-    fn toggle_play(&mut self, tx: &mut Tx) {
+    pub fn toggle_play(&mut self, tx: &mut Tx) {
         let (map, now) = (&mut self.map, self.now);
         if map.playing.is_some() {
             return self.stop_playing(tx);
         }
         let head = map.key(now).1;
         // From the last time it can only start over, and what comes next is of most use.
-        let is_last = map.index.after(map.layer, head).next().is_none();
-        let from = if is_last { map.index.latest(map.layer, now) } else { head };
+        let is_last = map.index.after(map.kind, head).next().is_none();
+        let from = if is_last { map.index.latest(map.kind, now) } else { head };
         map.tape.stop();
         (map.time, map.failed) = (Some(from), None);
         map.playing = Some(Playing { from, clock: tx.clock(), rested: 0.0 });
@@ -625,8 +839,11 @@ impl State {
             return false;
         }
         let (map, now) = (&mut self.map, self.now);
-        let is_moving = map.camera.is_moving() || map.tape.is_moving() || map.playing.is_some();
+        let is_panning = map.camera.is_moving();
+        let is_moving = is_panning || map.tape.is_moving() || map.playing.is_some();
         map.camera.advance(clock);
+        // What does not move with the map finds its place again.
+        let has_arrived = is_panning && !map.camera.is_moving();
         if map.blow(clock) || is_moving {
             tx.wake_at(clock);
         }
@@ -642,7 +859,7 @@ impl State {
         }
         // While it plays, every new picture builds the page.
         let is_new = !is_playing && self.map.key(now) != was;
-        self.tend_map() | is_new
+        self.tend_map() | is_new | has_arrived
     }
 
     /// Something moved the map, and nothing but that has changed.
@@ -655,7 +872,7 @@ impl State {
         }
     }
 
-    fn drag_map(&mut self, drag: &mut Drag, tx: &mut Tx) {
+    pub fn drag_map(&mut self, drag: &mut Drag, tx: &mut Tx) {
         let map = &mut self.map;
         match drag.phase {
             Phase::Down => {
@@ -679,11 +896,14 @@ impl State {
                 }
                 tx.wake_at(tx.clock());
                 self.moved_map(tx);
+                if is_tap && !drag.cancelled() && drag.clicks < 2 {
+                    self.tap_map([drag.x, drag.y], tx);
+                }
             }
         }
     }
 
-    fn pinch_map(&mut self, pinch: MagnifyEvent, tx: &mut Tx) {
+    pub fn pinch_map(&mut self, pinch: MagnifyEvent, tx: &mut Tx) {
         self.map.camera.stop();
         self.map.pinching = pinch.phase != GesturePhase::Ended && !pinch.wheel;
         self.map.camera.zoom(1.0 + pinch.delta, [pinch.x, pinch.y]);
@@ -691,7 +911,7 @@ impl State {
     }
 
     /// Two fingers that move together, or a mouse wheel.
-    fn wheel_map(&mut self, wheel: WheelEvent, tx: &mut Tx) {
+    pub fn wheel_map(&mut self, wheel: WheelEvent, tx: &mut Tx) {
         self.map.camera.stop();
         if wheel.touch {
             self.map.camera.pan([wheel.dx, wheel.dy]);
@@ -700,319 +920,4 @@ impl State {
         }
         self.moved_map(tx);
     }
-}
-
-pub fn view(s: &State) -> El {
-    let all = Some(0.0);
-    s.map.region.view("map", |s: &State, cx: &mut Cx<State>| page(s, cx)).pin(all, all, all, all)
-}
-
-fn page(s: &State, cx: &Cx<State>) -> El {
-    let (width, height) = cx.window_size();
-    s.map.is_still.set(cx.is_reduced_motion());
-    let safe = cx.safe_area();
-    let (top, bottom) = (safe[0] + 8.0, safe[2].max(4.0) + 8.0);
-    let surface = el()
-        .key("world")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .label("Map")
-        .on_layout(|s: &mut State, [_, _, width, height]| {
-            if s.map.camera.size != [width, height] {
-                s.map.camera.size = [width, height];
-                s.center_map();
-                s.tend_map();
-            }
-        })
-        .on_drag(|s: &mut State, drag: &mut Drag, tx: &mut Tx| s.drag_map(drag, tx))
-        .on_wheel(|s: &mut State, wheel: WheelEvent, tx: &mut Tx| {
-            s.wheel_map(wheel, tx);
-            true
-        })
-        .on_magnify(|s: &mut State, pinch: MagnifyEvent, tx: &mut Tx| {
-            s.pinch_map(pinch, tx);
-            true
-        })
-        .child(ground(s, [width, height]));
-    let bar = row()
-        .absolute(10.0, top)
-        .gap(6.0)
-        .child(round(Icon::Back, "Back", |s, _| {
-            s.back();
-        }))
-        .child(layers(s));
-    let tall = (height * 0.52).min(height - top - bottom - 250.0);
-    let now = s.map.index.latest(s.map.layer, s.now);
-    let is_away = s.map.playing.is_none() && s.map.tape.goal().unwrap_or(s.map.key(s.now).1) != now;
-    let back = is_away.then(|| {
-        el().key("Now")
-            .size(BUTTON + 12.0, BUTTON - 8.0)
-            .radius(BUTTON / 2.0)
-            .center()
-            .fill(PANEL.into())
-            .border(1.0, WHITE.alpha(EDGE))
-            .role("button")
-            .label("Back to now")
-            .press_scale(0.9)
-            .tap(move |s, tx| s.glide_to(now, tx))
-            .child(print("Now", 13.0, 700.0, WHITE))
-    });
-    let times = col()
-        .pin(None, Some(top + BUTTON + 14.0), Some(8.0), None)
-        .items_center()
-        .gap(8.0)
-        .child(tape::view(s, tall))
-        .child(play_button(s))
-        .children(back);
-    el().key("map")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .fill(paint::space(s.map.style).into())
-        .child(surface)
-        .child(bar)
-        .child(times)
-        .child(notes(s).pin(Some(10.0), None, None, Some(bottom)))
-        .child(corner(s).pin(None, None, Some(11.0), Some(bottom)))
-}
-
-/// A small round button on the map.
-fn round(icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    el().key(label.to_owned())
-        .size(BUTTON, BUTTON)
-        .radius(BUTTON / 2.0)
-        .center()
-        .fill(PANEL.into())
-        .border(1.0, WHITE.alpha(EDGE))
-        .role("button")
-        .label(label)
-        .press_scale(0.9)
-        .tap(press)
-        .child(icon.draw(20.0, WHITE))
-}
-
-/// Everything that moves with the map.
-fn ground(s: &State, [width, height]: [f32; 2]) -> El {
-    let map = &s.map;
-    let world = el()
-        .absolute(0.0, 0.0)
-        .size(width, height)
-        .origin(0.0, 0.0)
-        .live_scale(&map.camera.scale)
-        .live_offset(&map.camera.offset);
-    let Some(painted) = &map.painted else { return world };
-    let [w, h] = painted.ground.canvas.size;
-    let picture = el().absolute((width - w) / 2.0, (height - h) / 2.0).size(w, h).pixels(&map.picture);
-    // Names keep their size.
-    let pin = |at: [f64; 2]| {
-        let [x, y] = map.camera.place(at);
-        el().absolute(x, y).size(1.0, 1.0).origin(0.0, 0.0).screen_box(true)
-    };
-    let dot = |size: f32, color: rune::Color| {
-        el().absolute(-size / 2.0, -size / 2.0).size(size, size).radius(size / 2.0).fill(color)
-    };
-    let city = s.city();
-    let is_clear = |town: &&Town| {
-        let [x, y] = map.camera.place(town.at);
-        !city.is_some_and(|city| {
-            let [a, b] = map.camera.place(city);
-            (x - a).abs() < 70.0 && (y - b).abs() < 20.0
-        })
-    };
-    let weather = painted.weather.map(|key| key.0).zip(painted.moment.as_ref());
-    let number = |at: [f64; 2]| {
-        let (layer, moment) = weather?;
-        let number = paint::number(layer, moment, at)?;
-        Some(if layer == Layer::Wind { s.units().wind(number) } else { s.units().temp(number) })
-    };
-    let (dark, light) = (rgb(0x17263A), WHITE);
-    let (ink, around) = if painted.ground.style.is_light() { (dark, light) } else { (light, dark) };
-    // An edge of the opposite colour, which reads on every weather.
-    let shaded = |words: &str, size: f32, weight: f32| {
-        let words = |color: rune::Color| print(words, size, weight, color);
-        el().child(words(around.alpha(0.85)).absolute(0.6, 0.9)).child(words(ink.into()))
-    };
-    let name = |town: &Town| {
-        let name = row()
-            .absolute(7.0, -9.0)
-            .gap(4.0)
-            .child(shaded(&town.name, 12.5, 600.0))
-            .children(number(town.at).map(|number| shaded(&number, 12.5, 850.0)));
-        pin(town.at)
-            .key(format!("town {} {:.4}", town.name, town.at[0]))
-            .child(dot(6.0, around.alpha(0.5)))
-            .child(dot(4.0, ink.into()))
-            .child(name)
-    };
-    let names = map.towns.iter().zip(&map.names).map(|(towns, opacity)| {
-        let all = el().absolute(0.0, 0.0).size(width, height).live_opacity(opacity);
-        all.children(towns.iter().filter(is_clear).map(name))
-    });
-    let city = city.map(|at| {
-        pin(at)
-            .key("city")
-            .child(dot(24.0, ink.alpha(0.28)))
-            .child(dot(13.0, ink.into()))
-            .child(dot(7.0, around.into()))
-            .children(number(at).map(|number| shaded(&number, 19.0, 850.0).absolute(16.0, -12.0)))
-    });
-    let wind = canvas_live(&map.breeze.shape).absolute(0.0, 0.0).size(width, height);
-    // The world, and the same again on both sides of it.
-    let side = map.camera.base.zoom as f32;
-    let [left, top] = [0, 1].map(|i| (-map.camera.base.center[i] * map.camera.base.zoom) as f32);
-    let atlas = map.atlas.painted.iter().flat_map(|_| [-1.0, 0.0, 1.0]).map(|turn| {
-        el().absolute(left + width / 2.0 + turn * side, top + height / 2.0).size(side, side).pixels(&map.atlas.picture)
-    });
-    let atlas = el().absolute(0.0, 0.0).size(width, height).live_opacity(&map.atlas.opacity).children(atlas);
-    world.child(atlas).child(picture).child(wind).children(names).children(city)
-}
-
-/// Chooses the layer.
-fn layers(s: &State) -> El {
-    let chips = Layer::ALL.map(|layer| {
-        let picked = layer == s.map.layer;
-        let (fill, ink) = if picked { (WHITE.alpha(1.0), PANEL) } else { (WHITE.alpha(0.0), WHITE) };
-        el().h(BUTTON - 6.0)
-            .px(11.0)
-            .center()
-            .radius(BUTTON / 2.0 - 3.0)
-            .fill(fill)
-            .role("radio")
-            .label(layer.name())
-            .checked(picked)
-            .press_scale(0.95)
-            .pick(move |s, tx| s.pick_layer(layer, tx))
-            .child(print(layer.name(), 13.5, 650.0, ink))
-    });
-    row()
-        .key("layers")
-        .px(3.0)
-        .py(3.0)
-        .radius(BUTTON / 2.0)
-        .fill(PANEL.into())
-        .border(1.0, WHITE.alpha(EDGE))
-        .children(chips)
-}
-
-/// Plays the layer through all of its times.
-fn play_button(s: &State) -> El {
-    let (icon, label) = if s.map.playing.is_some() { (Icon::Pause, "Pause") } else { (Icon::Play, "Play") };
-    round(icon, label, |s, tx| s.toggle_play(tx))
-}
-
-/// The way back to the city, and what the weather is painted on.
-fn corner(s: &State) -> El {
-    let map = &s.map;
-    let is_away = s.city().filter(|_| map.painted.is_some()).is_some_and(|city| {
-        let ([x, y], [width, height]) = (map.camera.place(city), map.camera.size);
-        (x - width / 2.0).abs() > width / 4.0 || (y - height / 2.0).abs() > height / 4.0
-    });
-    let back = is_away.then(|| {
-        round(Icon::Pin, "Back to your city", |s, tx| {
-            if let Some(center) = s.city() {
-                s.map.camera.approach(View { center, ..s.map.camera.view }, tx.clock());
-                tx.wake_at(tx.clock());
-            }
-        })
-    });
-    let styles = map.choosing.then(|| {
-        let rows = Style::ALL.map(|style| {
-            let picked = style == map.style;
-            let (fill, ink) = if picked { (WHITE.alpha(1.0), PANEL) } else { (WHITE.alpha(0.0), WHITE) };
-            el().h(36.0)
-                .px(14.0)
-                .center()
-                .radius(18.0)
-                .fill(fill)
-                .role("radio")
-                .label(style.name())
-                .checked(picked)
-                .press_scale(0.95)
-                .pick(move |s, _| s.pick_style(style))
-                .child(print(style.name(), 13.5, 650.0, ink))
-        });
-        col()
-            .key("styles")
-            .px(4.0)
-            .py(4.0)
-            .radius(22.0)
-            .fill(PANEL.into())
-            .border(1.0, WHITE.alpha(EDGE))
-            .children(rows)
-    });
-    col()
-        .items_end()
-        .gap(8.0)
-        .children(back)
-        .children(styles)
-        .child(round(Icon::Sheets, "Map style", |s, _| s.map.choosing = !s.map.choosing))
-}
-
-/// What the colours mean and where everything comes from.
-fn notes(s: &State) -> El {
-    let map = &s.map;
-    let (layer, time) = map.key(s.now);
-    let source = match map.index.last_seen(layer) {
-        Some(last) if time <= last && layer == Layer::Clouds => "Seen by satellite, NOAA. Poles: ECMWF",
-        Some(last) if time <= last => "Seen by satellite, NOAA",
-        None if time < s.now - HOUR => "Estimate, ECMWF",
-        _ => "Forecast, ECMWF",
-    };
-    let ready = map.playing.is_some() || map.is_current(s.now);
-    let note = print(if ready { source } else { "Loading" }, 11.0, 500.0, WHITE.alpha(0.85));
-    let panel = col().gap(4.0).px(11.0).py(8.0).radius(14.0).fill(PANEL.into()).border(1.0, WHITE.alpha(EDGE));
-    let failed = map.failed.as_ref().map(|error| {
-        let why = match error {
-            Error::NotCovered => "It is not on the server.",
-            Error::Offline(why) | Error::Bad(why) => why,
-        };
-        col()
-            .key("failed")
-            .max_w(230.0)
-            .px(13.0)
-            .py(10.0)
-            .gap(2.0)
-            .radius(14.0)
-            .fill(PANEL.into())
-            .role("button")
-            .press_scale(0.96)
-            .tap(|s, _| s.retry_map())
-            .child(print("No answer. Try again", 13.5, 700.0, WHITE))
-            .child(print(why, 11.0, 400.0, WHITE.alpha(0.8)).wrap().w_full())
-    });
-    let (ink, around) = if map.style.is_light() { (rgb(0x17263A), WHITE) } else { (WHITE, rgb(0x0B1420)) };
-    let credit = map.style.credit().map(|words| {
-        let words = print(words, 9.5, 500.0, ink.alpha(0.9));
-        el().px(5.0).py(1.0).radius(5.0).fill(around.alpha(0.55)).child(words)
-    });
-    col()
-        .key("notes")
-        .items_start()
-        .gap(6.0)
-        .children(failed)
-        .child(panel.child(legend(layer, map.style, s.units())).child(note))
-        .children(credit)
-}
-
-fn legend(layer: Layer, style: Style, units: Units) -> El {
-    const WIDE: f32 = 112.0;
-    const PARTS: usize = 40;
-    let (range, names) = match layer {
-        Layer::Rain => ([0.15, 1.0], ["Light".into(), "Heavy".into()]),
-        Layer::Clouds => ([0.1, 1.0], ["Thin".into(), "Thick".into()]),
-        Layer::Temperature => ([-20.0, 45.0].map(paint::heat_part), [units.temp(-20.0), units.temp(45.0)]),
-        Layer::Wind => {
-            ([0.0, 120.0].map(paint::wind_part), ["0".into(), format!("{} {}", units.wind(120.0), units.wind_unit())])
-        }
-    };
-    let colors = paint::legend(layer, style);
-    let bar = (0..PARTS).fold(Shape::new(), |shape, i| {
-        let part = |i: usize| i as f32 / PARTS as f32;
-        let color = colors(range[0] + (range[1] - range[0]) * part(i));
-        // A little overlap leaves no gaps.
-        shape.line([part(i) * WIDE, 2.5], [(part(i + 1) * WIDE + 0.5).min(WIDE), 2.5], 5.0, LineCap::Butt, color.into())
-    });
-    let [least, most] = names.map(|name: String| print(name, 11.0, 600.0, WHITE));
-    col()
-        .w(WIDE)
-        .gap(2.0)
-        .child(el().size(WIDE, 5.0).clip_rounded(2.5).child(canvas(bar).size(WIDE, 5.0)))
-        .child(row().w_full().justify_between().child(least).child(most))
 }

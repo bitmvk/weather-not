@@ -1,9 +1,10 @@
-//! Paints the map: land and sea, a layer of weather, and the lines over both, as one picture.
+//! Paints the map: land and sea, the weather with clouds and night over it, and coasts and borders,
+//! as one picture.
 
 use super::land::{self, Town};
 use super::tiles::{self, Tile, TileId};
-use super::{HEAT, Layer, Moment, Style, WIND, rain_part, street};
-use crate::ui::palette::{Rgb, heat, rgb};
+use super::{HEAT, Kind, Moment, Style, WIND, rain_part, street};
+use crate::ui::palette::{Rgb, WHITE, heat, rgb};
 use std::f64::consts::PI;
 use std::sync::Arc;
 use tiny_skia::{IntSize, Pixmap};
@@ -98,11 +99,11 @@ impl Canvas {
     }
 }
 
-/// The colours of a layer over its scale from 0 to 1, and how much each covers.
-fn ramp(layer: Layer, style: Style) -> Vec<(f32, Rgb, f32)> {
-    match layer {
+/// The colours of a kind of weather over its scale from 0 to 1, and how much each covers.
+fn ramp(kind: Kind, style: Style) -> Vec<(f32, Rgb, f32)> {
+    match kind {
         // Pale blue is lost on pale land.
-        Layer::Rain if style.is_light() => [
+        Kind::Rain if style.is_light() => [
             (0.08, 0x4B9FE8, 0.0),
             (0.2, 0x4B9FE8, 0.35),
             (0.6, 0x2F86DC, 0.6),
@@ -114,10 +115,10 @@ fn ramp(layer: Layer, style: Style) -> Vec<(f32, Rgb, f32)> {
         .map(|(mm, color, cover)| (rain_part(mm), rgb(color), cover))
         .into(),
         // Nor do white clouds show there.
-        Layer::Clouds if style.is_light() => {
+        Kind::Clouds if style.is_light() => {
             vec![(0.1, rgb(0x8391A6), 0.0), (0.55, rgb(0x8391A6), 0.4), (1.0, rgb(0x67758C), 0.74)]
         }
-        Layer::Rain => [
+        Kind::Rain => [
             (0.08, 0x78BEF0, 0.0),
             (0.2, 0x78BEF0, 0.35),
             (0.6, 0x6EC3F0, 0.68),
@@ -128,13 +129,13 @@ fn ramp(layer: Layer, style: Style) -> Vec<(f32, Rgb, f32)> {
         ]
         .map(|(mm, color, cover)| (rain_part(mm), rgb(color), cover))
         .into(),
-        Layer::Clouds => vec![(0.1, rgb(0xDDE7F2), 0.0), (0.55, rgb(0xDDE7F2), 0.42), (1.0, rgb(0xF4F8FC), 0.82)],
-        Layer::Temperature => {
+        Kind::Clouds => vec![(0.1, rgb(0xDDE7F2), 0.0), (0.55, rgb(0xDDE7F2), 0.42), (1.0, rgb(0xF4F8FC), 0.82)],
+        Kind::Temperature => {
             let color = |t: f32| (heat_part(t), heat(t), 0.62);
             (-18..=46).step_by(2).map(|t| color(t as f32)).collect()
         }
         // In km/h.
-        Layer::Wind => [
+        Kind::Wind => [
             (4.0, 0x5BA7D9, 0.0),
             (20.0, 0x5BA7D9, 0.35),
             (40.0, 0x6FD9C4, 0.55),
@@ -144,12 +145,23 @@ fn ramp(layer: Layer, style: Style) -> Vec<(f32, Rgb, f32)> {
         ]
         .map(|(speed, color, cover)| (wind_part(speed), rgb(color), cover))
         .into(),
+        // Dry ground to wet.
+        Kind::Humidity => [
+            (0.2, 0x9C7B55, 0.62),
+            (0.4, 0xAA9E70, 0.62),
+            (0.6, 0x84AA8C, 0.62),
+            (0.75, 0x4E9AA0, 0.64),
+            (0.88, 0x3E78B0, 0.66),
+            (1.0, 0x5454A8, 0.7),
+        ]
+        .map(|(part, color, cover)| (part, rgb(color), cover))
+        .into(),
     }
 }
 
-/// A colour and how much it covers, in 256 steps over the layer's scale.
-fn table(layer: Layer, style: Style) -> Vec<[f32; 4]> {
-    let stops = ramp(layer, style);
+/// A colour and how much it covers, in 256 steps over the scale.
+fn table(kind: Kind, style: Style) -> Vec<[f32; 4]> {
+    let stops = ramp(kind, style);
     let at = |t: f32| {
         let next = stops.partition_point(|stop| stop.0 <= t).clamp(1, stops.len() - 1);
         let ((a, from, low), (b, to, high)) = (stops[next - 1], stops[next]);
@@ -161,8 +173,8 @@ fn table(layer: Layer, style: Style) -> Vec<[f32; 4]> {
 }
 
 /// The colour of a part of the scale, as it looks over land.
-pub fn legend(layer: Layer, style: Style) -> impl Fn(f32) -> Rgb {
-    let (table, land) = (table(layer, style), if style.is_light() { street::LAND } else { LAND });
+pub fn legend(kind: Kind, style: Style) -> impl Fn(f32) -> Rgb {
+    let (table, land) = (table(kind, style), if style.is_light() { street::LAND } else { LAND });
     move |part| {
         let [r, g, b, cover] = table[(part.clamp(0.0, 1.0) * 255.0) as usize];
         land.mix(Rgb([r, g, b].map(|v| v / 255.0)), cover)
@@ -179,16 +191,18 @@ pub fn wind_part(kmh: f32) -> f32 {
     kmh / 3.6 / WIND
 }
 
-/// The temperature at a point in the world, or the speed of the wind in km/h.
-pub fn number(layer: Layer, weather: &Moment, at: [f64; 2]) -> Option<f32> {
+/// The temperature at a point in the world, the speed of the wind in km/h, or the humidity in
+/// percent.
+pub fn number(kind: Kind, weather: &Moment, at: [f64; 2]) -> Option<f32> {
     let [lon, lat] = degrees(at);
-    match layer {
-        Layer::Temperature => Some(HEAT[0] + weather.at::<1>(lon, lat)[0] * (HEAT[1] - HEAT[0])),
-        Layer::Wind => {
+    match kind {
+        Kind::Temperature => Some(HEAT[0] + weather.at::<1>(lon, lat)[0] * (HEAT[1] - HEAT[0])),
+        Kind::Wind => {
             let [east, north] = blow(weather, at);
             Some(east.hypot(north) * 3.6)
         }
-        Layer::Rain | Layer::Clouds => None,
+        Kind::Humidity => Some(weather.at::<1>(lon, lat)[0] * 100.0),
+        Kind::Rain | Kind::Clouds => None,
     }
 }
 
@@ -201,6 +215,27 @@ pub fn streak(style: Style) -> Rgb {
 pub fn blow(wind: &Moment, at: [f64; 2]) -> [f32; 2] {
     let [lon, lat] = degrees(at);
     wind.at::<2>(lon, lat).map(|v| (v - 0.5) * 2.0 * WIND)
+}
+
+/// What goes over the weather and under the lines.
+#[derive(Default)]
+pub struct Over<'a> {
+    pub clouds: Option<&'a Moment>,
+    /// The time to show night at.
+    pub night: Option<i64>,
+}
+
+/// Where the sun is right overhead, as longitude and latitude. Good to a hundredth of a degree or
+/// two, by the short formula of the Astronomical Almanac.
+fn sun(time: i64) -> [f32; 2] {
+    let days = (time - 946_728_000) as f64 / 86_400.0;
+    let turn = |at: f64, each: f64| (at + each * days).rem_euclid(360.0).to_radians();
+    let anomaly = turn(357.528, 0.985_600_3);
+    let along = turn(280.46, 0.985_647_4) + (1.915 * anomaly.sin() + 0.02 * (2.0 * anomaly).sin()).to_radians();
+    let tilt = (23.439 - 4e-7 * days).to_radians();
+    let east = (tilt.cos() * along.sin()).atan2(along.cos()).to_degrees();
+    let lon = east - turn(280.460_618_37, 360.985_647_366_29).to_degrees();
+    [((lon + 540.0).rem_euclid(360.0) - 180.0) as f32, (tilt.sin() * along.sin()).asin().to_degrees() as f32]
 }
 
 /// What is under the weather and the lines over it. It only changes with the view, so it is kept
@@ -314,18 +349,28 @@ impl Ground {
     }
 
     /// The finished picture, as red, green, blue and alpha.
-    pub fn paint(&self, weather: Option<(Layer, &Moment)>) -> Vec<u8> {
+    pub fn paint(&self, weather: Option<(Kind, &Moment)>, over: &Over) -> Vec<u8> {
         let [width, height] = self.canvas.pixels().map(|v| v as usize);
-        let weather = weather.map(|(layer, moment)| Weather::new(&self.canvas, layer, self.style, moment));
+        // They would hide the colours that a map is about, so there they are an outline.
+        let is_veil = weather.is_some_and(|(kind, _)| kind != Kind::Rain);
+        let sheets = Sheets {
+            weather: weather.map(|(kind, moment)| Weather::new(&self.canvas, kind, self.style, moment)),
+            clouds: over
+                .clouds
+                .filter(|_| !is_veil)
+                .map(|moment| Weather::new(&self.canvas, Kind::Clouds, self.style, moment)),
+            veil: over.clouds.filter(|_| is_veil).map(|moment| Veil::new(&self.canvas, self.style, moment)),
+            night: over.night.map(|time| Night::new(&self.canvas, time, if is_veil { 0.6 } else { 1.0 })),
+        };
         let mut picture = vec![255; width * height * 4];
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
         let share = height.div_ceil(threads);
         std::thread::scope(|scope| {
             for (i, part) in picture.chunks_mut(share * width * 4).enumerate() {
-                let weather = &weather;
+                let sheets = &sheets;
                 scope.spawn(move || {
                     for (row, line) in part.chunks_exact_mut(width * 4).enumerate() {
-                        self.paint_row(i * share + row, line, weather.as_ref());
+                        self.paint_row(i * share + row, line, sheets);
                     }
                 });
             }
@@ -333,7 +378,7 @@ impl Ground {
         picture
     }
 
-    fn paint_row(&self, y: usize, line: &mut [u8], weather: Option<&Weather>) {
+    fn paint_row(&self, y: usize, line: &mut [u8], sheets: &Sheets) {
         let width = line.len() / 4;
         let (down, view) = (y as f32 / self.canvas.scale - self.canvas.size[1] / 2.0, self.canvas.view);
         if !(0.0..1.0).contains(&(view.center[1] + f64::from(down) / view.zoom)) {
@@ -345,21 +390,100 @@ impl Ground {
         let (base, traces) = (self.base[y * width * 4..].as_chunks::<4>().0, &self.lines[y * width..]);
         let (ink, strength) = lines(self.style);
         let ink = ink.0.map(|v| v * 255.0);
-        let colors = weather.map(|weather| weather.row(y));
+        let row = |sheet: &Option<Weather>| sheet.as_ref().map(|sheet| sheet.row(y));
+        let (clouds, weather) = (row(&sheets.clouds), row(&sheets.weather));
+        let veil = sheets.veil.as_ref().map(|veil| (veil, [veil.0.row(y), veil.0.row(y + 1)]));
+        let night = sheets.night.as_ref().map(|night| (night, night.row(self.canvas.degrees(0.0, y as f32)[1])));
+        let color = |sheet: &Option<Weather>, row: &Option<Vec<f32>>, x: usize| {
+            sheet.as_ref().zip(row.as_ref()).map_or([0.0; 4], |(sheet, row)| sheet.color(row, x))
+        };
         for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let [r, g, b, cover] = weather.zip(colors.as_ref()).map_or([0.0; 4], |(w, row)| w.color(row, x));
-            let trace = f32::from(traces[x]) / 255.0 * strength;
-            for (i, over) in [r, g, b].into_iter().enumerate() {
-                let mut v = f32::from(base[x][i]);
-                v += (over - v) * cover;
-                v += (ink[i] - v) * trace;
-                pixel[i] = v as u8;
+            let over = [
+                color(&sheets.clouds, &clouds, x),
+                color(&sheets.weather, &weather, x),
+                veil.as_ref().map_or([0.0; 4], |(veil, rows)| veil.color(rows, x)),
+                night.as_ref().map_or([0.0; 4], |(night, row)| night.color(row, x)),
+                [ink[0], ink[1], ink[2], f32::from(traces[x]) / 255.0 * strength],
+            ];
+            for (i, value) in pixel.iter_mut().take(3).enumerate() {
+                *value = over.iter().fold(f32::from(base[x][i]), |v, over| v + (over[i] - v) * over[3]) as u8;
             }
         }
     }
 }
 
-/// A layer laid out on a canvas.
+/// All that is painted on the ground, from the lowest to the highest.
+struct Sheets {
+    clouds: Option<Weather>,
+    weather: Option<Weather>,
+    veil: Option<Veil>,
+    night: Option<Night>,
+}
+
+/// Clouds over a map of something else: lighter where they are thin and where they are thick, each
+/// with an edge, so that the colours under them can still be read.
+struct Veil(Weather, [f32; 3]);
+
+impl Veil {
+    /// Where thin clouds and thick ones begin, from 0 to 255, and how much more they cover from there
+    /// on, with their edges.
+    const STEPS: [(f32, f32, f32); 2] = [(82.0, 0.13, 0.3), (158.0, 0.13, 0.16)];
+
+    fn new(canvas: &Canvas, style: Style, clouds: &Moment) -> Veil {
+        let mut sheet = Weather::new(canvas, Kind::Clouds, style, clouds);
+        // Specks would only be noise.
+        sheet.soften((5.0 * canvas.scale / sheet.coarse as f32).round() as usize);
+        Veil(sheet, if style.is_light() { rgb(0x2B3C55) } else { WHITE }.0.map(|v| v * 255.0))
+    }
+
+    /// From this row of pixels and the next.
+    fn color(&self, [row, below]: &[Vec<f32>; 2], x: usize) -> [f32; 4] {
+        let value = self.0.value(row, x);
+        let slope = (self.0.value(row, x + 1) - value).hypot(self.0.value(below, x) - value).max(0.12);
+        let cover = Veil::STEPS.iter().fold(0.0, |cover: f32, (from, fill, edge)| {
+            // In pixels, from the edge inwards.
+            let depth = (value - from) / slope;
+            let line = (1.6 - depth.abs()).clamp(0.0, 1.0) * edge;
+            let fill = (depth + 0.5).clamp(0.0, 1.0) * fill;
+            cover + (1.0 - cover) * fill.max(line)
+        });
+        let [r, g, b] = self.1;
+        [r, g, b, cover]
+    }
+}
+
+/// The side of the world that the sun does not shine on.
+struct Night {
+    /// The sine and cosine of the sun's latitude.
+    sun: (f32, f32),
+    /// The cosine of how far every column is from the sun.
+    columns: Vec<f32>,
+    /// Colours that mean something have to stay close to what they are on the scale.
+    strength: f32,
+}
+
+impl Night {
+    fn new(canvas: &Canvas, time: i64, strength: f32) -> Night {
+        let [lon, lat] = sun(time);
+        let away = |x: u32| (canvas.degrees(x as f32, 0.0)[0] - lon).to_radians().cos();
+        Night { sun: lat.to_radians().sin_cos(), columns: (0..canvas.pixels()[0]).map(away).collect(), strength }
+    }
+
+    fn row(&self, lat: f32) -> [f32; 2] {
+        let (sin, cos) = lat.to_radians().sin_cos();
+        [sin * self.sun.0, cos * self.sun.1]
+    }
+
+    fn color(&self, [flat, steep]: &[f32; 2], x: usize) -> [f32; 4] {
+        // The sine of how far the sun is below the horizon. The first step is the boundary, and then
+        // dusk goes on.
+        let below = -(flat + steep * self.columns[x]);
+        let cover = (below / 0.008).clamp(0.0, 1.0) * 0.18 + (below / 0.25).clamp(0.0, 1.0) * 0.2;
+        [4.0, 9.0, 22.0, cover * self.strength]
+    }
+}
+
+/// A kind of weather laid out on a canvas.
 struct Weather {
     table: Vec<[f32; 4]>,
     /// Values on some of the pixels, from 0 to 255. In between, they are blended.
@@ -370,7 +494,7 @@ struct Weather {
 }
 
 impl Weather {
-    fn new(canvas: &Canvas, layer: Layer, style: Style, moment: &Moment) -> Weather {
+    fn new(canvas: &Canvas, kind: Kind, style: Style, moment: &Moment) -> Weather {
         let [width, height] = canvas.pixels().map(|v| v as usize);
         // Every fourth will do, unless the field has more to show, as when the whole world is on
         // screen.
@@ -405,12 +529,12 @@ impl Weather {
             values
         };
         let mut values = lay_out(0);
-        if layer == Layer::Wind {
+        if kind == Kind::Wind {
             for (east, north) in values.iter_mut().zip(lay_out(1)) {
                 *east = (2.0 * (*east - 127.5).hypot(north - 127.5)).min(255.0);
             }
         }
-        Weather { table: table(layer, style), values, across, coarse }
+        Weather { table: table(kind, style), values, across, coarse }
     }
 
     /// The values along a row of pixels, still on some of them only.
@@ -420,10 +544,35 @@ impl Weather {
         above.iter().zip(below).map(|(a, b)| a + (b - a) * part).collect()
     }
 
-    fn color(&self, row: &[f32], x: usize) -> [f32; 4] {
+    fn value(&self, row: &[f32], x: usize) -> f32 {
         let part = (x % self.coarse) as f32 / self.coarse as f32;
         let (a, b) = (row[x / self.coarse], row[x / self.coarse + 1]);
-        let value = (a + (b - a) * part).clamp(0.0, 255.0);
+        a + (b - a) * part
+    }
+
+    /// Averages every value with those around it, twice, which comes close to a soft blur.
+    fn soften(&mut self, reach: usize) {
+        let (across, down) = (self.across, self.values.len() / self.across);
+        for _ in 0..2 {
+            for (count, length, step, jump) in [(down, across, 1, across), (across, down, across, 1)] {
+                let mut line = vec![0.0; length];
+                for i in 0..count {
+                    let at = |k: usize| i * jump + k * step;
+                    line.iter_mut().enumerate().for_each(|(k, v)| *v = self.values[at(k)]);
+                    let near = |k: isize| line[k.clamp(0, length as isize - 1) as usize];
+                    let reach = reach as isize;
+                    let mut sum: f32 = (-reach..=reach).map(near).sum();
+                    for k in 0..length {
+                        self.values[at(k)] = sum / (2 * reach + 1) as f32;
+                        sum += near(k as isize + reach + 1) - near(k as isize - reach);
+                    }
+                }
+            }
+        }
+    }
+
+    fn color(&self, row: &[f32], x: usize) -> [f32; 4] {
+        let value = self.value(row, x).clamp(0.0, 255.0);
         let (low, part) = (value as usize, value.fract());
         let (a, b) = (self.table[low], self.table[(low + 1).min(255)]);
         std::array::from_fn(|i| a[i] + (b[i] - a[i]) * part)
@@ -461,22 +610,53 @@ mod tests {
             [0, 1, 2].map(|i| picture[(y * 360 + x) * 4 + i])
         };
         let near = |a: [u8; 3], b: Rgb| (0..3).all(|i| (f32::from(a[i]) - b.0[i] * 255.0).abs() < 2.0);
-        let plain = ground.paint(None);
+        let plain = ground.paint(None, &Over::default());
         assert!(near(at(&plain, -3.9, 57.0), LAND) && near(at(&plain, -10.0, 56.0), SEA));
         // Loch Ness is no wider than a pixel or two, but Lough Neagh is water.
         assert!(near(at(&plain, -6.42, 54.6), SEA));
         // The same downpour everywhere.
         let wet = moment(vec![vec![255; 12]]);
-        assert!(near(at(&ground.paint(Some((Layer::Rain, &wet))), -10.0, 56.0), SEA.mix(rgb(0xFF5A78), 0.98)));
+        assert!(near(
+            at(&ground.paint(Some((Kind::Rain, &wet)), &Over::default()), -10.0, 56.0),
+            SEA.mix(rgb(0xFF5A78), 0.98)
+        ));
     }
 
     #[test]
     fn reads_numbers() {
         let mild = moment(vec![vec![(heat_part(12.0) * 255.0).round() as u8; 12]]);
-        assert!((number(Layer::Temperature, &mild, [0.3, 0.4]).unwrap() - 12.0).abs() < 0.5);
+        assert!((number(Kind::Temperature, &mild, [0.3, 0.4]).unwrap() - 12.0).abs() < 0.5);
         let windy = moment(vec![vec![255; 12], vec![128; 12]]);
-        assert!((number(Layer::Wind, &windy, [0.3, 0.4]).unwrap() - 216.0).abs() < 2.0);
-        assert_eq!(number(Layer::Rain, &mild, [0.3, 0.4]), None);
+        assert!((number(Kind::Wind, &windy, [0.3, 0.4]).unwrap() - 216.0).abs() < 2.0);
+        assert_eq!(number(Kind::Rain, &mild, [0.3, 0.4]), None);
+    }
+
+    #[test]
+    fn night_is_where_the_sun_is_not() {
+        let at = |text: &str| sun(text.parse::<jiff::Timestamp>().unwrap().as_second());
+        // Midsummer at noon, and an equinox at midnight, on the other side of the world. The sun is
+        // a few minutes early or late, which is the equation of time.
+        let ([a, b], [c, d]) = (at("2026-06-21T12:00:00Z"), at("2026-03-20T14:46:00Z"));
+        assert!(a.abs() < 1.0 && (b - 23.44).abs() < 0.02, "{a} {b}");
+        assert!((c + 39.6).abs() < 0.5 && d.abs() < 0.02, "{c} {d}");
+        let view = View { center: [0.5; 2], zoom: 360.0 };
+        let ground = Ground::new(Canvas { view, size: [360.0; 2], scale: 1.0 }, Style::Night, &[]);
+        let time = "2026-03-20T12:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
+        let (day, dark) =
+            (ground.paint(None, &Over::default()), ground.paint(None, &Over { clouds: None, night: Some(time) }));
+        let pixel = |x: usize| (180 * 360 + x) * 4 + 2;
+        assert!(day[pixel(180)] == dark[pixel(180)] && dark[pixel(5)] < day[pixel(5)] - 8);
+    }
+
+    #[test]
+    fn clouds_are_an_outline_over_colours() {
+        let view = View { center: [0.5; 2], zoom: 360.0 };
+        let canvas = Canvas { view, size: [360.0; 2], scale: 1.0 };
+        let sheet = |values: Vec<u8>| Veil::new(&canvas, Style::Night, &moment(vec![values]));
+        let cover = |veil: &Veil| veil.color(&[veil.0.row(180), veil.0.row(181)], 180)[3];
+        // None, thin and thick.
+        let [none, thin, thick] = [40, 120, 220].map(|v| cover(&sheet(vec![v; 12])));
+        assert!(none == 0.0 && (thin - 0.13).abs() < 0.01 && thick > 0.22, "{none} {thin} {thick}");
     }
 
     #[test]
@@ -486,7 +666,7 @@ mod tests {
         let red = Arc::new(Tile::Photo([200, 30, 20].repeat(tiles::SIDE * tiles::SIDE)));
         // The north-west quarter of the world, which ends at Greenwich.
         let id = TileId { style: Style::Satellite, z: 1, x: 0, y: 0 };
-        let picture = Ground::new(canvas, Style::Satellite, &[(id, red)]).paint(None);
+        let picture = Ground::new(canvas, Style::Satellite, &[(id, red)]).paint(None, &Over::default());
         let at = |lon: f64, lat: f64| {
             let [x, y] = canvas.pixel(world(lon, lat)).map(|v| v as usize);
             picture[(y * 360 + x) * 4]
@@ -498,7 +678,7 @@ mod tests {
     fn there_is_space_past_the_poles() {
         let canvas = Canvas { view: View { center: [0.5, 0.0], zoom: 360.0 }, size: [360.0, 400.0], scale: 1.0 };
         for style in Style::ALL {
-            let picture = Ground::new(canvas, style, &[]).paint(None);
+            let picture = Ground::new(canvas, style, &[]).paint(None, &Over::default());
             let near = |y: usize| {
                 let pixel = &picture[(y * 360 + 180) * 4..];
                 (0..3).all(|i| (f32::from(pixel[i]) - space(style).0[i] * 255.0).abs() < 2.0)

@@ -3,9 +3,9 @@
 //! Debug builds only.
 
 use super::app::{Page, State, Step};
-use super::map::Map;
+use super::map::{Map, Panel};
 use crate::barry::{Level, Scene};
-use crate::map::{Layer, Style};
+use crate::map::{FlowStyle, Kind, Layers, Style};
 use crate::place::Place;
 use crate::units::Units;
 use crate::weather::{Air, Alert, Forecast, HOUR, Hour, Sky, Source};
@@ -73,12 +73,32 @@ pub const SCENES: &[Sample] = &[
     }),
     ("map", |s| {
         rain(s, 2);
-        s.show_map(Layer::Rain);
+        s.show_map(Kind::Rain);
+    }),
+    // Everything on at once.
+    ("map-layers", |s| {
+        rain(s, 2);
+        s.map.layers = Layers {
+            clouds: true,
+            flow: true,
+            flow_style: FlowStyle::Both,
+            night: true,
+            grid: true,
+            ..Layers::default()
+        };
+        s.show_map(Kind::Temperature);
+        s.map.open = Some(Panel::Layers);
+    }),
+    ("map-storms", |s| {
+        rain(s, 2);
+        s.show_map(Kind::Humidity);
+        s.map.open = Some(Panel::Storms(None));
     }),
     ("map-wind", |s| {
         s.settings.level = Level::Fired;
         mild(s, 0);
-        s.show_map(Layer::Wind);
+        s.map.layers.flow = true;
+        s.show_map(Kind::Wind);
     }),
     // These download in the background, as on a phone: try them in a window, or with `--realtime`.
     ("map-live", |s| live_map(s, Style::Night)),
@@ -126,7 +146,7 @@ fn live_map(s: &mut State, style: Style) {
     s.now = jiff::Timestamp::now().as_second();
     s.frozen = false;
     s.settings.map_style = style;
-    s.map = Map::new(style);
+    s.map = Map::new(style, s.map.layers);
     s.open_map();
 }
 

@@ -1,9 +1,11 @@
-//! The weather on the map, as `tools/weather.py` publishes it: a list of times for every layer, and
+//! The weather on the map, as `tools/weather.py` publishes it: a list of times for every kind, and
 //! for each time a pyramid of small pictures. Only the pieces under the screen are downloaded, at
 //! the level of detail that the zoom asks for.
 
 use super::paint::Canvas;
-use super::{Field, Layer};
+#[cfg(debug_assertions)]
+use super::storms;
+use super::{Field, Kind, Storm};
 use crate::net::{self, Error};
 use crate::weather::HOUR;
 use serde::Deserialize;
@@ -19,7 +21,20 @@ const COARSEST: f64 = 0.4;
 /// Pieces kept in memory, in bytes. They stay packed, so this is a few hundred of them.
 const KEPT: usize = 48 << 20;
 
-/// One time of a layer.
+/// Whose weather it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum By {
+    Noaa,
+    #[default]
+    Ecmwf,
+    /// The German weather service.
+    Dwd,
+    /// A mix of the last two, where one takes over from the other.
+    Both,
+}
+
+/// One time of a kind of weather.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Frame {
     pub time: i64,
@@ -28,12 +43,37 @@ pub struct Frame {
     level: u8,
     /// Satellites saw it. Otherwise it is a forecast.
     pub seen: bool,
+    #[serde(default)]
+    pub by: By,
 }
 
-/// Everything there is, each layer in order of time.
+/// The list as it comes. Newer kinds of weather are under `more`, for the sake of older apps.
+#[derive(Deserialize)]
+struct Listed {
+    layers: HashMap<String, Vec<Frame>>,
+    #[serde(default)]
+    more: HashMap<String, Vec<Frame>>,
+    #[serde(default)]
+    storms: Vec<Storm>,
+}
+
+/// Everything there is, each kind in order of time.
 #[derive(Default, Deserialize)]
+#[serde(from = "Listed")]
 pub struct Index {
-    layers: HashMap<Layer, Vec<Frame>>,
+    frames: HashMap<Kind, Vec<Frame>>,
+    pub storms: Vec<Storm>,
+}
+
+impl From<Listed> for Index {
+    fn from(mut listed: Listed) -> Index {
+        // What this app does not know yet is left out.
+        let mut take = |kind: Kind| {
+            let name = kind.listed_as();
+            Some((kind, listed.layers.remove(name).or_else(|| listed.more.remove(name))?))
+        };
+        Index { frames: Kind::ALL.into_iter().filter_map(&mut take).collect(), storms: listed.storms }
+    }
 }
 
 impl Index {
@@ -42,55 +82,66 @@ impl Index {
         Ok(net::get::<Index>(&format!("{SERVER}/index.json"))?.body)
     }
 
-    fn frames(&self, layer: Layer) -> &[Frame] {
-        self.layers.get(&layer).map_or(&[], Vec::as_slice)
+    fn frames(&self, kind: Kind) -> &[Frame] {
+        self.frames.get(&kind).map_or(&[], Vec::as_slice)
     }
 
     /// The last time that satellites saw.
-    pub fn last_seen(&self, layer: Layer) -> Option<i64> {
-        self.frames(layer).iter().rev().find(|frame| frame.seen).map(|frame| frame.time)
+    pub fn last_seen(&self, kind: Kind) -> Option<i64> {
+        self.frames(kind).iter().rev().find(|frame| frame.seen).map(|frame| frame.time)
     }
 
     /// The frames to show: all that was seen, and the forecast from there on.
-    fn usable(&self, layer: Layer) -> impl DoubleEndedIterator<Item = &Frame> {
-        let last_seen = self.last_seen(layer).unwrap_or(i64::MIN);
-        self.frames(layer).iter().filter(move |frame| frame.seen || frame.time > last_seen)
+    fn usable(&self, kind: Kind) -> impl DoubleEndedIterator<Item = &Frame> {
+        let last_seen = self.last_seen(kind).unwrap_or(i64::MIN);
+        self.frames(kind).iter().filter(move |frame| frame.seen || frame.time > last_seen)
     }
 
     /// The first and the last time there is.
-    pub fn reach(&self, layer: Layer, now: i64) -> [i64; 2] {
+    pub fn reach(&self, kind: Kind, now: i64) -> [i64; 2] {
         let hour = now.div_euclid(HOUR) * HOUR;
-        [self.usable(layer).next(), self.usable(layer).next_back()].map(|end| end.map_or(hour, |frame| frame.time))
+        [self.usable(kind).next(), self.usable(kind).next_back()].map(|end| end.map_or(hour, |frame| frame.time))
     }
 
     /// The time to stop at, near another. Rain and clouds move on between two frames, so a mix of
-    /// both would show them twice. Temperature and wind are good for every hour.
-    pub fn stop(&self, layer: Layer, time: i64) -> i64 {
-        let time = match layer {
-            Layer::Temperature | Layer::Wind => (time + HOUR / 2).div_euclid(HOUR) * HOUR,
-            Layer::Rain | Layer::Clouds => {
-                let near = self.usable(layer).min_by_key(|frame| (frame.time - time).abs());
+    /// both would show them twice. The others are good for every hour.
+    pub fn stop(&self, kind: Kind, time: i64) -> i64 {
+        let time = match kind {
+            Kind::Temperature | Kind::Wind | Kind::Humidity => (time + HOUR / 2).div_euclid(HOUR) * HOUR,
+            Kind::Rain | Kind::Clouds => {
+                let near = self.usable(kind).min_by_key(|frame| (frame.time - time).abs());
                 near.map_or(time, |frame| frame.time)
             }
         };
-        let [first, last] = self.reach(layer, time);
+        let [first, last] = self.reach(kind, time);
         time.clamp(first, last)
     }
 
     /// The frames that follow a time.
-    pub fn after(&self, layer: Layer, time: i64) -> impl Iterator<Item = &Frame> {
-        self.usable(layer).filter(move |frame| frame.time > time)
+    pub fn after(&self, kind: Kind, time: i64) -> impl Iterator<Item = &Frame> {
+        self.usable(kind).filter(move |frame| frame.time > time)
     }
 
     /// The time to start with, which is as close to now as it gets.
-    pub fn latest(&self, layer: Layer, now: i64) -> i64 {
-        self.last_seen(layer).unwrap_or(now.div_euclid(HOUR) * HOUR)
+    pub fn latest(&self, kind: Kind, now: i64) -> i64 {
+        self.last_seen(kind).unwrap_or(now.div_euclid(HOUR) * HOUR)
+    }
+
+    /// Whose weather is shown at a time.
+    pub fn source(&self, kind: Kind, time: i64) -> Option<By> {
+        let around = self.around(kind, time);
+        let mut by = around.iter().map(|(frame, _)| frame.by);
+        let first = by.next()?;
+        Some(match by.next() {
+            Some(next) if next != first && first != By::Noaa => By::Both,
+            _ => first,
+        })
     }
 
     /// The frames a time lies between, and how much each counts. One, if it is right on it.
-    pub fn around(&self, layer: Layer, time: i64) -> Vec<(&Frame, f32)> {
-        let before = self.usable(layer).rfind(|frame| frame.time <= time);
-        let after = self.usable(layer).find(|frame| frame.time > time);
+    pub fn around(&self, kind: Kind, time: i64) -> Vec<(&Frame, f32)> {
+        let before = self.usable(kind).rfind(|frame| frame.time <= time);
+        let after = self.usable(kind).find(|frame| frame.time > time);
         match (before, after) {
             (Some(a), Some(b)) if a.time < time => {
                 let part = (time - a.time) as f32 / (b.time - a.time) as f32;
@@ -109,17 +160,18 @@ impl Index {
             path: format!("{name}/{seen}-{time}").into(),
             level: 0,
             seen,
+            by: if seen { By::Noaa } else { By::Ecmwf },
         };
-        let layer = |layer: Layer| {
-            let is_seen = matches!(layer, Layer::Rain | Layer::Clouds);
-            let past = (-168..-3).map(|k| frame(layer.name(), hour + k * HOUR, is_seen));
-            let recent = (0..18).map(|k| frame(layer.name(), hour - (17 - k) * 600, true));
-            let seen = past.chain(recent.filter(|_| layer == Layer::Rain));
+        let frames = |kind: Kind| {
+            let is_seen = matches!(kind, Kind::Rain | Kind::Clouds);
+            let past = (-168..-3).map(|k| frame(kind.name(), hour + k * HOUR, is_seen));
+            let recent = (0..18).map(|k| frame(kind.name(), hour - (17 - k) * 600, true));
+            let seen = past.chain(recent.filter(|_| kind == Kind::Rain));
             let first = now.div_euclid(3 * HOUR) * 3 * HOUR;
-            let ahead = (0..41).map(|k| frame(layer.name(), first + k * 3 * HOUR, false));
-            (layer, seen.chain(ahead).collect())
+            let ahead = (0..41).map(|k| frame(kind.name(), first + k * 3 * HOUR, false));
+            (kind, seen.chain(ahead).collect())
         };
-        Index { layers: Layer::ALL.map(layer).into() }
+        Index { frames: Kind::ALL.map(frames).into(), storms: storms::sample(hour) }
     }
 }
 
@@ -202,7 +254,7 @@ impl Pieces {
 
     /// Lets go of what is not on the list any more.
     pub fn keep_listed(&mut self, index: &Index) {
-        let listed: HashSet<&Arc<str>> = index.layers.values().flatten().map(|frame| &frame.path).collect();
+        let listed: HashSet<&Arc<str>> = index.frames.values().flatten().map(|frame| &frame.path).collect();
         self.here.retain(|id, _| listed.contains(&id.path));
         self.size = self.here.values().map(|piece| piece.len()).sum();
     }
@@ -249,8 +301,8 @@ impl Pieces {
             0.5 + 0.25 * ((x + y).to_radians() + phase).sin() + 0.25 * ((2.0 * x - y).to_radians()).cos()
         };
         let mut pieces = Pieces::default();
-        for (layer, frames) in &index.layers {
-            let phases: &[f32] = if *layer == Layer::Wind { &[0.0, 1.5] } else { &[0.0] };
+        for (kind, frames) in &index.frames {
+            let phases: &[f32] = if *kind == Kind::Wind { &[0.0, 1.5] } else { &[0.0] };
             for x in 0..2 {
                 let rows = phases.iter().flat_map(|&phase| (0..SIDE).map(move |y| (y, phase)));
                 let pixels: Vec<u8> = rows
@@ -402,7 +454,7 @@ impl Fields {
                     let field = Arc::new(part.unpack()?);
                     if let Ok(mut known) = self.0.lock() {
                         known.insert(0, (part.path.clone(), part.window, here, field.clone()));
-                        known.truncate(5);
+                        known.truncate(12);
                     }
                     field
                 }
@@ -442,32 +494,48 @@ mod tests {
     fn times_go_from_a_week_ago_to_the_forecast() {
         let index = Index::sample(NOW);
         let hour = NOW / HOUR * HOUR;
-        for layer in Layer::ALL {
-            let [first, last] = index.reach(layer, NOW);
+        for kind in Kind::ALL {
+            let [first, last] = index.reach(kind, NOW);
             assert_eq!(first, hour - 168 * HOUR);
             assert!(last > NOW + 117 * HOUR);
         }
-        assert_eq!((index.latest(Layer::Rain, NOW), index.latest(Layer::Wind, NOW)), (hour, hour));
-        assert_eq!(Index::default().reach(Layer::Rain, NOW), [hour; 2]);
+        assert_eq!((index.latest(Kind::Rain, NOW), index.latest(Kind::Wind, NOW)), (hour, hour));
+        assert_eq!(Index::default().reach(Kind::Rain, NOW), [hour; 2]);
         // Rain stops where there is a picture, and wind on any hour.
-        assert_eq!(index.stop(Layer::Rain, hour - 1300), hour - 1200);
-        assert_eq!(index.stop(Layer::Rain, hour - 100 * HOUR + 1300), hour - 100 * HOUR);
-        assert_eq!(index.stop(Layer::Wind, hour + 7 * HOUR - 1300), hour + 7 * HOUR);
-        assert_eq!(index.stop(Layer::Wind, i64::MAX / 2), index.reach(Layer::Wind, NOW)[1]);
+        assert_eq!(index.stop(Kind::Rain, hour - 1300), hour - 1200);
+        assert_eq!(index.stop(Kind::Rain, hour - 100 * HOUR + 1300), hour - 100 * HOUR);
+        assert_eq!(index.stop(Kind::Wind, hour + 7 * HOUR - 1300), hour + 7 * HOUR);
+        assert_eq!(index.stop(Kind::Wind, i64::MAX / 2), index.reach(Kind::Wind, NOW)[1]);
+    }
+
+    #[test]
+    fn reads_what_it_knows() {
+        let index: Index = serde_json::from_str(
+            r#"{"made": 1, "layers": {"rain": [{"time": 0, "path": "a", "level": 2, "seen": true, "by": "noaa"}],
+            "pollen": [{"time": 0, "path": "b", "level": 0, "seen": false}]},
+            "more": {"humidity": [{"time": 0, "path": "c", "level": 1, "seen": false, "by": "ecmwf"}]},
+            "storms": [{"id": "08P", "name": "Eight", "kind": "cyclone", "ahead": [],
+            "seen": [{"time": 0, "lon": -147.0, "lat": -10.3, "wind": 18.0}]}]}"#,
+        )
+        .unwrap();
+        assert_eq!((index.source(Kind::Rain, 0), index.source(Kind::Humidity, 0)), (Some(By::Noaa), Some(By::Ecmwf)));
+        assert!(index.source(Kind::Clouds, 0).is_none() && index.storms.len() == 1);
+        // Lists from before there were storms.
+        assert!(serde_json::from_str::<Index>(r#"{"layers": {}}"#).unwrap().storms.is_empty());
     }
 
     #[test]
     fn a_time_lies_between_two_frames() {
         let index = Index::sample(NOW);
-        let next = index.after(Layer::Wind, NOW).next().unwrap().time;
-        let around = index.around(Layer::Wind, next + HOUR);
+        let next = index.after(Kind::Wind, NOW).next().unwrap().time;
+        let around = index.around(Kind::Wind, next + HOUR);
         assert_eq!((around[0].0.time, around[1].0.time), (next, next + 3 * HOUR));
         assert!((around[1].1 - 1.0 / 3.0).abs() < 1e-6);
-        assert_eq!(index.around(Layer::Wind, next).len(), 1);
+        assert_eq!(index.around(Kind::Wind, next).len(), 1);
         // The forecast for before the last picture is not used.
-        let seen = index.last_seen(Layer::Rain).unwrap();
-        assert!(index.around(Layer::Rain, seen - 300).iter().all(|(frame, _)| frame.seen));
-        assert!(index.around(Layer::Rain, i64::MAX).len() == 1 && Index::default().around(Layer::Rain, NOW).is_empty());
+        let seen = index.last_seen(Kind::Rain).unwrap();
+        assert!(index.around(Kind::Rain, seen - 300).iter().all(|(frame, _)| frame.seen));
+        assert!(index.around(Kind::Rain, i64::MAX).len() == 1 && Index::default().around(Kind::Rain, NOW).is_empty());
     }
 
     #[test]
