@@ -25,7 +25,7 @@ fn main() {
         let fetched = started.elapsed();
         let ground = Ground::new(canvas, style, &tiles.best(&wanted));
         println!("{style:?}: {} tiles in {fetched:?}, drawn in {:?}", wanted.len(), started.elapsed() - fetched);
-        for kind in Kind::ALL {
+        for kind in Kind::SENT {
             // Now, and between two times of tomorrow.
             for time in [index.latest(kind, now), now + 86_400] {
                 let (frames, mut pieces) = (index.around(kind, time), Pieces::default());
@@ -42,7 +42,7 @@ fn main() {
                 };
                 let moment = Fields::default().unpack(&parts).expect("weather that can be read");
                 let unpacked = started.elapsed();
-                let picture = ground.paint(Some((kind, &moment)), &Over::default());
+                let picture = ground.paint(Some((kind, &[&moment])), &Over::default());
                 println!(
                     "  {kind:?}: {count} pieces, {} KB in {fetched:?}, unpacked in {:?}, painted in {:?}",
                     size / 1000,

@@ -12,6 +12,7 @@ mod forecast;
 mod hand;
 mod map;
 mod map_foot;
+mod map_key;
 mod map_page;
 mod marks;
 mod onboarding;
@@ -95,7 +96,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 mod tests {
     use super::map::Panel;
     use super::*;
-    use crate::map::{Layer, Style};
+    use crate::map::{Kind, Lines, Style};
     use rune::{Env, Haptic, ImpactStrength, Runtime, TouchPhase};
 
     const FRAME: f64 = 1.0 / 60.0;
@@ -629,9 +630,9 @@ mod tests {
         drift(&mut rt, 90);
         assert_eq!(rt.state.map.time, Some(time + 4 * 3600));
         // Another map keeps the time. The ground has not moved.
-        tap(&mut rt, 131.0, 27.0);
+        rt.update(|s, tx| s.pick_map(Kind::Temperature, tx));
         drift(&mut rt, 60);
-        assert_eq!((rt.state.map.kind, rt.state.map.time), (crate::map::Kind::Temperature, Some(time + 4 * 3600)));
+        assert_eq!((rt.state.map.kind, rt.state.map.time), (Kind::Temperature, Some(time + 4 * 3600)));
         assert!((city(&rt)[0] - 180.0).abs() < 1.0);
         press(&mut rt, "Now");
         drift(&mut rt, 90);
@@ -663,19 +664,23 @@ mod tests {
         let before = drops(&rt);
         rt.update(|s, tx| assert!(!s.move_map(tx.clock(), tx)));
         assert!(!before.is_empty() && drops(&rt) != before);
-        // It is a layer, which stays on another map until it is switched off.
-        tap(&mut rt, 131.0, 27.0);
+        // It can stand still, and goes with its map.
+        rt.update(|s, _| s.pick_lines(Lines::Still));
         drift(&mut rt, 30);
-        assert!(!drops(&rt).is_empty());
-        rt.update(|s, _| s.switch_layer(Layer::Flow));
+        let still = drops(&rt);
         drift(&mut rt, 30);
-        assert!(drops(&rt).is_empty() && !rt.state.settings.map_layers.flow);
-        // On the map of the wind, the picture is the same with it and without it.
-        tap(&mut rt, 183.0, 27.0);
+        assert!(!still.is_empty() && drops(&rt) == still);
+        rt.update(|s, tx| s.pick_map(Kind::Temperature, tx));
         drift(&mut rt, 30);
-        rt.update(|s, _| s.switch_layer(Layer::Flow));
-        drift(&mut rt, 30);
-        assert!(rt.state.map.kind == crate::map::Kind::Wind && !drops(&rt).is_empty());
+        assert!(drops(&rt).is_empty());
+        // On its own map, the picture is the same with it and without it.
+        rt.update(|s, tx| s.pick_map(Kind::Wind, tx));
+        for (lines, is_there) in [(Lines::Off, false), (Lines::Moving, true)] {
+            rt.update(|s, _| s.pick_lines(lines));
+            drift(&mut rt, 30);
+            assert_eq!(!drops(&rt).is_empty(), is_there, "{lines:?}");
+        }
+        assert_eq!(rt.state.settings.map_layers.wind_lines, Lines::Moving);
     }
 
     #[test]
@@ -685,7 +690,7 @@ mod tests {
         wait(&mut rt, 120);
         let before = tops(&rt, "strip");
         assert!(!before.is_empty());
-        rt.update(|s, _| s.show_map(crate::map::Kind::Wind));
+        rt.update(|s, _| s.show_map(Kind::Wind));
         wait(&mut rt, 30);
         assert!(tops(&rt, "tape").len() == 1);
         rt.update(|s, _| assert!(s.back()));
@@ -704,7 +709,7 @@ mod tests {
         }
         assert!(city(&rt)[1] < 100.0);
         let y = button(&rt).expect("a way back");
-        tap(&mut rt, 281.0, y + 19.0);
+        tap(&mut rt, 325.0, y + 19.0);
         drift(&mut rt, 120);
         assert!((city(&rt)[1] - 400.0).abs() < 1.0);
         assert_eq!(button(&rt), None);
@@ -713,10 +718,10 @@ mod tests {
     #[test]
     fn the_map_plays_through_its_times() {
         let mut rt = open("map");
-        let button = |rt: &Runtime<State>, name: &str| tops(rt, name).first().copied();
-        let play = button(&rt, "Play").expect("a button to play");
+        let play = tops(&rt, "play")[0];
+        let is_playing = |rt: &Runtime<State>| rt.state.map.playing.is_some();
         tap(&mut rt, 330.0, play + 19.0);
-        assert!(button(&rt, "Pause").is_some());
+        assert!(is_playing(&rt));
         let step = |rt: &mut Runtime<State>, frames: usize| {
             for _ in 0..frames {
                 rt.update(|s, tx| {
@@ -732,17 +737,17 @@ mod tests {
         let second = step(&mut rt, 60);
         assert!(second > first && first > rt.state.now - 3600, "{first} {second}");
         // Close to the end, after which it starts over from where it was.
-        let pause = button(&rt, "Pause").expect("a button to stop");
-        tap(&mut rt, 330.0, pause + 19.0);
+        tap(&mut rt, 330.0, play + 19.0);
+        assert!(!is_playing(&rt));
         let now = rt.state.now;
         let start = now + 117 * 3600;
         rt.update(|s, _| s.map.time = Some(start));
-        tap(&mut rt, 330.0, pause + 19.0);
+        tap(&mut rt, 330.0, play + 19.0);
         let times: Vec<i64> = (0..12).map(|_| step(&mut rt, 20)).collect();
         assert!(times.windows(2).any(|pair| pair[1] < pair[0]) && times.iter().all(|&time| time >= start - 5400));
-        tap(&mut rt, 330.0, pause + 19.0);
+        tap(&mut rt, 330.0, play + 19.0);
         drift(&mut rt, 90);
-        assert!(button(&rt, "Play").is_some());
+        assert!(!is_playing(&rt));
         // It stops on a time that the scale has.
         assert_eq!(rt.state.map.time.unwrap_or(0) % 600, 0);
     }
@@ -756,19 +761,47 @@ mod tests {
     }
 
     #[test]
-    fn layers_are_switched_and_remembered() {
+    fn every_map_has_its_own_choices() {
         let mut rt = open("map");
-        assert!(tops(&rt, "grid").is_empty());
-        press(&mut rt, "Layers");
-        assert_eq!(rt.state.map.open, Some(Panel::Layers));
+        assert!(tops(&rt, "sheet").is_empty());
+        press(&mut rt, "Maps and layers");
+        assert_eq!(rt.state.map.open, Some(Panel::Sheet));
+        // The time makes room for it, and comes back.
+        assert!(tops(&rt, "clock").is_empty());
+        press(&mut rt, "Maps and layers");
+        assert_eq!((tops(&rt, "sheet").len(), tops(&rt, "clock").len()), (0, 1));
+        press(&mut rt, "Maps and layers");
         press(&mut rt, "switch Grid");
         press(&mut rt, "switch Labels");
-        assert_eq!(tops(&rt, "grid").len(), 1);
+        press(&mut rt, "switch Clouds");
+        assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Type").len(), tops(&rt, "Wind lines").len()), (1, 0, 1));
+        rt.update(|s, tx| s.pick_map(Kind::Temperature, tx));
+        rt.update(|s, tx| s.pick_type(Kind::FeelsLike, tx));
+        wait(&mut rt, 30);
+        // Clouds and the wind would hide its colours. The grid is for all.
+        assert_eq!((tops(&rt, "switch Clouds").len(), tops(&rt, "Type").len()), (0, 1));
+        assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Wind lines").len()), (1, 0));
+        assert!(rt.state.map.extras((Kind::FeelsLike, rt.state.now)).is_empty());
+        // It comes back as it was left.
+        for map in [Kind::Rain, Kind::Temperature] {
+            rt.update(|s, tx| s.pick_map(map, tx));
+            wait(&mut rt, 30);
+        }
+        assert_eq!(rt.state.map.kind, Kind::FeelsLike);
         let kept = rt.state.settings.map_layers;
-        assert!(kept.grid && !kept.labels && kept == rt.state.map.layers);
-        // Back closes what is open, and then the map.
+        assert!(kept.grid && !kept.labels && kept.clouds && kept.temp == Kind::FeelsLike);
+        // Back closes what is open, and then the map. Its button leaves at once.
         rt.update(|s, _| assert!(s.back() && s.map.open.is_none() && s.pages.len() == 1));
-        rt.update(|s, _| assert!(s.back() && s.pages.is_empty()));
+        press(&mut rt, "Maps and layers");
+        press(&mut rt, "Back");
+        assert!(rt.state.pages.is_empty());
+    }
+
+    #[test]
+    fn old_settings_still_open() {
+        let old = r#"{"map_layers": {"clouds": true, "labels": false, "flow": true, "flow_style": "Arrows"}}"#;
+        let kept = serde_json::from_str::<Settings>(old).unwrap().map_layers;
+        assert!(kept.clouds && !kept.labels && kept.temps && kept.wind_lines == Lines::Moving);
     }
 
     #[test]

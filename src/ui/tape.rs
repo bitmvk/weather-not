@@ -1,17 +1,19 @@
 //! The time on the map: a tape with every hour from a week ago to the end of the forecast, which
-//! runs up and down under a head that stays where it is.
+//! runs up and down under a head that stays where it is. At its foot is the button that runs it.
 
 use super::app::State;
 use super::map::Map;
 use super::map_page::{EDGE, PANEL};
 use super::palette::{WHITE, rgb};
-use super::parts::print;
+use super::parts::{Icon, Press, print};
 use crate::weather::HOUR;
 use rune::{Drag, El, Haptic, LineCap, Live, Phase, Shape, Tx, canvas, el, row};
 
 pub const WIDE: f32 = 50.0;
 /// The winds of a storm, which stand beside it.
 pub const WINDS: f32 = 54.0;
+/// The button to play, at its foot.
+pub const FOOT: f32 = 48.0;
 /// Points for an hour.
 pub const LONG: f32 = 12.0;
 /// How fast the tape comes to rest after a flick, and on the way to a time someone chose.
@@ -152,7 +154,7 @@ impl State {
     }
 }
 
-/// The part of the tape around the head, and the head.
+/// The part of the tape around the head, and the head, with the button to play below.
 pub fn view(s: &State, height: f32) -> El {
     let map = &s.map;
     let zone = s.place().map(|place| place.zone());
@@ -269,14 +271,36 @@ pub fn view(s: &State, height: f32) -> El {
             .border(1.0, WHITE.alpha(EDGE))
             .child(winds)
     });
-    el().key("times")
+    let times = el()
+        .key("times")
+        .absolute(0.0, 0.0)
         .size(WIDE, height)
         .role("slider")
         .label(format!("Time: {says}"))
         .on_drag(|s: &mut State, drag: &mut Drag, tx: &mut Tx| s.slide_time(drag, tx))
-        .child(el().absolute(0.0, 0.0).size(WIDE, height).clip_rounded(18.0).fill(PANEL.alpha(1.0)).child(tape))
-        .child(el().absolute(0.0, 0.0).size(WIDE, height).radius(18.0).border(1.0, WHITE.alpha(EDGE)))
+        .child(el().absolute(0.0, 0.0).size(WIDE, height).clip_rounded(0.0).child(tape))
         .children(winds)
         .child(needle)
-        .child(label)
+        .child(label);
+    let (icon, name) = if is_playing { (Icon::Pause, "Pause") } else { (Icon::Play, "Play") };
+    let play = el()
+        .key("play")
+        .absolute(0.0, height)
+        .size(WIDE, FOOT)
+        .center()
+        .role("button")
+        .label(name)
+        .press_scale(0.9)
+        .tap(|s, tx| s.toggle_play(tx))
+        .child(icon.draw(20.0, WHITE));
+    let all = || el().absolute(0.0, 0.0).size(WIDE, height + FOOT);
+    let foot = el().absolute(0.0, height).size(WIDE, FOOT).fill(WHITE.alpha(0.16));
+    // What comes and goes over it must not make it another one.
+    el().key("clock")
+        .size(WIDE, height + FOOT)
+        // Two fills, as what is ahead would shine through at the corners.
+        .child(all().clip_rounded(18.0).fill(PANEL.into()).child(foot))
+        .child(times)
+        .child(all().radius(18.0).border(1.0, WHITE.alpha(EDGE)))
+        .child(play)
 }

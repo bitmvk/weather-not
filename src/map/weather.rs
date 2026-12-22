@@ -72,7 +72,7 @@ impl From<Listed> for Index {
             let name = kind.listed_as();
             Some((kind, listed.layers.remove(name).or_else(|| listed.more.remove(name))?))
         };
-        Index { frames: Kind::ALL.into_iter().filter_map(&mut take).collect(), storms: listed.storms }
+        Index { frames: Kind::SENT.into_iter().filter_map(&mut take).collect(), storms: listed.storms }
     }
 }
 
@@ -83,7 +83,7 @@ impl Index {
     }
 
     fn frames(&self, kind: Kind) -> &[Frame] {
-        self.frames.get(&kind).map_or(&[], Vec::as_slice)
+        self.frames.get(&kind.made_of()[0]).map_or(&[], Vec::as_slice)
     }
 
     /// The last time that satellites saw.
@@ -107,11 +107,11 @@ impl Index {
     /// both would show them twice. The others are good for every hour.
     pub fn stop(&self, kind: Kind, time: i64) -> i64 {
         let time = match kind {
-            Kind::Temperature | Kind::Wind | Kind::Humidity => (time + HOUR / 2).div_euclid(HOUR) * HOUR,
             Kind::Rain | Kind::Clouds => {
                 let near = self.usable(kind).min_by_key(|frame| (frame.time - time).abs());
                 near.map_or(time, |frame| frame.time)
             }
+            _ => (time + HOUR / 2).div_euclid(HOUR) * HOUR,
         };
         let [first, last] = self.reach(kind, time);
         time.clamp(first, last)
@@ -125,6 +125,11 @@ impl Index {
     /// The time to start with, which is as close to now as it gets.
     pub fn latest(&self, kind: Kind, now: i64) -> i64 {
         self.last_seen(kind).unwrap_or(now.div_euclid(HOUR) * HOUR)
+    }
+
+    /// The same for all that it is made of.
+    pub fn sources(&self, kind: Kind, time: i64) -> Vec<(&Frame, f32)> {
+        kind.made_of().iter().flat_map(|&part| self.around(part, time)).collect()
     }
 
     /// Whose weather is shown at a time.
@@ -164,14 +169,14 @@ impl Index {
         };
         let frames = |kind: Kind| {
             let is_seen = matches!(kind, Kind::Rain | Kind::Clouds);
-            let past = (-168..-3).map(|k| frame(kind.name(), hour + k * HOUR, is_seen));
-            let recent = (0..18).map(|k| frame(kind.name(), hour - (17 - k) * 600, true));
+            let past = (-168..-3).map(|k| frame(kind.listed_as(), hour + k * HOUR, is_seen));
+            let recent = (0..18).map(|k| frame(kind.listed_as(), hour - (17 - k) * 600, true));
             let seen = past.chain(recent.filter(|_| kind == Kind::Rain));
             let first = now.div_euclid(3 * HOUR) * 3 * HOUR;
-            let ahead = (0..41).map(|k| frame(kind.name(), first + k * 3 * HOUR, false));
+            let ahead = (0..41).map(|k| frame(kind.listed_as(), first + k * 3 * HOUR, false));
             (kind, seen.chain(ahead).collect())
         };
-        Index { frames: Kind::ALL.map(frames).into(), storms: storms::sample(hour) }
+        Index { frames: Kind::SENT.map(frames).into(), storms: storms::sample(hour) }
     }
 }
 
@@ -470,12 +475,12 @@ impl Fields {
 pub struct Moment(pub Vec<(Arc<Field>, f32)>);
 
 impl Moment {
-    /// Values from 0 to 1 at a longitude and latitude, for as many planes as asked for.
+    /// Values from 0 to 1 at a longitude and latitude, for as many planes as asked for and there are.
     pub fn at<const N: usize>(&self, lon: f32, lat: f32) -> [f32; N] {
         let mut sum = [0.0; N];
         for (field, weight) in &self.0 {
             let (column, row) = (field.column(lon), field.row(lat));
-            for (plane, sum) in sum.iter_mut().enumerate() {
+            for (plane, sum) in sum.iter_mut().enumerate().take(field.planes.len()) {
                 *sum += field.at(plane, &column, &row) * weight;
             }
         }
@@ -494,7 +499,7 @@ mod tests {
     fn times_go_from_a_week_ago_to_the_forecast() {
         let index = Index::sample(NOW);
         let hour = NOW / HOUR * HOUR;
-        for kind in Kind::ALL {
+        for kind in Kind::SENT {
             let [first, last] = index.reach(kind, NOW);
             assert_eq!(first, hour - 168 * HOUR);
             assert!(last > NOW + 117 * HOUR);

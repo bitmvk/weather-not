@@ -5,7 +5,7 @@
 use super::app::{Page, State, Step};
 use super::map::{Map, Panel};
 use crate::barry::{Level, Scene};
-use crate::map::{FlowStyle, Kind, Layers, Style};
+use crate::map::{Kind, Layers, Lines, Style};
 use crate::place::Place;
 use crate::units::Units;
 use crate::weather::{Air, Alert, Forecast, HOUR, Hour, Sky, Source};
@@ -78,16 +78,14 @@ pub const SCENES: &[Sample] = &[
     // Everything on at once.
     ("map-layers", |s| {
         rain(s, 2);
-        s.map.layers = Layers {
-            clouds: true,
-            flow: true,
-            flow_style: FlowStyle::Both,
-            night: true,
-            grid: true,
-            ..Layers::default()
-        };
-        s.show_map(Kind::Temperature);
-        s.map.open = Some(Panel::Layers);
+        s.map.layers = Layers { clouds: true, rain_lines: Lines::Still, night: true, grid: true, ..Layers::default() };
+        s.show_map(Kind::Rain);
+        s.map.open = Some(Panel::Sheet);
+    }),
+    ("map-feels", |s| {
+        rain(s, 2);
+        s.show_map(Kind::FeelsLike);
+        s.map.open = Some(Panel::Sheet);
     }),
     ("map-storms", |s| {
         rain(s, 2);
@@ -97,7 +95,6 @@ pub const SCENES: &[Sample] = &[
     ("map-wind", |s| {
         s.settings.level = Level::Fired;
         mild(s, 0);
-        s.map.layers.flow = true;
         s.show_map(Kind::Wind);
     }),
     // These download in the background, as on a phone: try them in a window, or with `--realtime`.

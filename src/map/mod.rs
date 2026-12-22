@@ -9,48 +9,130 @@ mod tiles;
 mod weather;
 
 pub use land::{Town, towns};
-pub use layers::{FlowStyle, Layer, Layers};
+pub use layers::{Layer, Layers, Lines};
 pub use storms::Storm;
 pub use tiles::{Tile, TileId, Tiles};
 pub use weather::{By, Fields, Index, Moment, Part, PieceId, Pieces, fetch_pieces};
 
 use serde::{Deserialize, Serialize};
 
-/// A kind of weather that there are pictures of. All but the clouds colour a map of their own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+/// A kind of weather. All but the clouds colour a map.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Kind {
     #[default]
     Rain,
     Clouds,
     Temperature,
+    FeelsLike,
     Wind,
+    Gusts,
     Humidity,
+    DewPoint,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Rain, Kind::Clouds, Kind::Temperature, Kind::Wind, Kind::Humidity];
+    /// What the server has pictures of. The rest is worked out from these.
+    pub const SENT: [Kind; 6] = [Kind::Rain, Kind::Clouds, Kind::Temperature, Kind::Wind, Kind::Gusts, Kind::Humidity];
     /// The maps to choose from.
     pub const MAPS: [Kind; 4] = [Kind::Rain, Kind::Temperature, Kind::Wind, Kind::Humidity];
 
-    pub fn name(self) -> &'static str {
+    /// The map that this is a type of.
+    pub fn map(self) -> Kind {
         match self {
-            Kind::Rain => "Rain",
-            Kind::Clouds => "Clouds",
+            Kind::FeelsLike => Kind::Temperature,
+            Kind::Gusts => Kind::Wind,
+            Kind::DewPoint => Kind::Humidity,
+            own => own,
+        }
+    }
+
+    /// The types there are of a map: different weather, and not another way to show the same.
+    pub fn types(self) -> &'static [Kind] {
+        match self.map() {
+            Kind::Temperature => &[Kind::Temperature, Kind::FeelsLike],
+            Kind::Wind => &[Kind::Wind, Kind::Gusts],
+            Kind::Humidity => &[Kind::Humidity, Kind::DewPoint],
+            _ => &[],
+        }
+    }
+
+    /// The name of the map.
+    pub fn name(self) -> &'static str {
+        match self.map() {
             Kind::Temperature => "Temp",
             Kind::Wind => "Wind",
             Kind::Humidity => "Humidity",
+            Kind::Clouds => "Clouds",
+            _ => "Rain",
+        }
+    }
+
+    /// The name of the type, if the map has more than one.
+    pub fn type_name(self) -> Option<&'static str> {
+        Some(match self {
+            Kind::Temperature => "Actual",
+            Kind::FeelsLike => "Feels like",
+            Kind::Wind => "Average",
+            Kind::Gusts => "Gusts",
+            Kind::Humidity => "Relative",
+            Kind::DewPoint => "Dew point",
+            Kind::Rain | Kind::Clouds => return None,
+        })
+    }
+
+    /// Whether its numbers are degrees.
+    pub fn is_degrees(self) -> bool {
+        matches!(self, Kind::Temperature | Kind::FeelsLike | Kind::DewPoint)
+    }
+
+    /// The pictures it takes. The first of them gives the times.
+    pub fn made_of(self) -> &'static [Kind] {
+        match self {
+            Kind::Rain => &[Kind::Rain],
+            Kind::Clouds => &[Kind::Clouds],
+            Kind::Temperature => &[Kind::Temperature],
+            Kind::FeelsLike => &[Kind::Temperature, Kind::Humidity, Kind::Wind],
+            Kind::Wind => &[Kind::Wind],
+            Kind::Gusts => &[Kind::Gusts],
+            Kind::Humidity => &[Kind::Humidity],
+            Kind::DewPoint => &[Kind::Temperature, Kind::Humidity],
         }
     }
 
     /// What the server calls it.
     fn listed_as(self) -> &'static str {
-        match self {
-            Kind::Rain => "rain",
+        match self.made_of()[0] {
             Kind::Clouds => "clouds",
             Kind::Temperature => "temperature",
             Kind::Wind => "wind",
+            Kind::Gusts => "gusts",
             Kind::Humidity => "humidity",
+            _ => "rain",
         }
+    }
+
+    /// Where it is on its own scale, from 0 to 1, by what it is made of on theirs. The wind comes as
+    /// two values.
+    fn reading(self, parts: &[f32]) -> f32 {
+        // How much water the air can hold, by Magnus' formula with the numbers of Alduchov and
+        // Eskridge.
+        let holds = |celsius: f32| 6.1094 * (17.625 * celsius / (celsius + 243.04)).exp();
+        let speed = |east: f32, north: f32| ((east - 0.5).hypot(north - 0.5) * 2.0).min(1.0);
+        let celsius = |part: f32| HEAT[0] + part * (HEAT[1] - HEAT[0]);
+        let felt = match (self, parts) {
+            (Kind::Wind, &[east, north]) => return speed(east, north),
+            // Steadman's apparent temperature in the shade, as the Australian weather service has it.
+            (Kind::FeelsLike, &[air, humidity, east, north]) => {
+                let air = celsius(air);
+                air + 0.33 * humidity * holds(air) - 0.7 * speed(east, north) * WIND - 4.0
+            }
+            (Kind::DewPoint, &[air, humidity]) => {
+                let water = (humidity.max(0.01) * holds(celsius(air)) / 6.1094).ln();
+                243.04 * water / (17.625 - water)
+            }
+            _ => return parts[0],
+        };
+        ((felt - HEAT[0]) / (HEAT[1] - HEAT[0])).clamp(0.0, 1.0)
     }
 }
 
@@ -180,6 +262,22 @@ impl Field {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn works_out_what_the_server_has_not() {
+        let part = |celsius: f32| (celsius - HEAT[0]) / (HEAT[1] - HEAT[0]);
+        let celsius = |kind: Kind, parts: &[f32]| HEAT[0] + kind.reading(parts) * (HEAT[1] - HEAT[0]);
+        let blow = |speed: f32| 0.5 + speed / WIND / 2.0;
+        // From published tables: 30 degrees at half the humidity, and air that is full.
+        assert!((celsius(Kind::DewPoint, &[part(30.0), 0.5]) - 18.4).abs() < 0.2);
+        assert!((celsius(Kind::DewPoint, &[part(-5.0), 1.0]) + 5.0).abs() < 0.1);
+        // Worked out by hand. Wind cools, and wet heat is worse than dry heat.
+        assert!((celsius(Kind::FeelsLike, &[part(30.0), 0.5, blow(2.0), blow(0.0)]) - 31.6).abs() < 0.2);
+        assert!((celsius(Kind::FeelsLike, &[part(3.0), 0.89, blow(0.0), blow(-10.0)]) + 5.8).abs() < 0.2);
+        for map in Kind::MAPS {
+            assert!(map.types().iter().all(|kind| kind.map() == map && kind.type_name().is_some()));
+        }
+    }
 
     #[test]
     fn values_blend_around_the_world() {

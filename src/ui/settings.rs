@@ -248,7 +248,8 @@ pub fn about(cx: &Cx<State>) -> El {
                      three days come from the ICON model of Deutscher Wetterdienst (DWD), under the same licence. Rain and \
                      clouds that were seen come from NOAA, the US weather agency, which works them out from the world's \
                      weather satellites. This project cuts all of it into small pictures, rounds them and blends them in \
-                     time. Humidity is worked out from ECMWF's temperature and dew point.",
+                     time. Humidity is worked out from ECMWF's temperature and dew point, and how it feels from \
+                     its temperature, humidity and wind.",
                 ))
                 .child(note(
                     "Tropical systems are listed by NOAA, with positions from the US National Hurricane Center and the \

@@ -1,4 +1,5 @@
-//! Wind that can be seen to blow: drops that drift with it over the map, each with a tail.
+//! Wind that can be seen to blow: drops that drift with it over the map, each with a tail. They can
+//! also stand still, as in a photo of them.
 //!
 //! They are drawn as one live shape, so nothing on the page is built again while they move.
 
@@ -133,14 +134,45 @@ impl Breeze {
         }
     }
 
-    /// Moves every drop on for some seconds and draws them. `share` is how many there are, from 0 to
-    /// 1.
-    pub fn advance(&mut self, passed: f32, camera: &Camera, flow: &Flow, ink: Rgb, share: f32) {
+    /// Lays out drops that stand still, on all of the picture. Each has its place on the ground, which
+    /// stays the same until the zoom changes.
+    pub fn stand(&mut self, camera: &Camera, flow: &Flow, ink: Rgb) {
+        let (view, size) = (camera.base, camera.size);
+        let pace = PACE * ((view.zoom / 9000.0) as f32).powf(0.25).clamp(0.45, 1.3);
+        // All of them show at once, and of those that move a part is always fading.
+        let apart = f64::from(APART) * 1.35;
+        // Squares of the ground, counted from the corner of the world.
+        let squares = |i: usize| {
+            let (middle, reach) = (view.center[i] * view.zoom, f64::from(flow.size[i]) / 2.0);
+            ((middle - reach) / apart).floor() as i64..((middle + reach) / apart).ceil() as i64
+        };
+        self.drops.clear();
+        for (row, column) in squares(1).flat_map(|row| squares(0).map(move |column| (row, column))) {
+            // Somewhere in its square, or they would stand in lines.
+            self.seed = (row as u32).wrapping_mul(0x9E37_79B1) ^ (column as u32).wrapping_mul(0x85EB_CA77) | 1;
+            (0..3).for_each(|_| _ = self.random());
+            let at = [column, row].map(|square| (square as f64 + f64::from(self.random())) * apart);
+            let mut at: [f32; 2] = std::array::from_fn(|i| (at[i] - view.center[i] * view.zoom) as f32 + size[i] / 2.0);
+            let Some(wind) = flow.at(at, size) else { continue };
+            let mut tail = [at; TAIL];
+            for place in tail.iter_mut().skip(1) {
+                let Some(wind) = flow.at(at, size) else { break };
+                at = std::array::from_fn(|i| at[i] - wind[i] * pace * BEAT);
+                *place = at;
+            }
+            self.drops.push(Drop { tail, age: 1.0, life: 2.0, speed: wind[0].hypot(wind[1]) });
+        }
+        self.since = 0.0;
+        self.draw(ink, 1.0);
+    }
+
+    /// Moves every drop on for some seconds and draws them.
+    pub fn advance(&mut self, passed: f32, camera: &Camera, flow: &Flow, ink: Rgb) {
         let ([dx, dy], scale) = (camera.offset.get(), camera.scale.get());
         // What the screen shows of the page.
         let corner = [-dx / scale, -dy / scale];
         let size = camera.size.map(|v| v / scale);
-        let count = (share * size[0] * size[1] / (APART / scale).powi(2)) as usize;
+        let count = (size[0] * size[1] / (APART / scale).powi(2)) as usize;
         self.drops.truncate(count);
         while self.drops.len() < count {
             let drop = self.fresh(corner, size);
@@ -261,15 +293,32 @@ mod tests {
             let is_near = |at: &[f32; 2]| (0..2).all(|i| (at[i] / SCREEN[i] - 0.5).abs() < 0.05);
             breeze.places().iter().filter(|at| is_near(at)).count() as f32 / breeze.drops.len() as f32
         };
-        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3]), 1.0));
+        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
         let from = camera.base;
         camera.jump(View { zoom: 1800.0, ..from });
         camera.rebase(camera.view);
         breeze.follow(from, camera.base, camera.size);
         assert!(crowd(&breeze) > 0.9);
-        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3]), 1.0));
+        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
         // Half a second later they are all over it again, instead of one in a hundred.
         assert!(crowd(&breeze) < 0.04, "{}", crowd(&breeze));
+    }
+
+    #[test]
+    fn still_drops_keep_their_place() {
+        let (mut camera, flow) = (camera(9000.0), steady([6.0, 2.0]));
+        let stand = |camera: &Camera| {
+            let mut breeze = Breeze::default();
+            breeze.stand(camera, &flow, Rgb([1.0; 3]));
+            breeze.places().iter().map(|at| camera.unplace(*at)).collect::<Vec<_>>()
+        };
+        let before = stand(&camera);
+        camera.jump(View { center: [0.984, 0.303], zoom: 9000.0 });
+        camera.rebase(camera.view);
+        let after = stand(&camera);
+        let is_there = |at: &&[f64; 2]| after.iter().any(|b| (at[0] - b[0]).hypot(at[1] - b[1]) < 1e-5);
+        let kept = before.iter().filter(is_there).count();
+        assert!(before.len() > 500 && kept as f32 > before.len() as f32 * 0.8, "{kept} of {}", before.len());
     }
 
     #[test]
@@ -277,10 +326,10 @@ mod tests {
         let camera = camera(9000.0);
         let moved = |speed: f32| {
             let mut breeze = Breeze::default();
-            breeze.advance(0.0, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]), 1.0);
+            breeze.advance(0.0, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
             breeze.drops.iter_mut().for_each(|drop| (drop.age, drop.life) = (0.5, 3.0));
             let before = breeze.drops[0].tail[0];
-            breeze.advance(0.05, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]), 1.0);
+            breeze.advance(0.05, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
             breeze.drops[0].tail[0][0] - before[0]
         };
         assert!((moved(20.0) / moved(2.0) - 10.0).abs() < 0.1);

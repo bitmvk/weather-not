@@ -71,13 +71,11 @@ pub enum Icon {
     Right,
     Play,
     Pause,
-    Sheets,
     Up,
     Info,
     Check,
     Cloud,
     Label,
-    Wind,
     Night,
     Grid,
     Heat,
@@ -102,7 +100,6 @@ impl Icon {
             Icon::Right => "M9.5 5L16 12L9.5 19",
             Icon::Play => "M8.5 5.5L18.5 12L8.5 18.5V5.5",
             Icon::Pause => "M8.5 6V18M15.5 6V18",
-            Icon::Sheets => "M12 4L20.5 9L12 14L3.5 9L12 4M4.5 13.5L12 18L19.5 13.5",
             Icon::Up => "M5 14.5L12 8.5L19 14.5",
             Icon::Info => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M12 11V16.5M12 7.4V7.5",
             Icon::Check => "M5 12.5L10 17.5L19 7",
@@ -110,7 +107,6 @@ impl Icon {
             Icon::Label => {
                 "M3.5 18L8.5 6L13.5 18M5.3 14H11.7M15.6 16A2.3 2.3 0 1 0 20.2 16A2.3 2.3 0 1 0 15.6 16M20.4 12.8V18.4"
             }
-            Icon::Wind => "M3 9.5H13.5A2.7 2.7 0 1 0 10.9 6.2M3 13.5H18A2.7 2.7 0 1 1 15.4 17M3 17.5H10",
             Icon::Night => "M19.5 14.6A8.2 8.2 0 1 1 10 4.5A6.6 6.6 0 0 0 19.5 14.6",
             Icon::Grid => "M9 4V20M15.5 4V20M4 9H20M4 15.5H20",
             Icon::Heat => "M9.5 14V5.8A2.3 2.3 0 0 1 14.1 5.8V14A4 4 0 1 1 9.5 14M11.8 10V16.8",

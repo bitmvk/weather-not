@@ -8,8 +8,8 @@ use super::tape::Tape;
 use crate::map::paint::{self, Canvas, Ground, Over, View, world};
 use crate::map::storms::Fix;
 use crate::map::{
-    Fields, FlowStyle, Index, Kind, Layer, Layers, Moment, Part, PieceId, Pieces, Storm, Style, Tile, TileId, Tiles,
-    Town, fetch_pieces,
+    Fields, Index, Kind, Layer, Layers, Lines, Moment, Part, PieceId, Pieces, Storm, Style, Tile, TileId, Tiles, Town,
+    fetch_pieces,
 };
 use crate::net::Error;
 use crate::weather::HOUR;
@@ -47,16 +47,14 @@ pub struct Hand {
 /// What is open over the map, one at a time.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Panel {
-    Layers,
+    /// The maps with their types and layers, and the ground.
+    Sheet,
     /// What the marks mean, and all sources.
     Key,
     /// The tropical storms, or only those under a finger.
     Storms(Option<Vec<Arc<str>>>),
     /// One of them, by its id. Its card goes to the top if it would cover the storm.
-    Storm {
-        id: Arc<str>,
-        on_top: bool,
-    },
+    Storm { id: Arc<str>, on_top: bool },
 }
 
 /// The map while it plays.
@@ -85,6 +83,18 @@ impl Painted {
 
     pub fn moment(&self, kind: Kind) -> Option<&Moment> {
         self.moments.iter().find(|(known, _)| *known == kind).map(|(_, moment)| moment)
+    }
+
+    /// Whether words at a place have to be light, as the ground is dark or it lies in the night.
+    pub fn is_dark(&self, at: [f64; 2]) -> bool {
+        let night = self.hand.as_ref().filter(|hand| hand.night);
+        !self.ground.style.is_light() || night.is_some_and(|hand| paint::is_night(hand.key.1, at))
+    }
+
+    /// The number of a kind of weather at a place, if all that it takes is here.
+    pub fn number(&self, kind: Kind, at: [f64; 2]) -> Option<f32> {
+        let parts: Option<Vec<_>> = kind.made_of().iter().map(|&part| self.moment(part)).collect();
+        paint::number(kind, &parts?, at)
     }
 }
 
@@ -128,8 +138,6 @@ pub struct Map {
     pub tape: Tape,
     pub playing: Option<Playing>,
     pub style: Style,
-    /// The list of styles is open.
-    pub choosing: bool,
     /// The weather over the land, and what is on it.
     pub picture: Pixels,
     pub painted: Option<Painted>,
@@ -174,7 +182,6 @@ impl Map {
             tape: Tape::default(),
             playing: None,
             style,
-            choosing: false,
             picture: Pixels::new(),
             painted: None,
             painting: false,
@@ -216,9 +223,10 @@ impl Map {
     pub fn extras(&self, (kind, time): Key) -> Vec<Key> {
         let layers = self.layers;
         let wanted = [
-            (Kind::Clouds, layers.clouds),
-            (Kind::Wind, layers.flow),
-            (Kind::Temperature, layers.temps && self.is_close()),
+            (Kind::Clouds, layers.clouds && kind.map() == Kind::Rain),
+            (Kind::Wind, layers.lines_over(kind) != Lines::Off),
+            // A map in degrees has its own.
+            (Kind::Temperature, layers.temps && self.is_close() && !kind.is_degrees()),
         ];
         let wanted = wanted.into_iter().filter(|&(extra, is_on)| is_on && extra != kind).map(|(extra, _)| extra);
         // Two pictures of the clouds at once would show them twice.
@@ -249,7 +257,7 @@ impl Map {
 
     /// Closes what is open over the map. False if nothing is.
     pub fn close(&mut self) -> bool {
-        std::mem::take(&mut self.choosing) | self.open.take().is_some()
+        self.open.take().is_some()
     }
 
     /// Whether the picture on screen is of what it should be.
@@ -281,7 +289,7 @@ impl Map {
         let mut find = |key: Key, last: Option<Key>| {
             let last = last.filter(|last| last.0 == key.0);
             [Some(key), last].into_iter().flatten().find(|key| {
-                let count = self.pieces.count(&self.index.around(key.0, key.1), canvas);
+                let count = self.pieces.count(&self.index.sources(key.0, key.1), canvas);
                 pieces += count.unwrap_or(0);
                 count.is_some()
             })
@@ -367,8 +375,15 @@ impl Map {
     /// The pieces of all that goes into a picture.
     fn parts(&self, hand: Option<&Hand>, canvas: &Canvas) -> Vec<(Kind, Parts)> {
         let keys = hand.into_iter().flat_map(|hand| [&hand.key].into_iter().chain(&hand.extras));
+        let mut wanted: Vec<Key> = Vec::new();
+        for (part, time) in keys.flat_map(|&(kind, time)| kind.made_of().iter().map(move |&part| (part, time))) {
+            // The map and its layers can take the same.
+            if wanted.iter().all(|known| known.0 != part) {
+                wanted.push((part, time));
+            }
+        }
         let gather = |key: &Key| Some((key.0, self.pieces.gather(&self.index.around(key.0, key.1), canvas)?));
-        keys.filter_map(gather).collect()
+        wanted.iter().filter_map(gather).collect()
     }
 
     /// Paints the whole world to go under the picture, once there is nothing better to do.
@@ -440,7 +455,7 @@ impl Map {
         let was = self.camera.base;
         self.camera.rebase(canvas.view);
         self.breeze.follow(was, self.camera.base, self.camera.size);
-        if self.is_still.get() {
+        if self.is_standing() {
             self.breeze.clear();
         }
         if is_moved {
@@ -465,7 +480,7 @@ impl Map {
         }
         [time].into_iter().chain(next).chain(first).find_map(|t| {
             let keys = [(kind, t)].into_iter().chain(self.extras((kind, t)));
-            keys.flat_map(|(kind, t)| self.index.around(kind, t)).find_map(|(frame, _)| {
+            keys.flat_map(|(kind, t)| self.index.sources(kind, t)).find_map(|(frame, _)| {
                 let mut missing = self.pieces.missing(frame, &canvas, t == time && !is_playing);
                 missing.retain(|id| !self.asked.pieces.iter().flatten().any(|asked| asked == id));
                 (!missing.is_empty()).then_some(missing)
@@ -488,7 +503,7 @@ impl Map {
             return;
         };
         let canvas = self.canvas();
-        let is_here = |key: Key| self.pieces.count(&self.index.around(key.0, key.1), &canvas).is_some();
+        let is_here = |key: Key| self.pieces.count(&self.index.sources(key.0, key.1), &canvas).is_some();
         if ![(self.kind, next)].into_iter().chain(self.extras((self.kind, next))).all(is_here) {
             return;
         }
@@ -512,20 +527,19 @@ impl Map {
         let passed = (clock - self.blown).clamp(0.0, 0.05) as f32;
         self.blown = clock;
         let flow = self.painted.as_ref().and_then(|painted| painted.flow.as_ref());
-        let (ink, is_still) = (paint::streak(self.style), self.is_still.get());
-        let style = self.layers.flow_style;
-        // Arrows need some of the room.
-        let share = if style == FlowStyle::Both { 0.55 } else { 1.0 };
-        match flow.filter(|_| self.layers.flow && style != FlowStyle::Arrows) {
-            Some(flow) if !is_still => self.breeze.advance(passed, &self.camera, flow, ink, share),
-            // A picture of it, with the same tails.
-            Some(flow) if self.breeze.is_empty() => {
-                (0..40).for_each(|_| self.breeze.advance(0.05, &self.camera, flow, ink, share));
-            }
+        let ink = paint::streak(self.style);
+        match flow.filter(|_| self.layers.lines_over(self.kind) != Lines::Off) {
+            Some(flow) if !self.is_standing() => self.breeze.advance(passed, &self.camera, flow, ink),
+            Some(flow) if self.breeze.is_empty() => self.breeze.stand(&self.camera, flow, ink),
             Some(_) => {}
             None => self.breeze.clear(),
         }
-        !is_still && !self.breeze.is_empty()
+        !self.is_standing() && !self.breeze.is_empty()
+    }
+
+    /// Whether the wind is drawn without moving.
+    fn is_standing(&self) -> bool {
+        self.is_still.get() || self.layers.lines_over(self.kind) == Lines::Still
     }
 }
 
@@ -537,7 +551,8 @@ fn compose<'a>(ground: &Ground, hand: Option<&Hand>, find: impl Fn(Kind) -> Opti
     let Some(Hand { key: (kind, time), extras, night, .. }) = hand else { return ground.paint(None, &Over::default()) };
     let has_clouds = extras.iter().any(|extra| extra.0 == Kind::Clouds);
     let over = Over { clouds: find(Kind::Clouds).filter(|_| has_clouds), night: night.then_some(*time) };
-    ground.paint(find(*kind).map(|moment| (*kind, moment)), &over)
+    let parts: Option<Vec<_>> = kind.made_of().iter().map(|&part| find(part)).collect();
+    ground.paint(parts.as_deref().map(|parts| (*kind, parts)), &over)
 }
 
 /// The towns that get a name: the largest first, and none where there is one already. They come in
@@ -695,12 +710,24 @@ impl State {
         self.tend_map();
     }
 
-    pub fn pick_map(&mut self, kind: Kind, tx: &mut Tx) {
+    /// Goes back to the forecast, whatever is open here.
+    pub fn leave_map(&mut self) {
+        self.map.close();
+        self.back();
+    }
+
+    /// Shows a map, as the type it was last left on.
+    pub fn pick_map(&mut self, map: Kind, tx: &mut Tx) {
+        self.pick_type(self.map.layers.type_of(map), tx);
+    }
+
+    pub fn pick_type(&mut self, kind: Kind, tx: &mut Tx) {
         if self.map.kind != kind {
             self.map.kind = kind;
-            self.map.failed = None;
+            self.map.layers.keep_type(kind);
+            self.map.breeze.clear();
             self.stop_playing(tx);
-            self.tend_map();
+            self.keep_layers();
         }
     }
 
@@ -710,10 +737,13 @@ impl State {
         self.keep_layers();
     }
 
-    /// Chooses how the wind is drawn, which also switches it on.
-    pub fn pick_flow(&mut self, style: FlowStyle) {
-        (self.map.layers.flow, self.map.layers.flow_style) = (true, style);
-        self.keep_layers();
+    /// Chooses how the wind is drawn over this map.
+    pub fn pick_lines(&mut self, picked: Lines) {
+        if let Some(lines) = self.map.layers.lines(self.map.kind) {
+            *lines = picked;
+            self.map.breeze.clear();
+            self.keep_layers();
+        }
     }
 
     fn keep_layers(&mut self) {
@@ -751,7 +781,7 @@ impl State {
             tx.wake_at(tx.clock());
         } else {
             let ([x, y], [width, height]) = (map.camera.drawn(at), map.camera.size);
-            on_top = y > height - 250.0 && x < width * 0.75;
+            on_top = y > height - 240.0 && x < width * 0.75;
         }
         self.map.open = Some(Panel::Storm { id, on_top });
     }
@@ -808,7 +838,7 @@ impl State {
     }
 
     pub fn pick_style(&mut self, style: Style) {
-        (self.map.style, self.map.choosing, self.map.failed) = (style, false, None);
+        (self.map.style, self.map.failed) = (style, None);
         self.map.camera.deepest = style.deepest();
         self.map.camera.jump(self.map.camera.view);
         self.settings.map_style = style;
@@ -864,7 +894,7 @@ impl State {
 
     /// Something moved the map, and nothing but that has changed.
     fn moved_map(&mut self, tx: &mut Tx) {
-        let changed = self.tend_map() | std::mem::take(&mut self.map.choosing);
+        let changed = self.tend_map();
         if changed {
             tx.retained_only(self.map.region.token());
         } else {
