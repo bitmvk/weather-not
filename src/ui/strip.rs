@@ -127,8 +127,8 @@ pub fn view(
         shape = shape.triangles(mesh, colors).stroke(edge, 1.2, WATER.alpha(0.22));
     }
 
-    // Temperature: a line coloured by how warm it is, a glow around it for where it is likely to
-    // end up, and dots for what it feels like.
+    // Temperature: a line coloured by how warm it is, a pale band for where it is likely to end
+    // up, and dots for what it feels like.
     let is_wet = wet.iter().any(|&w| w > 0.0);
     let margin = |h: &Hour| h.margin.unwrap_or(0.0);
     let coldest = hours.iter().map(|h| (h.temp - margin(h)).min(h.feels)).fold(f32::MAX, f32::min);
@@ -141,21 +141,16 @@ pub fn view(
     let (temps, feels, margins) = (curve(|h| h.temp), curve(|h| h.feels), curve(margin));
     let has_margin = hours.iter().any(|h| h.margin.is_some());
     if has_margin {
-        // Rings inside each other add up, so it is strongest along the line and fades outwards.
-        const RINGS: usize = 9;
-        for ring in 1..=RINGS {
-            let part = ring as f32 / RINGS as f32;
-            let (mut mesh, mut colors) = (Vec::new(), Vec::new());
-            for (pair, m) in temps.windows(2).zip(margins.windows(2)) {
-                let [(a, b), (c, d)] = [0, 1].map(|k| {
-                    let ([y, temp], reach) = (pair[k], m[k][1] * part);
-                    ([x(temp - reach), y], [x(temp + reach), y])
-                });
-                mesh.extend([a, b, d, a, d, c]);
-                colors.extend([heat(pair[0][1]).alpha(0.045); 2]);
-            }
-            shape = shape.triangles(mesh, colors);
+        let mut band = Vec::new();
+        for (pair, m) in temps.windows(2).zip(margins.windows(2)) {
+            let [(a, b), (c, d)] = [0, 1].map(|k| {
+                let ([y, temp], [_, margin]) = (pair[k], m[k]);
+                ([x(temp - margin), y], [x(temp + margin), y])
+            });
+            band.extend([a, b, d, a, d, c]);
         }
+        let colors = vec![WHITE.alpha(0.15); band.len() / 3];
+        shape = shape.triangles(band, colors);
     }
     for &[y, feels] in feels.iter().step_by(2) {
         shape = shape.line([x(feels), y], [x(feels), y + 0.01], 1.7, LineCap::Round, WHITE.alpha(0.5));
