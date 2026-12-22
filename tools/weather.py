@@ -7,7 +7,8 @@ It adds what is new to the folder and removes what is over, so keep the folder b
 
 index.json lists the frames of every layer: {"made": time, "layers": {"rain": [frame, ...]}}. A
 frame is {"time", "path", "level", "seen"}: when it is for (Unix seconds), its folder, its finest
-level, and whether satellites saw it or it is a forecast.
+level, and whether satellites saw it or it is a forecast. They go from a week ago to five days
+ahead, and the older ones have less detail.
 
 A frame is a pyramid. Level L has 2^(L+1) by 2^L pieces of 450 by 450 values, 0.4 / 2^L degrees
 apart, and the first value of all is at 180 degrees west, 90 north. The piece in column x and row y
@@ -37,20 +38,24 @@ from PIL import Image
 HOUR = 3600
 SIDE = 450
 AHEAD = 5 * 24 * HOUR
+BEHIND = 7 * 24 * HOUR
 ECMWF = "https://storage.googleapis.com/ecmwf-open-data"
 RAIN = "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com"
-CLOUDS = "https://nowcoast.noaa.gov/geoserver/satellite/wms"
+CLOUDS = "https://noaa-gmgsi-pds.s3.amazonaws.com"
 
 SCALES = {
     # Millimetres an hour, from 0.025 to 50. Light rain gets as much of the scale as a downpour.
     "rain": lambda mm: np.log(np.maximum(mm, 0.025) / 0.025) / np.log(50 / 0.025),
-    # Watts a square metre that leave for space, matched to the satellites' pictures.
-    "clouds": lambda watts: (255 - watts) / 140,
+    # How bright a cloud is in infrared.
+    "clouds": lambda part: part,
     # Celsius, from -70 to 60.
     "temperature": lambda celsius: (celsius + 70) / 130,
     # Metres a second, from -60 to 60.
     "wind": lambda speed: 0.5 + speed / 120,
 }
+# How many steps of the scale are told apart. Fewer make smaller files, and a colour does not show
+# more. Temperature and wind are also read as numbers.
+STEPS = {"rain": 63, "clouds": 63, "temperature": 255, "wind": 255}
 
 
 def fetch(url, first=None, last=None):
@@ -96,7 +101,9 @@ def write(folder, layer, grids, west, north, step, deepest):
     part.mkdir(parents=True)
     for level in range(deepest + 1):
         planes = [level_of(grid, west, north, step, level) for grid in grids]
-        planes = [(np.clip(SCALES[layer](plane), 0, 1) * 255).round().astype("u1") for plane in planes]
+        steps = STEPS[layer]
+        parts = [(np.clip(SCALES[layer](plane), 0, 1) * steps).round() / steps for plane in planes]
+        planes = [(part * 255).round().astype("u1") for part in parts]
         for y in range(2**level):
             for x in range(2 ** (level + 1)):
                 cut = np.s_[y * SIDE : (y + 1) * SIDE, x * SIDE : (x + 1) * SIDE]
@@ -139,11 +146,10 @@ def newest_run(now, hours):
     raise RuntimeError("no forecast in two days")
 
 
-def forecast_step(root, run, hours):
-    """Writes the frames of all layers for one step of a forecast. Runs in a process of its own."""
-    path = lambda layer: root / layer / f"{stamp(run, '%Y%m%d%H')}-{hours:03}"
-    if all(path(layer).exists() for layer in SCALES):
-        return
+def forecast_step(root, run, hours, paths):
+    """Writes the frames of one step of a forecast: a path and its finest level for every layer
+    wanted. Runs in a process of its own."""
+    paths = {layer: (root / path, level) for layer, (path, level) in paths.items() if not (root / path).exists()}
 
     def read(hours, *names):
         url = step_url(run, hours)
@@ -154,41 +160,53 @@ def forecast_step(root, run, hours):
                 found[entry["param"]] = entry["_offset"], entry["_offset"] + entry["_length"] - 1
         return [values(fetch(url + ".grib2", *found[name])) for name in names]
 
-    rain, kelvin, east, north, heat = read(hours, "tprate", "2t", "10u", "10v", "ttr")
-    # The heat that has left for space is a sum since the start.
-    before = read(hours - 3, "ttr")[0] if hours > 3 else 0
+    def clouds():
+        # The heat that leaves for space, which is what satellites see clouds by. It is a sum since
+        # the start, and matched to their pictures.
+        heat, before = read(hours, "ttr")[0], read(hours - 3, "ttr")[0] if hours > 3 else 0
+        return [(255 - (before - heat) / (3 * HOUR)) / 140]
+
     grids = {
-        "rain": [rain * 3600],
-        "clouds": [(before - heat) / (3 * HOUR)],
-        "temperature": [kelvin - 273.15],
-        "wind": [east, north],
+        "rain": lambda: [read(hours, "tprate")[0] * 3600],
+        "clouds": clouds,
+        "temperature": lambda: [read(hours, "2t")[0] - 273.15],
+        "wind": lambda: read(hours, "10u", "10v"),
     }
-    for layer, grid in grids.items():
-        write(path(layer), layer, grid, -180, 90, 0.1, FORECAST_LEVEL[layer])
+    for layer, (path, level) in paths.items():
+        write(path, layer, grids[layer](), -180, 90, 0.1, level)
 
 
 # Wind and clouds have few details.
 FORECAST_LEVEL = {"rain": 2, "clouds": 1, "temperature": 2, "wind": 1}
 
 
-def forecast(root, now, pool):
-    first = now // (3 * HOUR) * 3 * HOUR
-    wanted = range(first, first + AHEAD + 1, 3 * HOUR)
-    hours = lambda run: [h for t in wanted if (h := (t - run) // HOUR) >= 3]
-    run = newest_run(now, hours)
-    print("forecast of", stamp(run, "%Y-%m-%d %H:%M"))
-    jobs = [pool.submit(forecast_step, root, run, h) for h in hours(run)]
-    for job in jobs:
-        job.result()
-    for h in hours(run):
-        for layer, level in FORECAST_LEVEL.items():
-            path = f"{layer}/{stamp(run, '%Y%m%d%H')}-{h:03}"
-            yield layer, {"time": run + h * HOUR, "path": path, "level": level, "seen": False}
+def forecast(now, pool, root):
+    """From the week that is over, as the forecasts of then had it, to the days ahead."""
+    this = now // (3 * HOUR) * 3 * HOUR
+    newest = newest_run(now, lambda run: [(this + AHEAD - run) // HOUR])
+    print("forecast of", stamp(newest, "%Y-%m-%d %H:%M"))
+    for t in range(this - BEHIND, this + AHEAD + 1, 3 * HOUR):
+        run = newest if t > newest else (t - 3 * HOUR) // (6 * HOUR) * 6 * HOUR
+        hours = (t - run) // HOUR
+        name = f"{stamp(run, '%Y%m%d%H')}-{hours:03}"
+        if t < this:
+            # Satellites saw the rain and the clouds.
+            paths = {layer: (f"{layer}/past-{name}", 1) for layer in ("temperature", "wind")}
+        else:
+            paths = {layer: (f"{layer}/{name}", level) for layer, level in FORECAST_LEVEL.items()}
+        frames = [
+            (layer, {"time": t, "path": path, "level": level, "seen": False}) for layer, (path, level) in paths.items()
+        ]
+        yield frames, pool.submit(forecast_step, root, run, hours, paths)
 
 
 # What satellites have seen
 
-RAIN_LEVEL, CLOUDS_LEVEL = 4, 2
+
+def newest_file(server, prefix, pattern="[^<]*"):
+    """The last file with this beginning, or none."""
+    page = fetch(f"{server}/?list-type=2&prefix={urllib.parse.quote(prefix)}").decode()
+    return max(re.findall(rf"<Key>({pattern})</Key>", page), default=None)
 
 
 def rain_files(now):
@@ -205,9 +223,11 @@ def rain_files(now):
     return {t: key for t, (count, key) in found.items() if t > now - 3 * HOUR and (count == 5 or t < now - HOUR)}
 
 
-def rain_frame(path, key):
+def rain_frame(path, level, seconds, key=None):
     if path.exists():
         return
+    folder = f"BLEND/RainRate-Blend-INST/{stamp(seconds, '%Y/%m/%d/%H')}/"
+    key = key or newest_file(RAIN, folder, rf"[^<]*_s{stamp(seconds, '%Y%m%d%H%M')}[^<]*")
     with h5py.File(io.BytesIO(fetch(f"{RAIN}/{key}"))) as file:
         corner = [round(float(file.attrs[f"geospatial_{name}"][0]), 2) for name in ("lat_max", "lon_min")]
         rate = file["RRQPE"]
@@ -220,42 +240,45 @@ def rain_frame(path, key):
     seen *= np.clip(np.minimum(70 - latitude, latitude + 60) / 3, 0, 1)[:, None]
     # Up to the poles, so that it covers the world like everything else.
     whole = np.pad(seen, ((1000, 1500), (0, 0)))
-    write(path, "rain", [whole], -180, 90, 0.02, RAIN_LEVEL)
+    write(path, "rain", [whole], -180, 90, 0.02, level)
 
 
-def clouds_frame(path, seconds):
+def clouds_frame(path, level, seconds):
     if path.exists():
         return
-    when = stamp(seconds, "%Y-%m-%dT%H:%M:%S.000Z")
-    picture = fetch(
-        f"{CLOUDS}?service=WMS&version=1.1.1&request=GetMap&layers=global_longwave_imagery_mosaic&styles="
-        f"&srs=EPSG:4326&bbox=-180,-90,180,90&width=3600&height=1800&format=image/jpeg&time={when}"
-    )
-    # For a time it does not have, the server answers with a note, which is no picture.
-    grey = np.asarray(Image.open(io.BytesIO(picture)).convert("L")).astype("f4")
-    # Pure white is where no satellite looks, near the poles. Warm ground is dark, and low clouds
-    # are hardly lighter.
-    cover = np.where(grey >= 250, 0, np.clip((grey - 96) / 114, 0, 1))
-    write(path, "clouds", [255 - 140 * cover], -179.95, 89.95, 0.1, CLOUDS_LEVEL)
+    key = newest_file(CLOUDS, f"GMGSI_LW/{stamp(seconds, '%Y/%m/%d/%H')}/")
+    with h5py.File(io.BytesIO(fetch(f"{CLOUDS}/{key}"))) as file:
+        grey, north, east = file["data"][0], file["lat"][:, 0].astype("f8"), file["lon"][0]
+    count = len(east)
+    # The columns start at the date line, whichever side of it that rounds to.
+    if grey.shape != (3000, 4999) or abs(abs(east[0]) - 180) > 0.1 or np.any(np.diff(north) >= 0):
+        raise ValueError(f"the satellite clouds have a new shape: {grey.shape} from {north[0]}, {east[0]}")
+    # Rows lie closer together towards the poles. This lays them out evenly.
+    step = 360 / count
+    latitude = 90 - step * (np.arange(count // 2) + 0.5)
+    row = np.interp(-latitude, -north, np.arange(len(north)))
+    above = np.minimum(row.astype(int), len(north) - 2)
+    part = (row - above)[:, None]
+    grey = grey[above] * (1 - part) + grey[above + 1] * part
+    # Warm ground is dark, and low clouds are hardly lighter. Past the edge, where no satellite
+    # looks, clouds fade.
+    fade = np.clip((north[0] - np.abs(latitude)) / 4, 0, 1)[:, None]
+    write(path, "clouds", [np.clip((grey - 96) / 114, 0, 1) * fade], -180, latitude[0], step, level)
 
 
-def seen(root, now, pool):
-    jobs = []
-    for seconds, key in sorted(rain_files(now).items()):
-        path = f"rain/seen-{stamp(seconds, '%Y%m%d%H%M')}"
-        frame = {"time": seconds, "path": path, "level": RAIN_LEVEL, "seen": True}
-        jobs.append(("rain", frame, pool.submit(rain_frame, root / path, key)))
-    for seconds in range(now // HOUR * HOUR - 6 * HOUR, now, HOUR):
-        path = f"clouds/seen-{stamp(seconds, '%Y%m%d%H%M')}"
-        frame = {"time": seconds, "path": path, "level": CLOUDS_LEVEL, "seen": True}
-        jobs.append(("clouds", frame, pool.submit(clouds_frame, root / path, seconds)))
-    for layer, frame, job in jobs:
-        try:
-            job.result()
-            yield layer, frame
-        except Exception as error:
-            # The newest are often not out yet, and the map does without one that is broken.
-            print("without", frame["path"], repr(error)[:200])
+def seen(now, pool, root):
+    this = now // HOUR * HOUR
+    recent = rain_files(now)
+    rain = [(t, f"rain/seen-{stamp(t, '%Y%m%d%H%M')}", 4, key) for t, key in recent.items()]
+    clouds = [(t, f"clouds/seen-{stamp(t, '%Y%m%d%H')}", 2) for t in range(this - 6 * HOUR, now, HOUR)]
+    rain += [(t, f"rain/past-{stamp(t, '%Y%m%d%H')}", 3, None) for t in range(this - BEHIND, now - 3 * HOUR, HOUR)]
+    clouds += [(t, f"clouds/past-{stamp(t, '%Y%m%d%H')}", 1) for t in range(this - BEHIND, this - 6 * HOUR, HOUR)]
+    for t, path, level, key in rain:
+        frame = {"time": t, "path": path, "level": level, "seen": True}
+        yield [("rain", frame)], pool.submit(rain_frame, root / path, level, t, key)
+    for t, path, level in clouds:
+        frame = {"time": t, "path": path, "level": level, "seen": True}
+        yield [("clouds", frame)], pool.submit(clouds_frame, root / path, level, t)
 
 
 def main():
@@ -264,8 +287,18 @@ def main():
     now = int(time.time())
     layers = {layer: [] for layer in SCALES}
     with concurrent.futures.ProcessPoolExecutor() as pool:
-        for layer, frame in [*seen(root, now, pool), *forecast(root, now, pool)]:
-            layers[layer].append(frame)
+        for frames, job in [*seen(now, pool, root), *forecast(now, pool, root)]:
+            try:
+                job.result()
+            except Exception as error:
+                # The newest are often not out yet, and the map does without one that is broken.
+                print("without", frames[0][1]["path"], repr(error)[:200])
+                continue
+            for layer, frame in frames:
+                layers[layer].append(frame)
+    ahead = [len([frame for frame in frames if frame["time"] > now]) for frames in layers.values()]
+    if min(ahead) < 30:
+        raise RuntimeError(f"too little of the forecast to publish: {ahead}")
     for layer, frames in layers.items():
         frames.sort(key=lambda frame: frame["time"])
         keep = {frame["path"] for frame in frames}
