@@ -35,6 +35,8 @@ Download the APK from [Releases](https://github.com/bitmvk/weather-not/releases)
 
 The app is written in Rust with [Rune](https://github.com/anomalyco/rune), a GPU user interface framework. You need Rust (`rust-toolchain.toml` picks the version), the Android SDK with an NDK, and the Kotlin command-line compiler.
 
+`.cargo/config.toml` builds through `sccache` and links on the computer with `clang` and `mold`, so all three must be on the PATH.
+
 ```sh
 rustup target add aarch64-linux-android
 cargo install --git https://github.com/anomalyco/rune --rev 0fcaae165aa0fbbc12f1259894cecd0ba3f49250 rune-cli
