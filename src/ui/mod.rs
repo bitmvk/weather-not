@@ -670,6 +670,12 @@ mod tests {
         rt.update(|s, _| s.switch_layer(Layer::Flow));
         drift(&mut rt, 30);
         assert!(drops(&rt).is_empty() && !rt.state.settings.map_layers.flow);
+        // On the map of the wind, the picture is the same with it and without it.
+        tap(&mut rt, 183.0, 27.0);
+        drift(&mut rt, 30);
+        rt.update(|s, _| s.switch_layer(Layer::Flow));
+        drift(&mut rt, 30);
+        assert!(rt.state.map.kind == crate::map::Kind::Wind && !drops(&rt).is_empty());
     }
 
     #[test]

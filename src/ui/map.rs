@@ -73,7 +73,7 @@ pub struct Painted {
     pub ground: Arc<Ground>,
     hand: Option<Hand>,
     moments: Vec<(Kind, Moment)>,
-    /// While the wind is on.
+    /// As soon as the wind is here, whether it is drawn or not.
     pub flow: Option<Flow>,
 }
 
@@ -328,7 +328,7 @@ impl Map {
         let ground = self.painted.as_ref().map(|painted| painted.ground.clone()).filter(is_same);
         let hand = self.at_hand(&canvas, now);
         let parts = self.parts(hand.as_ref(), &canvas);
-        let (fields, has_flow) = (self.fields.clone(), self.layers.flow);
+        let fields = self.fields.clone();
         let work = move || {
             let ground = ground.unwrap_or_else(|| Arc::new(Ground::new(canvas, style, &tiles)));
             let (mut moments, mut failed) = (Vec::new(), None);
@@ -339,7 +339,7 @@ impl Map {
                 }
             }
             let mut painted = Painted { ground, hand, moments, flow: None };
-            painted.flow = painted.moment(Kind::Wind).filter(|_| has_flow).map(|wind| Flow::new(&canvas, wind));
+            painted.flow = painted.moment(Kind::Wind).map(|wind| Flow::new(&canvas, wind));
             let picture = compose(&painted.ground, painted.hand.as_ref(), |kind| painted.moment(kind));
             (painted, picture, failed)
         };
