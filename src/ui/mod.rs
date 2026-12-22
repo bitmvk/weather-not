@@ -56,19 +56,121 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         return root.child(onboarding::view(s, cx, step));
     }
     let foot = s.place().and_then(|p| s.conditions(p)).map_or(Mood::Clear, |(_, look)| look.mood).foot();
-    let mut root = root.child(forecast::view(s, cx));
-    for page in &s.pages {
-        root = root.child(match page {
+    // Only what is on top may be touched. A page's empty parts do not stop a finger, and scrolling
+    // a page does not call off a press on something outside it, so without this a swipe presses
+    // whatever is hidden underneath.
+    let under = |layer: El, covered: bool| if covered || s.cities_open { layer.inert() } else { layer };
+    let mut root = root.child(under(forecast::view(s, cx), !s.pages.is_empty()));
+    for (i, page) in s.pages.iter().enumerate() {
+        let layer = match page {
             Page::Map => map::view(s, cx),
             Page::Settings => settings::view(s, cx),
             Page::Lines => settings::all_lines(s, cx),
             Page::Preview(scene, index) => settings::preview(s, cx, *scene, *index),
             Page::Alerts => settings::alerts(s, cx),
             Page::About => settings::about(cx),
-        });
+        };
+        root = root.child(under(layer, i + 1 < s.pages.len()));
     }
     if s.pages.iter().all(|page| *page == Page::Map) {
-        root = root.child(bar::bar(s, cx, foot));
+        root = root.child(under(bar::bar(s, cx, foot), false));
     }
     root.children(bar::cities(s, cx, foot))
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+    use rune::{Env, Runtime, TouchPhase};
+
+    const FRAME: f64 = 1.0 / 60.0;
+
+    fn open(scene: &str) -> Runtime<State> {
+        let mut state = State::new(None, Settings::default());
+        let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
+        set(&mut state);
+        let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+        wait(&mut rt, 90);
+        rt
+    }
+
+    fn wait(rt: &mut Runtime<State>, frames: usize) {
+        for _ in 0..frames {
+            rt.frame(FRAME);
+        }
+    }
+
+    /// Moves a finger from one height to another and lifts it.
+    fn swipe(rt: &mut Runtime<State>, x: f32, from: f32, to: f32) {
+        rt.touch(1, TouchPhase::Started, x, from, 0.0);
+        rt.frame(FRAME);
+        for k in 1..=12 {
+            let t = k as f32 / 12.0;
+            rt.touch(1, TouchPhase::Moved, x, from + (to - from) * t, k as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        rt.touch(1, TouchPhase::Ended, x, to, 13.0 * FRAME);
+        rt.frame(FRAME);
+    }
+
+    /// Puts a finger down and lifts it.
+    fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
+        rt.touch(1, TouchPhase::Started, x, y, 0.0);
+        rt.frame(FRAME);
+        rt.touch(1, TouchPhase::Ended, x, y, 0.05);
+        rt.frame(FRAME);
+    }
+
+    /// Where the elements with this key are, down the screen.
+    fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
+        rt.elements().iter().filter(|e| e.key.as_deref() == Some(key)).map(|e| e.rect[1]).collect()
+    }
+
+    /// Everything a stray press on the forecast could change.
+    fn traces(rt: &Runtime<State>) -> (Option<usize>, Option<usize>, u64, bool, Vec<f32>) {
+        let s = &rt.state;
+        (s.hour, s.day, s.writing, s.cities_open, tops(rt, "strip"))
+    }
+
+    #[test]
+    fn pages_keep_touches_from_the_forecast() {
+        for scene in ["settings", "lines", "about"] {
+            let mut rt = open(scene);
+            let (before, pages) = (traces(&rt), rt.state.pages.clone());
+            // From the left edge, beside every button, all the way down.
+            for y in (70..790).step_by(24) {
+                tap(&mut rt, 8.0, y as f32);
+                swipe(&mut rt, 8.0, y as f32, y as f32 - 150.0);
+                wait(&mut rt, 20);
+                assert_eq!(traces(&rt), before, "{scene} at {y}");
+                assert_eq!(rt.state.pages, pages, "{scene} at {y}");
+            }
+        }
+    }
+
+    #[test]
+    fn swiping_the_lines_scrolls_and_opens_nothing() {
+        let mut rt = open("lines");
+        let before = traces(&rt);
+        for y in (120..780).step_by(33) {
+            let list = tops(&rt, "group Rain")[0];
+            swipe(&mut rt, 180.0, y as f32, y as f32 - 90.0);
+            wait(&mut rt, 60);
+            assert!(tops(&rt, "group Rain")[0] < list - 50.0, "did not scroll from {y}");
+            assert_eq!(rt.state.pages, [Page::Settings, Page::Lines][1..], "opened something from {y}");
+            assert_eq!(rt.state.lines_scene, None, "picked a filter from {y}");
+            assert_eq!(traces(&rt), before, "touched the forecast from {y}");
+        }
+    }
+
+    #[test]
+    fn swiping_the_forecast_presses_nothing() {
+        for (x, from) in [(180.0, 200.0), (180.0, 420.0), (180.0, 757.0), (42.0, 757.0), (318.0, 757.0)] {
+            let mut rt = open("rain");
+            swipe(&mut rt, x, from, from - 200.0);
+            wait(&mut rt, 60);
+            let s = &rt.state;
+            assert!(s.pages.is_empty() && !s.cities_open && s.writing == 3, "pressed something at {x}, {from}");
+        }
+    }
 }

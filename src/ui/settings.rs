@@ -94,8 +94,11 @@ pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
         let says = lines::hero(scene)[level as usize];
         let rows = says.iter().enumerate().filter_map(|(i, say)| {
             let (head, tail) = fill_say(say, &facts)?;
-            let row =
-                said().role("button").press_scale(0.98).on_press(move |s: &mut State| s.open(Page::Preview(scene, i)));
+            let row = said()
+                .key(format!("{} {i}", level.name()))
+                .role("button")
+                .press_scale(0.98)
+                .on_press(move |s: &mut State| s.open(Page::Preview(scene, i)));
             Some(row.child(line(&head.join(" "), true)).child(line(&tail, false)))
         });
         groups.push(group(scene.name(), says.len()).children(rows));
@@ -137,7 +140,7 @@ pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
 }
 
 fn group(name: &str, count: usize) -> El {
-    col().w_full().pt(10.0).gap(6.0).child(
+    col().key(format!("group {name}")).w_full().pt(10.0).gap(6.0).child(
         row()
             .w_full()
             .items_center()
