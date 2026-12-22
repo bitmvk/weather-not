@@ -4,6 +4,7 @@
 
 use super::app::{Page, State, Step};
 use crate::barry::{Level, Scene};
+use crate::map::{Field, Layer};
 use crate::place::Place;
 use crate::units::Units;
 use crate::weather::{Air, Alert, Forecast, HOUR, Hour, Sky, Source};
@@ -71,8 +72,25 @@ pub const SCENES: &[Sample] = &[
     }),
     ("map", |s| {
         rain(s, 2);
+        s.show_map(Layer::Rain, Field::sample(Layer::Rain));
+    }),
+    ("map-wind", |s| {
+        s.settings.level = Level::Fired;
+        mild(s, 0);
+        s.show_map(Layer::Wind, Field::sample(Layer::Wind));
+    }),
+    // These need a network. The first also downloads in the background, as on a phone: try it in a
+    // window, or with `--realtime`.
+    ("map-live", |s| {
+        rain(s, 2);
+        s.now = jiff::Timestamp::now().as_second();
+        s.frozen = false;
         s.toggle_map();
     }),
+    ("map-real-rain", |s| real_map(s, Layer::Rain)),
+    ("map-real-clouds", |s| real_map(s, Layer::Clouds)),
+    ("map-real-temp", |s| real_map(s, Layer::Temperature)),
+    ("map-real-wind", |s| real_map(s, Layer::Wind)),
     ("settings", |s| {
         rain(s, 2);
         s.open(Page::Settings);
@@ -101,6 +119,14 @@ pub const SCENES: &[Sample] = &[
 fn open_day(s: &mut State, day: i64) {
     let zone = s.place().expect("a sample place").zone();
     s.open_day(zone.midnight(s.now + day * 24 * HOUR));
+}
+
+/// The map with the weather there is now.
+fn real_map(s: &mut State, layer: Layer) {
+    rain(s, 2);
+    s.now = jiff::Timestamp::now().as_second();
+    let field = layer.fetch(layer.latest(s.now), s.now).expect("a network");
+    s.show_map(layer, field);
 }
 
 fn time(text: &str) -> i64 {

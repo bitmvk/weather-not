@@ -8,6 +8,7 @@ use super::palette::WHITE;
 use super::parts::{Icon, Press, chip, choice, heading, note, page, print};
 use super::sky::Look;
 use crate::barry::{DayTale, Facts, Level, Scene, WeekTale, fill_say, lines};
+use crate::map::Layer;
 use crate::weather::Source;
 use rune::{Cx, El, Tx, col, el, row};
 
@@ -118,7 +119,10 @@ pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
         groups.extend(
             WeekTale::ALL.map(|tale| plain(&format!("Week: {}", tale.name().to_lowercase()), lines::week(tale)[l])),
         );
-        groups.push(plain("Map", lines::MAP[l]));
+        groups.extend(
+            Layer::ALL
+                .map(|layer| plain(&format!("Map: {}", layer.name().to_lowercase()), lines::MAP[layer as usize][l])),
+        );
         for (name, table) in [
             ("Loading", &lines::LOADING),
             ("No connection", &lines::OFFLINE),
@@ -239,6 +243,17 @@ pub fn about(cx: &Cx<State>) -> El {
                      Data from the US National Weather Service is in the public domain. The app averages and rounds it.",
                 ))
                 .children(sources),
+        )
+        .child(
+            section("The map")
+                .child(note(
+                    "The weather on the map comes straight from NOAA, the US weather agency: its global forecast (GFS) \
+                     and its hourly pictures from the world's weather satellites. NOAA does not endorse this app. Coasts, \
+                     borders and towns are Natural Earth's, in the public domain.",
+                ))
+                .child(web("NOAA's global forecast", "https://registry.opendata.aws/noaa-gfs-bdp-pds/"))
+                .child(web("NOAA's satellite pictures", "https://nowcoast.noaa.gov/"))
+                .child(web("Natural Earth", "https://www.naturalearthdata.com/")),
         )
         .child(
             section("Town names")

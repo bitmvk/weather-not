@@ -1,6 +1,7 @@
 //! The app's state and everything that changes it. Drawing lives in the other files here.
 
 use super::hand::{HANDS, Hand, PRINT};
+use super::map::Map;
 use super::marks::Marks;
 use super::sheet::Picked;
 use super::sky::Look;
@@ -102,6 +103,7 @@ pub struct State {
     pub marks: Marks,
     /// Whether the sky of the page on top has been scrolled out of sight.
     pub sky_hidden: bool,
+    pub map: Map,
 
     pub search: Search,
     pub locating: Locating,
@@ -131,6 +133,7 @@ impl State {
             hour: None,
             marks: Marks::new(),
             sky_hidden: false,
+            map: Map::new(),
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -141,6 +144,11 @@ impl State {
         state.load_saved();
         state.brief();
         state
+    }
+
+    /// For the map's work in the background. Tests and screenshots do without.
+    pub fn handle(&self) -> Option<AppHandle<State>> {
+        self.handle.clone().filter(|_| !self.frozen)
     }
 
     // What to show
@@ -297,14 +305,6 @@ impl State {
         event.key == Key::Escape && self.back()
     }
 
-    pub fn toggle_map(&mut self) {
-        if self.pages.last() == Some(&Page::Map) {
-            self.pages.pop();
-        } else {
-            self.open(Page::Map)
-        }
-    }
-
     pub fn open_cities(&mut self) {
         self.cities_open = true;
         self.search = Search::default();
@@ -332,6 +332,8 @@ impl State {
         self.close_cities();
         self.brief();
         self.refresh(false);
+        self.center_map();
+        self.tend_map();
     }
 
     /// Steps through the places, as swiping the bottom bar does.
@@ -558,7 +560,7 @@ impl State {
 
     /// Runs at the start of every frame.
     pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        let mut changed = self.watch_search(clock, tx);
+        let mut changed = self.watch_search(clock, tx) | self.move_map(clock, tx);
         let now = jiff::Timestamp::now().as_second();
         if !self.frozen && now / 60 != self.now / 60 {
             let hour_passed = now / HOUR != self.now / HOUR;
@@ -568,6 +570,7 @@ impl State {
                 self.rebrief();
             }
             self.refresh(false);
+            self.tend_map();
             changed = true;
         }
         tx.wake_after(Duration::from_secs(60 - (now.rem_euclid(60)) as u64));
@@ -610,6 +613,9 @@ impl State {
     pub fn on_network(&mut self, status: NetworkStatus, _: &mut Tx) {
         if status.online && self.error == Some(Error::Offline) {
             self.refresh(true);
+        }
+        if status.online {
+            self.retry_map();
         }
     }
 

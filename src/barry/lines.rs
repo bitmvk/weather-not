@@ -677,15 +677,56 @@ pub fn week(tale: WeekTale) -> &'static ByLevel<&'static str> {
     }
 }
 
-/// Scribbled on the map, which only says so for now.
-pub const MAP: ByLevel<&str> = [
-    &["The map is not ready yet.", "Radar and satellite come later."],
-    &["No damn map yet.", "They haven't built this bit. Bloody typical."],
-    &["I've lost the fucking map.", "There was a map. I put a drink on it."],
-    &[
-        "They don't let me have maps any more.",
-        "You are nowhere. Welcome. Fucking sit down.",
-        "No map. They said I'd only try to leave.",
+/// Scribbled on the map, for rain, clouds, temperature and wind.
+pub const MAP: [ByLevel<&str>; 4] = [
+    [
+        &["Rain, and where it is off to next.", "Blue is wet. Red is very wet."],
+        &["Stop poking it. It's rain. It goes where it damn well likes.", "Blue means damp. Red means you're screwed."],
+        &[
+            "That's rain, you thirsty bastard. Drag the time and watch it come for you.",
+            "If you're under the red bit, stay the fuck indoors.",
+        ],
+        &[
+            "I used to stand in front of one of these. Then I took a swing at it.",
+            "It's all heading for you. I know the fucking feeling.",
+            "My kids live under that blue bit. I check it every night.",
+        ],
+    ],
+    [
+        &["Clouds, as seen from space.", "White is cloud. The rest is sky."],
+        &["That white crap is cloud. You're welcome.", "All the way from space, and the view's still shit."],
+        &[
+            "From up here nobody can see me drinking. Or you, doing fuck all.",
+            "It's all white and blurry. That might just be me.",
+        ],
+        &[
+            "They put a camera up there and still nobody fucking checked on me.",
+            "From that far up it all looks peaceful. It fucking isn't.",
+        ],
+    ],
+    [
+        &["Red is warm. Blue is cold.", "Find a colour you like and go there."],
+        &["Blue is bloody freezing. Red is bloody roasting.", "Somewhere on here it's nice. Not here, dammit."],
+        &[
+            "Somewhere on here it's warm. It's not where you are, dickhead.",
+            "Blue balls up there, sweaty ones down there.",
+        ],
+        &[
+            "The ward is always 22 degrees. You can't open the fucking windows.",
+            "I'm the cold bit. I'm always the fucking cold bit.",
+        ],
+    ],
+    [
+        &["The lines show which way it blows.", "Longer lines, stronger wind."],
+        &["Every line is wind. That's a hell of a lot of wind.", "Follow the lines. That's where your damn bins went."],
+        &[
+            "That's all wind. Like you after a curry, you filthy animal.",
+            "It sucks and it blows. We'd get along, you and me.",
+        ],
+        &[
+            "It took my roof. The wife took the rest.",
+            "Round and round and never gets anywhere. That storm is fucking me.",
+        ],
     ],
 ];
 

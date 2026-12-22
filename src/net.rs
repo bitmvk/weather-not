@@ -3,6 +3,8 @@
 use serde::de::DeserializeOwned;
 use std::sync::OnceLock;
 use std::time::Duration;
+use ureq::Body;
+use ureq::http::Response;
 
 /// Names the app and nothing about the person using it. MET Norway and the US weather service
 /// refuse requests without a name.
@@ -36,19 +38,31 @@ fn agent() -> &'static ureq::Agent {
     })
 }
 
-/// Fetches `url` and reads it as JSON.
-pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
-    let mut answer = agent().get(url).call();
+/// Asks for `url`, or for a range of its bytes with the last one included.
+fn call(url: &str, range: Option<(u64, u64)>) -> Result<Response<Body>, Error> {
+    let ask = || {
+        let request = agent().get(url);
+        match range {
+            Some((from, to)) => request.header("range", format!("bytes={from}-{to}")).call(),
+            None => request.call(),
+        }
+    };
+    let mut answer = ask();
     // The US weather service in particular fails now and then and works a moment later.
     if matches!(answer, Err(ureq::Error::StatusCode(500..=599))) {
         std::thread::sleep(Duration::from_secs(1));
-        answer = agent().get(url).call();
+        answer = ask();
     }
-    let mut answer = answer.map_err(|error| match error {
+    answer.map_err(|error| match error {
         ureq::Error::StatusCode(404) => Error::NotCovered,
         ureq::Error::StatusCode(code) => Error::Bad(format!("The server answered {code}")),
         _ => Error::Offline,
-    })?;
+    })
+}
+
+/// Fetches `url` and reads it as JSON.
+pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
+    let mut answer = call(url, None)?;
     let expires = answer
         .headers()
         .get("expires")
@@ -57,6 +71,12 @@ pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
         .map(|time| time.timestamp().as_second());
     let body = answer.body_mut().read_json().map_err(|error| Error::Bad(error.to_string()))?;
     Ok(Answer { body, expires })
+}
+
+/// Fetches a file, or part of one: from the first byte to the last, which is included.
+pub fn file(url: &str, range: Option<(u64, u64)>) -> Result<Vec<u8>, Error> {
+    // The connection can also break half-way.
+    call(url, range)?.body_mut().read_to_vec().map_err(|_| Error::Offline)
 }
 
 /// Escapes text for use in a query string.

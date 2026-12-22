@@ -2,6 +2,7 @@
 
 pub mod app;
 mod bar;
+mod camera;
 mod day;
 #[cfg(debug_assertions)]
 mod demo;
@@ -10,7 +11,7 @@ mod hand;
 mod map;
 mod marks;
 mod onboarding;
-mod palette;
+pub mod palette;
 mod parts;
 mod settings;
 mod sheet;
@@ -65,7 +66,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     let mut root = root.child(under(forecast::view(s, cx, !s.pages.is_empty()), !s.pages.is_empty()));
     for (i, page) in s.pages.iter().enumerate() {
         let layer = match page {
-            Page::Map => map::view(s, cx),
+            Page::Map => map::view(s),
             Page::Day(start) => day::view(s, cx, *start),
             Page::Settings => settings::view(s, cx),
             Page::Lines => settings::all_lines(s, cx),
@@ -470,6 +471,173 @@ mod tests {
             wait(&mut rt, 60);
             let s = &rt.state;
             assert!(s.pages.is_empty() && !s.cities_open && s.writing == 3, "pressed something at {x}, {from}");
+        }
+    }
+
+    /// The middle of the city's mark on the map.
+    fn city(rt: &Runtime<State>) -> [f32; 2] {
+        let mark = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("city")).expect("a city on the map");
+        [mark.rect[0], mark.rect[1]]
+    }
+
+    /// Frames in which the map may move on by itself, as `State::poll` has it do in a window.
+    fn drift(rt: &mut Runtime<State>, frames: usize) {
+        for _ in 0..frames {
+            rt.update(|s, tx| {
+                s.move_map(tx.clock(), tx);
+            });
+            rt.frame(FRAME);
+        }
+        assert!(!rt.state.map.camera.is_moving());
+    }
+
+    #[test]
+    fn the_map_follows_a_finger_and_then_coasts() {
+        let mut rt = open("map");
+        let before = traces(&rt);
+        let start = city(&rt);
+        assert!((start[0] - 180.0).abs() < 1.0 && (start[1] - 400.0).abs() < 1.0, "{start:?}");
+        rt.touch(1, TouchPhase::Started, 100.0, 500.0, 0.0);
+        for k in 1..=10 {
+            rt.touch(1, TouchPhase::Moved, 100.0 + 6.0 * k as f32, 500.0 - 4.0 * k as f32, k as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        let held = city(&rt);
+        assert!((held[0] - start[0] - 60.0).abs() < 1.0 && (held[1] - start[1] + 40.0).abs() < 1.0, "{held:?}");
+        rt.touch(1, TouchPhase::Ended, 160.0, 460.0, 10.5 * FRAME);
+        drift(&mut rt, 120);
+        let end = city(&rt);
+        assert!(end[0] > held[0] + 30.0 && end[1] < held[1] - 20.0, "did not coast: {held:?} to {end:?}");
+        assert_eq!(traces(&rt), before);
+    }
+
+    #[test]
+    fn two_fingers_zoom_the_map_around_themselves() {
+        let mut rt = open("map");
+        let ([x, y], zoom) = (city(&rt), rt.state.map.camera.view.zoom);
+        // One finger lands first, as fingers do, and the city is right between them.
+        rt.touch(1, TouchPhase::Started, x - 40.0, y, 0.0);
+        rt.frame(FRAME);
+        rt.touch(2, TouchPhase::Started, x + 40.0, y, FRAME);
+        for k in 1..=30 {
+            let apart = 40.0 + 2.0 * k as f32;
+            rt.touch(1, TouchPhase::Moved, x - apart, y, (1 + k) as f64 * FRAME);
+            rt.touch(2, TouchPhase::Moved, x + apart, y, (1 + k) as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        rt.touch(2, TouchPhase::Ended, x + 100.0, y, 32.0 * FRAME);
+        rt.touch(1, TouchPhase::Ended, x - 100.0, y, 33.0 * FRAME);
+        wait(&mut rt, 60);
+        let now = city(&rt);
+        let grown = rt.state.map.camera.view.zoom / zoom;
+        assert!((2.0..2.6).contains(&grown), "grew {grown}");
+        assert!((now[0] - x).abs() < 6.0 && (now[1] - y).abs() < 6.0, "from {x}, {y} to {now:?}");
+        // It is sharp again: painted for this very zoom.
+        assert_eq!(rt.state.map.camera.scale.get(), 1.0);
+    }
+
+    #[test]
+    fn a_double_tap_goes_closer() {
+        let mut rt = open("map");
+        let zoom = rt.state.map.camera.view.zoom;
+        for start in [0.0, 0.15] {
+            rt.touch(1, TouchPhase::Started, 120.0, 500.0, start);
+            rt.touch(1, TouchPhase::Ended, 120.0, 500.0, start + 0.05);
+            wait(&mut rt, 4);
+        }
+        drift(&mut rt, 90);
+        assert!((rt.state.map.camera.view.zoom / zoom - 2.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn moving_the_map_builds_nothing() {
+        let mut rt = open("map");
+        rt.check_live_only(false);
+        rt.touch(1, TouchPhase::Started, 100.0, 500.0, 0.0);
+        // Barry goes first.
+        for k in 1..=5 {
+            rt.touch(1, TouchPhase::Moved, 100.0 + 3.0 * k as f32, 500.0, k as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        assert!(rt.state.map.quiet);
+        let commits = rt.stats.commits;
+        for k in 6..=12 {
+            rt.touch(1, TouchPhase::Moved, 100.0 + 3.0 * k as f32, 500.0, k as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        assert_eq!(rt.stats.commits, commits);
+    }
+
+    #[test]
+    fn time_slides_on_the_map() {
+        let mut rt = open("map");
+        rt.take_haptics();
+        let scale = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("times")).unwrap().rect;
+        let x = scale[0] + 30.0;
+        let thumb = |rt: &Runtime<State>| tops(rt, "time")[0] - scale[1];
+        assert!((thumb(&rt) - 20.0).abs() < 0.5, "{}", thumb(&rt));
+        rt.touch(1, TouchPhase::Started, x, scale[1] + 20.0, 0.0);
+        for k in 1..=30 {
+            rt.touch(1, TouchPhase::Moved, x, scale[1] + 20.0 + 3.0 * k as f32, k as f64 * FRAME);
+            rt.frame(FRAME);
+            // Exactly under the finger once it has moved enough to mean it, not from step to step.
+            assert!(k < 4 || (thumb(&rt) - 20.0 - 3.0 * k as f32).abs() < 0.5, "{} at {k}", thumb(&rt));
+        }
+        rt.touch(1, TouchPhase::Ended, x, scale[1] + 110.0, 31.0 * FRAME);
+        wait(&mut rt, 60);
+        let steps = rt.take_haptics();
+        assert!(steps.len() >= 5 && steps.iter().all(|haptic| *haptic == Haptic::Selection), "{steps:?}");
+        let time = rt.state.map.time.expect("a later time");
+        assert!(time > rt.state.now + 12 * 3600);
+        // Another layer keeps the time. The map underneath has not moved.
+        tap(&mut rt, 215.0, 30.0);
+        wait(&mut rt, 60);
+        assert_eq!((rt.state.map.layer, rt.state.map.time), (crate::map::Layer::Temperature, Some(time)));
+        assert!((city(&rt)[0] - 180.0).abs() < 1.0);
+        assert!(rt.state.back() && rt.state.pages.is_empty());
+    }
+
+    #[test]
+    fn the_way_back_to_the_city() {
+        let mut rt = open("map-wind");
+        let button = |rt: &Runtime<State>| tops(rt, "back to the city").first().copied();
+        assert_eq!(button(&rt), None);
+        for _ in 0..3 {
+            swipe(&mut rt, 120.0, 620.0, 320.0);
+            drift(&mut rt, 90);
+        }
+        assert!(city(&rt)[1] < 100.0);
+        let y = button(&rt).expect("a way back");
+        tap(&mut rt, 40.0, y + 24.0);
+        drift(&mut rt, 120);
+        assert!((city(&rt)[1] - 400.0).abs() < 1.0);
+        assert_eq!(button(&rt), None);
+    }
+
+    /// `cargo test time_map -- --ignored --nocapture`
+    #[test]
+    #[ignore = "prints how long things take"]
+    fn time_map() {
+        for scene in ["map", "map-wind", "rain"] {
+            let mut rt = open(scene);
+            let started = std::time::Instant::now();
+            for _ in 0..50 {
+                rt.update(|_, tx| tx.instant());
+                rt.frame(FRAME);
+            }
+            println!("{scene}: {:?} to build", started.elapsed() / 50);
+            if scene == "rain" {
+                continue;
+            }
+            let started = std::time::Instant::now();
+            for _ in 0..50 {
+                rt.update(|s, tx| {
+                    tx.instant();
+                    tx.retained_only(s.map.region.token());
+                });
+                rt.frame(FRAME);
+            }
+            println!("{scene}: {:?} for the map alone, {:?}", started.elapsed() / 50, rt.retained_stats());
         }
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "weather-not"
-version = "0.1.0-alpha.12"
+version = "0.1.0-alpha.13"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "A weather app for Android, presented by a fired TV weatherman."
@@ -15,9 +15,14 @@ crate-type = ["cdylib", "rlib"]
 rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250" }
 # Time zones are built in, so they never depend on the phone.
 jiff = { version = "0.2", features = ["serde", "tzdb-bundle-always"] }
+# Reads the files the US weather service publishes its global forecast in.
+grib = { version = "0.21", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Draws the map's coasts and wind.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 ureq = { version = "3", features = ["json"] }
+zune-jpeg = "0.5"
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
