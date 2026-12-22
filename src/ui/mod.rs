@@ -76,7 +76,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         };
         root = root.child(under(layer, i + 1 < s.pages.len()));
     }
-    if s.pages.iter().all(|page| *page == Page::Map) {
+    if s.pages.is_empty() {
         root = root.child(under(bar::bar(s, cx, foot), false));
     }
     root.children(bar::cities(s, cx, foot))
@@ -85,6 +85,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
+    use crate::map::Style;
     use rune::{Env, Haptic, ImpactStrength, Runtime, TouchPhase};
 
     const FRAME: f64 = 1.0 / 60.0;
@@ -554,14 +555,9 @@ mod tests {
         let mut rt = open("map");
         rt.check_live_only(false);
         rt.touch(1, TouchPhase::Started, 100.0, 500.0, 0.0);
-        // Barry goes first.
-        for k in 1..=5 {
-            rt.touch(1, TouchPhase::Moved, 100.0 + 3.0 * k as f32, 500.0, k as f64 * FRAME);
-            rt.frame(FRAME);
-        }
-        assert!(rt.state.map.quiet);
+        rt.frame(FRAME);
         let commits = rt.stats.commits;
-        for k in 6..=12 {
+        for k in 1..=12 {
             rt.touch(1, TouchPhase::Moved, 100.0 + 3.0 * k as f32, 500.0, k as f64 * FRAME);
             rt.frame(FRAME);
         }
@@ -575,22 +571,24 @@ mod tests {
         let scale = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("times")).unwrap().rect;
         let x = scale[0] + 30.0;
         let thumb = |rt: &Runtime<State>| tops(rt, "time")[0] - scale[1];
-        assert!((thumb(&rt) - 20.0).abs() < 0.5, "{}", thumb(&rt));
-        rt.touch(1, TouchPhase::Started, x, scale[1] + 20.0, 0.0);
+        // It starts with the last rain that was seen, under three hours of it.
+        let from = thumb(&rt);
+        assert!(from > 60.0 && rt.state.map.time.is_none(), "{from}");
+        rt.touch(1, TouchPhase::Started, x, scale[1] + from, 0.0);
         for k in 1..=30 {
-            rt.touch(1, TouchPhase::Moved, x, scale[1] + 20.0 + 3.0 * k as f32, k as f64 * FRAME);
+            rt.touch(1, TouchPhase::Moved, x, scale[1] + from + 3.0 * k as f32, k as f64 * FRAME);
             rt.frame(FRAME);
             // Exactly under the finger once it has moved enough to mean it, not from step to step.
-            assert!(k < 4 || (thumb(&rt) - 20.0 - 3.0 * k as f32).abs() < 0.5, "{} at {k}", thumb(&rt));
+            assert!(k < 4 || (thumb(&rt) - from - 3.0 * k as f32).abs() < 0.5, "{} at {k}", thumb(&rt));
         }
-        rt.touch(1, TouchPhase::Ended, x, scale[1] + 110.0, 31.0 * FRAME);
+        rt.touch(1, TouchPhase::Ended, x, scale[1] + from + 90.0, 31.0 * FRAME);
         wait(&mut rt, 60);
         let steps = rt.take_haptics();
         assert!(steps.len() >= 5 && steps.iter().all(|haptic| *haptic == Haptic::Selection), "{steps:?}");
         let time = rt.state.map.time.expect("a later time");
         assert!(time > rt.state.now + 12 * 3600);
         // Another layer keeps the time. The map underneath has not moved.
-        tap(&mut rt, 215.0, 30.0);
+        tap(&mut rt, 205.0, 27.0);
         wait(&mut rt, 60);
         assert_eq!((rt.state.map.layer, rt.state.map.time), (crate::map::Layer::Temperature, Some(time)));
         assert!((city(&rt)[0] - 180.0).abs() < 1.0);
@@ -600,7 +598,7 @@ mod tests {
     #[test]
     fn the_way_back_to_the_city() {
         let mut rt = open("map-wind");
-        let button = |rt: &Runtime<State>| tops(rt, "back to the city").first().copied();
+        let button = |rt: &Runtime<State>| tops(rt, "Back to your city").first().copied();
         assert_eq!(button(&rt), None);
         for _ in 0..3 {
             swipe(&mut rt, 120.0, 620.0, 320.0);
@@ -608,10 +606,58 @@ mod tests {
         }
         assert!(city(&rt)[1] < 100.0);
         let y = button(&rt).expect("a way back");
-        tap(&mut rt, 40.0, y + 24.0);
+        tap(&mut rt, 330.0, y + 19.0);
         drift(&mut rt, 120);
         assert!((city(&rt)[1] - 400.0).abs() < 1.0);
         assert_eq!(button(&rt), None);
+    }
+
+    #[test]
+    fn the_map_plays_through_its_times() {
+        let mut rt = open("map");
+        let button = |rt: &Runtime<State>, name: &str| tops(rt, name).first().copied();
+        let play = button(&rt, "Play").expect("a button to play");
+        tap(&mut rt, 330.0, play + 19.0);
+        assert!(button(&rt, "Pause").is_some());
+        let step = |rt: &mut Runtime<State>, frames: usize| {
+            for _ in 0..frames {
+                rt.update(|s, tx| {
+                    if s.move_map(tx.clock(), tx) {
+                        tx.retained_only(s.map.region.token());
+                    }
+                });
+                rt.frame(FRAME);
+            }
+            rt.state.map.time.expect("a time")
+        };
+        let first = step(&mut rt, 30);
+        let second = step(&mut rt, 60);
+        assert!(second > first && first > rt.state.now - 3600, "{first} {second}");
+        // Close to the end, after which it starts over with the first picture.
+        let pause = button(&rt, "Pause").expect("a button to stop");
+        tap(&mut rt, 330.0, pause + 19.0);
+        let now = rt.state.now;
+        rt.update(|s, _| s.map.time = Some(now + 117 * 3600));
+        tap(&mut rt, 330.0, pause + 19.0);
+        assert!((0..12).map(|_| step(&mut rt, 20)).any(|time| time < now - 2 * 3600));
+        tap(&mut rt, 330.0, pause + 19.0);
+        wait(&mut rt, 30);
+        assert!(button(&rt, "Play").is_some());
+        // It stops on a time that the scale has.
+        assert_eq!(rt.state.map.time.unwrap_or(0) % 600, 0);
+    }
+
+    #[test]
+    fn the_map_changes_its_style() {
+        let mut rt = open("map");
+        rt.state.map.camera.zoom(1e6, [180.0, 400.0]);
+        assert_eq!(rt.state.map.camera.view.zoom, Style::Night.deepest());
+        for (style, zoom) in [(Style::Street, 1.5e6), (Style::Night, Style::Night.deepest())] {
+            rt.update(|s, _| s.pick_style(style));
+            rt.state.map.camera.zoom(15.0, [180.0, 400.0]);
+            wait(&mut rt, 5);
+            assert!((rt.state.map.camera.view.zoom / zoom - 1.0).abs() < 0.01, "{style:?}");
+        }
     }
 
     /// `cargo test time_map -- --ignored --nocapture`

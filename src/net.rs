@@ -13,8 +13,8 @@ const USER_AGENT: &str = concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (o
 /// Why a forecast or search could not be fetched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// No connection, or the server took too long.
-    Offline,
+    /// No connection, or the server took too long, with what exactly went wrong.
+    Offline(String),
     /// The source has no forecast for this place.
     NotCovered,
     /// The source answered with something unusable.
@@ -38,15 +38,8 @@ fn agent() -> &'static ureq::Agent {
     })
 }
 
-/// Asks for `url`, or for a range of its bytes with the last one included.
-fn call(url: &str, range: Option<(u64, u64)>) -> Result<Response<Body>, Error> {
-    let ask = || {
-        let request = agent().get(url);
-        match range {
-            Some((from, to)) => request.header("range", format!("bytes={from}-{to}")).call(),
-            None => request.call(),
-        }
-    };
+fn call(url: &str) -> Result<Response<Body>, Error> {
+    let ask = || agent().get(url).call();
     let mut answer = ask();
     // The US weather service in particular fails now and then and works a moment later.
     if matches!(answer, Err(ureq::Error::StatusCode(500..=599))) {
@@ -56,13 +49,13 @@ fn call(url: &str, range: Option<(u64, u64)>) -> Result<Response<Body>, Error> {
     answer.map_err(|error| match error {
         ureq::Error::StatusCode(404) => Error::NotCovered,
         ureq::Error::StatusCode(code) => Error::Bad(format!("The server answered {code}")),
-        _ => Error::Offline,
+        error => Error::Offline(error.to_string()),
     })
 }
 
 /// Fetches `url` and reads it as JSON.
 pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
-    let mut answer = call(url, None)?;
+    let mut answer = call(url)?;
     let expires = answer
         .headers()
         .get("expires")
@@ -73,10 +66,10 @@ pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
     Ok(Answer { body, expires })
 }
 
-/// Fetches a file, or part of one: from the first byte to the last, which is included.
-pub fn file(url: &str, range: Option<(u64, u64)>) -> Result<Vec<u8>, Error> {
+/// Fetches a file.
+pub fn file(url: &str) -> Result<Vec<u8>, Error> {
     // The connection can also break half-way.
-    call(url, range)?.body_mut().read_to_vec().map_err(|_| Error::Offline)
+    call(url)?.body_mut().read_to_vec().map_err(|error| Error::Offline(error.to_string()))
 }
 
 /// Escapes text for use in a query string.

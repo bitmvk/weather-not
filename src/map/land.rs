@@ -2,6 +2,7 @@
 //! Natural Earth's data.
 
 use super::paint::{Canvas, world};
+use std::borrow::Cow;
 use std::sync::OnceLock;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Stroke, Transform};
 
@@ -122,8 +123,9 @@ fn path(canvas: &Canvas, groups: &[&Group], closed: bool) -> Option<Path> {
     path.finish()
 }
 
+#[derive(Clone)]
 pub struct Town {
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     pub at: [f64; 2],
     /// How soon it shows when zooming in, from 0 for the largest cities.
     pub rank: u8,
@@ -138,7 +140,7 @@ pub fn towns() -> &'static [Town] {
             let name = parts.next()?;
             let mut number = || parts.next()?.parse::<f64>().ok();
             let (lon, lat, rank) = (number()?, number()?, number()?);
-            Some(Town { name, at: world(lon, lat), rank: rank as u8 })
+            Some(Town { name: name.into(), at: world(lon, lat), rank: rank as u8 })
         };
         include_str!("../../assets/map/towns.tsv").lines().filter_map(town).collect()
     })

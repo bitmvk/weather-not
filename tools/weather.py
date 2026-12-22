@@ -215,6 +215,9 @@ def rain_frame(path, key):
             raise ValueError(f"the satellite rain has a new shape: {rate.shape} from {corner}")
         # Nothing where no satellite looks. The rest is in tenths of a millimetre.
         seen = np.maximum(rate[:], 0).astype("f4") * 0.1
+    # Satellites see the edges badly, so rain fades there and does not end in a straight line.
+    latitude = 70 - 0.02 * np.arange(len(seen))
+    seen *= np.clip(np.minimum(70 - latitude, latitude + 60) / 3, 0, 1)[:, None]
     # Up to the poles, so that it covers the world like everything else.
     whole = np.pad(seen, ((1000, 1500), (0, 0)))
     write(path, "rain", [whole], -180, 90, 0.02, RAIN_LEVEL)

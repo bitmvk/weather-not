@@ -499,9 +499,7 @@ mod tests {
                 out.push((level, (*tail).to_owned(), false));
             }
             let short = DayTale::ALL.iter().flat_map(|&t| lines::hours(t)[l]);
-            let short = short
-                .chain(WeekTale::ALL.iter().flat_map(|&t| lines::week(t)[l]))
-                .chain(lines::MAP.iter().flat_map(|layer| layer[l]));
+            let short = short.chain(WeekTale::ALL.iter().flat_map(|&t| lines::week(t)[l]));
             out.extend(short.map(|line| (level, (*line).to_owned(), false)));
         }
         out

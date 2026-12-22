@@ -69,6 +69,9 @@ pub enum Icon {
     Close,
     Pin,
     Right,
+    Play,
+    Pause,
+    Sheets,
 }
 
 impl Icon {
@@ -87,6 +90,9 @@ impl Icon {
                 "M12 21C7 15.5 5 12.5 5 9.5A7 7 0 0 1 19 9.5C19 12.5 17 15.5 12 21M9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5"
             }
             Icon::Right => "M9.5 5L16 12L9.5 19",
+            Icon::Play => "M8.5 5.5L18.5 12L8.5 18.5V5.5",
+            Icon::Pause => "M8.5 6V18M15.5 6V18",
+            Icon::Sheets => "M12 4L20.5 9L12 14L3.5 9L12 4M4.5 13.5L12 18L19.5 13.5",
         }
     }
 

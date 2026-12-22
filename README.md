@@ -15,7 +15,7 @@ He writes the headline by hand, in a different hand every time, and he is as rud
 - **Barry, at four levels.** On air is clean. Off air swears at the weather. Drunk is filthy and aims it at you. Fired is very dark: his breakdown, his suicide attempt and the hospital all come up. You choose on first launch and can change it any time.
 - **The next 24 hours at a glance**, running down the page. The light of each time of day falls in from the left, and rain rises from the right edge. A band around the temperature line shows where it will land eight times in ten, where the source says so: everywhere with Open-Meteo, in the Nordics with MET Norway. Tap an hour and a bubble beside it tells you more; hold the temperature line and the bubble follows your finger.
 - **The week.** Tap a day to open its own page, with that day's sky, hours and details.
-- **The map.** Rain, clouds, temperature and wind for the whole world, from now to five days ahead. Clouds start with six hours of real satellite pictures; everything else is a forecast, not radar. Slide down the right edge to move through time.
+- **The map.** Rain, clouds, temperature and wind for the whole world. Rain starts with the last three hours and clouds with the last six, as satellites saw them; after that comes a forecast for five days. Press play to watch it move, or slide down the right edge. It lies on a dark map, a street map or satellite photos.
 - **Your choice of source:** Open-Meteo, MET Norway or the US National Weather Service. One is used at a time. You can also point it at your own Open-Meteo server.
 - **No jokes when it matters.** A severe official warning is shown in plain print, with what to do. Warnings come from the US National Weather Service only for now.
 
@@ -26,7 +26,7 @@ There are no ads, accounts, analytics or Google services.
 - Location is optional and approximate only. The town's name is looked up on the phone.
 - The forecast source you picked receives your coordinates, rounded to about a kilometre.
 - City searches go to Open-Meteo.
-- The map downloads whole-world layers from NOAA, so nobody learns which part of it you look at. One step in time is about half a megabyte.
+- The map's weather comes from this project's own GitHub Pages, cut into pieces about 1,000 to 5,000 km wide, so GitHub can tell roughly which part of the world you look at. The street map asks OpenFreeMap and the satellite map asks VersaTiles for the places on screen. The dark map is built in and asks nobody.
 - Your cities and settings stay on the phone, and are left out of Android's cloud backup.
 
 ## Install
@@ -54,7 +54,7 @@ cargo run                                  # in a window
 cargo run -- --list-scenes                 # made-up weather to try
 cargo run -- --scene rain --snap rain.png --size 360x800 --settle
 cargo run --example fetch                  # ask every source for a real forecast
-cargo run --example map -- some-folder     # download the map's layers and paint them
+cargo run --example map -- some-folder     # download the map's weather and paint it
 cargo test
 ```
 
@@ -63,15 +63,22 @@ cargo test
 | Path | What is in it |
 | --- | --- |
 | `src/weather/` | The sources, and one shared shape for their forecasts |
-| `src/map/` | The map's layers, and painting them over the land |
+| `src/map/` | The map's weather, what lies under it, and painting both |
+| `tools/weather.py` | The job that prepares the map's weather, see below |
 | `src/barry/` | Deciding what the weather is about, and every line Barry has |
 | `src/ui/` | The screens |
 | `android/` | The manifest, the icon and the small Kotlin part that finds the phone |
 
+### The map's weather
+
+[A scheduled job](.github/workflows/weather.yml) runs [`tools/weather.py`](tools/weather.py) about three times an hour. It takes ECMWF's forecast and NOAA's satellite data for the whole world, cuts them into small pictures, and puts them on GitHub Pages, where the app gets the few it needs. A fork needs its own: switch on Pages with "GitHub Actions" as the source, and change `SERVER` in `src/map/weather.rs`. GitHub pauses scheduled jobs in a repository without any activity for 60 days.
+
 ## Credits
 
 - Forecasts from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://api.met.no/) (CC BY 4.0) and the [US National Weather Service](https://www.weather.gov/) (public domain).
-- The map's weather from [NOAA](https://registry.opendata.aws/noaa-gfs-bdp-pds/): the Global Forecast System, and the global satellite mosaic served by [nowCOAST](https://nowcoast.noaa.gov/). NOAA does not endorse this app.
+- The map's forecast is based on data and products of the [European Centre for Medium-Range Weather Forecasts (ECMWF)](https://www.ecmwf.int/), © 2026 ECMWF, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut, rounded and blended in time. ECMWF does not accept any liability for errors or omissions in it.
+- Rain and clouds seen by satellites from NOAA: the [Enterprise Rain Rate](https://registry.opendata.aws/noaa-ghe/) and the global mosaic served by [nowCOAST](https://nowcoast.noaa.gov/). NOAA does not endorse this app.
+- The street map from [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). The satellite map from [VersaTiles](https://versatiles.org/sources/): Copernicus Sentinel-2, NASA Blue Marble and European mapping agencies.
 - Coasts, borders, lakes and the towns on the map from [Natural Earth](https://www.naturalearthdata.com/) (public domain), thinned out by [`tools/map.py`](tools/map.py).
 - Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), cut down to name, country, position and time zone.
 - Fonts: Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah and Protest Revolution (SIL Open Font License), Yellowtail (Apache License 2.0). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).

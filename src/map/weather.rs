@@ -1,0 +1,477 @@
+//! The weather on the map, as `tools/weather.py` publishes it: a list of times for every layer, and
+//! for each time a pyramid of small pictures. Only the pieces under the screen are downloaded, at
+//! the level of detail that the zoom asks for.
+
+use super::paint::Canvas;
+use super::{Field, Layer};
+use crate::net::{self, Error};
+use crate::weather::HOUR;
+use serde::Deserialize;
+use std::collections::{HashMap, HashSet};
+use std::io::Cursor;
+use std::sync::{Arc, Mutex};
+
+const SERVER: &str = "https://bitmvk.github.io/weather-not/v1";
+/// Values along each side of a piece.
+const SIDE: usize = 450;
+/// Degrees between two values of level 0. Every level after it halves them.
+const COARSEST: f64 = 0.4;
+/// Pieces kept in memory, in bytes. They stay packed, so this is a few hundred of them.
+const KEPT: usize = 48 << 20;
+
+/// One time of a layer.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Frame {
+    pub time: i64,
+    path: Arc<str>,
+    /// Its finest level.
+    level: u8,
+    /// Satellites saw it. Otherwise it is a forecast.
+    pub seen: bool,
+}
+
+/// Everything there is, each layer in order of time.
+#[derive(Default, Deserialize)]
+pub struct Index {
+    layers: HashMap<Layer, Vec<Frame>>,
+}
+
+impl Index {
+    /// Downloads the newest list. Blocks, so call it from a background task.
+    pub fn fetch() -> Result<Index, Error> {
+        Ok(net::get::<Index>(&format!("{SERVER}/index.json"))?.body)
+    }
+
+    fn frames(&self, layer: Layer) -> &[Frame] {
+        self.layers.get(&layer).map_or(&[], Vec::as_slice)
+    }
+
+    /// The last time that satellites saw.
+    pub fn last_seen(&self, layer: Layer) -> Option<i64> {
+        self.frames(layer).iter().rev().find(|frame| frame.seen).map(|frame| frame.time)
+    }
+
+    /// The times to choose from: what has been seen, or else this hour, and then the forecast.
+    pub fn times(&self, layer: Layer, now: i64) -> Vec<i64> {
+        let frames = self.frames(layer);
+        let seen = frames.iter().filter(|frame| frame.seen).map(|frame| frame.time);
+        let hour = self.last_seen(layer).is_none().then_some(now.div_euclid(HOUR) * HOUR);
+        let ahead = frames.iter().filter(|frame| !frame.seen && frame.time > now).map(|frame| frame.time);
+        seen.chain(hour).chain(ahead).collect()
+    }
+
+    /// The time to start with, which is as close to now as it gets.
+    pub fn latest(&self, layer: Layer, now: i64) -> i64 {
+        self.last_seen(layer).unwrap_or(now.div_euclid(HOUR) * HOUR)
+    }
+
+    /// The frames a time lies between, and how much each counts. One, if it is right on it.
+    pub fn around(&self, layer: Layer, time: i64) -> Vec<(&Frame, f32)> {
+        let frames = self.frames(layer);
+        // A forecast gives way to what was seen at the same time.
+        let last_seen = self.last_seen(layer).unwrap_or(i64::MIN);
+        let usable = || frames.iter().filter(|frame| frame.seen || frame.time > last_seen);
+        let before = usable().rfind(|frame| frame.time <= time);
+        let after = usable().find(|frame| frame.time > time);
+        match (before, after) {
+            (Some(a), Some(b)) if a.time < time => {
+                let part = (time - a.time) as f32 / (b.time - a.time) as f32;
+                vec![(a, 1.0 - part), (b, part)]
+            }
+            (Some(only), _) | (None, Some(only)) => vec![(only, 1.0)],
+            (None, None) => Vec::new(),
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn sample(now: i64) -> Index {
+        let hour = now.div_euclid(HOUR) * HOUR;
+        let frame = |name: &str, time: i64, seen: bool| Frame {
+            time,
+            path: format!("{name}/{seen}-{time}").into(),
+            level: 0,
+            seen,
+        };
+        let layer = |layer: Layer| {
+            let (steps, apart) = match layer {
+                Layer::Rain => (18, 600),
+                Layer::Clouds => (6, HOUR),
+                Layer::Temperature | Layer::Wind => (0, HOUR),
+            };
+            let seen = (0..steps).map(|k| frame(layer.name(), hour - (steps - 1 - k) * apart, true));
+            let ahead = (0..41).map(|k| frame(layer.name(), now.div_euclid(3 * HOUR) * 3 * HOUR + k * 3 * HOUR, false));
+            (layer, seen.chain(ahead).collect())
+        };
+        Index { layers: Layer::ALL.map(layer).into() }
+    }
+}
+
+/// The pieces that cover a part of the world, all of one level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Window {
+    level: u8,
+    /// Its first piece. The column may lie past the edge of the world, which starts again there.
+    left: i32,
+    top: i32,
+    across: i32,
+    down: i32,
+}
+
+impl Window {
+    /// Covers the edges given (west, north, east and south) with one value for about every
+    /// `detail` degrees, as far as there are such levels.
+    fn covering([west, north, east, south]: [f64; 4], detail: f64, deepest: u8) -> Window {
+        let level = (COARSEST / detail).log2().ceil().clamp(0.0, f64::from(deepest)) as u8;
+        let cell = COARSEST / f64::from(1 << level);
+        let (span, rows) = (cell * SIDE as f64, 1 << level);
+        // Values blend with their neighbours.
+        let room = 2.0 * cell;
+        let piece = |degrees: f64| (degrees / span).floor() as i32;
+        let (mut left, mut across) = (piece(west + 180.0 - room), 0);
+        across += piece(east + 180.0 + room) - left + 1;
+        if across >= 2 * rows {
+            (left, across) = (0, 2 * rows);
+        }
+        let top = piece(90.0 - north - room).clamp(0, rows - 1);
+        let down = piece(90.0 - south + room).clamp(0, rows - 1) - top + 1;
+        Window { level, left, top, across, down }
+    }
+
+    fn cell(&self) -> f64 {
+        COARSEST / f64::from(1 << self.level)
+    }
+
+    fn pieces(self, path: &Arc<str>) -> impl Iterator<Item = PieceId> {
+        let across = 2 << self.level;
+        (0..self.down).flat_map(move |y| (0..self.across).map(move |x| (x, y))).map(move |(x, y)| PieceId {
+            path: path.clone(),
+            level: self.level,
+            x: (self.left + x).rem_euclid(across) as u16,
+            y: (self.top + y) as u16,
+        })
+    }
+}
+
+/// The whole world at the coarsest level, which stands in while finer pieces are on their way.
+const WORLD: Window = Window { level: 0, left: 0, top: 0, across: 2, down: 1 };
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PieceId {
+    path: Arc<str>,
+    level: u8,
+    x: u16,
+    y: u16,
+}
+
+/// The pieces that are here, still packed.
+#[derive(Default)]
+pub struct Pieces {
+    here: HashMap<PieceId, Arc<[u8]>>,
+    size: usize,
+}
+
+impl Pieces {
+    pub fn insert(&mut self, id: PieceId, piece: Arc<[u8]>) {
+        if self.size > KEPT {
+            self.clear();
+        }
+        self.size += piece.len();
+        self.here.insert(id, piece);
+    }
+
+    pub fn clear(&mut self) {
+        *self = Pieces::default();
+    }
+
+    /// Lets go of what is not on the list any more.
+    pub fn keep_listed(&mut self, index: &Index) {
+        let listed: HashSet<&Arc<str>> = index.layers.values().flatten().map(|frame| &frame.path).collect();
+        self.here.retain(|id, _| listed.contains(&id.path));
+        self.size = self.here.values().map(|piece| piece.len()).sum();
+    }
+
+    /// What a frame still lacks for a canvas. With `spare` also the world around it, to have
+    /// something to show when the map moves.
+    pub fn missing(&self, frame: &Frame, canvas: &Canvas, spare: bool) -> Vec<PieceId> {
+        let window = frame.window(canvas);
+        let spare = (spare && window.level > 0).then(|| WORLD.pieces(&frame.path));
+        window.pieces(&frame.path).chain(spare.into_iter().flatten()).filter(|id| !self.here.contains_key(id)).collect()
+    }
+
+    /// What there is of a frame, if that covers the canvas at all.
+    fn part(&self, frame: &Frame, canvas: &Canvas) -> Option<Part> {
+        let find =
+            |window: Window| window.pieces(&frame.path).map(|id| self.here.get(&id).cloned()).collect::<Vec<_>>();
+        let window = frame.window(canvas);
+        let (pieces, world) = (find(window), find(WORLD));
+        let is_whole = pieces.iter().all(Option::is_some);
+        (is_whole || world.iter().all(Option::is_some)).then(|| Part {
+            path: frame.path.clone(),
+            window,
+            pieces,
+            world,
+        })
+    }
+
+    /// How many pieces of a moment are here, or none if that does not cover the canvas.
+    pub fn count(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<usize> {
+        let parts = self.gather(frames, canvas)?;
+        Some(parts.iter().flat_map(|(part, _)| part.pieces.iter().flatten()).count())
+    }
+
+    /// Made-up weather for every time of a list: waves of it around the world.
+    #[cfg(debug_assertions)]
+    pub fn sample(index: &Index) -> Pieces {
+        let wave = |column: usize, y: usize, phase: f32| {
+            let (x, y) = (column as f32 * 2.4, y as f32 * 2.8);
+            0.5 + 0.25 * ((x + y).to_radians() + phase).sin() + 0.25 * ((2.0 * x - y).to_radians()).cos()
+        };
+        let mut pieces = Pieces::default();
+        for (layer, frames) in &index.layers {
+            let phases: &[f32] = if *layer == Layer::Wind { &[0.0, 1.5] } else { &[0.0] };
+            for x in 0..2 {
+                let rows = phases.iter().flat_map(|&phase| (0..SIDE).map(move |y| (y, phase)));
+                let pixels: Vec<u8> = rows
+                    .flat_map(|(y, phase)| {
+                        // The sample's waves start at Greenwich.
+                        (0..SIDE).map(move |i| (wave(i + (1 - x) * SIDE, y, phase) * 255.0) as u8)
+                    })
+                    .collect();
+                let mut file = Vec::new();
+                let (width, height) = (SIDE as u32, (SIDE * phases.len()) as u32);
+                let packed =
+                    image_webp::WebPEncoder::new(&mut file).encode(&pixels, width, height, image_webp::ColorType::L8);
+                packed.expect("a small picture");
+                let file: Arc<[u8]> = file.into();
+                for frame in frames {
+                    pieces.insert(PieceId { path: frame.path.clone(), level: 0, x: x as u16, y: 0 }, file.clone());
+                }
+            }
+        }
+        pieces
+    }
+
+    /// The parts of a moment, or none if any of its frames is not here.
+    pub fn gather(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<Vec<(Part, f32)>> {
+        let parts: Option<Vec<_>> =
+            frames.iter().map(|(frame, weight)| Some((self.part(frame, canvas)?, *weight))).collect();
+        parts.filter(|parts| !parts.is_empty())
+    }
+}
+
+impl Frame {
+    fn window(&self, canvas: &Canvas) -> Window {
+        // A value for every point and a half. Values blend, so more would not show.
+        Window::covering(canvas.degrees_around(), 1.5 * 360.0 / canvas.view.zoom, self.level)
+    }
+}
+
+/// A piece as it came, still packed.
+pub type Packed = (PieceId, Arc<[u8]>);
+
+/// Downloads pieces, a few at once. Whatever comes counts, even if others fail.
+pub fn fetch_pieces(ids: Vec<PieceId>) -> (Vec<Packed>, Option<Error>) {
+    let fetch = |id: &PieceId| net::file(&format!("{SERVER}/{}/{}-{}-{}.webp", id.path, id.level, id.x, id.y));
+    let lanes: Vec<Vec<PieceId>> = (0..6)
+        .map(|lane| ids.iter().skip(lane).step_by(6).cloned().collect())
+        .filter(|l: &Vec<_>| !l.is_empty())
+        .collect();
+    let answers: Vec<_> = std::thread::scope(|scope| {
+        let work = |lane: Vec<PieceId>| lane.into_iter().map(|id| (fetch(&id), id)).collect::<Vec<_>>();
+        let lanes: Vec<_> = lanes.into_iter().map(|lane| scope.spawn(move || work(lane))).collect();
+        lanes.into_iter().flat_map(|lane| lane.join().unwrap_or_default()).collect()
+    });
+    let (mut pieces, mut failed) = (Vec::new(), None);
+    for (answer, id) in answers {
+        match answer {
+            Ok(piece) => pieces.push((id, piece.into())),
+            Err(error) => failed = Some(error),
+        }
+    }
+    (pieces, failed)
+}
+
+/// What is here of a frame, still packed.
+pub struct Part {
+    path: Arc<str>,
+    window: Window,
+    pieces: Vec<Option<Arc<[u8]>>>,
+    /// The two pieces of the whole world, used where others are missing.
+    world: Vec<Option<Arc<[u8]>>>,
+}
+
+impl Part {
+    fn unpack(&self) -> Result<Field, Error> {
+        let whole = self.world.iter().all(Option::is_some) && self.pieces.iter().any(Option::is_none);
+        let world = if whole { Some(lay_out(WORLD, &self.world, None)?) } else { None };
+        lay_out(self.window, &self.pieces, world.as_ref())
+    }
+}
+
+/// Puts pieces next to each other, and blends the coarse world into the gaps.
+fn lay_out(window: Window, pieces: &[Option<Arc<[u8]>>], world: Option<&Field>) -> Result<Field, Error> {
+    let (width, height) = (window.across as usize * SIDE, window.down as usize * SIDE);
+    let cell = window.cell();
+    let west = -180.0 + f64::from(window.left) * cell * SIDE as f64;
+    let north = 90.0 - f64::from(window.top) * cell * SIDE as f64;
+    let mut planes: Vec<Vec<u8>> = Vec::new();
+    for (i, piece) in pieces.iter().enumerate() {
+        let (left, top) = (i % window.across as usize * SIDE, i / window.across as usize * SIDE);
+        let values = match (piece, world) {
+            (Some(piece), _) => unpack(piece)?,
+            (None, Some(world)) => {
+                let columns: Vec<_> =
+                    (0..SIDE).map(|x| world.column((west + (left + x) as f64 * cell) as f32)).collect();
+                let rows: Vec<_> = (0..SIDE).map(|y| world.row((north - (top + y) as f64 * cell) as f32)).collect();
+                let cells = |plane: usize| {
+                    let (columns, rows) = (&columns, &rows);
+                    rows.iter().flat_map(move |row| {
+                        columns.iter().map(move |column| (world.at(plane, column, row) * 255.0) as u8)
+                    })
+                };
+                (0..world.planes.len()).flat_map(cells).collect()
+            }
+            (None, None) => continue,
+        };
+        planes.resize_with(values.len() / (SIDE * SIDE), || vec![0; width * height]);
+        for (plane, values) in planes.iter_mut().zip(values.as_chunks::<{ SIDE * SIDE }>().0) {
+            for (y, row) in values.as_chunks::<SIDE>().0.iter().enumerate() {
+                plane[(top + y) * width + left..][..SIDE].copy_from_slice(row);
+            }
+        }
+    }
+    if planes.is_empty() {
+        return Err(Error::Bad("No weather to lay out".into()));
+    }
+    Ok(Field { width, height, west: west as f32, north: north as f32, step: cell as f32, planes })
+}
+
+/// The values of a picture, one plane after the other.
+fn unpack(piece: &[u8]) -> Result<Vec<u8>, Error> {
+    let bad = |error: image_webp::DecodingError| Error::Bad(error.to_string());
+    let mut picture = image_webp::WebPDecoder::new(Cursor::new(piece)).map_err(bad)?;
+    let (width, height) = picture.dimensions();
+    if width as usize != SIDE || !matches!(height as usize / SIDE, 1 | 2) || !(height as usize).is_multiple_of(SIDE) {
+        return Err(Error::Bad(format!("The weather has a new shape: {width} by {height}")));
+    }
+    let mut pixels = vec![0; picture.output_buffer_size().unwrap_or(0)];
+    picture.read_image(&mut pixels).map_err(bad)?;
+    let channels = pixels.len() / (width * height) as usize;
+    Ok(pixels.into_iter().step_by(channels.max(1)).collect())
+}
+
+type Unpacked = (Arc<str>, Window, usize, Arc<Field>);
+
+/// The fields unpacked last. While the map plays, each is painted several times.
+#[derive(Clone, Default)]
+pub struct Fields(Arc<Mutex<Vec<Unpacked>>>);
+
+impl Fields {
+    /// Unpacks a moment. This takes a while, so call it from a background task.
+    pub fn unpack(&self, parts: &[(Part, f32)]) -> Result<Moment, Error> {
+        let fields = parts.iter().map(|(part, weight)| {
+            let here = part.pieces.iter().flatten().count();
+            let is_same = |known: &Unpacked| known.0 == part.path && known.1 == part.window && known.2 == here;
+            let known = self.0.lock().ok().and_then(|known| known.iter().find(|k| is_same(k)).map(|k| k.3.clone()));
+            let field = match known {
+                Some(field) => field,
+                None => {
+                    let field = Arc::new(part.unpack()?);
+                    if let Ok(mut known) = self.0.lock() {
+                        known.insert(0, (part.path.clone(), part.window, here, field.clone()));
+                        known.truncate(5);
+                    }
+                    field
+                }
+            };
+            Ok((field, *weight))
+        });
+        Ok(Moment(fields.collect::<Result<_, _>>()?))
+    }
+}
+
+/// The weather at one time: a field, or two that count for a part each.
+#[derive(Clone)]
+pub struct Moment(pub Vec<(Arc<Field>, f32)>);
+
+impl Moment {
+    /// Values from 0 to 1 at a longitude and latitude, for as many planes as asked for.
+    pub fn at<const N: usize>(&self, lon: f32, lat: f32) -> [f32; N] {
+        let mut sum = [0.0; N];
+        for (field, weight) in &self.0 {
+            let (column, row) = (field.column(lon), field.row(lat));
+            for (plane, sum) in sum.iter_mut().enumerate() {
+                *sum += field.at(plane, &column, &row) * weight;
+            }
+        }
+        sum
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 11:34 on a Tuesday, UTC.
+    const NOW: i64 = 1_797_939_240;
+
+    #[test]
+    fn times_go_from_seen_to_forecast() {
+        let index = Index::sample(NOW);
+        let rain = index.times(Layer::Rain, NOW);
+        assert!(rain.is_sorted_by(|a, b| a < b));
+        assert_eq!(rain.iter().filter(|&&t| t <= index.last_seen(Layer::Rain).unwrap()).count(), 18);
+        assert!(rain[18] > NOW);
+        let wind = index.times(Layer::Wind, NOW);
+        assert_eq!((wind[0], index.latest(Layer::Wind, NOW)), (NOW / HOUR * HOUR, NOW / HOUR * HOUR));
+        assert_eq!(Index::default().times(Layer::Rain, NOW), [NOW / HOUR * HOUR]);
+    }
+
+    #[test]
+    fn a_time_lies_between_two_frames() {
+        let index = Index::sample(NOW);
+        let times = index.times(Layer::Wind, NOW);
+        let around = index.around(Layer::Wind, times[1] + HOUR);
+        assert_eq!((around[0].0.time, around[1].0.time), (times[1], times[2]));
+        assert!((around[1].1 - 1.0 / 3.0).abs() < 1e-6);
+        assert_eq!(index.around(Layer::Wind, times[3]).len(), 1);
+        // The forecast for before the last picture is not used.
+        let seen = index.last_seen(Layer::Rain).unwrap();
+        assert!(index.around(Layer::Rain, seen - 300).iter().all(|(frame, _)| frame.seen));
+        assert!(index.around(Layer::Rain, i64::MAX).len() == 1 && Index::default().around(Layer::Rain, NOW).is_empty());
+    }
+
+    #[test]
+    fn windows_cover_what_is_on_screen() {
+        // Britain, at a level where a piece is 45 degrees wide: the zero meridian is an edge.
+        let window = Window::covering([-12.0, 60.0, 4.0, 48.0], 0.1, 4);
+        assert_eq!(window, Window { level: 2, left: 3, top: 0, across: 2, down: 1 });
+        // Over the date line, where columns start again.
+        let window = Window::covering([170.0, 10.0, 190.0, -10.0], 0.1, 2);
+        let columns: Vec<u16> = window.pieces(&"x".into()).map(|id| id.x).collect();
+        assert_eq!(columns, [7, 0, 7, 0]);
+        // No level is finer than there is, and none is wider than the world.
+        assert_eq!(Window::covering([-12.0, 60.0, 4.0, 48.0], 0.001, 1).level, 1);
+        assert_eq!(Window::covering([-400.0, 90.0, 400.0, -90.0], 1.0, 4), WORLD);
+    }
+
+    fn piece(value: u8) -> Arc<[u8]> {
+        let mut file = Vec::new();
+        let pixels = vec![value; SIDE * SIDE];
+        image_webp::WebPEncoder::new(&mut file)
+            .encode(&pixels, SIDE as u32, SIDE as u32, image_webp::ColorType::L8)
+            .unwrap();
+        file.into()
+    }
+
+    #[test]
+    fn gaps_show_the_coarse_world() {
+        let window = Window { level: 1, left: 1, top: 0, across: 2, down: 1 };
+        let part =
+            Part { path: "x".into(), window, pieces: vec![Some(piece(200)), None], world: vec![Some(piece(90)); 2] };
+        let field = part.unpack().unwrap();
+        let at = |lon: f32| Moment(vec![(Arc::new(part.unpack().unwrap()), 1.0)]).at::<1>(lon, 40.0)[0] * 255.0;
+        assert_eq!((field.width, field.west, field.step), (900, -90.0, 0.2));
+        assert!((at(-45.0) - 200.0).abs() < 0.5 && (at(45.0) - 90.0).abs() < 1.5, "{} {}", at(-45.0), at(45.0));
+    }
+}

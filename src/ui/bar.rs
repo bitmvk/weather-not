@@ -18,22 +18,8 @@ pub fn reach(safe: f32) -> f32 {
 /// Settings on the left, the city in the middle, the map on the right.
 pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
     let bottom = cx.safe_area()[2];
-    let on_map = s.pages.last() == Some(&Page::Map);
     let name = s.place().map_or("Choose a city", |p| p.name.as_str());
-    let globe = el()
-        .size(40.0, 40.0)
-        .radius(20.0)
-        .center()
-        .fill(WHITE.alpha(if on_map { 1.0 } else { 0.0 }))
-        .child(Icon::Globe.draw(24.0, if on_map { rgb(0x1A2536) } else { WHITE }));
-    let map = el()
-        .size(56.0, 56.0)
-        .center()
-        .role("button")
-        .label(if on_map { "Close the map" } else { "Open the map" })
-        .press_scale(0.9)
-        .tap(|s, _| s.toggle_map())
-        .child(globe);
+    let map = icon_button(Icon::Globe, "Open the map", |s, _| s.open_map()).size(56.0, 56.0);
     let city = row()
         .grow(1.0)
         .min_w(0.0)

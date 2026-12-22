@@ -133,7 +133,7 @@ impl State {
             hour: None,
             marks: Marks::new(),
             sky_hidden: false,
-            map: Map::new(),
+            map: Map::new(settings.map_style),
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -611,7 +611,7 @@ impl State {
     }
 
     pub fn on_network(&mut self, status: NetworkStatus, _: &mut Tx) {
-        if status.online && self.error == Some(Error::Offline) {
+        if status.online && matches!(self.error, Some(Error::Offline(_))) {
             self.refresh(true);
         }
         if status.online {
@@ -638,7 +638,7 @@ impl State {
     #[cfg(debug_assertions)]
     pub fn forget(&mut self) {
         self.forecasts.clear();
-        self.error = Some(Error::Offline);
+        self.error = Some(Error::Offline("not asked".into()));
         self.brief();
     }
 }

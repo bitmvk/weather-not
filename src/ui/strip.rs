@@ -91,7 +91,13 @@ pub fn view(
     let width = sheet.width;
     let is_day = day.is_some();
     let range = day.unwrap_or_else(|| forecast.next_day(s.now));
-    let hours = &forecast.hours[range];
+    let mut hours = forecast.hours[range].to_vec();
+    if !is_day {
+        // The same temperature as in the large number above.
+        let now = forecast.at(s.now);
+        (hours[0].temp, hours[0].feels) = (now.temp, now.feels);
+    }
+    let hours = &hours[..];
     let count = hours.len();
     let start = hours[0].time;
     let end = start + count as i64 * HOUR;

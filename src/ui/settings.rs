@@ -8,7 +8,6 @@ use super::palette::WHITE;
 use super::parts::{Icon, Press, chip, choice, heading, note, page, print};
 use super::sky::Look;
 use crate::barry::{DayTale, Facts, Level, Scene, WeekTale, fill_say, lines};
-use crate::map::Layer;
 use crate::weather::Source;
 use rune::{Cx, El, Tx, col, el, row};
 
@@ -118,10 +117,6 @@ pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
         );
         groups.extend(
             WeekTale::ALL.map(|tale| plain(&format!("Week: {}", tale.name().to_lowercase()), lines::week(tale)[l])),
-        );
-        groups.extend(
-            Layer::ALL
-                .map(|layer| plain(&format!("Map: {}", layer.name().to_lowercase()), lines::MAP[layer as usize][l])),
         );
         for (name, table) in [
             ("Loading", &lines::LOADING),
@@ -247,12 +242,24 @@ pub fn about(cx: &Cx<State>) -> El {
         .child(
             section("The map")
                 .child(note(
-                    "The weather on the map comes straight from NOAA, the US weather agency: its global forecast (GFS) \
-                     and its hourly pictures from the world's weather satellites. NOAA does not endorse this app. Coasts, \
-                     borders and towns are Natural Earth's, in the public domain.",
+                    "The forecast on the map is based on data and products of the European Centre for Medium-Range Weather \
+                     Forecasts (ECMWF), \u{a9} 2026 ECMWF, published under the Creative Commons Attribution 4.0 licence. \
+                     ECMWF does not accept any liability for errors or omissions in it. Rain and clouds that were seen come \
+                     from NOAA, the US weather agency, which works them out from the world's weather satellites. This \
+                     project cuts both into small pictures, rounds them and blends them in time. Neither endorses this app.",
                 ))
-                .child(web("NOAA's global forecast", "https://registry.opendata.aws/noaa-gfs-bdp-pds/"))
+                .child(web("ECMWF", "https://www.ecmwf.int/"))
+                .child(web("NOAA's satellite rain", "https://registry.opendata.aws/noaa-ghe/"))
                 .child(web("NOAA's satellite pictures", "https://nowcoast.noaa.gov/"))
+                .child(note(
+                    "The street map is OpenFreeMap's, \u{a9} OpenMapTiles, with data from OpenStreetMap's contributors. \
+                     The satellite map is VersaTiles', from Copernicus Sentinel-2 and NASA's Blue Marble, and from national \
+                     mapping agencies in Europe. On the dark map, coasts, borders and towns are Natural Earth's, in the \
+                     public domain.",
+                ))
+                .child(web("OpenStreetMap", "https://www.openstreetmap.org/copyright"))
+                .child(web("OpenFreeMap", "https://openfreemap.org/"))
+                .child(web("VersaTiles", "https://versatiles.org/sources/"))
                 .child(web("Natural Earth", "https://www.naturalearthdata.com/")),
         )
         .child(

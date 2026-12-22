@@ -3,8 +3,9 @@
 //! Debug builds only.
 
 use super::app::{Page, State, Step};
+use super::map::Map;
 use crate::barry::{Level, Scene};
-use crate::map::{Field, Layer};
+use crate::map::{Layer, Style};
 use crate::place::Place;
 use crate::units::Units;
 use crate::weather::{Air, Alert, Forecast, HOUR, Hour, Sky, Source};
@@ -72,25 +73,17 @@ pub const SCENES: &[Sample] = &[
     }),
     ("map", |s| {
         rain(s, 2);
-        s.show_map(Layer::Rain, Field::sample(Layer::Rain));
+        s.show_map(Layer::Rain);
     }),
     ("map-wind", |s| {
         s.settings.level = Level::Fired;
         mild(s, 0);
-        s.show_map(Layer::Wind, Field::sample(Layer::Wind));
+        s.show_map(Layer::Wind);
     }),
-    // These need a network. The first also downloads in the background, as on a phone: try it in a
-    // window, or with `--realtime`.
-    ("map-live", |s| {
-        rain(s, 2);
-        s.now = jiff::Timestamp::now().as_second();
-        s.frozen = false;
-        s.toggle_map();
-    }),
-    ("map-real-rain", |s| real_map(s, Layer::Rain)),
-    ("map-real-clouds", |s| real_map(s, Layer::Clouds)),
-    ("map-real-temp", |s| real_map(s, Layer::Temperature)),
-    ("map-real-wind", |s| real_map(s, Layer::Wind)),
+    // These download in the background, as on a phone: try them in a window, or with `--realtime`.
+    ("map-live", |s| live_map(s, Style::Night)),
+    ("map-street", |s| live_map(s, Style::Street)),
+    ("map-satellite", |s| live_map(s, Style::Satellite)),
     ("settings", |s| {
         rain(s, 2);
         s.open(Page::Settings);
@@ -122,11 +115,13 @@ fn open_day(s: &mut State, day: i64) {
 }
 
 /// The map with the weather there is now.
-fn real_map(s: &mut State, layer: Layer) {
+fn live_map(s: &mut State, style: Style) {
     rain(s, 2);
     s.now = jiff::Timestamp::now().as_second();
-    let field = layer.fetch(layer.latest(s.now), s.now).expect("a network");
-    s.show_map(layer, field);
+    s.frozen = false;
+    s.settings.map_style = style;
+    s.map = Map::new(style);
+    s.open_map();
 }
 
 fn time(text: &str) -> i64 {

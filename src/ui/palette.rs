@@ -16,8 +16,6 @@ pub const fn rgb(hex: u32) -> Rgb {
 
 pub const WHITE: Rgb = rgb(0xFFFFFF);
 pub const WATER: Rgb = rgb(0xCFEAFF);
-/// Barry's pen on the map.
-pub const YELLOW: Rgb = rgb(0xFFE27A);
 
 impl Rgb {
     pub fn mix(self, other: Rgb, t: f32) -> Rgb {

@@ -1,23 +1,19 @@
-//! The weather map: global layers from official sources, and painting them.
-//!
-//! Every layer is downloaded for the whole world, so no server learns which part is being looked at.
+//! The weather map: what lies under the weather, the weather itself, and painting both.
 
-mod gfs;
 mod land;
 pub mod paint;
-mod satellite;
+mod street;
+mod tiles;
+mod weather;
 
 pub use land::{Town, towns};
+pub use tiles::{Tile, TileId, Tiles};
+pub use weather::{Fields, Index, Moment, PieceId, Pieces, fetch_pieces};
 
-use crate::net::Error;
-use crate::weather::HOUR;
+use serde::{Deserialize, Serialize};
 
-/// How far ahead the map goes.
-const AHEAD: i64 = 5 * 24 * HOUR;
-/// Between two times of the forecast.
-const STEP: i64 = 3 * HOUR;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Layer {
     #[default]
     Rain,
@@ -37,37 +33,57 @@ impl Layer {
             Layer::Wind => "Wind",
         }
     }
+}
 
-    /// The times it can be shown for: this hour, then every third hour of the next days. Clouds
-    /// start with the hours that a satellite has already seen.
-    pub fn times(self, now: i64) -> Vec<i64> {
-        let hour = now.div_euclid(HOUR) * HOUR;
-        let seen = (self == Layer::Clouds).then(|| {
-            let last = satellite::newest(now);
-            (0..6).rev().map(move |back| last - back * HOUR)
-        });
-        let next = (hour.div_euclid(STEP) + 1) * STEP;
-        let ahead = (0..AHEAD / STEP).map(|k| next + k * STEP);
-        seen.into_iter().flatten().chain([hour]).chain(ahead).collect()
+/// What the weather is painted on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Style {
+    /// Dark land and sea, built into the app.
+    #[default]
+    Night,
+    /// Streets, parks and water, from OpenStreetMap.
+    Street,
+    /// Photos from space.
+    Satellite,
+}
+
+impl Style {
+    pub const ALL: [Style; 3] = [Style::Night, Style::Street, Style::Satellite];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Style::Night => "Dark",
+            Style::Street => "Map",
+            Style::Satellite => "Satellite",
+        }
     }
 
-    /// The time to start with: now, or the last hour a satellite has seen.
-    pub fn latest(self, now: i64) -> i64 {
-        if self == Layer::Clouds { satellite::newest(now) } else { now.div_euclid(HOUR) * HOUR }
+    /// Who has to be named on the map itself.
+    pub fn credit(self) -> Option<&'static str> {
+        match self {
+            Style::Night => None,
+            Style::Street => Some("OpenFreeMap © OpenMapTiles, data from OpenStreetMap"),
+            Style::Satellite => Some("VersaTiles, Copernicus Sentinel-2, NASA"),
+        }
     }
 
-    /// Whether what is shown for a time is a photo from space and not a forecast.
-    pub fn is_seen(self, time: i64, now: i64) -> bool {
-        self == Layer::Clouds && time <= satellite::newest(now)
+    /// The deepest zoom, in points for the whole world.
+    pub fn deepest(self) -> f64 {
+        match self {
+            Style::Night => 100_000.0,
+            Style::Street => 2_000_000.0,
+            Style::Satellite => 1_000_000.0,
+        }
     }
 
-    /// Downloads one time. Blocks, so call it from a background task.
-    pub fn fetch(self, time: i64, now: i64) -> Result<Field, Error> {
-        if self.is_seen(time, now) { satellite::fetch(time) } else { gfs::fetch(self, time, now) }
+    /// Dark words read on this one, and white ones on the others.
+    pub fn is_light(self) -> bool {
+        self == Style::Street
     }
 }
 
-/// Wind that fills the scale of a field, in m/s, and the hottest and coldest it can hold.
+/// Wind that fills the scale of a field, in m/s, and the hottest and coldest it can hold. These
+/// are the scales of `tools/weather.py`.
 const WIND: f32 = 60.0;
 const HEAT: [f32; 2] = [-70.0, 60.0];
 /// What is as good as dry, and what fills the scale, in mm an hour.
@@ -78,7 +94,7 @@ fn rain_part(mm: f32) -> f32 {
     (mm.max(RAIN[0]) / RAIN[0]).ln() / (RAIN[1] / RAIN[0]).ln()
 }
 
-/// A layer's values over the whole world, as rows from north to south.
+/// A layer's values over the world or a part of it, as rows from north to south.
 pub struct Field {
     width: usize,
     height: usize,
@@ -117,7 +133,12 @@ impl Blend {
 impl Field {
     fn column(&self, lon: f32) -> Blend {
         let width = self.width as isize;
-        Blend::new((lon - self.west).rem_euclid(360.0) / self.step, |i| i.rem_euclid(width) as usize)
+        let position = (lon - self.west).rem_euclid(360.0) / self.step;
+        if self.width as f32 * self.step > 359.9 {
+            Blend::new(position, |i| i.rem_euclid(width) as usize)
+        } else {
+            Blend::new(position, |i| i.clamp(0, width - 1) as usize)
+        }
     }
 
     fn row(&self, lat: f32) -> Blend {
@@ -137,43 +158,9 @@ impl Field {
     }
 }
 
-#[cfg(debug_assertions)]
-impl Field {
-    /// Made-up weather for screenshots: waves of it around the world.
-    pub fn sample(layer: Layer) -> Field {
-        let (width, height) = (360, 181);
-        let wave = |x: usize, y: usize, phase: f32| {
-            let (x, y) = (x as f32 * 6.0, y as f32 * 7.0);
-            0.5 + 0.25 * ((x + y).to_radians() + phase).sin() + 0.25 * ((2.0 * x - y).to_radians()).cos()
-        };
-        let plane = |phase: f32| {
-            let cells = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
-            cells.map(|(x, y)| (wave(x, y, phase) * 255.0) as u8).collect()
-        };
-        let planes = if layer == Layer::Wind { vec![plane(0.0), plane(1.5)] } else { vec![plane(0.0)] };
-        Field { width, height, west: 0.0, north: 90.0, step: 1.0, planes }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// 11:34 on a Tuesday, UTC.
-    const NOW: i64 = 1_797_939_240;
-
-    #[test]
-    fn times_start_now_and_go_on_every_third_hour() {
-        let times = Layer::Rain.times(NOW);
-        assert_eq!(times[0], NOW / HOUR * HOUR);
-        assert!(times.is_sorted() && times[1] > NOW && times[1] - times[0] <= STEP);
-        assert!(times[1..].iter().all(|t| t % STEP == 0));
-        assert_eq!(times.len(), 41);
-        let clouds = Layer::Clouds.times(NOW);
-        assert!(clouds.is_sorted());
-        assert_eq!(clouds.iter().filter(|&&t| Layer::Clouds.is_seen(t, NOW)).count(), 6);
-        assert_eq!(clouds[6..], times);
-    }
 
     #[test]
     fn values_blend_around_the_world() {

@@ -1,42 +1,59 @@
-//! Downloads the map's layers and paints them, to look at without a phone:
+//! Downloads the weather and paints every layer on every kind of map, to look at without a phone:
 //! `cargo run --example map -- <folder> [longitude latitude zoom]`.
 
 use std::time::Instant;
-use weather_not::map::Layer;
 use weather_not::map::paint::{Canvas, Ground, View, world};
+use weather_not::map::{Fields, Index, Layer, Pieces, Style, TileId, Tiles, fetch_pieces};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let number = |i: usize, other: f64| args.get(i).and_then(|v| v.parse().ok()).unwrap_or(other);
     let folder = args.first().map_or(".", String::as_str);
     let view = View { center: world(number(1, -4.25), number(2, 55.86)), zoom: number(3, 9000.0) };
+    let canvas = Canvas { view, size: [360.0, 800.0], scale: 2.0 };
     let now = jiff::Timestamp::now().as_second();
-    let started = Instant::now();
-    let ground = Ground::new(Canvas { view, size: [360.0, 800.0], scale: 2.0 });
-    println!("land {:?}", started.elapsed());
-    let ground = &ground;
-    std::thread::scope(|scope| {
-        for layer in Layer::ALL {
-            for step in [0, 9] {
-                scope.spawn(move || {
-                    let time = layer.times(now)[step];
-                    let started = Instant::now();
-                    match layer.fetch(time, now) {
-                        Ok(field) => {
-                            let fetched = started.elapsed();
-                            let picture = ground.paint(Some((layer, &field)));
-                            println!(
-                                "{layer:?} {step}: fetched {fetched:?}, painted {:?}",
-                                started.elapsed() - fetched
-                            );
-                            write_ppm(&format!("{folder}/{layer:?}{step}.ppm"), ground.canvas.pixels(), &picture);
-                        }
-                        Err(error) => println!("{layer:?} {step}: {error:?}"),
-                    }
-                });
+    let index = Index::fetch().expect("a network");
+    for style in Style::ALL {
+        let started = Instant::now();
+        let (wanted, mut tiles) = (TileId::covering(style, &canvas), Tiles::default());
+        for &id in &wanted {
+            match id.fetch() {
+                Ok(tile) => tiles.insert(id, tile, &wanted),
+                Err(error) => println!("{id:?}: {error:?}"),
             }
         }
-    });
+        let fetched = started.elapsed();
+        let ground = Ground::new(canvas, style, &tiles.best(&wanted));
+        println!("{style:?}: {} tiles in {fetched:?}, drawn in {:?}", wanted.len(), started.elapsed() - fetched);
+        for layer in Layer::ALL {
+            // Now, and between two times of tomorrow.
+            for time in [index.latest(layer, now), now + 86_400] {
+                let (frames, mut pieces) = (index.around(layer, time), Pieces::default());
+                let started = Instant::now();
+                let missing: Vec<_> =
+                    frames.iter().flat_map(|(frame, _)| pieces.missing(frame, &canvas, false)).collect();
+                let (count, (found, failed)) = (missing.len(), fetch_pieces(missing));
+                let size: usize = found.iter().map(|(_, piece)| piece.len()).sum();
+                found.into_iter().for_each(|(id, piece)| pieces.insert(id, piece));
+                let fetched = started.elapsed();
+                let Some(parts) = pieces.gather(&frames, &canvas) else {
+                    println!("{layer:?}: {failed:?}");
+                    continue;
+                };
+                let moment = Fields::default().unpack(&parts).expect("weather that can be read");
+                let unpacked = started.elapsed();
+                let picture = ground.paint(Some((layer, &moment)));
+                println!(
+                    "  {layer:?}: {count} pieces, {} KB in {fetched:?}, unpacked in {:?}, painted in {:?}",
+                    size / 1000,
+                    unpacked - fetched,
+                    started.elapsed() - unpacked
+                );
+                let when = if time > now { "later" } else { "now" };
+                write_ppm(&format!("{folder}/{style:?}-{layer:?}-{when}.ppm"), canvas.pixels(), &picture);
+            }
+        }
+    }
 }
 
 /// The simplest picture format there is.

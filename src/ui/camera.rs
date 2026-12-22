@@ -6,9 +6,6 @@
 use crate::map::paint::View;
 use rune::Live;
 
-/// The deepest zoom, in points for the whole world. A phone then shows about 250 km, and the
-/// forecast has nothing finer to say.
-const DEEPEST: f64 = 52_000.0;
 /// How fast a flick slows down, and how fast the map reaches a place it was sent to.
 const DRAG: f64 = 4.2;
 const PULL: f64 = 9.0;
@@ -26,6 +23,8 @@ pub struct Camera {
     pub base: View,
     /// The size of the screen, once it is known.
     pub size: [f32; 2],
+    /// The deepest zoom, in points for the whole world.
+    pub deepest: f64,
     /// What makes the page look like `view`.
     pub offset: Live<[f32; 2]>,
     pub scale: Live<f32>,
@@ -34,10 +33,10 @@ pub struct Camera {
 }
 
 impl Camera {
-    pub fn new(center: [f64; 2]) -> Camera {
+    pub fn new(center: [f64; 2], deepest: f64) -> Camera {
         let view = View { center, zoom: 9000.0 };
         let (offset, scale) = (Live::new([0.0; 2]), Live::new(1.0));
-        Camera { view, base: view, size: [0.0; 2], offset, scale, motion: None, clock: 0.0 }
+        Camera { view, base: view, size: [0.0; 2], deepest, offset, scale, motion: None, clock: 0.0 }
     }
 
     pub fn is_moving(&self) -> bool {
@@ -128,12 +127,11 @@ impl Camera {
         [((x - center[0]) * zoom) as f32 + self.size[0] / 2.0, ((y - center[1]) * zoom) as f32 + self.size[1] / 2.0]
     }
 
-    /// Keeps a view inside of the world.
+    /// Keeps the middle of the screen on the world, which can be made small enough to see all of.
+    /// There is space to see past its top and bottom, so every place can come to the middle.
     fn held(&self, view: View) -> View {
-        let [width, height] = self.size.map(f64::from);
-        let zoom = view.zoom.clamp(width.max(height).max(1.0), DEEPEST);
-        let half = height / 2.0 / zoom;
-        View { center: [view.center[0], view.center[1].clamp(half, 1.0 - half)], zoom }
+        let zoom = view.zoom.clamp(f64::from(self.size[0]).max(1.0), self.deepest);
+        View { center: [view.center[0], view.center[1].clamp(0.0, 1.0)], zoom }
     }
 
     fn look(&mut self, view: View) {
@@ -152,7 +150,7 @@ mod tests {
     use super::*;
 
     fn camera() -> Camera {
-        let mut camera = Camera::new([0.49, 0.31]);
+        let mut camera = Camera::new([0.49, 0.31], 52_000.0);
         camera.size = [360.0, 800.0];
         camera
     }
@@ -183,15 +181,17 @@ mod tests {
     }
 
     #[test]
-    fn stays_inside_the_world() {
+    fn every_place_can_come_to_the_middle() {
         let mut camera = camera();
-        camera.zoom(0.0001, [10.0, 10.0]);
-        assert_eq!(camera.view.zoom, 800.0);
-        assert_eq!(camera.view.center[1], 0.5);
-        camera.zoom(1e6, [180.0, 400.0]);
-        assert_eq!(camera.view.zoom, DEEPEST);
+        camera.zoom(0.0001, [180.0, 400.0]);
+        // All of the world, as wide as the screen.
+        assert_eq!(camera.view.zoom, 360.0);
         camera.pan([0.0, 1e9]);
-        assert!(camera.view.center[1] > 0.0);
+        assert_eq!(camera.view.center[1], 0.0);
+        camera.pan([0.0, -1e9]);
+        assert_eq!(camera.view.center[1], 1.0);
+        camera.zoom(1e6, [180.0, 400.0]);
+        assert_eq!(camera.view.zoom, 52_000.0);
     }
 
     #[test]

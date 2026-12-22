@@ -95,7 +95,7 @@ fn waiting(s: &State, look: &Look, width: f32, top: f32) -> El {
 /// What went wrong, in plain words.
 fn problem(error: &Error, source: Source) -> El {
     let words = match error {
-        Error::Offline => "The forecast could not be reached.".to_owned(),
+        Error::Offline(_) => "The forecast could not be reached.".to_owned(),
         Error::NotCovered => format!("{} has no forecast for this place.", source.name()),
         Error::Bad(why) => format!("{} is having trouble. {why}.", source.name()),
     };
