@@ -1,14 +1,15 @@
-//! The hours, running down the page. They share one calm ground that is a little lighter by day;
-//! the temperature is a line between the columns and rain is water rising from the right edge.
+//! The hours, running down the page. The light of each time of day falls on them from the left; the
+//! temperature is a line between the columns and rain is water rising from the right edge.
 
 use super::app::State;
 use super::forecast::{sky_icon, wind_arrow};
 use super::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
 use super::parts::print;
 use super::sheet::{LIP, Sheet};
+use super::sky;
 use crate::place::{Place, Zone};
 use crate::weather::{Forecast, HOUR, Hour, sun};
-use rune::{El, LineCap, Shape, ShapeGradient, Spring, Transition, Tx, canvas, col, el, row};
+use rune::{El, LineCap, Shape, Spring, Transition, Tx, canvas, col, el, row};
 use std::ops::Range;
 
 pub const ROW: f32 = 25.0;
@@ -50,10 +51,22 @@ impl Rows {
     }
 }
 
-/// The ground at a time of day.
-fn ground(place: &Place, time: i64, mood: Mood) -> Rgb {
-    let (height, _) = sun::height(place.lat, place.lon, time);
-    mood.ground(((height + 6.0) / 12.0).clamp(0.0, 1.0))
+/// The ground's colours at one height, averaged over the hours around it so that nothing changes in
+/// a hurry, even in the tropics, where the sun drops like a stone. `sun` is where it stands at a
+/// height.
+fn calm(y: f32, mood: Mood, sun: impl Fn(f32) -> (f32, bool)) -> [Rgb; 2] {
+    /// How far up and down the page the average reaches, in points.
+    const SPREAD: f32 = 2.0 * ROW;
+    let (mut sums, mut total) = ([[0.0; 3]; 2], 0.0);
+    for step in -8..=8 {
+        let far = step as f32 / 4.0;
+        let weight = (-0.5 * far * far).exp();
+        for (sum, color) in sums.iter_mut().zip(mood.ground(sun(y + far * SPREAD))) {
+            *sum = std::array::from_fn(|i| sum[i] + color.0[i] * weight);
+        }
+        total += weight;
+    }
+    sums.map(|sum| Rgb(sum.map(|v| v / total)))
 }
 
 /// The hours of a page.
@@ -82,7 +95,6 @@ pub fn view(
     let range = day.unwrap_or_else(|| forecast.next_day(s.now));
     let hours = &forecast.hours[range];
     let count = hours.len();
-    let grounds: Vec<Rgb> = hours.iter().map(|hour| ground(place, hour.time + HOUR / 2, mood)).collect();
     let start = hours[0].time;
     let end = start + count as i64 * HOUR;
 
@@ -102,20 +114,23 @@ pub fn view(
     let rows = Rows { top, count, suns };
     let height = rows.height();
 
-    // A band from each hour's colour to the next. Bands overlap by a point, or the page's colour
-    // shows through where they meet.
-    let mut stops = vec![(0.0, grounds[0])];
-    stops.extend(grounds.iter().enumerate().map(|(i, &color)| (rows.middle(i as f32), color)));
-    stops.push((height, mood.foot()));
-    let mut shape = stops.windows(2).fold(Shape::new(), |shape, band| {
-        let ((from, upper), (to, lower)) = (band[0], band[1]);
-        let colors = [(0.0, upper.into()), (1.0, lower.into())];
-        let overlap = if to < height { 1.0 } else { 0.0 };
-        shape.rect_gradient(
-            [0.0, from, width, to - from + overlap],
-            ShapeGradient::linear([0.0, from], [0.0, to], colors),
-        )
-    });
+    // The ground, which is also the rounded top over the sky. It runs on under what follows so its
+    // own bottom corners stay out of sight.
+    let sun_at = |y: f32| {
+        let y = y.clamp(rows.y(0.0), rows.y(count as f32));
+        let row = (0..count).rfind(|&i| rows.y(i as f32) <= y).unwrap_or(0) as f32;
+        let part = (y - rows.y(row)) / (rows.y(row + 1.0) - rows.y(row));
+        sun::height(place.lat, place.lon, start + ((row + part) * HOUR as f32) as i64)
+    };
+    let tall = LIP + height + LIP;
+    let foot = mood.foot();
+    let ground = sky::ground(std::array::from_fn(|i| {
+        let y = i as f32 / (sky::GROUND - 1) as f32 * tall - LIP;
+        // The week below sits on the plain foot.
+        let left = ((height - y) / 90.0).clamp(0.0, 1.0);
+        calm(y, mood, sun_at).map(|color| foot.mix(color, left * left * (3.0 - 2.0 * left)))
+    }));
+    let ground = ground.absolute(0.0, -LIP).size(width, tall);
 
     // Water: comes in from the right with the chance and amount of rain. Drawn as triangles, since
     // Rune's fill leaves square notches in a curved shape this tall.
@@ -132,6 +147,7 @@ pub fn view(
             [x0 + (x1 - x0) * t * t * (3.0 - 2.0 * t), y0 + (y1 - y0) * t]
         }));
     }
+    let mut shape = Shape::new();
     let mut mesh = Vec::new();
     for pair in edge.windows(2).filter(|pair| pair[0][0] < dry || pair[1][0] < dry) {
         let ([x0, y0], [x1, y1]) = (pair[0], pair[1]);
@@ -177,13 +193,10 @@ pub fn view(
 
     let has_chance = hours.iter().any(|h| h.chance.is_some());
     let snowy = hours.iter().any(|h| h.snow >= 0.1);
-    // The rounded top, over the sky. It runs on under the hours so its own bottom corners stay out
-    // of sight.
-    let lip = el().absolute(0.0, -LIP).size(width, 2.0 * LIP).radius(LIP).fill(grounds[0].into());
     let mut page = el()
         .key("strip")
         .size(width, height)
-        .child(lip)
+        .child(ground)
         .child(canvas(shape).absolute(0.0, 0.0).size(width, height))
         .child(title(s, is_day, [width - 46.0, top - 46.0]));
     let head = |words: &str| print(words, 12.5, 400.0, WHITE.alpha(0.72));

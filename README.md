@@ -13,7 +13,7 @@ He writes the headline by hand, in a different hand every time, and he is as rud
 ## What it does
 
 - **Barry, at four levels.** On air is clean. Off air swears at the weather. Drunk is filthy and aims it at you. Fired is very dark: his breakdown, his suicide attempt and the hospital all come up. You choose on first launch and can change it any time.
-- **The next 24 hours at a glance**, running down the page. Rain rises from the right edge. A band around the temperature line shows where it will land eight times in ten, where the source says so: everywhere with Open-Meteo, in the Nordics with MET Norway. Tap an hour and a bubble beside it tells you more.
+- **The next 24 hours at a glance**, running down the page. The light of each time of day falls in from the left, and rain rises from the right edge. A band around the temperature line shows where it will land eight times in ten, where the source says so: everywhere with Open-Meteo, in the Nordics with MET Norway. Tap an hour and a bubble beside it tells you more.
 - **The week.** Tap a day to open its own page, with that day's sky, hours and details.
 - **Your choice of source:** Open-Meteo, MET Norway or the US National Weather Service. One is used at a time. You can also point it at your own Open-Meteo server.
 - **No jokes when it matters.** A severe official warning is shown in plain print, with what to do. Warnings come from the US National Weather Service only for now.

@@ -29,6 +29,12 @@ impl Rgb {
         Color::srgba_u8(r, g, b, (alpha.clamp(0.0, 1.0) * 255.0).round() as u8)
     }
 
+    /// The colour as one number, `0xRRGGBB`, which a shader can take apart again.
+    pub fn packed(self) -> f32 {
+        let [r, g, b] = self.0.map(|v| (v.clamp(0.0, 1.0) * 255.0).round());
+        r * 65536.0 + g * 256.0 + b
+    }
+
     /// Relative luminance, as WCAG defines it.
     fn luminance(self) -> f32 {
         let [r, g, b] = self.0.map(|v| if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
@@ -203,9 +209,14 @@ impl Mood {
         sky.ink(rgb(light), rgb(dark))
     }
 
-    /// Under the hours: the foot, lifted a touch while the sun is up. `daylight` is 0 to 1.
-    pub fn ground(self, daylight: f32) -> Rgb {
-        self.foot().mix(self.bar(), 0.06 * daylight)
+    /// Under the hours: the light at the left edge, and the ground it falls on, which is darker at
+    /// night. The light is the sky's colour, held back where white words would get hard to read.
+    pub fn ground(self, sun: (f32, bool)) -> [Rgb; 2] {
+        let dark = ((4.0 - sun.0) / 16.0).clamp(0.0, 1.0);
+        let ground = self.foot().mix(rgb(self.ramp().night), 0.5 * dark);
+        let light = |k: i32| ground.mix(self.sky(sun), 0.02 * k as f32);
+        let bright = (0..=24).rev().find(|&k| light(k).contrast(WHITE) >= 5.5).unwrap_or(0);
+        [light(bright), ground]
     }
 
     pub fn foot(self) -> Rgb {
@@ -234,8 +245,13 @@ mod tests {
                     assert!(ink >= 3.0, "{mood:?} {height} {rising}: ink {ink}");
                 }
             }
-            assert!(WHITE.contrast(mood.ground(1.0)) > 7.0);
-            assert!((-30..50).all(|t| heat(t as f32).contrast(mood.ground(1.0)) > 3.5));
+            for height in -20..60 {
+                let [light, ground] = mood.ground((height as f32, false));
+                assert!(WHITE.contrast(light) >= 5.5 && WHITE.contrast(ground) > 9.0, "{mood:?} {height}");
+                // The curve runs through the middle, where about half the light is left.
+                let middle = ground.mix(light, 0.55);
+                assert!((-30..50).all(|t| heat(t as f32).contrast(middle) > 3.0), "{mood:?} {height}");
+            }
         }
     }
 

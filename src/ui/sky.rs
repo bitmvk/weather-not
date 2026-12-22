@@ -1,4 +1,5 @@
-//! The moving sky behind the headline, and the water level for the next two hours.
+//! What the shaders draw: the moving sky behind the headline, the water level for the next two
+//! hours, and the ground under the hours.
 
 use super::palette::{Mood, Rgb, WATER};
 use crate::barry::Scene;
@@ -92,6 +93,20 @@ impl Look {
         let shader = if moving { shader.with_clock() } else { shader };
         el().key("sky").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(self.sky.into()).shader(shader)
     }
+}
+
+/// How many heights the ground's colours are given at.
+pub const GROUND: usize = 32;
+
+/// The ground under the hours. `colors` run evenly down it: the light at the left edge, and the
+/// colour it fades to.
+pub fn ground(colors: [[Rgb; 2]; GROUND]) -> El {
+    static SPEC: OnceLock<ShaderSpec> = OnceLock::new();
+    let packed = [0, 1].map(|part| colors.map(|pair| pair[part].packed()));
+    let values = packed.as_flattened().iter().fold(ShaderUniforms::new(), |values, &color| values.f32(color));
+    let shader = ElementShader::new(SPEC.get_or_init(|| ShaderSpec::new(include_str!("ground.wgsl")))).uniforms(values);
+    // The shader rounds the top corners. The fill is only shown until it is ready.
+    el().fill(colors[0][1].into()).shader(shader)
 }
 
 /// Draws rain rates (mm per hour, evenly spaced over the next two hours) as water.
