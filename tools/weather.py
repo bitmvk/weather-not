@@ -33,7 +33,7 @@ import urllib.request
 import eccodes
 import h5py
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HOUR = 3600
 SIDE = 450
@@ -146,31 +146,35 @@ def newest_run(now, hours):
     raise RuntimeError("no forecast in two days")
 
 
+def read(run, hours, *names):
+    """Fields of one step of a forecast."""
+    url = step_url(run, hours)
+    found = {}
+    for line in fetch(url + ".index").splitlines():
+        entry = json.loads(line)
+        if entry["param"] in names and entry["levtype"] == "sfc":
+            found[entry["param"]] = entry["_offset"], entry["_offset"] + entry["_length"] - 1
+    return [values(fetch(url + ".grib2", *found[name])) for name in names]
+
+
+def forecast_clouds(run, hours):
+    """Clouds in the three hours up to a step, on the scale of the satellites' pictures."""
+    # The heat that leaves for space, which is what satellites see clouds by. It is a sum since the
+    # start.
+    heat, before = read(run, hours, "ttr")[0], read(run, hours - 3, "ttr")[0] if hours > 3 else 0
+    return (255 - (before - heat) / (3 * HOUR)) / 140
+
+
 def forecast_step(root, run, hours, paths):
     """Writes the frames of one step of a forecast: a path and its finest level for every layer
     wanted. Runs in a process of its own."""
     paths = {layer: (root / path, level) for layer, (path, level) in paths.items() if not (root / path).exists()}
 
-    def read(hours, *names):
-        url = step_url(run, hours)
-        found = {}
-        for line in fetch(url + ".index").splitlines():
-            entry = json.loads(line)
-            if entry["param"] in names and entry["levtype"] == "sfc":
-                found[entry["param"]] = entry["_offset"], entry["_offset"] + entry["_length"] - 1
-        return [values(fetch(url + ".grib2", *found[name])) for name in names]
-
-    def clouds():
-        # The heat that leaves for space, which is what satellites see clouds by. It is a sum since
-        # the start, and matched to their pictures.
-        heat, before = read(hours, "ttr")[0], read(hours - 3, "ttr")[0] if hours > 3 else 0
-        return [(255 - (before - heat) / (3 * HOUR)) / 140]
-
     grids = {
-        "rain": lambda: [read(hours, "tprate")[0] * 3600],
-        "clouds": clouds,
-        "temperature": lambda: [read(hours, "2t")[0] - 273.15],
-        "wind": lambda: read(hours, "10u", "10v"),
+        "rain": lambda: [read(run, hours, "tprate")[0] * 3600],
+        "clouds": lambda: [forecast_clouds(run, hours)],
+        "temperature": lambda: [read(run, hours, "2t")[0] - 273.15],
+        "wind": lambda: read(run, hours, "10u", "10v"),
     }
     for layer, (path, level) in paths.items():
         write(path, layer, grids[layer](), -180, 90, 0.1, level)
@@ -180,13 +184,16 @@ def forecast_step(root, run, hours, paths):
 FORECAST_LEVEL = {"rain": 2, "clouds": 1, "temperature": 2, "wind": 1}
 
 
-def forecast(now, pool, root):
+def run_for(newest, t):
+    """The forecast that is best for a time, which leaves it a few hours to settle first."""
+    return min(newest, (t - 3 * HOUR) // (6 * HOUR) * 6 * HOUR)
+
+
+def forecast(now, newest, pool, root):
     """From the week that is over, as the forecasts of then had it, to the days ahead."""
     this = now // (3 * HOUR) * 3 * HOUR
-    newest = newest_run(now, lambda run: [(this + AHEAD - run) // HOUR])
-    print("forecast of", stamp(newest, "%Y-%m-%d %H:%M"))
     for t in range(this - BEHIND, this + AHEAD + 1, 3 * HOUR):
-        run = newest if t > newest else (t - 3 * HOUR) // (6 * HOUR) * 6 * HOUR
+        run = run_for(newest, t)
         hours = (t - run) // HOUR
         name = f"{stamp(run, '%Y%m%d%H')}-{hours:03}"
         if t < this:
@@ -243,7 +250,8 @@ def rain_frame(path, level, seconds, key=None):
     write(path, "rain", [whole], -180, 90, 0.02, level)
 
 
-def clouds_frame(path, level, seconds):
+def clouds_frame(path, level, seconds, run):
+    """What satellites saw, and past their edge, where nothing sees the poles, the forecast of then."""
     if path.exists():
         return
     key = newest_file(CLOUDS, f"GMGSI_LW/{stamp(seconds, '%Y/%m/%d/%H')}/")
@@ -260,25 +268,33 @@ def clouds_frame(path, level, seconds):
     above = np.minimum(row.astype(int), len(north) - 2)
     part = (row - above)[:, None]
     grey = grey[above] * (1 - part) + grey[above + 1] * part
-    # Warm ground is dark, and low clouds are hardly lighter. Past the edge, where no satellite
-    # looks, clouds fade.
-    fade = np.clip((north[0] - np.abs(latitude)) / 4, 0, 1)[:, None]
-    write(path, "clouds", [np.clip((grey - 96) / 114, 0, 1) * fade], -180, latitude[0], step, level)
+    # Warm ground is dark, and low clouds are hardly lighter.
+    seen = np.clip((grey - 96) / 114, 0, 1)
+    # White is where a satellite sent nothing, and towards the edge they see clouds from the side.
+    # The seam has to be wide enough not to show.
+    here = Image.fromarray(((grey > 8) & (grey < 250)).astype("u1") * 255)
+    here = np.asarray(here.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(20)))
+    trust = np.clip(here / 127.5 - 1, 0, 1) * np.clip((66 - np.abs(latitude)) / 12, 0, 1)[:, None]
+    # The three hours of the forecast that the time falls in.
+    hours = (seconds - run) // (3 * HOUR) * 3 + 3
+    other = np.clip(forecast_clouds(run, hours), 0, 1).astype("f4")
+    other = np.asarray(Image.fromarray(other).resize((count, count // 2), Image.Resampling.BILINEAR, (0, 0.5, 3600, 1800.5)))
+    write(path, "clouds", [seen * trust + other * (1 - trust)], -180, latitude[0], step, level)
 
 
-def seen(now, pool, root):
+def seen(now, newest, pool, root):
     this = now // HOUR * HOUR
     recent = rain_files(now)
     rain = [(t, f"rain/seen-{stamp(t, '%Y%m%d%H%M')}", 4, key) for t, key in recent.items()]
-    clouds = [(t, f"clouds/seen-{stamp(t, '%Y%m%d%H')}", 2) for t in range(this - 6 * HOUR, now, HOUR)]
+    clouds = [(t, f"clouds/recent-{stamp(t, '%Y%m%d%H')}", 2) for t in range(this - 6 * HOUR, now, HOUR)]
     rain += [(t, f"rain/past-{stamp(t, '%Y%m%d%H')}", 3, None) for t in range(this - BEHIND, now - 3 * HOUR, HOUR)]
-    clouds += [(t, f"clouds/past-{stamp(t, '%Y%m%d%H')}", 1) for t in range(this - BEHIND, this - 6 * HOUR, HOUR)]
+    clouds += [(t, f"clouds/before-{stamp(t, '%Y%m%d%H')}", 1) for t in range(this - BEHIND, this - 6 * HOUR, HOUR)]
     for t, path, level, key in rain:
         frame = {"time": t, "path": path, "level": level, "seen": True}
         yield [("rain", frame)], pool.submit(rain_frame, root / path, level, t, key)
     for t, path, level in clouds:
         frame = {"time": t, "path": path, "level": level, "seen": True}
-        yield [("clouds", frame)], pool.submit(clouds_frame, root / path, level, t)
+        yield [("clouds", frame)], pool.submit(clouds_frame, root / path, level, t, run_for(newest, t))
 
 
 def main():
@@ -286,8 +302,10 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     now = int(time.time())
     layers = {layer: [] for layer in SCALES}
+    newest = newest_run(now, lambda run: [(now // (3 * HOUR) * 3 * HOUR + AHEAD - run) // HOUR])
+    print("forecast of", stamp(newest, "%Y-%m-%d %H:%M"))
     with concurrent.futures.ProcessPoolExecutor() as pool:
-        for frames, job in [*seen(now, pool, root), *forecast(now, pool, root)]:
+        for frames, job in [*seen(now, newest, pool, root), *forecast(now, newest, pool, root)]:
             try:
                 job.result()
             except Exception as error:
