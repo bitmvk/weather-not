@@ -66,7 +66,7 @@ cargo test
 
 - Forecasts from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://api.met.no/) (CC BY 4.0) and the [US National Weather Service](https://www.weather.gov/) (public domain).
 - Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), cut down to name, country, position and time zone.
-- Fonts: Bricolage Grotesque, Pinyon Script, Mr Dafoe, Mansalva and Covered By Your Grace (SIL Open Font License), Homemade Apple and Permanent Marker (Apache License 2.0). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
+- Fonts: Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah and Protest Revolution (SIL Open Font License), Yellowtail (Apache License 2.0). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
 
 Barry is made up. If his worst days sound like yours, [Find A Helpline](https://findahelpline.com/) lists people to talk to in your country.
 

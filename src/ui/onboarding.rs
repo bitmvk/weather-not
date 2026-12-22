@@ -3,7 +3,7 @@
 use super::app::{State, Step};
 use super::bar;
 use super::forecast::taste;
-use super::hand::HANDS;
+use super::hand::INTRODUCTION;
 use super::palette::WHITE;
 use super::parts::{Icon, button, chip, choice, heading, icon_button, note, print};
 use super::sky::Look;
@@ -71,9 +71,8 @@ pub fn view(s: &State, cx: &Cx<State>, step: Step) -> El {
 }
 
 fn level(s: &State, room: f32) -> El {
-    // One steady hand here: first impressions, and it has to be read.
-    let hand = &HANDS[4];
-    let hello = hand.remark("I'm Barry. I used to do the weather on television.", [room, 130.0], 1.55, WHITE.into());
+    let hello =
+        INTRODUCTION.remark("I'm Barry. I used to do the weather on television.", [room, 130.0], 1.55, WHITE.into());
     let choices = Level::ALL.map(|level| {
         choice(level.name(), level.about(), s.level() == level, move |s, _| {
             s.settings.level = level;
@@ -107,7 +106,7 @@ fn place(s: &State, room: f32) -> El {
     };
     col()
         .gap(14.0)
-        .child(HANDS[4].remark(ask, [room, 130.0], 1.55, WHITE.into()))
+        .child(INTRODUCTION.remark(ask, [room, 130.0], 1.55, WHITE.into()))
         .child(
             bar::field(&s.search.text, "Find a city", |s| &mut s.search.text)
                 .on_submit(|s: &mut State, _: &mut rune::Tx| s.search_now()),

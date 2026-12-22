@@ -19,30 +19,30 @@ pub const SCENES: &[Sample] = &[
         rain(s, 0);
         s.step = Some(Step::Source);
     }),
-    ("rain", |s| rain(s, 3)),
+    ("rain", |s| rain(s, 2)),
     ("rain-fired", |s| {
         s.settings.level = Level::Fired;
         rain(s, 0);
     }),
     ("rain-open", |s| {
-        rain(s, 4);
+        rain(s, 3);
         s.pick_hour(14 + 4);
     }),
     ("rain-day", |s| {
-        rain(s, 4);
+        rain(s, 3);
         s.pick_day(2);
     }),
     ("hot", |s| {
         s.settings.level = Level::Fired;
-        hot(s, 1);
+        hot(s, 0);
     }),
-    ("hot-dafoe", |s| {
+    ("hot-clean", |s| {
         s.settings.level = Level::OnAir;
-        hot(s, 1);
+        hot(s, 0);
     }),
     ("snow", |s| {
         s.settings.level = Level::Drunk;
-        snow(s, 5);
+        snow(s, 4);
     }),
     ("print", |s| {
         s.settings.always_print = true;
@@ -50,11 +50,11 @@ pub const SCENES: &[Sample] = &[
     }),
     ("american", |s| {
         s.settings.units = Units::American;
-        hot(s, 2);
+        hot(s, 1);
         s.pick_hour(15 + 3);
     }),
     ("warning", |s| {
-        snow(s, 5);
+        snow(s, 4);
         warn(s, true);
     }),
     ("advisory", |s| {
@@ -62,7 +62,7 @@ pub const SCENES: &[Sample] = &[
         warn(s, false);
     }),
     ("cities", |s| {
-        rain(s, 3);
+        rain(s, 2);
         s.open_cities();
     }),
     ("map", |s| {
@@ -70,25 +70,25 @@ pub const SCENES: &[Sample] = &[
         s.toggle_map();
     }),
     ("settings", |s| {
-        rain(s, 3);
+        rain(s, 2);
         s.open(Page::Settings);
     }),
     ("lines", |s| {
-        rain(s, 3);
+        rain(s, 2);
         s.lines_level = Level::Fired;
         s.open(Page::Lines);
     }),
     ("about", |s| {
-        rain(s, 3);
+        rain(s, 2);
         s.open(Page::About);
     }),
     ("preview", |s| {
-        rain(s, 3);
+        rain(s, 2);
         s.lines_level = Level::Fired;
         s.open(Page::Preview(Scene::Storm, 2));
     }),
     ("loading", |s| {
-        rain(s, 3);
+        rain(s, 2);
         s.forget();
     }),
 ];

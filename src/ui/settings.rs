@@ -248,8 +248,8 @@ pub fn about(cx: &Cx<State>) -> El {
         .child(
             section("Type")
                 .child(note(
-                    "Bricolage Grotesque, Pinyon Script, Mr Dafoe, Mansalva and Covered By Your Grace are used under the \
-                     SIL Open Font License. Homemade Apple and Permanent Marker are used under the Apache License 2.0.",
+                    "Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah and Protest Revolution are \
+                     used under the SIL Open Font License. Yellowtail is used under the Apache License 2.0.",
                 ))
                 .child(web("Licences in full", "https://github.com/bitmvk/weather-not/tree/main/assets/fonts/licences")),
         )

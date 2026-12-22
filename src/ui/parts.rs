@@ -7,17 +7,19 @@ use rune::{Color, Cx, El, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row, 
 
 /// Font families, by the names inside the files.
 pub mod family {
-    pub const PRINT: &str = "Bricolage Grotesque";
+    pub const PRINT: &str = "Archivo";
 }
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
+    // Print is a little narrow, like a caption on television, with some air between the letters.
+    let (variations, tracking) = if font == family::PRINT { ("'wdth' 85", size * 0.012) } else { ("", 0.0) };
     TextStyle {
         size,
         weight,
         family: Family::Named(font),
         line_height: size * 1.3,
-        tracking: 0.0,
-        variations: "",
+        tracking,
+        variations,
         features: "",
         optical_size: rune::tok::OpticalSize::Auto,
         italic: false,

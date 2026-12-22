@@ -20,13 +20,12 @@ use palette::Mood;
 use rune::{App, AppSpec, Cx, El, el};
 
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../../assets/fonts/BricolageGrotesque.ttf"),
-    include_bytes!("../../assets/fonts/PinyonScript.ttf"),
-    include_bytes!("../../assets/fonts/MrDafoe.ttf"),
-    include_bytes!("../../assets/fonts/HomemadeApple.ttf"),
-    include_bytes!("../../assets/fonts/Mansalva.ttf"),
-    include_bytes!("../../assets/fonts/CoveredByYourGrace.ttf"),
-    include_bytes!("../../assets/fonts/PermanentMarker.ttf"),
+    include_bytes!("../../assets/fonts/Archivo.ttf"),
+    include_bytes!("../../assets/fonts/Yellowtail.ttf"),
+    include_bytes!("../../assets/fonts/NothingYouCouldDo.ttf"),
+    include_bytes!("../../assets/fonts/JustMeAgainDownHere.ttf"),
+    include_bytes!("../../assets/fonts/GloriaHallelujah.ttf"),
+    include_bytes!("../../assets/fonts/ProtestRevolution.ttf"),
 ];
 
 pub fn start() {
