@@ -2,6 +2,7 @@
 
 use super::app::State;
 use super::palette::{WHITE, YELLOW, rgb};
+use super::parts::Press;
 use crate::barry::lines;
 use rune::{Cx, El, LineCap, Shape, canvas, el};
 
@@ -44,7 +45,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .fill(rgb(0x17304A).into())
         // Keeps taps from reaching the forecast underneath.
-        .on_press(|s: &mut State| s.rewrite_hand())
+        .tap(|s, _| s.rewrite_hand())
         .child(canvas(shape).absolute(0.0, 0.0).size(width, height))
         .child(
             el().absolute(x - 140.0, (y - 300.0).max(top + 10.0))

@@ -4,7 +4,7 @@ use super::app::{Page, State};
 use super::bar;
 use super::hand::PRINT;
 use super::palette::{Mood, Rgb, WHITE, heat, rgb};
-use super::parts::{Icon, button, print};
+use super::parts::{Icon, Press, button, print};
 use super::sheet::{self, LIP, Sheet};
 use super::sky::{self, Look};
 use super::strip;
@@ -13,7 +13,7 @@ use crate::net::Error;
 use crate::place::{Place, Zone};
 use crate::units::compass;
 use crate::weather::{Day, Forecast, HOUR, Hour, Sky, Source, sun};
-use rune::{Cx, El, LineCap, Shape, Transition, Tx, canvas, col, el, row};
+use rune::{Cx, El, LineCap, Shape, Transition, canvas, col, el, row};
 use std::f32::consts::PI;
 
 /// Space on both sides of the page.
@@ -117,11 +117,11 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
                 .child(head.absolute(0.0, top + 8.0))
                 .child(tail.absolute(SIDE, top + 388.0))
                 .label(format!("{}. {}", alert.title, lines::SERIOUS))
-                .on_press(|s: &mut State| s.open(Page::Alerts))
+                .tap(|s, _| s.open(Page::Alerts))
         }
         None => headline(s, &s.script.head, &s.script.tail, look, [width, top])
             .label(format!("{} {} Tap to have Barry write something else.", s.script.head.join(" "), s.script.tail))
-            .on_press(|s: &mut State, tx: &mut Tx| s.rewrite(tx)),
+            .tap(|s, _| s.rewrite()),
     };
 
     let hours = &forecast.hours[forecast.next_day(s.now)];
@@ -158,7 +158,7 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
             .radius(22.0)
             .fill(ink.alpha(0.14))
             .role("button")
-            .on_press(|s: &mut State| s.open(Page::Alerts))
+            .tap(|s, _| s.open(Page::Alerts))
             .child(print(&alert.title, 15.0, 700.0, ink))
             .child(Icon::Right.draw(15.0, ink));
         extras.push(pill.absolute(SIDE - 4.0, height - 14.0));
@@ -260,7 +260,7 @@ fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
                 units.temp(day.low),
                 units.temp(day.high)
             ))
-            .on_press(move |s: &mut State, _: &mut Tx| s.open_day(start))
+            .tap(move |s, _| s.open_day(start))
             .child(cell(46.0, print(name, 14.0, 700.0, WHITE)))
             .child(cell(22.0, sky_icon(day.sky, false, 20.0)))
             .child(right(42.0, print(wet, 13.0, 400.0, rgb(0xBFE2FF)).pr(4.0)))
@@ -471,7 +471,7 @@ fn footer(s: &State, forecast: &Forecast, zone: &Zone) -> El {
             .items_center()
             .role("button")
             .label(format!("{line}. Tap to update."))
-            .on_press(|s: &mut State| s.refresh(true))
+            .tap(|s, _| s.refresh(true))
             .child(print(line, 14.0, 400.0, WHITE.alpha(0.8)).wrap().w_full()),
     )
 }

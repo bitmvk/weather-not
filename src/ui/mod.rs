@@ -83,7 +83,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
-    use rune::{Env, Runtime, TouchPhase};
+    use rune::{Env, Haptic, ImpactStrength, Runtime, TouchPhase};
 
     const FRAME: f64 = 1.0 / 60.0;
 
@@ -270,20 +270,35 @@ mod tests {
         let page = tops(rt, "strip")[0];
         rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
         wait(rt, rest);
+        let mut row = tops(rt, "picked").first().copied();
         let mut bubble = tops(rt, "bubble").first().copied();
-        for k in 1..=40 {
-            rt.touch(1, TouchPhase::Moved, 190.0, y - 5.0 * k as f32, (rest + k) as f64 * FRAME);
-            rt.frame(FRAME);
-            let now = tops(rt, "bubble").first().copied();
-            if let (Some(was), Some(now)) = (bubble, now) {
-                assert!((now - was).abs() < 24.0, "jumped from {was} to {now}");
+        let mut steps = Vec::new();
+        for k in 0..40 {
+            // A phone reports a finger more often than it draws.
+            for part in 1..=4 {
+                let moves = k as f64 + part as f64 / 4.0;
+                rt.touch(1, TouchPhase::Moved, 190.0, y - 5.0 * moves as f32, (rest as f64 + moves) * FRAME);
             }
-            bubble = now;
+            rt.frame(FRAME);
+            let side = tops(rt, "bubble").first().copied();
+            if let (Some(was), Some(now)) = (bubble, side) {
+                // Also while it changes sides.
+                assert!((now - was).abs() < 40.0, "jumped from {was} to {now}");
+            }
+            bubble = side;
+            let now = tops(rt, "picked").first().copied();
+            steps.extend(row.zip(now).map(|(was, now)| was - now));
+            row = now;
+        }
+        // Held, the mark never stops or leaps while the finger keeps its pace.
+        if rest > 30 && open {
+            assert!(steps[8..].iter().all(|step| (3.0..7.0).contains(step)), "{steps:?}");
         }
         // Held still at the end, so nothing coasts.
         wait(rt, 30);
         rt.touch(1, TouchPhase::Ended, 190.0, y - 200.0, (rest + 71) as f64 * FRAME);
         wait(rt, 60);
+        assert_eq!(rt.state.hour.and_then(|picked| picked.held), None);
         (page - tops(rt, "strip")[0], rt.state.hour.map(|picked| (picked.time - time) / 3600))
     }
 
@@ -292,6 +307,38 @@ mod tests {
         let (scrolled, moved) = drag_line(&mut open("rain"), true, 45);
         assert_eq!(scrolled, 0.0);
         assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+    }
+
+    #[test]
+    fn letting_go_at_once_settles_on_the_hour() {
+        let mut rt = open("rain");
+        swipe(&mut rt, 180.0, 600.0, 300.0);
+        wait(&mut rt, 120);
+        let (_, y) = hours(&rt)[1];
+        tap(&mut rt, 60.0, y);
+        wait(&mut rt, 60);
+        rt.take_haptics();
+        rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+        wait(&mut rt, 45);
+        // The last move and the release come in one frame.
+        rt.touch(1, TouchPhase::Moved, 190.0, y + 60.0, 45.5 * FRAME);
+        rt.touch(1, TouchPhase::Ended, 190.0, y + 60.0, 46.0 * FRAME);
+        wait(&mut rt, 60);
+        let picked = rt.state.hour.expect("an open bubble");
+        assert_eq!(picked.held, None);
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", picked.time)));
+        assert_eq!(rt.take_haptics(), [Haptic::Impact(ImpactStrength::Heavy), Haptic::Selection]);
+    }
+
+    #[test]
+    fn presses_can_be_felt() {
+        let mut rt = open("rain");
+        for [x, y] in [[180.0, 757.0], [180.0, 100.0], [42.0, 757.0], [30.0, 40.0]] {
+            rt.take_haptics();
+            tap(&mut rt, x, y);
+            wait(&mut rt, 60);
+            assert_eq!(rt.take_haptics(), [Haptic::Impact(ImpactStrength::Light)], "at {x}, {y}");
+        }
     }
 
     #[test]

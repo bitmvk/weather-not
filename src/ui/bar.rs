@@ -2,7 +2,7 @@
 
 use super::app::{Locating, Page, State};
 use super::palette::{Rgb, WHITE, rgb};
-use super::parts::{Icon, icon_button, print};
+use super::parts::{Icon, Press, icon_button, print};
 use crate::barry::{self, Random};
 use crate::place::Place;
 use rune::{Cx, Drag, Edge, El, Phase, ScrollSpec, TextEdit, Transition, Tx, col, el, row, text_input};
@@ -32,7 +32,7 @@ pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
         .role("button")
         .label(if on_map { "Close the map" } else { "Open the map" })
         .press_scale(0.9)
-        .on_press(|s: &mut State| s.toggle_map())
+        .tap(|s, _| s.toggle_map())
         .child(globe);
     let city = row()
         .grow(1.0)
@@ -43,7 +43,7 @@ pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
         .role("button")
         .label(format!("{name}. Choose a city."))
         .press_scale(0.96)
-        .on_press(|s: &mut State| s.open_cities())
+        .tap(|s, _| s.open_cities())
         .child(print(name, 19.0, 800.0, WHITE).shrink().truncate())
         .child(Icon::Down.draw(18.0, WHITE));
     row()
@@ -54,10 +54,10 @@ pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
         .fill(raised(foot).into())
         .shadow(6.0, 24.0, rgb(0).alpha(0.28))
         .claims_drag_axis(true)
-        .on_drag(|s: &mut State, drag: &mut Drag, _: &mut Tx| {
+        .on_drag(|s: &mut State, drag: &mut Drag, tx: &mut Tx| {
             // Swipe the bar to change city.
             if drag.phase == Phase::Up && !drag.cancelled() && drag.dx.abs() > 48.0 && drag.dx.abs() > drag.dy.abs() {
-                s.step_place(if drag.dx < 0.0 { 1 } else { -1 });
+                s.step_place(if drag.dx < 0.0 { 1 } else { -1 }, tx);
             }
         })
         .child(icon_button(Icon::Sliders, "Settings", |s, _| s.open(Page::Settings)).size(56.0, 56.0))
@@ -81,7 +81,7 @@ pub fn cities(s: &State, cx: &Cx<State>, foot: Rgb) -> Vec<El> {
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .fill(rgb(0x060A18).alpha(0.5))
         .label("Close the city list")
-        .on_press(|s: &mut State| s.close_cities());
+        .tap(|s, _| s.close_cities());
     let typing = !s.search.text.text.trim().is_empty();
     let list = if typing { found(s) } else { saved(s) };
     let sheet = col()
@@ -136,7 +136,7 @@ pub fn locate_button(s: &State) -> El {
         .items_center()
         .role("button")
         .press_scale(0.98)
-        .on_press(|s: &mut State| s.locate())
+        .tap(|s, _| s.locate())
         .child(Icon::Pin.draw(22.0, WHITE))
         .child(print(words, 16.0, 600.0, WHITE).wrap().grow(1.0).shrink())
 }
@@ -159,7 +159,7 @@ fn saved(s: &State) -> El {
             .items_center()
             .role("button")
             .label(place.name.clone())
-            .on_press(move |s: &mut State| s.show_place(i))
+            .pick(move |s, _| s.show_place(i))
             .child(
                 col()
                     .grow(1.0)
@@ -175,7 +175,7 @@ fn saved(s: &State) -> El {
                     .center()
                     .role("button")
                     .label(format!("Remove {}", place.name))
-                    .on_press(move |s: &mut State| s.remove_place(i))
+                    .tap(move |s, _| s.remove_place(i))
                     .child(Icon::Close.draw(18.0, WHITE.alpha(0.6))),
             );
         }
@@ -216,7 +216,7 @@ pub fn found(s: &State) -> El {
             .min_h(56.0)
             .justify_center()
             .role("button")
-            .on_press(move |s: &mut State| {
+            .pick(move |s, _| {
                 if let Some(place) = s.search.results.get(i).cloned() {
                     s.search = Default::default();
                     s.add_place(place);

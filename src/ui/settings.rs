@@ -5,7 +5,7 @@ use super::bar::field;
 use super::forecast::{headline, taste};
 use super::onboarding::units;
 use super::palette::WHITE;
-use super::parts::{Icon, chip, choice, heading, note, page, print};
+use super::parts::{Icon, Press, chip, choice, heading, note, page, print};
 use super::sky::Look;
 use crate::barry::{DayTale, Facts, Level, Scene, WeekTale, fill_say, lines};
 use crate::weather::Source;
@@ -74,7 +74,7 @@ fn link(words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         .fill(WHITE.alpha(0.07))
         .role("button")
         .press_scale(0.98)
-        .on_press(press)
+        .tap(press)
         .child(print(words, 17.0, 600.0, WHITE).shrink())
         .child(Icon::Right.draw(18.0, WHITE))
 }
@@ -98,7 +98,7 @@ pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
                 .key(format!("{} {i}", level.name()))
                 .role("button")
                 .press_scale(0.98)
-                .on_press(move |s: &mut State| s.open(Page::Preview(scene, i)));
+                .tap(move |s, _| s.open(Page::Preview(scene, i)));
             Some(row.child(line(&head.join(" "), true)).child(line(&tail, false)))
         });
         groups.push(group(scene.name(), says.len()).children(rows));
@@ -174,7 +174,7 @@ pub fn preview(s: &State, cx: &Cx<State>, scene: Scene, index: usize) -> El {
         .child(
             headline(s, &head, &tail, &look, [cx.window_size().0, top + 60.0])
                 .absolute(0.0, 0.0)
-                .on_press(|s: &mut State| s.rewrite_hand()),
+                .tap(|s, _| s.rewrite_hand()),
         )
         .child(row().pin(Some(24.0), None, Some(24.0), Some(bottom + 26.0)).justify_center().child(print(
             if s.settings.always_print {
@@ -192,7 +192,7 @@ pub fn preview(s: &State, cx: &Cx<State>, scene: Scene, index: usize) -> El {
                 .center()
                 .role("button")
                 .label("Close")
-                .on_press(|s: &mut State| {
+                .tap(|s, _| {
                     s.back();
                 })
                 .child(Icon::Close.draw(24.0, ink)),

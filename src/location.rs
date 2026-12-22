@@ -36,8 +36,8 @@ fn ask(handle: AppHandle<State>, tapped: bool) {
 fn answer(found: Result<(f64, f64), Locating>) {
     let waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner()).take();
     let Some((handle, tapped)) = waiting else { return };
-    handle.update(move |s: &mut State, _| match found {
-        found if tapped => s.located(found),
+    handle.update(move |s: &mut State, tx| match found {
+        found if tapped => s.located(found, tx),
         Ok(found) => s.followed(found),
         Err(_) => {}
     });

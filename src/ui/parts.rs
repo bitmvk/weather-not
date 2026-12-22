@@ -3,7 +3,7 @@
 use super::app::State;
 use super::palette::{Rgb, WHITE, rgb};
 use rune::tok::{Family, TextStyle};
-use rune::{Color, Cx, El, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row, text};
+use rune::{Color, Cx, El, Haptic, ImpactStrength, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row, text};
 
 /// Font families, by the names inside the files.
 pub mod family {
@@ -29,6 +29,31 @@ pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
 /// Printed text.
 pub fn print(words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
     text(words.into()).font(style(family::PRINT, size, weight)).color(color.into())
+}
+
+/// Presses that can be felt. Everything that takes a press goes through one of these.
+pub trait Press {
+    /// For what opens, closes or does something.
+    fn tap(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> Self;
+    /// For what chooses one of several.
+    fn pick(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> Self;
+}
+
+impl Press for El {
+    fn tap(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+        felt(self, Haptic::Impact(ImpactStrength::Light), press)
+    }
+
+    fn pick(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+        felt(self, Haptic::Selection, press)
+    }
+}
+
+fn felt(el: El, haptic: Haptic, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+    el.on_press(move |s: &mut State, tx: &mut Tx| {
+        tx.haptic(haptic);
+        press(s, tx);
+    })
 }
 
 /// The background of settings and other plain pages.
@@ -73,13 +98,7 @@ impl Icon {
 
 /// A square touch target holding an icon.
 pub fn icon_button(icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    el().size(52.0, 52.0)
-        .center()
-        .role("button")
-        .label(label)
-        .press_scale(0.9)
-        .on_press(press)
-        .child(icon.draw(24.0, WHITE))
+    el().size(52.0, 52.0).center().role("button").label(label).press_scale(0.9).tap(press).child(icon.draw(24.0, WHITE))
 }
 
 /// A wide button. The filled kind is the main thing to do on a page.
@@ -92,7 +111,7 @@ pub fn button(words: &str, filled: bool, press: impl Fn(&mut State, &mut Tx) + '
         .fill(fill)
         .role("button")
         .press_scale(0.97)
-        .on_press(press)
+        .tap(press)
         .child(print(words, 17.0, 700.0, ink))
 }
 
@@ -120,7 +139,7 @@ pub fn choice(title: &str, about: &str, picked: bool, press: impl Fn(&mut State,
         .label(title)
         .checked(picked)
         .press_scale(0.98)
-        .on_press(press)
+        .pick(press)
         .child(words)
         .child(dot)
 }
@@ -136,7 +155,7 @@ pub fn chip(words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'st
         .role("radio")
         .checked(picked)
         .press_scale(0.95)
-        .on_press(press)
+        .pick(press)
         .child(print(words, 15.0, 600.0, ink))
 }
 

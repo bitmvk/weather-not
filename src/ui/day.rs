@@ -4,7 +4,7 @@
 use super::app::State;
 use super::forecast::{SIDE, daylight, grid, humidity, peak_uv, sky_icon};
 use super::palette::{Rgb, WHITE, rgb};
-use super::parts::{Icon, icon_button, print};
+use super::parts::{Icon, Press, icon_button, print};
 use super::sheet::{self, LIP, Sheet};
 use super::sky::Look;
 use super::strip;
@@ -93,7 +93,7 @@ fn calendar(zone: &Zone, days: &[Day], shown: usize, foot: Rgb, top: f32) -> El 
             .checked(i == shown)
             .label(format!("{}, {date}", zone.weekday(noon)))
             .press_scale(0.94)
-            .on_press(move |s: &mut State| s.open_day(start))
+            .pick(move |s, _| s.open_day(start))
             .child(print(&zone.weekday(noon)[..3], 12.5, 500.0, ink.alpha(0.8)))
             .child(print(number, 17.0, 700.0, ink))
     });

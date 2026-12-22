@@ -9,12 +9,15 @@ use rune::{El, Haptic, ScrollPos, ScrollSpec, Tx, col, el};
 pub const LIP: f32 = 28.0;
 
 /// The hour whose details are open.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Picked {
     /// When it starts, Unix seconds.
     pub time: i64,
     /// Whether its bubble is above the row or below it.
     pub above: bool,
+    /// While the temperature line is held: how far down the strip the finger is. The bubble
+    /// follows it, and settles on the hour once let go.
+    pub held: Option<f32>,
 }
 
 /// One scrolling page: where its parts are, so the rows and the scrolling agree.
@@ -48,29 +51,38 @@ impl State {
     /// content. Picking the hour again closes it.
     pub fn pick_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
         if self.hour.is_some_and(|picked| picked.time == time) {
-            tx.haptic(Haptic::Selection);
             self.hour = None;
         } else {
-            self.show_hour(time, y, sheet, tx);
+            show_hour(time, y, None, sheet, tx);
         }
     }
 
-    /// Moves the bubble to another hour, or opens it there. An hour that is out of sight is left
-    /// alone.
-    pub fn show_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
-        if self.hour.is_some_and(|picked| picked.time == time) {
-            return;
-        }
-        tx.read_scroll_offset(sheet.key, move |s: &mut State, at, tx| {
-            let y = y - at.map_or(0.0, |at| at.offset[1]);
-            if let Some(above) = sheet.side(y, true) {
-                s.hour = Some(Picked { time, above });
-                tx.haptic(Haptic::Selection);
-                // A drag's changes land at once unless told otherwise.
-                tx.animated();
-            }
-        });
+    /// Takes the bubble along with a finger that is `at` down the strip, over the hour that starts
+    /// at `time`. `at` is `None` when it lets go.
+    pub fn hold_hour(&mut self, time: i64, y: f32, at: Option<f32>, sheet: Sheet, tx: &mut Tx) {
+        // A drag's changes land at once unless told otherwise, and a frame can bring several
+        // moves, so each has to ask.
+        tx.animated();
+        show_hour(time, y, at, sheet, tx);
     }
+}
+
+/// Shows an hour's bubble. An hour that is out of sight is not gone to.
+fn show_hour(time: i64, y: f32, held: Option<f32>, sheet: Sheet, tx: &mut Tx) {
+    tx.read_scroll_offset(sheet.key, move |s: &mut State, at, tx| {
+        tx.animated();
+        let y = y - at.map_or(0.0, |at| at.offset[1]);
+        if let Some(above) = sheet.side(y, true) {
+            if held.is_some() && s.hour.is_some_and(|picked| picked.time != time) {
+                tx.haptic(Haptic::Selection);
+            }
+            s.hour = Some(Picked { time, above, held });
+        } else if held.is_none()
+            && let Some(picked) = &mut s.hour
+        {
+            picked.held = None;
+        }
+    });
 }
 
 /// The page: the sky stays put, `content` scrolls over it. `picked` is how far

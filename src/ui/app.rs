@@ -10,7 +10,7 @@ use crate::place::{self, Place};
 use crate::store::{self, Settings};
 use crate::units::Units;
 use crate::weather::{Forecast, HOUR, Hour, Source, sun};
-use rune::{AppHandle, Haptic, Key, KeyEvent, NetworkStatus, TextEdit, Tx};
+use rune::{AppHandle, Haptic, HapticOutcome, Key, KeyEvent, NetworkStatus, TextEdit, Tx};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
@@ -234,8 +234,7 @@ impl State {
     }
 
     /// Someone tapped his words.
-    pub fn rewrite(&mut self, tx: &mut Tx) {
-        tx.haptic(Haptic::Selection);
+    pub fn rewrite(&mut self) {
         self.write();
     }
 
@@ -333,9 +332,10 @@ impl State {
     }
 
     /// Steps through the places, as swiping the bottom bar does.
-    pub fn step_place(&mut self, by: isize) {
+    pub fn step_place(&mut self, by: isize, tx: &mut Tx) {
         let count = self.settings.places.len();
         if count > 1 {
+            tx.haptic(Haptic::Selection);
             self.show_place((self.settings.current as isize + by).rem_euclid(count as isize) as usize);
         }
     }
@@ -389,7 +389,7 @@ impl State {
     }
 
     /// The phone answered. `quiet` updates come from the app itself, not from a tap.
-    pub fn located(&mut self, answer: Result<(f64, f64), Locating>) {
+    pub fn located(&mut self, answer: Result<(f64, f64), Locating>, tx: &mut Tx) {
         match answer.map(|(lat, lon)| place::nearest(lat, lon)) {
             Ok(Some(place)) => {
                 self.locating = Locating::Idle;
@@ -398,6 +398,8 @@ impl State {
             Ok(None) => self.locating = Locating::Unavailable,
             Err(problem) => self.locating = problem,
         }
+        let found = self.locating == Locating::Idle;
+        tx.haptic(Haptic::Notify(if found { HapticOutcome::Success } else { HapticOutcome::Error }));
     }
 
     /// Searches a moment after typing stops.
