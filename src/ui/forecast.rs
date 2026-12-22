@@ -169,10 +169,10 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
     (page.child(reading.absolute(SIDE - 3.0, top + 508.0)).children(extras), height)
 }
 
-/// Breaks a warning's name into at most three rows.
+/// Breaks a warning's name into at most two rows.
 fn in_rows(title: &str) -> Vec<String> {
     let words: Vec<&str> = title.split_whitespace().collect();
-    let per_row = words.len().div_ceil(3).max(1);
+    let per_row = words.len().div_ceil(2).max(1);
     words.chunks(per_row).map(|row| row.join(" ")).collect()
 }
 
@@ -479,10 +479,10 @@ fn footer(s: &State, forecast: &Forecast, zone: &Zone) -> El {
 /// How each level sounds, for the first-run page and settings: one line about ordinary rain.
 pub fn taste(level: Level) -> &'static str {
     match level {
-        Level::OnAir => "Grab an umbrella.",
-        Level::OffAir => "It's pissing down.",
-        Level::Drunk => "It's fucking pouring.",
-        Level::Fired => "God is pissing on you.",
+        Level::OnAir => "Chucking it down. Grab a brolly.",
+        Level::OffAir => "Strewth, it's wet.",
+        Level::Drunk => "Pissing down, wet wipe!",
+        Level::Fired => "The rain knows your PIN.",
     }
 }
 

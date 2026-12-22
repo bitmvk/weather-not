@@ -2,7 +2,7 @@
 
 # weather not
 
-A weather app for Android, presented by Barry, a television weatherman who was fired live on air over his ratings.
+A weather app for Android, presented by Barry Metric, a television weatherman who was fired live on air over his ratings.
 
 He writes the headline by hand, in a different hand every time, and he is as rude as you let him be. Under the jokes is a dense, proper forecast.
 
@@ -12,7 +12,7 @@ He writes the headline by hand, in a different hand every time, and he is as rud
 
 ## What it does
 
-- **Barry, at four levels.** On air is clean. Off air swears at the weather. Drunk is filthy and aims it at you. Fired is very dark: his breakdown, his suicide attempt and the hospital all come up. You choose on first launch and can change it any time.
+- **Barry, at four levels.** On air is clean. Off air swears at the weather. Drunk is filthy and aims it at you. Fired has nothing left to lose: conspiracy, dread and savage attacks on you. You choose on first launch and can change it any time.
 - **The next 24 hours at a glance**, running down the page. The light of each time of day falls in from the left, and rain rises from the right edge. A band around the temperature line shows where it will land eight times in ten, where the source says so: everywhere with Open-Meteo, in the Nordics with MET Norway. Tap an hour and a bubble beside it tells you more; hold the temperature line and the bubble follows your finger.
 - **The week.** Tap a day to open its own page, with that day's sky, hours and details.
 - **The map.** Rain, clouds, temperature and wind for the whole world. It goes from a week ago to five days ahead: rain and clouds as satellites saw them, then the forecast. The tape on the right runs under a fixed marker. Drag it, flick it, tap an hour, or press play. On the wind map, drops drift with the wind. It lies on a dark map, a street map or satellite photos.
@@ -82,8 +82,6 @@ cargo test
 - Coasts, borders, lakes and the towns on the map from [Natural Earth](https://www.naturalearthdata.com/) (public domain), thinned out by [`tools/map.py`](tools/map.py).
 - Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), cut down to name, country, position and time zone.
 - Fonts: Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah and Protest Revolution (SIL Open Font License), Yellowtail (Apache License 2.0). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
-
-Barry is made up. If his worst days sound like yours, [Find A Helpline](https://findahelpline.com/) lists people to talk to in your country.
 
 ## Licence
 

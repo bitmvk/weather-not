@@ -276,12 +276,7 @@ pub fn about(cx: &Cx<State>) -> El {
                 .child(web("Licences in full", "https://github.com/bitmvk/weather-not/tree/main/assets/fonts/licences")),
         )
         .child(
-            section("Barry")
-                .child(note(
-                    "Barry is made up. If his worst days sound like yours, you don't have to laugh, and you don't have to \
-                     deal with it alone. Find A Helpline lists people to talk to in your country.",
-                ))
-                .child(web("Find A Helpline", "https://findahelpline.com/")),
+            section("Barry").child(note("Barry Metric is made up. Any resemblance to a real weatherman is the weatherman's fault.")),
         );
     page(cx, "Licences and credits", "about", content)
 }

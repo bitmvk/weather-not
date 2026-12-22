@@ -36,7 +36,7 @@ impl Level {
             Level::OnAir => "Clean. He thinks the cameras are rolling.",
             Level::OffAir => "Swears at the weather.",
             Level::Drunk => "Filthy, and aims it at you.",
-            Level::Fired => "Very dark. His breakdown, his suicide attempt and the hospital all come up.",
+            Level::Fired => "Nothing left to lose.",
         }
     }
 }
@@ -511,8 +511,8 @@ mod tests {
             let filled = Facts::sample(Units::American).fill(&line).unwrap_or_else(|| panic!("unknown fact in {line}"));
             assert!(!filled.contains(['{', '}', '—']), "{line}");
             if headline {
-                assert!(line.split('|').count() <= 3, "too many rows: {line}");
-                assert!(line.split('|').all(|row| row.chars().count() <= 14), "row too long: {line}");
+                assert!(line.split('|').count() <= 2, "too many rows: {line}");
+                assert!(filled.split('|').all(|row| row.chars().count() <= 18), "row too long: {line}");
             } else {
                 assert!(filled.chars().count() <= 104, "too long: {line}");
             }
@@ -532,13 +532,14 @@ mod tests {
         }
     }
 
-    /// The hospital stay belongs to the level that warns about it.
+    /// Barry's old hospital story is gone from every level, and should stay gone.
     #[test]
-    fn dark_lines_stay_at_fired() {
-        for (level, line, _) in all_lines() {
+    fn no_hospital_story() {
+        for (_, line, _) in all_lines() {
             let line = line.to_lowercase();
-            let dark = ["ambulance", "ward", "nurse", "paramedic"].iter().any(|w| line.split(' ').any(|x| x == *w));
-            assert!(level == Level::Fired || !dark, "{line}");
+            let words: Vec<&str> = line.split(|c: char| !c.is_alphabetic()).collect();
+            let dark = ["ambulance", "ward", "nurse", "paramedic", "greg"].iter().any(|w| words.contains(w));
+            assert!(!dark, "{line}");
         }
     }
 
