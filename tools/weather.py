@@ -6,7 +6,7 @@ Usage: python3 tools/weather.py <folder>
 It adds what is new to the folder and removes what is over, so keep the folder between two runs.
 
 index.json lists the frames of every layer, and the tropical storms:
-{"made": time, "layers": {"rain": [frame, ...]}, "more": {"humidity": [frame, ...]},
+{"made": time, "layers": {"rain": [frame, ...]}, "more": {"gusts": [frame, ...]},
 "storms": [storm, ...]}. Apps up to alpha 20 cannot read a list with a layer they do not know, so new
 layers go into "more". A frame is {"time", "path", "level", "seen", "by"}: when it is for (Unix seconds), its folder, its finest level, whether
 satellites saw it or it is a forecast, and whose it is: "noaa", "ecmwf", "dwd", or "both" for a mix
@@ -59,14 +59,16 @@ SCALES = {
     "temperature": lambda celsius: (celsius + 70) / 130,
     # Metres a second, from -60 to 60.
     "wind": lambda speed: 0.5 + speed / 120,
+    # Metres a second, from 0 to 60.
+    "gusts": lambda speed: speed / 60,
     # Relative, from 0 to 1.
     "humidity": lambda part: part,
 }
 # How many steps of the scale are told apart. Fewer make smaller files, and a colour does not show
 # more. Temperature and wind are also read as numbers.
-STEPS = {"rain": 63, "clouds": 63, "temperature": 255, "wind": 255, "humidity": 50}
+STEPS = {"rain": 63, "clouds": 63, "temperature": 255, "wind": 255, "gusts": 127, "humidity": 50}
 # What came after alpha 20.
-MORE = {"humidity"}
+MORE = {"humidity", "gusts"}
 
 
 def fetch(url, first=None, last=None):
@@ -203,16 +205,18 @@ def forecast_step(root, run, hours, paths):
         "clouds": lambda: [forecast_clouds(run, hours)],
         "temperature": lambda: [read(run, hours, "2t")[0] - 273.15],
         "wind": lambda: read(run, hours, "10u", "10v"),
+        # The strongest of the three hours before, which has another name after 90 hours.
+        "gusts": lambda: read(run, hours, "10fg" if hours <= 90 else "10fg3"),
         "humidity": lambda: [forecast_humidity(run, hours)],
     }
     for layer, (path, level) in paths.items():
         write(path, layer, grids[layer](), -180, 90, 0.1, level)
 
 
-# Wind, clouds and humidity have few details.
-FORECAST_LEVEL = {"rain": 2, "clouds": 1, "temperature": 2, "wind": 1, "humidity": 1}
+# Rain and temperature have more details than the others.
+FORECAST_LEVEL = {"rain": 2, "clouds": 1, "temperature": 2, "wind": 1, "gusts": 1, "humidity": 1}
 # What satellites do not see, and ICON is not used for.
-UNSEEN = ("temperature", "wind", "humidity")
+UNSEEN = ("temperature", "wind", "gusts", "humidity")
 
 
 def run_for(newest, t):
