@@ -40,6 +40,7 @@ pub const SCENES: &[Sample] = &[
         s.settings.level = Level::OnAir;
         hot(s, 0);
     }),
+    ("mild", |s| mild(s, 1)),
     ("snow", |s| {
         s.settings.level = Level::Drunk;
         snow(s, 4);
@@ -181,6 +182,35 @@ fn hot(s: &mut State, hand: usize) {
         }
     });
     s.show_sample(place("Seville", 37.39, -5.99, "ES", "Europe/Madrid"), forecast, now, hand);
+}
+
+/// A winter day in Visakhapatnam, made up from rounded numbers, with the uneven steps of a forecast.
+fn mild(s: &mut State, hand: usize) {
+    const TEMPS: [f32; 24] = [
+        20.6, 20.4, 20.2, 19.9, 19.6, 19.2, 19.1, 20.1, 22.0, 24.1, 25.4, 26.3, 27.1, 27.3, 26.8, 26.1, 25.1, 24.2,
+        23.9, 23.4, 23.1, 22.8, 21.9, 21.2,
+    ];
+    let start = time("2026-12-22T00:00:00+05:30");
+    let now = start + 13 * HOUR + 1500;
+    let forecast = forecast(start, now, |i| {
+        let hour = i as usize % 24;
+        Hour {
+            temp: TEMPS[hour],
+            feels: TEMPS[hour] + [2.0, 1.4, 1.1, 2.6][hour / 2 % 4],
+            sky: if i < 40.0 { Sky::Clear } else { Sky::Partly },
+            chance: Some(0.0),
+            wind: 7.0 + 3.0 * (i * 0.4).cos(),
+            wind_from: 60.0 - 50.0 * (i * 0.26).cos(),
+            humidity: 62.0,
+            dew: Some(17.0),
+            uv: Some((6.0 * ((i % 24.0 - 6.0) / 12.0 * PI).sin()).max(0.0)),
+            cloud: Some(0.1),
+            pressure: Some(1013.0),
+            visibility: Some(10.0),
+            ..Hour::default()
+        }
+    });
+    s.show_sample(place("Visakhapatnam", 17.69, 83.22, "IN", "Asia/Kolkata"), forecast, now, hand);
 }
 
 fn snow(s: &mut State, hand: usize) {

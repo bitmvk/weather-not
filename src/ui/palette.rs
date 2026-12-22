@@ -52,6 +52,28 @@ impl From<Rgb> for Color {
     }
 }
 
+/// The colour of a temperature, from violet frost to a red heat. All pale enough to read on every
+/// ground.
+pub fn heat(celsius: f32) -> Rgb {
+    const STOPS: [(f32, Rgb); 9] = [
+        (-15.0, rgb(0xB9A8FF)),
+        (-6.0, rgb(0x93B4FF)),
+        (2.0, rgb(0x7FCBF7)),
+        (10.0, rgb(0x82DFCB)),
+        (17.0, rgb(0xD3E59A)),
+        (23.0, rgb(0xFFD884)),
+        (29.0, rgb(0xFFB072)),
+        (36.0, rgb(0xFF8C78)),
+        (43.0, rgb(0xF87798)),
+    ];
+    let next = STOPS.partition_point(|&(t, _)| t <= celsius);
+    match (next.checked_sub(1).map(|i| STOPS[i]), STOPS.get(next)) {
+        (Some((a, from)), Some(&(b, to))) => from.mix(to, (celsius - a) / (b - a)),
+        (Some((_, last)), None) => last,
+        (None, _) => STOPS[0].1,
+    }
+}
+
 /// The feel of an hour, which picks its colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mood {
@@ -213,7 +235,7 @@ mod tests {
                 }
             }
             assert!(WHITE.contrast(mood.ground(1.0)) > 7.0);
-            assert!(mood.bar().contrast(mood.ground(1.0)) > 4.5);
+            assert!((-30..50).all(|t| heat(t as f32).contrast(mood.ground(1.0)) > 3.5));
         }
     }
 

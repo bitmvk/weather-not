@@ -3,11 +3,11 @@
 
 use super::app::State;
 use super::forecast::wind_arrow;
-use super::palette::{Mood, Rgb, WATER, WHITE};
+use super::palette::{Mood, Rgb, WATER, WHITE, heat};
 use super::parts::print;
 use crate::place::{Place, Zone};
 use crate::weather::{Day, Forecast, HOUR, Hour, sun};
-use rune::{Color, El, LineCap, Shape, ShapeGradient, Spring, Transition, Tx, canvas, el, row};
+use rune::{El, LineCap, Shape, ShapeGradient, Spring, Transition, Tx, canvas, el, row};
 
 const ROW: f32 = 25.0;
 /// Height of a sunrise or sunset row.
@@ -127,42 +127,43 @@ pub fn view(
         shape = shape.triangles(mesh, colors).stroke(edge, 1.2, WATER.alpha(0.22));
     }
 
-    // Temperature: a line in the page's accent colour, a band for where it is likely to end up,
-    // and dots for what it feels like.
-    // Smooth down the page as well, or the line kinks where a sunrise pushes two hours apart.
-    let middles: Vec<f32> = (0..count).map(|i| rows.middle(i as f32)).collect();
-    let y = |at: f32| smooth(&middles, at);
+    // Temperature: a line coloured by how warm it is, a glow around it for where it is likely to
+    // end up, and dots for what it feels like.
     let is_wet = wet.iter().any(|&w| w > 0.0);
-    let temps: Vec<f32> = hours.iter().map(|h| h.temp).collect();
-    let feels: Vec<f32> = hours.iter().map(|h| h.feels).collect();
-    let margins: Vec<f32> = hours.iter().map(|h| h.margin.unwrap_or(0.0)).collect();
-    let coldest = hours.iter().map(|h| (h.temp - h.margin.unwrap_or(0.0)).min(h.feels)).fold(f32::MAX, f32::min);
-    let warmest = hours.iter().map(|h| (h.temp + h.margin.unwrap_or(0.0)).max(h.feels)).fold(f32::MIN, f32::max);
+    let margin = |h: &Hour| h.margin.unwrap_or(0.0);
+    let coldest = hours.iter().map(|h| (h.temp - margin(h)).min(h.feels)).fold(f32::MAX, f32::min);
+    let warmest = hours.iter().map(|h| (h.temp + margin(h)).max(h.feels)).fold(f32::MIN, f32::max);
     let (left, right) = (146.0, width - if is_wet { 126.0 } else { 88.0 });
     let x = |t: f32| left + (t - coldest) / (warmest - coldest).max(1.0) * (right - left);
-    let accent = mood.bar();
-    let has_margin = margins.iter().any(|&m| m > 0.0);
-    let steps: Vec<f32> = (0..=(count - 1) * 6).map(|k| k as f32 / 6.0).collect();
+    let curve = |value: fn(&Hour) -> f32| {
+        flow(&hours.iter().enumerate().map(|(i, h)| [rows.middle(i as f32), value(h)]).collect::<Vec<_>>())
+    };
+    let (temps, feels, margins) = (curve(|h| h.temp), curve(|h| h.feels), curve(margin));
+    let has_margin = hours.iter().any(|h| h.margin.is_some());
     if has_margin {
-        let sides = |at: f32| {
-            let (temp, margin) = (smooth(&temps, at), smooth(&margins, at));
-            ([x(temp - margin), y(at)], [x(temp + margin), y(at)])
-        };
-        let mut band = Vec::new();
-        for pair in steps.windows(2) {
-            let ((a, b), (c, d)) = (sides(pair[0]), sides(pair[1]));
-            band.extend([a, b, d, a, d, c]);
+        // Rings inside each other add up, so it is strongest along the line and fades outwards.
+        const RINGS: usize = 9;
+        for ring in 1..=RINGS {
+            let part = ring as f32 / RINGS as f32;
+            let (mut mesh, mut colors) = (Vec::new(), Vec::new());
+            for (pair, m) in temps.windows(2).zip(margins.windows(2)) {
+                let [(a, b), (c, d)] = [0, 1].map(|k| {
+                    let ([y, temp], reach) = (pair[k], m[k][1] * part);
+                    ([x(temp - reach), y], [x(temp + reach), y])
+                });
+                mesh.extend([a, b, d, a, d, c]);
+                colors.extend([heat(pair[0][1]).alpha(0.045); 2]);
+            }
+            shape = shape.triangles(mesh, colors);
         }
-        let colors = vec![accent.alpha(0.2); band.len()];
-        shape = shape.triangles(band, colors);
     }
-    for k in 0..(count - 1) * 4 {
-        let at = k as f32 / 4.0;
-        let dot = [x(smooth(&feels, at)), y(at)];
-        shape = shape.line(dot, [dot[0], dot[1] + 0.01], 1.7, LineCap::Round, WHITE.alpha(0.5));
+    for &[y, feels] in feels.iter().step_by(2) {
+        shape = shape.line([x(feels), y], [x(feels), y + 0.01], 1.7, LineCap::Round, WHITE.alpha(0.5));
     }
-    let line = steps.iter().map(|&at| [x(smooth(&temps, at)), y(at)]).collect();
-    shape = shape.stroke_with_round(line, 2.6, accent.into());
+    for pair in temps.windows(2) {
+        let [[y0, a], [y1, b]] = [pair[0], pair[1]];
+        shape = shape.line([x(a), y0], [x(b), y1], 3.2, LineCap::Round, heat((a + b) / 2.0).into());
+    }
 
     let has_chance = hours.iter().any(|h| h.chance.is_some());
     let snowy = hours.iter().any(|h| h.snow >= 0.1);
@@ -197,16 +198,17 @@ pub fn view(
                     .motion(GLIDE)
                     .transition(Transition::opacity()),
             )
-            .child(
+            .child({
+                let temp = temps.iter().find(|p| p[0] >= top + ROW / 2.0).map_or(hours[i].temp, |p| p[1]);
                 el().key("dot")
-                    .absolute(x(hours[i].temp) - 6.0, top + ROW / 2.0 - 6.0)
+                    .absolute(x(temp) - 6.0, top + ROW / 2.0 - 6.0)
                     .size(12.0, 12.0)
                     .radius(6.0)
                     .fill(WHITE.into())
-                    .border(2.6, accent.into())
+                    .border(2.6, heat(temp).into())
                     .motion(GLIDE)
-                    .transition(Transition::scale(0.3).combined(Transition::opacity())),
-            )
+                    .transition(Transition::scale(0.3).combined(Transition::opacity()))
+            })
             // Marks what has to stay in sight once the bar has grown.
             .child(el().key("reach").absolute(0.0, top).size(1.0, ROW + covered));
     }
@@ -243,7 +245,7 @@ pub fn view(
         let top = rows.y(at.floor()) + ROW;
         let words = format!("{} {}", if sets { "Sunset" } else { "Sunrise" }, units.clock(zone.hour(time)));
         page = page.child(
-            row().absolute(22.0, top).h(SUN_ROW).gap(7.0).items_center().child(sun_icon(accent)).child(print(
+            row().absolute(22.0, top).h(SUN_ROW).gap(7.0).items_center().child(sun_icon(mood.bar())).child(print(
                 words,
                 13.0,
                 600.0,
@@ -308,25 +310,31 @@ fn sun_icon(ink: Rgb) -> El {
     canvas(shape).size(16.0, 12.0)
 }
 
-/// A smooth curve through hourly values (Catmull-Rom).
-fn smooth(values: &[f32], at: f32) -> f32 {
-    let last = values.len() - 1;
-    let i = (at.floor() as usize).min(last);
-    let t = at - i as f32;
-    let v = |k: usize| values[k.min(last)];
-    let (a, b, c, d) = (values[i.saturating_sub(1)], v(i), v(i + 1), v(i + 2));
-    b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
-}
-
-/// Adds round-ended lines, which `Shape` only offers one segment at a time.
-trait RoundStroke {
-    fn stroke_with_round(self, points: Vec<[f32; 2]>, width: f32, color: Color) -> Shape;
-}
-
-impl RoundStroke for Shape {
-    fn stroke_with_round(self, points: Vec<[f32; 2]>, width: f32, color: Color) -> Shape {
-        points.windows(2).fold(self, |shape, p| shape.line(p[0], p[1], width, LineCap::Round, color))
-    }
+/// A flowing curve along hourly values, given and returned as `[y, value]`. It rounds off the small
+/// steps between hours, so it can pass a fraction of a degree beside one.
+fn flow(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    /// How far down the page an hour has its say, in points.
+    const REACH: f32 = 1.5 * ROW;
+    const STEP: f32 = 4.0;
+    let (first, last) = (points[0][0], points[points.len() - 1][0]);
+    let steps = ((last - first) / STEP).ceil();
+    (0..=steps as usize)
+        .map(|k| {
+            let y = first + (last - first) * k as f32 / steps;
+            // A straight line fitted to the hours nearby, the nearest counting most.
+            let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
+            for &[at, value] in points {
+                let d = at - y;
+                let weight = (-0.5 * (d / REACH).powi(2)).exp();
+                w += weight;
+                wd += weight * d;
+                wdd += weight * d * d;
+                wv += weight * value;
+                wdv += weight * d * value;
+            }
+            [y, (wdd * wv - wd * wdv) / (wdd * w - wd * wd)]
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -342,10 +350,13 @@ mod tests {
     }
 
     #[test]
-    fn curve_passes_through_the_hours() {
-        let values = [3.0, 5.0, 4.0, 8.0];
-        for (i, v) in values.iter().enumerate() {
-            assert!((smooth(&values, i as f32) - v).abs() < 1e-4);
+    fn curve_stays_close_to_the_hours() {
+        let hours: Vec<[f32; 2]> =
+            (0..24).map(|i| [i as f32 * ROW, 24.0 + 6.0 * (i as f32 / 24.0 * std::f32::consts::TAU).cos()]).collect();
+        let curve = flow(&hours);
+        for [y, value] in hours {
+            let near = curve.iter().min_by(|a, b| (a[0] - y).abs().total_cmp(&(b[0] - y).abs())).unwrap();
+            assert!((near[1] - value).abs() < 0.7, "{} for {value}", near[1]);
         }
     }
 }

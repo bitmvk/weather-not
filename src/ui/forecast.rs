@@ -3,7 +3,7 @@
 use super::app::{Page, State};
 use super::bar;
 use super::hand::PRINT;
-use super::palette::{Mood, Rgb, WHITE, rgb};
+use super::palette::{Mood, Rgb, WHITE, heat, rgb};
 use super::parts::{Icon, button, print};
 use super::sky::{self, Look};
 use super::strip;
@@ -64,7 +64,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
         .pb(bottom + BAR_ROOM)
         .child(hero(s, forecast, &now, &look, ground, [width, top], moving))
         .child(strip::view(s, place, forecast, &zone, &days, look.mood, [width, covered]))
-        .child(week(s, &zone, &days, look.mood, width))
+        .child(week(s, &zone, &days, width))
         .child(cards(s, place, forecast, &zone, &now))
         .child(footer(s, forecast, &zone));
     scroll(content, look.mood.foot())
@@ -230,7 +230,7 @@ fn next_hours(forecast: &Forecast, now: &Hour, time: i64) -> Option<(String, Vec
     Some((sentence, rates))
 }
 
-fn week(s: &State, zone: &Zone, days: &[Day], mood: Mood, width: f32) -> El {
+fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
     let units = s.units();
     let lowest = days.iter().map(|d| d.low).fold(f32::MAX, f32::min);
     let highest = days.iter().map(|d| d.high).fold(f32::MIN, f32::max);
@@ -258,11 +258,13 @@ fn week(s: &State, zone: &Zone, days: &[Day], mood: Mood, width: f32) -> El {
             None => String::new(),
         };
         let at = |t: f32| (t - lowest) / span * bar;
+        // Coloured like the line of the hours, end to end.
+        let heats = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, heat(day.low + (day.high - day.low) * k).into()));
         let range = el().size(bar, 8.0).radius(4.0).fill(WHITE.alpha(0.14)).child(
             el().absolute(at(day.low), 0.0)
                 .size((at(day.high) - at(day.low)).max(8.0), 8.0)
                 .radius(4.0)
-                .fill(mood.bar().into()),
+                .linear_gradient(PI / 2.0, heats),
         );
         let cell = |w: f32, child: El| row().w(w).items_center().child(child);
         let right = |w: f32, child: El| row().w(w).items_center().justify_end().child(child);
