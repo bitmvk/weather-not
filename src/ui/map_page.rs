@@ -5,14 +5,13 @@
 use super::app::State;
 use super::map::{Map, Panel};
 use super::palette::{Rgb, WHITE, rgb};
-use super::parts::{Icon, Press, print, storm_mark};
+use super::parts::{Icon, Press, Slides, print, storm_mark};
 use super::{map_foot, map_key, tape};
 use crate::map::paint::{self, View, world};
 use crate::map::storms::Fix;
-use crate::map::{Kind, Lines, Storm, Town};
+use crate::map::{Kind, Layer, Storm, Town};
 use rune::{
-    Curve, Cx, Drag, Easing, Edge, El, LineCap, MagnifyEvent, Shape, StrokeStyle, Transition, Tx, WheelEvent, canvas,
-    canvas_live, col, el, row,
+    Cx, Drag, Edge, El, LineCap, MagnifyEvent, Shape, StrokeStyle, Tx, WheelEvent, canvas, canvas_live, col, el, row,
 };
 
 /// Panels over the map.
@@ -72,8 +71,9 @@ fn page(s: &State, cx: &Cx<State>) -> El {
         .child(surface)
         .children(tags(s, [width, height], top, band))
         .children((s.map.open != Some(Panel::Sheet)).then(|| times(s, tall).pin(None, None, Some(0.0), Some(bottom))))
+        .children(map_foot::storm_button(s).map(|b| b.pin(Some(SIDE), None, None, Some(bottom + THUMB + GAP))))
         .child(map_foot::view(s, width - 2.0 * SIDE).pin(Some(SIDE), None, None, Some(bottom)))
-        .children(card.map(|card| card.absolute(SIDE, top + map_key::TALL + GAP)))
+        .children(card.map(|card| card.slides(Edge::Leading).absolute(SIDE, top + map_key::TALL + GAP)))
         .child(map_key::view(s).pin(None, Some(top), Some(SIDE), None))
 }
 
@@ -113,8 +113,7 @@ fn times(s: &State, tall: f32) -> El {
         .pr(SIDE)
         .items_center()
         .gap(GAP)
-        .transition(Transition::move_edge(Edge::Trailing).combined(Transition::opacity()))
-        .transition_motion(Curve::tween(0.24, Easing::EASE_OUT), Curve::tween(0.18, Easing::EASE_OUT))
+        .slides(Edge::Trailing)
         .children(home)
         .children(back)
         .child(tape::view(s, tall))
@@ -155,7 +154,7 @@ fn ground(s: &State, [width, height]: [f32; 2], top: f32, [from, to]: [f32; 2]) 
     let picture = el().absolute((width - w) / 2.0, (height - h) / 2.0).size(w, h).key("picture").pixels(&map.picture);
     // Lines cross from day to night, so they go by the ground. All else goes by where it is.
     let (ink, around) = inks(!painted.ground.style.is_light());
-    let inks_at = |at: [f64; 2]| inks(painted.is_dark(at));
+    let inks_at = |at: [f64; 2]| inks(map.is_dark(s.now, at));
     let pin = |at: [f64; 2]| pinned(map, at);
     let dot = |size: f32, color: rune::Color| {
         el().absolute(-size / 2.0, -size / 2.0).size(size, size).radius(size / 2.0).fill(color)
@@ -283,8 +282,11 @@ fn ground(s: &State, [width, height]: [f32; 2], top: f32, [from, to]: [f32; 2]) 
     world
         .child(atlas)
         .child(picture)
+        .children(
+            layers.night.then(|| canvas_live(&map.night.shape).key("night").absolute(0.0, 0.0).size(width, height)),
+        )
         .children(grid)
-        .children((layers.lines_over(map.kind) != Lines::Off).then_some(streaks))
+        .children(layers.has(Layer::Wind, map.kind).then_some(streaks))
         .children(track)
         .children(names)
         .children(city)
@@ -471,7 +473,7 @@ fn tags(s: &State, [width, height]: [f32; 2], top: f32, [from, to]: [f32; 2]) ->
     away.sort_by(|a, b| far(a.1).total_cmp(&far(b.1)));
     let tag = |(i, (storm, [x, y])): (usize, (&Storm, [f32; 2]))| {
         let (is_left, is_right) = (x < 0.0, x > width);
-        let y = (y - 15.0).clamp(top + map_key::TALL + 8.0, to - 110.0)
+        let y = (y - 15.0).clamp(top + map_key::TALL + 8.0, to - 145.0)
             + if is_left || is_right { 0.0 } else { 34.0 * i as f32 };
         let arrow = if is_left {
             "‹"

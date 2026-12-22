@@ -15,6 +15,7 @@ mod map_foot;
 mod map_key;
 mod map_page;
 mod marks;
+mod night;
 mod onboarding;
 pub mod palette;
 mod parts;
@@ -96,7 +97,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
 mod tests {
     use super::map::Panel;
     use super::*;
-    use crate::map::{Kind, Lines, Style};
+    use crate::map::{Kind, Layer, Lines, Style};
     use rune::{Env, Haptic, ImpactStrength, Runtime, TouchPhase};
 
     const FRAME: f64 = 1.0 / 60.0;
@@ -665,7 +666,8 @@ mod tests {
         rt.update(|s, tx| assert!(!s.move_map(tx.clock(), tx)));
         assert!(!before.is_empty() && drops(&rt) != before);
         // It can stand still, and goes with its map.
-        rt.update(|s, _| s.pick_lines(Lines::Still));
+        rt.update(|s, _| (0..2).for_each(|_| s.switch_layer(Layer::Wind)));
+        assert_eq!(rt.state.map.layers.over_wind.lines, Lines::Still);
         drift(&mut rt, 30);
         let still = drops(&rt);
         drift(&mut rt, 30);
@@ -675,12 +677,38 @@ mod tests {
         assert!(drops(&rt).is_empty());
         // On its own map, the picture is the same with it and without it.
         rt.update(|s, tx| s.pick_map(Kind::Wind, tx));
-        for (lines, is_there) in [(Lines::Off, false), (Lines::Moving, true)] {
-            rt.update(|s, _| s.pick_lines(lines));
+        for lines in [Lines::Moving, Lines::Off, Lines::Still] {
+            rt.update(|s, _| s.switch_layer(Layer::Wind));
             drift(&mut rt, 30);
-            assert_eq!(!drops(&rt).is_empty(), is_there, "{lines:?}");
+            assert_eq!(rt.state.settings.map_layers.over_wind.lines, lines);
+            assert_eq!(drops(&rt).is_empty(), lines == Lines::Off, "{lines:?}");
         }
-        assert_eq!(rt.state.settings.map_layers.wind_lines, Lines::Moving);
+    }
+
+    #[test]
+    fn night_moves_with_every_frame() {
+        let mut rt = open("map");
+        rt.update(|s, tx| {
+            s.switch_layer(Layer::Night);
+            s.toggle_play(tx);
+        });
+        let mut heads = Vec::new();
+        let mut shapes = Vec::new();
+        for _ in 0..40 {
+            rt.update(|s, tx| {
+                s.move_map(tx.clock(), tx);
+            });
+            rt.frame(FRAME);
+            heads.push(rt.state.map.head(rt.state.now));
+            shapes.push(rt.state.map.night.shape.get());
+        }
+        // It neither waits for the next picture nor holds at it.
+        let steps: Vec<i64> = heads.windows(2).skip(2).map(|pair| pair[1] - pair[0]).collect();
+        let (least, most) = (steps.iter().min().unwrap(), steps.iter().max().unwrap());
+        assert!(*least > 0 && most - least < most / 3, "{steps:?}");
+        assert!(shapes.windows(2).skip(2).all(|pair| pair[0] != pair[1]));
+        rt.update(|s, _| s.switch_layer(Layer::Night));
+        assert!(rt.state.map.night.shape.get().is_empty());
     }
 
     #[test]
@@ -774,14 +802,17 @@ mod tests {
         press(&mut rt, "switch Grid");
         press(&mut rt, "switch Labels");
         press(&mut rt, "switch Clouds");
-        assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Type").len(), tops(&rt, "Wind lines").len()), (1, 0, 1));
+        assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Type").len()), (1, 0));
         rt.update(|s, tx| s.pick_map(Kind::Temperature, tx));
         rt.update(|s, tx| s.pick_type(Kind::FeelsLike, tx));
         wait(&mut rt, 30);
-        // Clouds and the wind would hide its colours. The grid is for all.
-        assert_eq!((tops(&rt, "switch Clouds").len(), tops(&rt, "Type").len()), (0, 1));
-        assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Wind lines").len()), (1, 0));
-        assert!(rt.state.map.extras((Kind::FeelsLike, rt.state.now)).is_empty());
+        // Every map has its own clouds and wind. The grid is for all.
+        assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Type").len()), (1, 1));
+        let extras = |rt: &Runtime<State>| rt.state.map.extras((Kind::FeelsLike, rt.state.now)).len();
+        assert_eq!(extras(&rt), 0);
+        press(&mut rt, "switch Clouds");
+        press(&mut rt, "switch Wind");
+        assert_eq!(extras(&rt), 2);
         // It comes back as it was left.
         for map in [Kind::Rain, Kind::Temperature] {
             rt.update(|s, tx| s.pick_map(map, tx));
@@ -789,10 +820,16 @@ mod tests {
         }
         assert_eq!(rt.state.map.kind, Kind::FeelsLike);
         let kept = rt.state.settings.map_layers;
-        assert!(kept.grid && !kept.labels && kept.clouds && kept.temp == Kind::FeelsLike);
-        // Back closes what is open, and then the map. Its button leaves at once.
-        rt.update(|s, _| assert!(s.back() && s.map.open.is_none() && s.pages.len() == 1));
+        assert!(kept.grid && !kept.labels && kept.temp == Kind::FeelsLike);
+        assert!(kept.over_rain.clouds && kept.over_rain.lines == Lines::Off && kept.over_temp.lines == Lines::Still);
+        // Back closes what is open, and then the map. So does a tap on the map, and it slides away.
+        press(&mut rt, "Back");
+        assert!(rt.state.map.open.is_none() && rt.state.pages.len() == 1);
         press(&mut rt, "Maps and layers");
+        tap(&mut rt, 180.0, 200.0);
+        assert!(rt.state.map.open.is_none() && tops(&rt, "sheet").len() == 1);
+        wait(&mut rt, 30);
+        assert!(tops(&rt, "sheet").is_empty());
         press(&mut rt, "Back");
         assert!(rt.state.pages.is_empty());
     }
@@ -801,7 +838,7 @@ mod tests {
     fn old_settings_still_open() {
         let old = r#"{"map_layers": {"clouds": true, "labels": false, "flow": true, "flow_style": "Arrows"}}"#;
         let kept = serde_json::from_str::<Settings>(old).unwrap().map_layers;
-        assert!(kept.clouds && !kept.labels && kept.temps && kept.wind_lines == Lines::Moving);
+        assert!(!kept.labels && kept.temps && kept.over_wind.lines == Lines::Moving);
     }
 
     #[test]
@@ -817,9 +854,18 @@ mod tests {
         drift(&mut rt, 200);
         assert_eq!(rt.state.map.picked().map(|storm| &storm.id), Some(&id));
         assert_eq!((tops(&rt, "storm card").len(), tops(&rt, "track").len()), (1, 1));
-        // Closed from its cross, and open again from its mark.
+        // Closed from its cross, and open again from the list, which has a button while the layer is on.
         press(&mut rt, "Close");
         assert!(rt.state.map.open.is_none());
+        press(&mut rt, "Tropical systems");
+        assert_eq!((&rt.state.map.open, tops(&rt, "storm list").len()), (&Some(Panel::Storms(None)), 1));
+        press(&mut rt, "Close");
+        rt.update(|s, _| s.switch_layer(Layer::Tropical));
+        wait(&mut rt, 30);
+        assert!(tops(&rt, "Tropical systems").is_empty());
+        rt.update(|s, _| s.switch_layer(Layer::Tropical));
+        wait(&mut rt, 30);
+        // Or from its mark.
         let [x, y] = middle(&rt, &id);
         tap(&mut rt, x, y);
         wait(&mut rt, 30);

@@ -2,7 +2,7 @@
 //! `cargo run --example map -- <folder> [longitude latitude zoom]`.
 
 use std::time::Instant;
-use weather_not::map::paint::{Canvas, Ground, Over, View, world};
+use weather_not::map::paint::{Canvas, Ground, View, world};
 use weather_not::map::{Fields, Index, Kind, Pieces, Style, TileId, Tiles, fetch_pieces};
 
 fn main() {
@@ -42,7 +42,7 @@ fn main() {
                 };
                 let moment = Fields::default().unpack(&parts).expect("weather that can be read");
                 let unpacked = started.elapsed();
-                let picture = ground.paint(Some((kind, &[&moment])), &Over::default());
+                let picture = ground.paint(Some((kind, &[&moment])), None);
                 println!(
                     "  {kind:?}: {count} pieces, {} KB in {fetched:?}, unpacked in {:?}, painted in {:?}",
                     size / 1000,

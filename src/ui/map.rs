@@ -4,9 +4,11 @@
 use super::app::{Page, State};
 use super::breeze::{Breeze, Flow};
 use super::camera::Camera;
+use super::night::Night;
 use super::tape::Tape;
-use crate::map::paint::{self, Canvas, Ground, Over, View, world};
+use crate::map::paint::{self, Canvas, Ground, View, world};
 use crate::map::storms::Fix;
+use crate::map::sun;
 use crate::map::{
     Fields, Index, Kind, Layer, Layers, Lines, Moment, Part, PieceId, Pieces, Storm, Style, Tile, TileId, Tiles, Town,
     fetch_pieces,
@@ -40,8 +42,6 @@ pub struct Hand {
     extras: Vec<Key>,
     /// How many pieces there are of all that.
     pieces: usize,
-    /// Night is on.
-    night: bool,
 }
 
 /// What is open over the map, one at a time.
@@ -83,12 +83,6 @@ impl Painted {
 
     pub fn moment(&self, kind: Kind) -> Option<&Moment> {
         self.moments.iter().find(|(known, _)| *known == kind).map(|(_, moment)| moment)
-    }
-
-    /// Whether words at a place have to be light, as the ground is dark or it lies in the night.
-    pub fn is_dark(&self, at: [f64; 2]) -> bool {
-        let night = self.hand.as_ref().filter(|hand| hand.night);
-        !self.ground.style.is_light() || night.is_some_and(|hand| paint::is_night(hand.key.1, at))
     }
 
     /// The number of a kind of weather at a place, if all that it takes is here.
@@ -165,6 +159,7 @@ pub struct Map {
     /// The page, which can be built again without the forecast under it.
     pub region: RetainedRegion,
     pub breeze: Breeze,
+    pub night: Night,
     /// When the wind last moved.
     blown: f64,
     /// Someone asked their phone for less motion.
@@ -201,6 +196,7 @@ impl Map {
             travel: [0.0; 2],
             region: RetainedRegion::new(),
             breeze: Breeze::default(),
+            night: Night::default(),
             blown: 0.0,
             is_still: Cell::new(false),
         }
@@ -219,12 +215,17 @@ impl Map {
         f64::from(self.camera.size[0]) / self.camera.view.zoom * 360.0 < CLOSE
     }
 
+    /// Whether words at a place have to be light, as the ground is dark or it lies in the night.
+    pub fn is_dark(&self, now: i64, at: [f64; 2]) -> bool {
+        !self.style.is_light() || self.layers.night && sun::is_night(self.head(now), at)
+    }
+
     /// What the layers need to go with a map, as far as the server has it.
     pub fn extras(&self, (kind, time): Key) -> Vec<Key> {
         let layers = self.layers;
         let wanted = [
-            (Kind::Clouds, layers.clouds && kind.map() == Kind::Rain),
-            (Kind::Wind, layers.lines_over(kind) != Lines::Off),
+            (Kind::Clouds, layers.has(Layer::Clouds, kind)),
+            (Kind::Wind, layers.has(Layer::Wind, kind)),
             // A map in degrees has its own.
             (Kind::Temperature, layers.temps && self.is_close() && !kind.is_degrees()),
         ];
@@ -297,7 +298,7 @@ impl Map {
         let found = find(key, last.map(|last| last.key))?;
         let before = |kind: Kind| last?.extras.iter().find(|extra| extra.0 == kind).copied();
         let extras = self.extras(key).into_iter().filter_map(|extra| find(extra, before(extra.0))).collect();
-        Some(Hand { key: found, extras, pieces, night: self.layers.night })
+        Some(Hand { key: found, extras, pieces })
     }
 
     /// The canvas to paint next, if the picture on screen will not do any longer.
@@ -488,33 +489,52 @@ impl Map {
         })
     }
 
+    /// Has the night lie where it is at the time under the head.
+    fn darken(&mut self, now: i64) {
+        if self.layers.night {
+            self.night.draw(self.head(now), &self.camera, self.style);
+        } else {
+            self.night.clear();
+        }
+    }
+
     /// Moves time on while the map plays. It waits where the weather is not here yet.
     fn play(&mut self, now: i64, clock: f64) {
-        let head = self.head(now);
+        let mut head = self.head(now);
         let Some(playing) = &mut self.playing else { return };
-        let passed = (clock - playing.clock).clamp(0.0, 0.1);
+        let mut left = (clock - playing.clock).clamp(0.0, 0.1);
         playing.clock = clock;
-        let Some(next) = self.index.after(self.kind, head).next().map(|frame| frame.time) else {
+        if self.index.after(self.kind, head).next().is_none() {
             // The end stays for a moment.
-            playing.rested += passed;
+            playing.rested += left;
             if playing.rested > 1.0 {
                 (playing.rested, self.time) = (0.0, Some(playing.from));
             }
             return;
-        };
+        }
         let canvas = self.canvas();
         let is_here = |key: Key| self.pieces.count(&self.index.sources(key.0, key.1), &canvas).is_some();
-        if ![(self.kind, next)].into_iter().chain(self.extras((self.kind, next))).all(is_here) {
-            return;
+        // What is left of a frame goes on after the next picture, or time would hold there for a bit.
+        while let Some(next) = self.index.after(self.kind, head).next().map(|frame| frame.time) {
+            if ![(self.kind, next)].into_iter().chain(self.extras((self.kind, next))).all(is_here) {
+                break;
+            }
+            // Seconds a second. Pictures that lie close together pass slower.
+            let before = self.index.around(self.kind, head).first().map_or(head, |(frame, _)| frame.time);
+            let hours = match next - before {
+                ..=900 => 1.5,
+                901..=HOUR => 5.0,
+                _ => 7.0,
+            };
+            let speed = hours * HOUR as f64;
+            let needed = (next - head) as f64 / speed;
+            if needed > left {
+                head += (left * speed) as i64;
+                break;
+            }
+            (head, left) = (next, left - needed);
         }
-        // Hours a second. Pictures that lie close together pass slower.
-        let before = self.index.around(self.kind, head).first().map_or(head, |(frame, _)| frame.time);
-        let speed = match next - before {
-            ..=900 => 1.5,
-            901..=HOUR => 5.0,
-            _ => 7.0,
-        };
-        self.time = Some((head + (passed * speed * HOUR as f64) as i64).min(next));
+        self.time = Some(head);
     }
 
     #[cfg(test)]
@@ -528,7 +548,7 @@ impl Map {
         self.blown = clock;
         let flow = self.painted.as_ref().and_then(|painted| painted.flow.as_ref());
         let ink = paint::streak(self.style);
-        match flow.filter(|_| self.layers.lines_over(self.kind) != Lines::Off) {
+        match flow.filter(|_| self.layers.has(Layer::Wind, self.kind)) {
             Some(flow) if !self.is_standing() => self.breeze.advance(passed, &self.camera, flow, ink),
             Some(flow) if self.breeze.is_empty() => self.breeze.stand(&self.camera, flow, ink),
             Some(_) => {}
@@ -539,7 +559,7 @@ impl Map {
 
     /// Whether the wind is drawn without moving.
     fn is_standing(&self) -> bool {
-        self.is_still.get() || self.layers.lines_over(self.kind) == Lines::Still
+        self.is_still.get() || self.layers.over(self.kind).lines == Lines::Still
     }
 }
 
@@ -548,11 +568,10 @@ type Parts = Vec<(Part, f32)>;
 
 /// Paints what is at hand over the ground.
 fn compose<'a>(ground: &Ground, hand: Option<&Hand>, find: impl Fn(Kind) -> Option<&'a Moment>) -> Vec<u8> {
-    let Some(Hand { key: (kind, time), extras, night, .. }) = hand else { return ground.paint(None, &Over::default()) };
+    let Some(Hand { key: (kind, _), extras, .. }) = hand else { return ground.paint(None, None) };
     let has_clouds = extras.iter().any(|extra| extra.0 == Kind::Clouds);
-    let over = Over { clouds: find(Kind::Clouds).filter(|_| has_clouds), night: night.then_some(*time) };
     let parts: Option<Vec<_>> = kind.made_of().iter().map(|&part| find(part)).collect();
-    ground.paint(parts.as_deref().map(|parts| (*kind, parts)), &over)
+    ground.paint(parts.as_deref().map(|parts| (*kind, parts)), find(Kind::Clouds).filter(|_| has_clouds))
 }
 
 /// The towns that get a name: the largest first, and none where there is one already. They come in
@@ -618,6 +637,7 @@ impl State {
         let changed = self.map.paint(self.now, handle.as_ref());
         self.map.paint_atlas(self.now, handle.as_ref());
         self.map.reveal();
+        self.map.darken(self.now);
         changed
     }
 
@@ -710,12 +730,6 @@ impl State {
         self.tend_map();
     }
 
-    /// Goes back to the forecast, whatever is open here.
-    pub fn leave_map(&mut self) {
-        self.map.close();
-        self.back();
-    }
-
     /// Shows a map, as the type it was last left on.
     pub fn pick_map(&mut self, map: Kind, tx: &mut Tx) {
         self.pick_type(self.map.layers.type_of(map), tx);
@@ -732,18 +746,11 @@ impl State {
     }
 
     pub fn switch_layer(&mut self, layer: Layer) {
-        let switch = self.map.layers.switch(layer);
-        *switch = !*switch;
-        self.keep_layers();
-    }
-
-    /// Chooses how the wind is drawn over this map.
-    pub fn pick_lines(&mut self, picked: Lines) {
-        if let Some(lines) = self.map.layers.lines(self.map.kind) {
-            *lines = picked;
+        self.map.layers.switch(layer, self.map.kind);
+        if layer == Layer::Wind {
             self.map.breeze.clear();
-            self.keep_layers();
         }
+        self.keep_layers();
     }
 
     fn keep_layers(&mut self) {
@@ -786,8 +793,9 @@ impl State {
         self.map.open = Some(Panel::Storm { id, on_top });
     }
 
-    /// A tap on the map itself: on a storm, or somewhere else to close what is open.
-    fn tap_map(&mut self, at: [f32; 2], tx: &mut Tx) {
+    /// A tap on the map itself: on a storm, or somewhere else to close what is open. True if that
+    /// changed anything.
+    fn tap_map(&mut self, at: [f32; 2], tx: &mut Tx) -> bool {
         let map = &self.map;
         let reach = |fix: &Fix| {
             let [x, y] = map.camera.drawn(world(fix.lon, fix.lat));
@@ -817,9 +825,7 @@ impl State {
         if !near.is_empty() {
             tx.haptic(Haptic::Selection);
         }
-        if is_changed {
-            tx.retained_only(self.map.region.token());
-        }
+        is_changed
     }
 
     /// Has the tape come to rest on a time that the map has a picture for.
@@ -925,9 +931,13 @@ impl State {
                     map.camera.coast(drag.velocity(), tx.clock());
                 }
                 tx.wake_at(tx.clock());
-                self.moved_map(tx);
-                if is_tap && !drag.cancelled() && drag.clicks < 2 {
-                    self.tap_map([drag.x, drag.y], tx);
+                if is_tap && !drag.cancelled() && drag.clicks < 2 && self.tap_map([drag.x, drag.y], tx) {
+                    self.tend_map();
+                    tx.retained_only(self.map.region.token());
+                    // What a drag changes would come and go at once otherwise.
+                    tx.animated();
+                } else {
+                    self.moved_map(tx);
                 }
             }
         }

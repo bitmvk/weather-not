@@ -5,12 +5,12 @@ use super::app::State;
 use super::map::{Map, Panel};
 use super::map_foot::{panel, small};
 use super::palette::WHITE;
-use super::parts::{Icon, Press, print};
+use super::parts::{Icon, Press, Slides, print};
 use crate::map::paint;
 use crate::map::{By, Kind, Style};
 use crate::units::Units;
 use crate::weather::HOUR;
-use rune::{El, LineCap, Shape, canvas, col, el, row};
+use rune::{Edge, El, LineCap, Shape, canvas, col, el, row};
 
 /// As long as it is folded.
 pub const TALL: f32 = 40.0;
@@ -43,7 +43,7 @@ pub fn view(s: &State) -> El {
         .tap(|s, _| s.toggle_panel(Panel::Key))
         .child(scale(kind, map.style, s.units(), what, width - 12.0 - 9.0 - 9.0 - 18.0))
         .child(if is_open { Icon::Close } else { Icon::Info }.draw(18.0, WHITE.alpha(0.85)));
-    panel().key("key").w(width).child(head).children(is_open.then(|| more(s)))
+    panel().key("key").w(width).child(head).children(is_open.then(|| more(s).slides(Edge::Top)))
 }
 
 /// The colours, with what is at their ends and whether it was seen under them.

@@ -1,37 +1,36 @@
-//! What is chosen for every map: its type and its own layers, and the layers that all maps share.
+//! What is chosen for the maps: the type of each, the weather over each, and the layers that all of
+//! them share.
 
 use super::Kind;
 use serde::{Deserialize, Serialize};
 
-/// What can be switched on or off.
+/// What can lie over a map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
-    /// Only over the rain. On other maps they would hide the colours.
+    /// Every map has its own choice of clouds and wind.
     Clouds,
-    Labels,
+    Wind,
+    Tropical,
     Temps,
+    Labels,
     Night,
     Grid,
-    Tropical,
 }
 
 impl Layer {
+    pub const WEATHER: [Layer; 4] = [Layer::Clouds, Layer::Wind, Layer::Tropical, Layer::Temps];
+    pub const MARKS: [Layer; 3] = [Layer::Labels, Layer::Night, Layer::Grid];
+
     pub fn name(self) -> &'static str {
         match self {
             Layer::Clouds => "Clouds",
-            Layer::Labels => "Labels",
+            Layer::Wind => "Wind",
+            Layer::Tropical => "Tropical",
             Layer::Temps => "City temps",
+            Layer::Labels => "Labels",
             Layer::Night => "Night",
             Layer::Grid => "Grid",
-            Layer::Tropical => "Tropical",
         }
-    }
-
-    /// Those that fit a map.
-    pub fn of(map: Kind) -> &'static [Layer] {
-        const ALL: [Layer; 6] =
-            [Layer::Clouds, Layer::Labels, Layer::Temps, Layer::Night, Layer::Grid, Layer::Tropical];
-        if map.map() == Kind::Rain { &ALL } else { &ALL[1..] }
     }
 }
 
@@ -40,21 +39,27 @@ impl Layer {
 pub enum Lines {
     #[default]
     Off,
-    Moving,
-    /// The same, but nothing moves.
+    /// The same as moving, but nothing moves.
     Still,
+    Moving,
 }
 
 impl Lines {
-    pub const ALL: [Lines; 3] = [Lines::Off, Lines::Moving, Lines::Still];
-
-    pub fn name(self) -> &'static str {
+    fn next(self) -> Lines {
         match self {
-            Lines::Off => "Off",
-            Lines::Moving => "Moving",
-            Lines::Still => "Still",
+            Lines::Off => Lines::Still,
+            Lines::Still => Lines::Moving,
+            Lines::Moving => Lines::Off,
         }
     }
+}
+
+/// The weather over one map.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Over {
+    pub clouds: bool,
+    pub lines: Lines,
 }
 
 /// Everything that is chosen, which is remembered.
@@ -66,10 +71,10 @@ pub struct Layers {
     pub night: bool,
     pub grid: bool,
     pub tropical: bool,
-    pub clouds: bool,
-    /// The wind over the rain, and over its own map.
-    pub rain_lines: Lines,
-    pub wind_lines: Lines,
+    pub over_rain: Over,
+    pub over_temp: Over,
+    pub over_wind: Over,
+    pub over_humidity: Over,
     /// The types of the maps that have more than one.
     pub temp: Kind,
     pub wind: Kind,
@@ -78,15 +83,17 @@ pub struct Layers {
 
 impl Default for Layers {
     fn default() -> Layers {
+        let none = Over::default();
         Layers {
             labels: true,
             temps: true,
             night: false,
             grid: false,
             tropical: true,
-            clouds: false,
-            rain_lines: Lines::Off,
-            wind_lines: Lines::Moving,
+            over_rain: none,
+            over_temp: none,
+            over_wind: Over { lines: Lines::Moving, ..none },
+            over_humidity: none,
             temp: Kind::Temperature,
             wind: Kind::Wind,
             humidity: Kind::Humidity,
@@ -95,32 +102,48 @@ impl Default for Layers {
 }
 
 impl Layers {
-    pub fn has(mut self, layer: Layer) -> bool {
-        *self.switch(layer)
+    /// The weather over a map.
+    pub fn over(mut self, map: Kind) -> Over {
+        *self.over_mut(map)
     }
 
-    pub fn switch(&mut self, layer: Layer) -> &mut bool {
+    fn over_mut(&mut self, map: Kind) -> &mut Over {
+        match map.map() {
+            Kind::Temperature => &mut self.over_temp,
+            Kind::Wind => &mut self.over_wind,
+            Kind::Humidity => &mut self.over_humidity,
+            _ => &mut self.over_rain,
+        }
+    }
+
+    pub fn has(self, layer: Layer, map: Kind) -> bool {
         match layer {
-            Layer::Clouds => &mut self.clouds,
-            Layer::Labels => &mut self.labels,
+            Layer::Clouds => self.over(map).clouds,
+            Layer::Wind => self.over(map).lines != Lines::Off,
+            Layer::Tropical => self.tropical,
+            Layer::Temps => self.temps,
+            Layer::Labels => self.labels,
+            Layer::Night => self.night,
+            Layer::Grid => self.grid,
+        }
+    }
+
+    /// Switches a layer on or off. The wind has a step in between.
+    pub fn switch(&mut self, layer: Layer, map: Kind) {
+        let switch = match layer {
+            Layer::Wind => {
+                let lines = &mut self.over_mut(map).lines;
+                *lines = lines.next();
+                return;
+            }
+            Layer::Clouds => &mut self.over_mut(map).clouds,
+            Layer::Tropical => &mut self.tropical,
             Layer::Temps => &mut self.temps,
+            Layer::Labels => &mut self.labels,
             Layer::Night => &mut self.night,
             Layer::Grid => &mut self.grid,
-            Layer::Tropical => &mut self.tropical,
-        }
-    }
-
-    /// The wind over a map, if it can have any.
-    pub fn lines(&mut self, map: Kind) -> Option<&mut Lines> {
-        match map.map() {
-            Kind::Rain => Some(&mut self.rain_lines),
-            Kind::Wind => Some(&mut self.wind_lines),
-            _ => None,
-        }
-    }
-
-    pub fn lines_over(mut self, map: Kind) -> Lines {
-        self.lines(map).map_or(Lines::Off, |lines| *lines)
+        };
+        *switch = !*switch;
     }
 
     /// The type that a map was last left on.

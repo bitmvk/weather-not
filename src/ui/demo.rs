@@ -78,7 +78,8 @@ pub const SCENES: &[Sample] = &[
     // Everything on at once.
     ("map-layers", |s| {
         rain(s, 2);
-        s.map.layers = Layers { clouds: true, rain_lines: Lines::Still, night: true, grid: true, ..Layers::default() };
+        let over_rain = crate::map::Over { clouds: true, lines: Lines::Still };
+        s.map.layers = Layers { over_rain, night: true, grid: true, ..Layers::default() };
         s.show_map(Kind::Rain);
         s.map.open = Some(Panel::Sheet);
     }),

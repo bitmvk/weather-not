@@ -3,7 +3,10 @@
 use super::app::State;
 use super::palette::{Rgb, WHITE, rgb};
 use rune::tok::{Family, TextStyle};
-use rune::{Color, Cx, El, Haptic, ImpactStrength, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row, text};
+use rune::{
+    Color, Curve, Cx, Easing, Edge, El, Haptic, ImpactStrength, LineCap, ScrollSpec, Shape, Transition, Tx, canvas,
+    col, el, row, text,
+};
 
 /// Font families, by the names inside the files.
 pub mod family {
@@ -49,6 +52,19 @@ impl Press for El {
     }
 }
 
+/// How panels come and go.
+pub trait Slides {
+    /// From and to a side of the screen.
+    fn slides(self, from: Edge) -> Self;
+}
+
+impl Slides for El {
+    fn slides(self, from: Edge) -> El {
+        self.transition(Transition::move_edge(from).combined(Transition::opacity()))
+            .transition_motion(Curve::tween(0.24, Easing::EASE_OUT), Curve::tween(0.18, Easing::EASE_OUT))
+    }
+}
+
 fn felt(el: El, haptic: Haptic, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
     el.on_press(move |s: &mut State, tx: &mut Tx| {
         tx.haptic(haptic);
@@ -80,6 +96,16 @@ pub enum Icon {
     Grid,
     Heat,
     Storm,
+    Rain,
+    Wind,
+    Gusts,
+    Drop,
+    Percent,
+    Dew,
+    Person,
+    Dark,
+    Map,
+    Satellite,
 }
 
 impl Icon {
@@ -110,6 +136,24 @@ impl Icon {
             Icon::Night => "M19.5 14.6A8.2 8.2 0 1 1 10 4.5A6.6 6.6 0 0 0 19.5 14.6",
             Icon::Grid => "M9 4V20M15.5 4V20M4 9H20M4 15.5H20",
             Icon::Heat => "M9.5 14V5.8A2.3 2.3 0 0 1 14.1 5.8V14A4 4 0 1 1 9.5 14M11.8 10V16.8",
+            Icon::Rain => {
+                "M7 14.5A3.8 3.8 0 0 1 6.7 7A5.4 5.4 0 0 1 17 6.2A4.2 4.2 0 0 1 17 14.5H7M8.5 18L7.5 21M12.7 18L11.7 21M16.9 18L15.9 21"
+            }
+            Icon::Wind => "M3 9H14A2.8 2.8 0 1 0 11.2 6.2M3 13H18A2.7 2.7 0 1 1 15.3 15.7M3 17H9.5",
+            Icon::Gusts => "M3 8H15.5A3 3 0 1 0 12.5 5M3 12H21M3 16H15.5A3 3 0 1 1 12.5 19",
+            Icon::Drop => "M12 3.5C8 8.5 5.8 11.5 5.8 14.6A6.2 6.2 0 0 0 18.2 14.6C18.2 11.5 16 8.5 12 3.5",
+            Icon::Percent => {
+                "M18 6L6 18M5 7.5A2.5 2.5 0 1 0 10 7.5A2.5 2.5 0 1 0 5 7.5M14 16.5A2.5 2.5 0 1 0 19 16.5A2.5 2.5 0 1 0 14 16.5"
+            }
+            Icon::Dew => "M12 3C9.3 6.5 7.8 8.6 7.8 11A4.2 4.2 0 0 0 16.2 11C16.2 8.6 14.7 6.5 12 3M4 20H20",
+            Icon::Person => {
+                "M8.5 7.5A3.5 3.5 0 1 0 15.5 7.5A3.5 3.5 0 1 0 8.5 7.5M5 20C5 15.8 8 13.8 12 13.8C16 13.8 19 15.8 19 20"
+            }
+            Icon::Dark => "M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3V21M12 7.5H19.5M12 12H21M12 16.5H19.5",
+            Icon::Map => "M3.5 6.5L9 4L15 6.5L20.5 4V17.5L15 20L9 17.5L3.5 20V6.5M9 4V17.5M15 6.5V20",
+            Icon::Satellite => {
+                "M9.2 12L12 9.2L14.8 12L12 14.8L9.2 12M10.6 10.6L8.3 8.3M13.4 13.4L15.7 15.7M3.5 8L8 3.5L10.5 6L6 10.5L3.5 8M13.5 18L18 13.5L20.5 16L16 20.5L13.5 18M4 15A5.5 5.5 0 0 0 9 20"
+            }
             Icon::Storm => {
                 "M7.8 12A4.2 4.2 0 1 0 16.2 12A4.2 4.2 0 1 0 7.8 12M8.8 8.6C11 4 16 2.6 20 3.8C16 5 14.6 6.6 14.4 8.4M15.2 15.4C13 20 8 21.4 4 20.2C8 19 9.4 17.4 9.6 15.6"
             }

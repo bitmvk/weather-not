@@ -5,11 +5,12 @@ mod layers;
 pub mod paint;
 pub mod storms;
 mod street;
+pub mod sun;
 mod tiles;
 mod weather;
 
 pub use land::{Town, towns};
-pub use layers::{Layer, Layers, Lines};
+pub use layers::{Layer, Layers, Lines, Over};
 pub use storms::Storm;
 pub use tiles::{Tile, TileId, Tiles};
 pub use weather::{By, Fields, Index, Moment, Part, PieceId, Pieces, fetch_pieces};

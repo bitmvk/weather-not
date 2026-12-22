@@ -1,4 +1,4 @@
-//! Paints the map: land and sea, the weather with clouds and night over it, and coasts and borders,
+//! Paints the map: land and sea, the weather with clouds, and coasts and borders,
 //! as one picture.
 
 use super::land::{self, Town};
@@ -38,7 +38,7 @@ pub fn world(lon: f64, lat: f64) -> [f64; 2] {
 }
 
 /// The longitude and latitude of a point in the world.
-fn degrees([x, y]: [f64; 2]) -> [f32; 2] {
+pub fn degrees([x, y]: [f64; 2]) -> [f32; 2] {
     let lat = ((0.5 - y) * 2.0 * PI).sinh().atan().to_degrees();
     [((x - 0.5) * 360.0) as f32, lat as f32]
 }
@@ -224,34 +224,6 @@ pub fn blow(wind: &Moment, at: [f64; 2]) -> [f32; 2] {
     wind.at::<2>(lon, lat).map(|v| (v - 0.5) * 2.0 * WIND)
 }
 
-/// What goes over the weather and under the lines.
-#[derive(Default)]
-pub struct Over<'a> {
-    pub clouds: Option<&'a Moment>,
-    /// The time to show night at.
-    pub night: Option<i64>,
-}
-
-/// Where the sun is right overhead, as longitude and latitude. Good to a hundredth of a degree or
-/// two, by the short formula of the Astronomical Almanac.
-fn sun(time: i64) -> [f32; 2] {
-    let days = (time - 946_728_000) as f64 / 86_400.0;
-    let turn = |at: f64, each: f64| (at + each * days).rem_euclid(360.0).to_radians();
-    let anomaly = turn(357.528, 0.985_600_3);
-    let along = turn(280.46, 0.985_647_4) + (1.915 * anomaly.sin() + 0.02 * (2.0 * anomaly).sin()).to_radians();
-    let tilt = (23.439 - 4e-7 * days).to_radians();
-    let east = (tilt.cos() * along.sin()).atan2(along.cos()).to_degrees();
-    let lon = east - turn(280.460_618_37, 360.985_647_366_29).to_degrees();
-    [((lon + 540.0).rem_euclid(360.0) - 180.0) as f32, (tilt.sin() * along.sin()).asin().to_degrees() as f32]
-}
-
-/// Whether the sun is down at a point in the world.
-pub fn is_night(time: i64, at: [f64; 2]) -> bool {
-    let ([lon, lat], [east, north]) = (degrees(at), sun(time));
-    let ((sin, cos), (up, across)) = (lat.to_radians().sin_cos(), north.to_radians().sin_cos());
-    sin * up + cos * across * (lon - east).to_radians().cos() < 0.0
-}
-
 /// What is under the weather and the lines over it. It only changes with the view, so it is kept
 /// between two times.
 pub struct Ground {
@@ -364,13 +336,13 @@ impl Ground {
     }
 
     /// The finished picture, as red, green, blue and alpha.
-    /// The weather is a kind with all that it is made of.
-    pub fn paint(&self, weather: Option<(Kind, &[&Moment])>, over: &Over) -> Vec<u8> {
+    /// The weather is a kind with all that it is made of, and clouds can go with it.
+    pub fn paint(&self, weather: Option<(Kind, &[&Moment])>, clouds: Option<&Moment>) -> Vec<u8> {
         let [width, height] = self.canvas.pixels().map(|v| v as usize);
         let sheets = Sheets {
             weather: weather.map(|(kind, moment)| Weather::new(&self.canvas, kind, self.style, moment)),
-            clouds: over.clouds.map(|moment| Weather::new(&self.canvas, Kind::Clouds, self.style, &[moment])),
-            night: over.night.map(|time| Night::new(&self.canvas, self.style, time)),
+            is_rain: weather.is_none_or(|(kind, _)| kind == Kind::Rain),
+            clouds: clouds.map(|moment| Weather::new(&self.canvas, Kind::Clouds, self.style, &[moment])),
         };
         let mut picture = vec![255; width * height * 4];
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
@@ -402,17 +374,17 @@ impl Ground {
         let ink = ink.0.map(|v| v * 255.0);
         let row = |sheet: &Option<Weather>| sheet.as_ref().map(|sheet| sheet.row(y));
         let (clouds, weather) = (row(&sheets.clouds), row(&sheets.weather));
-        let night = sheets.night.as_ref().map(|night| (night, night.row(self.canvas.degrees(0.0, y as f32)[1])));
         let color = |sheet: &Option<Weather>, row: &Option<Vec<f32>>, x: usize| {
             sheet.as_ref().zip(row.as_ref()).map_or([0.0; 4], |(sheet, row)| sheet.color(row, x))
         };
         for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let over = [
-                color(&sheets.clouds, &clouds, x),
-                color(&sheets.weather, &weather, x),
-                [ink[0], ink[1], ink[2], f32::from(traces[x]) / 255.0 * strength],
-                night.as_ref().map_or([0.0; 4], |(night, row)| night.color(row, x)),
-            ];
+            let (clouds, weather) = (color(&sheets.clouds, &clouds, x), color(&sheets.weather, &weather, x));
+            // Rain falls out of clouds. Any other map would hide them, so there they are on top, and thin
+            // enough to leave the colours under them.
+            let [r, g, b, cover] = clouds;
+            let [lower, upper] =
+                if sheets.is_rain { [clouds, weather] } else { [weather, [r, g, b, cover * OVER_COLORS]] };
+            let over = [lower, upper, [ink[0], ink[1], ink[2], f32::from(traces[x]) / 255.0 * strength]];
             for (i, value) in pixel.iter_mut().take(3).enumerate() {
                 *value = over.iter().fold(f32::from(base[x][i]), |v, over| v + (over[i] - v) * over[3]) as u8;
             }
@@ -424,59 +396,11 @@ impl Ground {
 struct Sheets {
     clouds: Option<Weather>,
     weather: Option<Weather>,
-    night: Option<Night>,
+    is_rain: bool,
 }
 
-/// The side of the world that the sun does not shine on: darker, and with a line where it sets and
-/// rises.
-struct Night {
-    /// The sine and cosine of the sun's latitude.
-    sun: (f32, f32),
-    /// The cosine of how far every column is from the sun.
-    columns: Vec<f32>,
-    /// How much of the world a pixel at the equator is, as an angle.
-    pixel: f32,
-    /// Pixels to a point.
-    scale: f32,
-    line: [f32; 3],
-}
-
-impl Night {
-    fn new(canvas: &Canvas, style: Style, time: i64) -> Night {
-        let [lon, lat] = sun(time);
-        let away = |x: u32| (canvas.degrees(x as f32, 0.0)[0] - lon).to_radians().cos();
-        Night {
-            sun: lat.to_radians().sin_cos(),
-            columns: (0..canvas.pixels()[0]).map(away).collect(),
-            pixel: std::f32::consts::TAU / (canvas.view.zoom as f32 * canvas.scale),
-            scale: canvas.scale,
-            line: dusk(style).0.map(|v| v * 255.0),
-        }
-    }
-
-    /// What a row of pixels has in common. The last is how many of them a unit of `below` is.
-    fn row(&self, lat: f32) -> [f32; 3] {
-        let (sin, cos) = lat.to_radians().sin_cos();
-        [sin * self.sun.0, cos * self.sun.1, 1.0 / (self.pixel * cos.max(0.01))]
-    }
-
-    fn color(&self, [flat, steep, pixels]: &[f32; 3], x: usize) -> [f32; 4] {
-        // The sine of how far the sun is below the horizon, and how many points the line is away.
-        let below = -(flat + steep * self.columns[x]);
-        let away = below * pixels / self.scale;
-        let dark = (away + 0.5).clamp(0.0, 1.0) * 0.38 + (below / 0.3).clamp(0.0, 1.0) * 0.1;
-        // Some light is left on the side of the day.
-        let glow = if away < 0.0 { 0.28 * (1.0 + away / 22.0).max(0.0).powi(2) } else { 0.0 };
-        let line = (1.4 - away.abs()).clamp(0.0, 1.0) * 0.95;
-        let line = line.max(glow);
-        let cover = 1.0 - (1.0 - dark) * (1.0 - line);
-        if cover <= 0.0 {
-            return [0.0; 4];
-        }
-        let mix = |night: f32, line_ink: f32| (night * dark * (1.0 - line) + line_ink * line) / cover;
-        [mix(4.0, self.line[0]), mix(9.0, self.line[1]), mix(22.0, self.line[2]), cover]
-    }
-}
+/// How much is left of clouds over a map that is all colours.
+const OVER_COLORS: f32 = 0.7;
 
 /// A kind of weather laid out on a canvas.
 struct Weather {
@@ -591,16 +515,13 @@ mod tests {
             [0, 1, 2].map(|i| picture[(y * 360 + x) * 4 + i])
         };
         let near = |a: [u8; 3], b: Rgb| (0..3).all(|i| (f32::from(a[i]) - b.0[i] * 255.0).abs() < 2.0);
-        let plain = ground.paint(None, &Over::default());
+        let plain = ground.paint(None, None);
         assert!(near(at(&plain, -3.9, 57.0), LAND) && near(at(&plain, -10.0, 56.0), SEA));
         // Loch Ness is no wider than a pixel or two, but Lough Neagh is water.
         assert!(near(at(&plain, -6.42, 54.6), SEA));
         // The same downpour everywhere.
         let wet = moment(vec![vec![255; 12]]);
-        assert!(near(
-            at(&ground.paint(Some((Kind::Rain, &[&wet])), &Over::default()), -10.0, 56.0),
-            SEA.mix(rgb(0xFF5A78), 0.98)
-        ));
+        assert!(near(at(&ground.paint(Some((Kind::Rain, &[&wet])), None), -10.0, 56.0), SEA.mix(rgb(0xFF5A78), 0.98)));
     }
 
     #[test]
@@ -613,34 +534,13 @@ mod tests {
     }
 
     #[test]
-    fn night_is_where_the_sun_is_not() {
-        let at = |text: &str| sun(text.parse::<jiff::Timestamp>().unwrap().as_second());
-        // Midsummer at noon, and an equinox at midnight, on the other side of the world. The sun is
-        // a few minutes early or late, which is the equation of time.
-        let ([a, b], [c, d]) = (at("2026-06-21T12:00:00Z"), at("2026-03-20T14:46:00Z"));
-        assert!(a.abs() < 1.0 && (b - 23.44).abs() < 0.02, "{a} {b}");
-        assert!((c + 39.6).abs() < 0.5 && d.abs() < 0.02, "{c} {d}");
-        // Winter in Glasgow: it is dark at five, and in Tahiti the day has begun.
-        let five = "2026-12-22T17:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
-        let dark = [world(-4.25, 55.86), world(-149.6, -17.5)].map(|at| is_night(five, at));
-        assert_eq!((dark, is_night(five - 4 * 3600, world(-4.25, 55.86))), ([true, false], false));
-        let view = View { center: [0.5; 2], zoom: 360.0 };
-        let ground = Ground::new(Canvas { view, size: [360.0; 2], scale: 1.0 }, Style::Night, &[]);
-        let time = "2026-03-20T12:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
-        let (day, dark) =
-            (ground.paint(None, &Over::default()), ground.paint(None, &Over { clouds: None, night: Some(time) }));
-        let pixel = |x: usize| (180 * 360 + x) * 4 + 2;
-        assert!(day[pixel(180)] == dark[pixel(180)] && dark[pixel(5)] < day[pixel(5)] - 15);
-    }
-
-    #[test]
     fn a_photo_lands_on_its_place() {
         let view = View { center: world(-4.25, 55.86), zoom: 9000.0 };
         let canvas = Canvas { view, size: [360.0, 400.0], scale: 1.0 };
         let red = Arc::new(Tile::Photo([200, 30, 20].repeat(tiles::SIDE * tiles::SIDE)));
         // The north-west quarter of the world, which ends at Greenwich.
         let id = TileId { style: Style::Satellite, z: 1, x: 0, y: 0 };
-        let picture = Ground::new(canvas, Style::Satellite, &[(id, red)]).paint(None, &Over::default());
+        let picture = Ground::new(canvas, Style::Satellite, &[(id, red)]).paint(None, None);
         let at = |lon: f64, lat: f64| {
             let [x, y] = canvas.pixel(world(lon, lat)).map(|v| v as usize);
             picture[(y * 360 + x) * 4]
@@ -652,7 +552,7 @@ mod tests {
     fn there_is_space_past_the_poles() {
         let canvas = Canvas { view: View { center: [0.5, 0.0], zoom: 360.0 }, size: [360.0, 400.0], scale: 1.0 };
         for style in Style::ALL {
-            let picture = Ground::new(canvas, style, &[]).paint(None, &Over::default());
+            let picture = Ground::new(canvas, style, &[]).paint(None, None);
             let near = |y: usize| {
                 let pixel = &picture[(y * 360 + 180) * 4..];
                 (0..3).all(|i| (f32::from(pixel[i]) - space(style).0[i] * 255.0).abs() < 2.0)
