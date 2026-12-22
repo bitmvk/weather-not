@@ -341,12 +341,12 @@ mod tests {
             rt.frame(FRAME);
             let picked = rt.state.hour.expect("an open bubble");
             assert!(picked.time > time);
-            let zone = rt.state.place().unwrap().zone();
-            let clock = rt.state.units().clock(zone.hour(picked.time));
+            let hour = rt.state.forecast().unwrap().hours.iter().find(|hour| hour.time == picked.time).unwrap();
+            let gust = rt.state.units().wind(hour.gust.unwrap());
             let says = |words: &str| {
                 rt.elements().iter().any(|e| e.path.contains("/details/") && e.text.as_deref() == Some(words))
             };
-            assert!(says(&clock), "the bubble does not say {clock}");
+            assert!(says(&gust), "the bubble does not say {gust}");
         }
         let regions = rt.retained_stats();
         assert_eq!((regions.fallbacks, regions.splices > 0), (0, true), "{regions:?}");

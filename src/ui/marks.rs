@@ -10,8 +10,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// Height of an hour's bubble with the gap to its row.
-pub const BUBBLE: f32 = 142.0;
+pub const BUBBLE: f32 = 110.0;
 pub const SIZE: [f32; 2] = [222.0, BUBBLE - 6.0];
+pub const RADIUS: f32 = 18.0;
 /// The side of the square whose corner is the bubble's arrow.
 pub const ARROW: f32 = 15.0;
 /// How the marks move by themselves.
@@ -52,6 +53,8 @@ pub struct Marks {
     /// The arrow along the bubble's edge, and which edge.
     pub arrow: Live<[f32; 2]>,
     pub edge: Live<[f32; 2]>,
+    /// The arrow's colour: the water's where the water reaches it.
+    pub tail: Live<Color>,
     /// What is left of the way to a finger that grabbed the line elsewhere.
     pub lead: Tween<[f32; 2]>,
     /// What the bubble says. It can be built again without the rest of the page.
@@ -71,6 +74,7 @@ impl Marks {
             edge: live(),
             lead,
             rim: Live::new(WHITE.into()),
+            tail: Live::new(WHITE.into()),
             details: RetainedRegion::new(),
         }
     }

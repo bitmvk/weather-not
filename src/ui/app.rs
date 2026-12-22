@@ -244,11 +244,6 @@ impl State {
         self.writing += 1;
     }
 
-    /// Someone tapped his words.
-    pub fn rewrite(&mut self) {
-        self.write();
-    }
-
     /// In the preview the words stay and only the handwriting changes.
     pub fn rewrite_hand(&mut self) {
         self.change_hand();

@@ -119,9 +119,11 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
                 .label(format!("{}. {}", alert.title, lines::SERIOUS))
                 .tap(|s, _| s.open(Page::Alerts))
         }
-        None => headline(s, &s.script.head, &s.script.tail, look, [width, top])
-            .label(format!("{} {} Tap to have Barry write something else.", s.script.head.join(" "), s.script.tail))
-            .tap(|s, _| s.rewrite()),
+        None => headline(s, &s.script.head, &s.script.tail, look, [width, top]).label(format!(
+            "{} {}",
+            s.script.head.join(" "),
+            s.script.tail
+        )),
     };
 
     let hours = &forecast.hours[forecast.next_day(s.now)];

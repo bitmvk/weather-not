@@ -2,14 +2,15 @@
 //! temperature is a line between the columns and rain is water rising from the right edge.
 
 use super::app::State;
-use super::forecast::{sky_icon, wind_arrow};
-use super::marks::{ARROW, GLIDE, Line, SIZE};
+use super::forecast::wind_arrow;
+use super::marks::{ARROW, GLIDE, Line, RADIUS, SIZE};
 use super::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
 use super::parts::{Press, print};
 use super::sheet::{LIP, Sheet};
-use super::sky;
+use super::sky::{self, Tide};
 use crate::place::{Place, Zone};
-use crate::weather::{Forecast, HOUR, Hour, sun};
+use crate::units::Units;
+use crate::weather::{Forecast, HOUR, Hour, Sky, sun};
 use rune::{Cx, Drag, El, Haptic, ImpactStrength, LineCap, Phase, Shape, Transition, Tx, canvas, col, el, row};
 use std::ops::Range;
 use std::rc::Rc;
@@ -252,7 +253,7 @@ pub fn view(
                     .live_offset(s.marks.dot.smooth(GLIDE))
                     .transition(Transition::scale(0.3).combined(Transition::opacity())),
             );
-        bubble = bubble.child(self::bubble(s, place, forecast, mood));
+        bubble = bubble.child(self::bubble(s, place, forecast));
     }
     page = page.child(marks);
 
@@ -336,25 +337,27 @@ pub fn view(
     Strip { view: page, picked: open.map(|(i, _)| sheet.start + rows.y(i as f32)), bubble }
 }
 
-/// A pale bubble that points at the picked hour's dot. It grows out of its row, which is at the top
+/// A dark bubble that points at the picked hour's dot. It grows out of its row, which is at the top
 /// of this.
-fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>, mood: Mood) -> El {
+fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>) -> El {
     let (place, forecast) = (place.clone(), forecast.clone());
-    let details = s.marks.details.view("details", move |s: &State, _: &mut Cx<State>| {
+    let details = s.marks.details.view("details", move |s: &State, cx: &mut Cx<State>| {
+        let moving = !cx.is_reduced_motion();
         let hour = s.hour.and_then(|picked| forecast.hours.iter().find(|hour| hour.time == picked.time));
-        hour.map_or_else(el, |hour| details(s, &place, hour, mood))
+        hour.map_or_else(el, |hour| details(s, &place, hour, moving))
     });
     let arrow = el()
         .size(ARROW, ARROW)
         .radius(3.0)
         .rotate(std::f32::consts::FRAC_PI_4)
-        .fill(paper(mood).into())
+        .live_fill(&s.marks.tail)
         .live_offset(s.marks.arrow.smooth(GLIDE));
     let bubble = el()
         .key("bubble")
         .size(SIZE[0], SIZE[1])
-        .radius(18.0)
-        .fill(paper(mood).into())
+        .radius(RADIUS)
+        // The card behind the details covers this; it casts the shadow.
+        .fill(Tide::Rain.edge(0.0).into())
         .shadow(6.0, 22.0, rgb(0).alpha(0.3))
         .role("button")
         .label("Close the details")
@@ -371,51 +374,70 @@ fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>, mood: Mood) -> El {
         .child(bubble)
 }
 
-fn paper(mood: Mood) -> Rgb {
-    mood.foot().mix(WHITE, 0.93)
-}
-
-/// What a row has no room for.
-fn details(s: &State, place: &Place, hour: &Hour, mood: Mood) -> El {
+/// What a row has no room for. The row under the bubble already has the time and temperature.
+fn details(s: &State, place: &Place, hour: &Hour, moving: bool) -> El {
     let units = s.units();
-    let time = units.clock(place.zone().hour(hour.time));
-    let dark = sun::height(place.lat, place.lon, hour.time + HOUR / 2).0 < 0.0;
-    let ink = mood.foot();
-    let quiet = |words: String, size: f32| print(words, size, 400.0, ink.alpha(0.78));
-    let head = row()
-        .w_full()
-        .items_center()
-        .gap(8.0)
-        .child(el().size(30.0, 30.0).radius(15.0).center().fill(ink.into()).child(sky_icon(hour.sky, dark, 20.0)))
-        .child(col().grow(1.0).child(print(time, 15.0, 700.0, ink)).child(quiet(hour.sky.name().to_owned(), 12.5)))
-        .child(print(units.temp(hour.temp), 25.0, 700.0, ink))
-        .children(hour.margin.map(|m| quiet(units.margin(m), 14.0)));
+    let quiet = |words: String, size: f32| print(words, size, 400.0, WHITE.alpha(0.75));
 
-    let percent = |part: f32| format!("{:.0}%", part * 100.0);
-    let fall = match hour {
-        Hour { snow, .. } if *snow >= 0.05 => ("Snow", units.snow(*snow)),
-        Hour { water, .. } if *water >= 0.05 => ("Rain", units.rain(*water)),
-        _ => ("Rain", "None".to_owned()),
+    let snowy = hour.snow >= 0.05 || hour.sky == Sky::Snow;
+    let amount = if snowy && hour.snow >= 0.05 {
+        units.snow(hour.snow)
+    } else if !snowy && hour.water >= 0.05 {
+        units.rain(hour.water)
+    } else {
+        let unit = match (units == Units::American, snowy) {
+            (true, _) => "in",
+            (false, true) => "cm",
+            (false, false) => "mm",
+        };
+        format!("0 {unit}")
     };
-    // Sources differ in what they publish, so the first six that are known are shown.
-    let facts = [
-        Some(fall),
-        hour.gust.map(|g| ("Gusts", format!("{} {}", units.wind(g), units.wind_unit()))),
-        Some(("Humidity", format!("{:.0}%", hour.humidity))),
-        hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
-        hour.cloud.map(|c| ("Cloud", percent(c))),
-        hour.dew.map(|dew| ("Dew point", units.temp(dew))),
-        hour.pressure.map(|p| ("Pressure", format!("{p:.0} hPa"))),
-        hour.visibility.map(|v| ("Visibility", units.distance(v))),
-    ];
-    let facts: Vec<_> = facts.into_iter().flatten().take(6).collect();
-    let lines = facts.chunks(3).map(|line| {
-        row().w_full().children(line.iter().map(|(name, value)| {
-            col().w((SIZE[0] - 28.0) / 3.0).child(quiet((*name).to_owned(), 12.0)).child(print(value, 14.0, 600.0, ink))
-        }))
-    });
+    let what = if snowy { "snow" } else { "rain" };
+    // Not every source gives a chance. Then the amount takes its place.
+    let (big, small) = match hour.chance {
+        Some(chance) => (
+            format!("{:.0}%", chance * 100.0),
+            col().child(quiet(what.to_owned(), 11.0)).child(print(amount, 11.0, 600.0, WHITE)),
+        ),
+        None => (amount, col().child(quiet(what.to_owned(), 11.0))),
+    };
+    let head =
+        row().w_full().items_center().gap(6.0).child(print(big, 30.0, 700.0, WHITE)).child(small.grow(1.0)).child(
+            col()
+                .items_end()
+                .child(quiet(hour.sky.name().to_owned(), 11.0))
+                .children(hour.margin.map(|m| quiet(units.margin(m), 11.0))),
+        );
 
-    col().size(SIZE[0], SIZE[1]).px(14.0).pt(11.0).gap(8.0).child(head).children(lines)
+    // Sources differ in what they publish, so the first five that are known are shown.
+    let facts = [
+        hour.gust.map(|g| ("gusts", units.wind(g))),
+        Some(("humid", format!("{:.0}%", hour.humidity))),
+        hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
+        hour.cloud.map(|c| ("cloud", format!("{:.0}%", c * 100.0))),
+        hour.dew.map(|dew| ("dew", units.temp(dew))),
+        hour.pressure.map(|p| ("hPa", format!("{p:.0}"))),
+        hour.visibility.map(|v| ("sight", units.distance(v))),
+    ];
+    let facts = row().w_full().children(facts.into_iter().flatten().take(5).map(|(name, value)| {
+        col()
+            .w((SIZE[0] - 24.0) / 5.0)
+            .items_center()
+            .child(print(value, 12.5, 700.0, WHITE))
+            .child(quiet(name.to_owned(), 9.5))
+    }));
+
+    let dark = sun::height(place.lat, place.lon, hour.time + HOUR / 2).0 < 0.0;
+    let tide = Tide::of(hour, dark);
+    let chance = hour.chance.unwrap_or(0.0).clamp(0.0, 1.0);
+    let depth = if snowy { hour.snow } else { hour.water };
+    // The arrow takes the colour of the edge it points out of.
+    let above = s.hour.is_some_and(|picked| picked.above);
+    s.marks.tail.set(tide.edge(if above { chance } else { 0.0 }).into());
+
+    el().size(SIZE[0], SIZE[1])
+        .child(tide.draw(chance, depth, SIZE, moving).absolute(0.0, 0.0))
+        .child(col().size(SIZE[0], SIZE[1]).px(12.0).pt(8.0).gap(12.0).child(head).child(facts))
 }
 
 /// Barry's line about the next 24 hours, or a printed title for the page of a day.
