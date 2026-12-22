@@ -3,3 +3,4 @@
 *.jks
 *.keystore
 /android/signing.env
+__pycache__

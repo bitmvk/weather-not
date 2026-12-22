@@ -1,0 +1,50 @@
+# Puts the weather of the app's map on GitHub Pages, see tools/weather.py.
+name: Map weather
+
+on:
+  schedule:
+    # Not on the hour, when GitHub is busiest and starts late.
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/weather.py, .github/workflows/weather.yml]
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.5.5 pillow==13.0.0 h5py==3.16.0 eccodes==2.51.0
+      - name: Start from what the last run made
+        # Without it everything is made again, which only takes longer.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site
+          last=$(gh run list -R "$GITHUB_REPOSITORY" -w weather.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$last" -R "$GITHUB_REPOSITORY" -n github-pages -D last
+          tar -xf last/artifact.tar -C site
+      - run: python tools/weather.py site/v1
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
