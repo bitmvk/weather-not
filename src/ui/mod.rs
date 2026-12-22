@@ -234,6 +234,97 @@ mod tests {
     }
 
     #[test]
+    fn a_bubble_replaces_nothing_in_the_hours() {
+        let mut rt = open("rain");
+        swipe(&mut rt, 180.0, 600.0, 300.0);
+        wait(&mut rt, 120);
+        // An element that gets another path is a new one, and fades in.
+        let paths = |rt: &Runtime<State>| {
+            let elements = rt.elements().into_iter().map(|e| e.path);
+            elements.filter(|path| path.contains("strip/")).collect::<Vec<_>>()
+        };
+        let before = paths(&rt);
+        assert!(!before.is_empty());
+        let (_, y) = hours(&rt)[1];
+        tap(&mut rt, 60.0, y);
+        wait(&mut rt, 60);
+        assert!(rt.state.hour.is_some());
+        let mut during = paths(&rt);
+        during.retain(|path| !["/picked", "/dot", "/handle"].iter().any(|own| path.ends_with(own)));
+        assert_eq!(during, before);
+    }
+
+    /// Opens an hour's bubble, then drags the temperature line at that hour 200 points up after
+    /// the finger has rested there for some frames. Returns how far the page scrolled and how many
+    /// hours the bubble moved.
+    fn drag_line(rt: &mut Runtime<State>, open: bool, rest: usize) -> (f32, Option<i64>) {
+        for _ in 0..3 {
+            swipe(rt, 180.0, 600.0, 480.0);
+            wait(rt, 120);
+        }
+        let &(time, y) = hours(rt).iter().rfind(|(_, y)| *y < 600.0).expect("an hour on screen");
+        if open {
+            tap(rt, 60.0, y);
+            wait(rt, 60);
+        }
+        let page = tops(rt, "strip")[0];
+        rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+        wait(rt, rest);
+        let mut bubble = tops(rt, "bubble").first().copied();
+        for k in 1..=40 {
+            rt.touch(1, TouchPhase::Moved, 190.0, y - 5.0 * k as f32, (rest + k) as f64 * FRAME);
+            rt.frame(FRAME);
+            let now = tops(rt, "bubble").first().copied();
+            if let (Some(was), Some(now)) = (bubble, now) {
+                assert!((now - was).abs() < 24.0, "jumped from {was} to {now}");
+            }
+            bubble = now;
+        }
+        // Held still at the end, so nothing coasts.
+        wait(rt, 30);
+        rt.touch(1, TouchPhase::Ended, 190.0, y - 200.0, (rest + 71) as f64 * FRAME);
+        wait(rt, 60);
+        (page - tops(rt, "strip")[0], rt.state.hour.map(|picked| (picked.time - time) / 3600))
+    }
+
+    #[test]
+    fn holding_the_line_moves_the_bubble_and_not_the_page() {
+        let (scrolled, moved) = drag_line(&mut open("rain"), true, 45);
+        assert_eq!(scrolled, 0.0);
+        assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+    }
+
+    #[test]
+    fn holding_the_line_still_closes_nothing() {
+        let mut rt = open("rain");
+        swipe(&mut rt, 180.0, 600.0, 300.0);
+        wait(&mut rt, 120);
+        let (time, y) = hours(&rt)[1];
+        tap(&mut rt, 60.0, y);
+        wait(&mut rt, 60);
+        rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+        wait(&mut rt, 45);
+        rt.touch(1, TouchPhase::Ended, 190.0, y, 45.0 * FRAME);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour.map(|picked| picked.time), Some(time));
+        // A tap there still does.
+        wait(&mut rt, 60);
+        tap(&mut rt, 190.0, y);
+        wait(&mut rt, 2);
+        assert_eq!(rt.state.hour, None);
+    }
+
+    #[test]
+    fn other_drags_on_the_line_scroll() {
+        let (scrolled, moved) = drag_line(&mut open("rain"), true, 1);
+        assert!(scrolled > 150.0, "scrolled {scrolled}");
+        assert!(matches!(moved, Some(0) | None), "moved {moved:?} hours");
+        let (scrolled, moved) = drag_line(&mut open("rain"), false, 45);
+        assert!(scrolled > 150.0, "scrolled {scrolled}");
+        assert_eq!(moved, None);
+    }
+
+    #[test]
     fn a_bubble_closes_from_the_hour_itself_and_back() {
         let mut rt = open("rain");
         swipe(&mut rt, 180.0, 600.0, 400.0);

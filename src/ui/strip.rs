@@ -9,8 +9,9 @@ use super::sheet::{LIP, Sheet};
 use super::sky;
 use crate::place::{Place, Zone};
 use crate::weather::{Forecast, HOUR, Hour, sun};
-use rune::{El, LineCap, Shape, Spring, Transition, Tx, canvas, col, el, row};
+use rune::{Drag, El, LineCap, Shape, Spring, Transition, Tx, canvas, col, el, row};
 use std::ops::Range;
+use std::rc::Rc;
 
 pub const ROW: f32 = 25.0;
 /// Height of a sunrise or sunset row.
@@ -244,6 +245,22 @@ pub fn view(
         bubble = Some(details(s, place, &hours[i], mood, [width, dot, sheet.start + top], above));
     }
 
+    let tops: Rc<[(i64, f32)]> = hours.iter().enumerate().map(|(i, h)| (h.time, rows.y(i as f32))).collect();
+    // While a bubble is open, holding the temperature line and then dragging moves it from hour to
+    // hour. The page scrolls under any other drag.
+    let handle = |i: usize| {
+        let (tops, (time, top)) = (tops.clone(), tops[i]);
+        el().key("handle")
+            .absolute(left - 10.0, 0.0)
+            .size(right - left, ROW)
+            // It covers its row, so it has to take the row's taps too.
+            .on_press(move |s: &mut State, tx: &mut Tx| s.pick_hour(time, sheet.start + top, sheet, tx))
+            .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| {
+                let y = top + drag.y;
+                let &(time, top) = tops.iter().rfind(|(_, top)| *top <= y).unwrap_or(&tops[0]);
+                s.show_hour(time, sheet.start + top, sheet, tx);
+            })
+    };
     for (i, hour) in hours.iter().enumerate() {
         let top = rows.y(i as f32);
         let name = if (hour.time..hour.time + HOUR).contains(&s.now) {
@@ -273,19 +290,24 @@ pub fn view(
             .child(ends(print(units.temp(hour.feels), 14.0, 400.0, WHITE.alpha(0.72)), 124.0, 3.0))
             .child(ends(print(rain, 14.0, 600.0, WHITE), width - 82.0, 3.0))
             .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
-            .child(ends(print(units.wind(hour.wind), 14.0, 400.0, WHITE), width - 32.0, 3.0));
+            .child(ends(print(units.wind(hour.wind), 14.0, 400.0, WHITE), width - 32.0, 3.0))
+            .children(open.map(|_| handle(i)));
         page = page.child(line);
     }
     for &(at, time, sets) in &rows.suns {
         let top = rows.y(at.floor()) + ROW;
         let words = format!("{} {}", if sets { "Sunset" } else { "Sunrise" }, units.clock(zone.hour(time)));
         page = page.child(
-            row().absolute(22.0, top).h(SUN_ROW).gap(7.0).items_center().child(sun_icon(mood.bar())).child(print(
-                words,
-                13.0,
-                600.0,
-                WHITE.alpha(0.8),
-            )),
+            // Without a key it would be taken for a new row, and fade in, whenever the bubble's
+            // highlight comes or goes.
+            row()
+                .key(format!("sun{time}"))
+                .absolute(22.0, top)
+                .h(SUN_ROW)
+                .gap(7.0)
+                .items_center()
+                .child(sun_icon(mood.bar()))
+                .child(print(words, 13.0, 600.0, WHITE.alpha(0.8))),
         );
     }
     Strip { view: page, picked: open.map(|(i, _)| sheet.start + rows.y(i as f32)), bubble }

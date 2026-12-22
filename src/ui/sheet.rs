@@ -47,14 +47,28 @@ impl State {
     /// Opens the bubble of the hour that starts at `time`, whose row is `y` points down the
     /// content. Picking the hour again closes it.
     pub fn pick_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
-        tx.haptic(Haptic::Selection);
         if self.hour.is_some_and(|picked| picked.time == time) {
+            tx.haptic(Haptic::Selection);
             self.hour = None;
+        } else {
+            self.show_hour(time, y, sheet, tx);
+        }
+    }
+
+    /// Moves the bubble to another hour, or opens it there. An hour that is out of sight is left
+    /// alone.
+    pub fn show_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
+        if self.hour.is_some_and(|picked| picked.time == time) {
             return;
         }
-        tx.read_scroll_offset(sheet.key, move |s: &mut State, at, _| {
+        tx.read_scroll_offset(sheet.key, move |s: &mut State, at, tx| {
             let y = y - at.map_or(0.0, |at| at.offset[1]);
-            s.hour = Some(Picked { time, above: sheet.side(y, true).unwrap_or(true) });
+            if let Some(above) = sheet.side(y, true) {
+                s.hour = Some(Picked { time, above });
+                tx.haptic(Haptic::Selection);
+                // A drag's changes land at once unless told otherwise.
+                tx.animated();
+            }
         });
     }
 }
