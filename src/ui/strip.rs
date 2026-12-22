@@ -2,17 +2,21 @@
 //! the temperature is a line between the columns and rain is water rising from the right edge.
 
 use super::app::State;
-use super::forecast::wind_arrow;
-use super::palette::{Mood, Rgb, WATER, WHITE, heat};
+use super::forecast::{sky_icon, wind_arrow};
+use super::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
 use super::parts::print;
+use super::sheet::{LIP, Sheet};
 use crate::place::{Place, Zone};
-use crate::weather::{Day, Forecast, HOUR, Hour, sun};
-use rune::{El, LineCap, Shape, ShapeGradient, Spring, Transition, Tx, canvas, el, row};
+use crate::weather::{Forecast, HOUR, Hour, sun};
+use rune::{El, LineCap, Shape, ShapeGradient, Spring, Transition, Tx, canvas, col, el, row};
+use std::ops::Range;
 
-const ROW: f32 = 25.0;
+pub const ROW: f32 = 25.0;
 /// Height of a sunrise or sunset row.
 const SUN_ROW: f32 = 20.0;
 const TAIL: f32 = 48.0;
+/// Height of an hour's bubble with the gap to its row.
+pub const BUBBLE: f32 = 142.0;
 /// How the marks of the picked hour move.
 const GLIDE: Spring = Spring::new(0.32, 0.0);
 
@@ -47,25 +51,36 @@ impl Rows {
 }
 
 /// The ground at a time of day.
-pub fn ground(place: &Place, time: i64, mood: Mood) -> Rgb {
+fn ground(place: &Place, time: i64, mood: Mood) -> Rgb {
     let (height, _) = sun::height(place.lat, place.lon, time);
     mood.ground(((height + 6.0) / 12.0).clamp(0.0, 1.0))
 }
 
-/// `covered` is how much of the screen's bottom the bar takes when an hour's details are open.
+/// The hours of a page.
+pub struct Strip {
+    pub view: El,
+    /// How far down the page's content the row with the open bubble is.
+    pub picked: Option<f32>,
+    /// The open bubble. It goes on top of everything else in the content, since it can reach past
+    /// the hours.
+    pub bubble: Option<El>,
+}
+
+/// Draws one `day`'s part of the forecast's hours, or the next 24.
 pub fn view(
     s: &State,
     place: &Place,
     forecast: &Forecast,
     zone: &Zone,
-    days: &[Day],
+    day: Option<Range<usize>>,
     mood: Mood,
-    [width, covered]: [f32; 2],
-) -> El {
+    sheet: Sheet,
+) -> Strip {
     let units = s.units();
-    let day = s.day.and_then(|i| days.get(i));
-    let range = day.map_or_else(|| forecast.next_day(s.now), |d| d.hours.clone());
-    let hours = &forecast.hours[range.clone()];
+    let width = sheet.width;
+    let is_day = day.is_some();
+    let range = day.unwrap_or_else(|| forecast.next_day(s.now));
+    let hours = &forecast.hours[range];
     let count = hours.len();
     let grounds: Vec<Rgb> = hours.iter().map(|hour| ground(place, hour.time + HOUR / 2, mood)).collect();
     let start = hours[0].time;
@@ -81,15 +96,15 @@ pub fn view(
             }
         }
     }
-    let open = s.hour.filter(|h| range.contains(h)).map(|h| h - range.start);
+    let open = s.hour.and_then(|h| Some((hours.iter().position(|hour| hour.time == h.time)?, h.above)));
     // Barry can need three lines; a printed title only one.
-    let top = if day.is_some() || s.is_serious() { 90.0 } else { 124.0 };
+    let top = if is_day || s.is_serious() { 72.0 } else { 124.0 };
     let rows = Rows { top, count, suns };
     let height = rows.height();
 
     // A band from each hour's colour to the next. Bands overlap by a point, or the page's colour
     // shows through where they meet.
-    let mut stops = vec![(0.0, ground(place, s.now, mood)), (top - 40.0, grounds[0])];
+    let mut stops = vec![(0.0, grounds[0])];
     stops.extend(grounds.iter().enumerate().map(|(i, &color)| (rows.middle(i as f32), color)));
     stops.push((height, mood.foot()));
     let mut shape = stops.windows(2).fold(Shape::new(), |shape, band| {
@@ -162,8 +177,15 @@ pub fn view(
 
     let has_chance = hours.iter().any(|h| h.chance.is_some());
     let snowy = hours.iter().any(|h| h.snow >= 0.1);
-    let mut page = el().key("strip").size(width, height).child(canvas(shape).absolute(0.0, 0.0).size(width, height));
-    page = page.child(title(s, zone, day, [width - 46.0, top - 46.0]));
+    // The rounded top, over the sky. It runs on under the hours so its own bottom corners stay out
+    // of sight.
+    let lip = el().absolute(0.0, -LIP).size(width, 2.0 * LIP).radius(LIP).fill(grounds[0].into());
+    let mut page = el()
+        .key("strip")
+        .size(width, height)
+        .child(lip)
+        .child(canvas(shape).absolute(0.0, 0.0).size(width, height))
+        .child(title(s, is_day, [width - 46.0, top - 46.0]));
     let head = |words: &str| print(words, 12.5, 400.0, WHITE.alpha(0.72));
     page = page.child(ends(head("Temp"), 100.0, top - 22.0)).child(ends(head("Feels"), 138.0, top - 22.0)).child(ends(
         head(units.wind_unit()),
@@ -180,9 +202,12 @@ pub fn view(
             page.child(row().absolute(left, top - 22.0).w(right - left).justify_center().child(head("Likely range")));
     }
 
-    if let Some(i) = open {
+    let mut bubble = None;
+    if let Some((i, above)) = open {
         // These two keep their keys, so they glide when another hour is picked.
         let top = rows.y(i as f32);
+        let temp = temps.iter().find(|p| p[0] >= top + ROW / 2.0).map_or(hours[i].temp, |p| p[1]);
+        let dot = x(temp);
         page = page
             .child(
                 el().key("picked")
@@ -193,24 +218,26 @@ pub fn view(
                     .motion(GLIDE)
                     .transition(Transition::opacity()),
             )
-            .child({
-                let temp = temps.iter().find(|p| p[0] >= top + ROW / 2.0).map_or(hours[i].temp, |p| p[1]);
+            .child(
                 el().key("dot")
-                    .absolute(x(temp) - 6.0, top + ROW / 2.0 - 6.0)
+                    .absolute(dot - 6.0, top + ROW / 2.0 - 6.0)
                     .size(12.0, 12.0)
                     .radius(6.0)
                     .fill(WHITE.into())
                     .border(2.6, heat(temp).into())
                     .motion(GLIDE)
-                    .transition(Transition::scale(0.3).combined(Transition::opacity()))
-            })
-            // Marks what has to stay in sight once the bar has grown.
-            .child(el().key("reach").absolute(0.0, top).size(1.0, ROW + covered));
+                    .transition(Transition::scale(0.3).combined(Transition::opacity())),
+            );
+        bubble = Some(details(s, place, &hours[i], mood, [width, dot, sheet.start + top], above));
     }
 
     for (i, hour) in hours.iter().enumerate() {
         let top = rows.y(i as f32);
-        let name = if day.is_none() && i == 0 { "Now".to_owned() } else { units.clock(zone.hour(hour.time)) };
+        let name = if (hour.time..hour.time + HOUR).contains(&s.now) {
+            "Now".to_owned()
+        } else {
+            units.clock(zone.hour(hour.time))
+        };
         let rain = match hour.chance {
             Some(chance) if chance >= 0.05 && hour.wetness() > 0.0 => format!("{:.0}%", chance * 100.0),
             // Without percentages the amount has to do.
@@ -220,14 +247,14 @@ pub fn view(
         // Too little to show in these units.
         let rain = if rain.contains(|c: char| matches!(c, '1'..='9')) { rain } else { String::new() };
         let label = format!("{name}, {}, feels like {}", units.temp(hour.temp), units.temp(hour.feels));
-        let index = range.start + i;
+        let (time, down) = (hour.time, sheet.start + top);
         let line = el()
-            .key(format!("hour{index}"))
+            .key(format!("hour{time}"))
             .absolute(10.0, top)
             .size(width - 20.0, ROW)
             .role("button")
             .label(label)
-            .on_press(move |s: &mut State, tx: &mut Tx| s.pick_hour(index, tx))
+            .on_press(move |s: &mut State, tx: &mut Tx| s.pick_hour(time, down, sheet, tx))
             .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
             .child(ends(print(units.temp(hour.temp), 16.0, 700.0, WHITE), 90.0, 2.0))
             .child(ends(print(units.temp(hour.feels), 14.0, 400.0, WHITE.alpha(0.72)), 124.0, 3.0))
@@ -248,47 +275,95 @@ pub fn view(
             )),
         );
     }
-    page
+    Strip { view: page, picked: open.map(|(i, _)| sheet.start + rows.y(i as f32)), bubble }
 }
 
-/// Barry's line about the next 24 hours, or a printed title for a day picked in the week.
-fn title(s: &State, zone: &Zone, day: Option<&Day>, room: [f32; 2]) -> El {
-    let Some(day) = day else {
-        let words = if s.is_serious() {
-            print("The next 24 hours", 19.0, 600.0, WHITE)
-        } else {
-            s.hand().remark(&s.script.hours, room, 1.0, WHITE.into())
-        };
-        return el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words);
-    };
+/// What a row has no room for, in a pale bubble that points at the hour's `dot` from above or below
+/// the row. `row` is the top of that row.
+fn details(s: &State, place: &Place, hour: &Hour, mood: Mood, [width, dot, row_top]: [f32; 3], above: bool) -> El {
+    const SIZE: [f32; 2] = [222.0, BUBBLE - 6.0];
+    const ARROW: f32 = 15.0;
     let units = s.units();
-    let what = if day.snow >= 1.0 {
-        "snow likely"
-    } else if day.is_wet() {
-        "rain likely"
-    } else {
-        "dry"
+    let time = units.clock(place.zone().hour(hour.time));
+    let dark = sun::height(place.lat, place.lon, hour.time + HOUR / 2).0 < 0.0;
+    let (paper, ink) = (mood.foot().mix(WHITE, 0.93), mood.foot());
+    let quiet = |words: String, size: f32| print(words, size, 400.0, ink.alpha(0.78));
+    let head = row()
+        .w_full()
+        .items_center()
+        .gap(8.0)
+        .child(el().size(30.0, 30.0).radius(15.0).center().fill(ink.into()).child(sky_icon(hour.sky, dark, 20.0)))
+        .child(col().grow(1.0).child(print(time, 15.0, 700.0, ink)).child(quiet(hour.sky.name().to_owned(), 12.5)))
+        .child(print(units.temp(hour.temp), 25.0, 700.0, ink))
+        .children(hour.margin.map(|m| quiet(units.margin(m), 14.0)));
+
+    let percent = |part: f32| format!("{:.0}%", part * 100.0);
+    let fall = match hour {
+        Hour { snow, .. } if *snow >= 0.05 => ("Snow", units.snow(*snow)),
+        Hour { water, .. } if *water >= 0.05 => ("Rain", units.rain(*water)),
+        _ => ("Rain", "None".to_owned()),
     };
-    let name = zone.weekday(day.start + 12 * HOUR);
-    let words = format!("{name}, {} to {}, {what}", units.temp(day.low), units.temp(day.high));
-    el().absolute(24.0, 10.0)
-        .size(room[0], room[1])
-        .items_end()
-        .justify_between()
-        .child(print(words, 19.0, 600.0, WHITE).wrap().w(room[0] - 76.0))
+    // Sources differ in what they publish, so the first six that are known are shown.
+    let facts = [
+        Some(fall),
+        hour.gust.map(|g| ("Gusts", format!("{} {}", units.wind(g), units.wind_unit()))),
+        Some(("Humidity", format!("{:.0}%", hour.humidity))),
+        hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
+        hour.cloud.map(|c| ("Cloud", percent(c))),
+        hour.dew.map(|dew| ("Dew point", units.temp(dew))),
+        hour.pressure.map(|p| ("Pressure", format!("{p:.0} hPa"))),
+        hour.visibility.map(|v| ("Visibility", units.distance(v))),
+    ];
+    let facts: Vec<_> = facts.into_iter().flatten().take(6).collect();
+    let lines = facts.chunks(3).map(|line| {
+        row().w_full().children(line.iter().map(|(name, value)| {
+            col().w((SIZE[0] - 28.0) / 3.0).child(quiet((*name).to_owned(), 12.0)).child(print(value, 14.0, 600.0, ink))
+        }))
+    });
+
+    let most = width - SIZE[0] - 12.0;
+    let left = (dot - SIZE[0] / 2.0).clamp(most.min(104.0), most);
+    let arrow = (dot - left).clamp(24.0, SIZE[0] - 24.0) - ARROW / 2.0;
+    let top = if above { row_top - BUBBLE } else { row_top + ROW + 6.0 };
+    col()
+        // The two sides are two elements: one shrinks away as the other grows, and neither has to
+        // cross the row.
+        .key(if above { "bubble above" } else { "bubble below" })
+        .absolute(left, top)
+        .size(SIZE[0], SIZE[1])
+        .px(14.0)
+        .pt(11.0)
+        .gap(8.0)
+        .radius(18.0)
+        .fill(paper.into())
+        .shadow(6.0, 22.0, rgb(0).alpha(0.3))
+        .role("button")
+        .label("Close the details")
+        .on_press(|s: &mut State| s.hour = None)
+        .motion(GLIDE)
+        .origin((arrow + ARROW / 2.0) / SIZE[0], if above { 1.0 } else { 0.0 })
+        .transition(Transition::scale(0.85).combined(Transition::opacity()))
         .child(
-            el().size(66.0, 44.0)
-                .center()
-                .radius(22.0)
-                .fill(WHITE.alpha(0.14))
-                .role("button")
-                .label("Back to the next 24 hours")
-                .on_press(|s: &mut State, _: &mut Tx| {
-                    s.day = None;
-                    s.hour = None;
-                })
-                .child(print("Now", 15.0, 600.0, WHITE)),
+            el().key("arrow")
+                .absolute(arrow, if above { SIZE[1] - ARROW / 2.0 - 1.0 } else { 1.0 - ARROW / 2.0 })
+                .size(ARROW, ARROW)
+                .radius(3.0)
+                .rotate(std::f32::consts::FRAC_PI_4)
+                .fill(paper.into())
+                .motion(GLIDE),
         )
+        .child(head)
+        .children(lines)
+}
+
+/// Barry's line about the next 24 hours, or a printed title for the page of a day.
+fn title(s: &State, is_day: bool, room: [f32; 2]) -> El {
+    let words = match (is_day, s.is_serious()) {
+        (true, _) => print("Hour by hour", 19.0, 600.0, WHITE),
+        (false, true) => print("The next 24 hours", 19.0, 600.0, WHITE),
+        (false, false) => s.hand().remark(&s.script.hours, room, 1.0, WHITE.into()),
+    };
+    el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words)
 }
 
 /// Places an element so its right edge is at `right`.

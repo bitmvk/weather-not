@@ -1,6 +1,7 @@
 //! The app's state and everything that changes it. Drawing lives in the other files here.
 
 use super::hand::{HANDS, Hand, PRINT};
+use super::sheet::Picked;
 use super::sky::Look;
 use crate::barry::{self, Briefing, Facts, Level, Random, Scene, Script, lines};
 use crate::location;
@@ -21,6 +22,8 @@ const STALE: i64 = 30 * 60;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Page {
     Map,
+    /// One day of the week, by when it starts.
+    Day(i64),
     Settings,
     /// Every line Barry has.
     Lines,
@@ -93,12 +96,10 @@ pub struct State {
     pub writing: u64,
     pub random: Random,
 
-    /// A day picked in the week, or the next 24 hours.
-    pub day: Option<usize>,
-    /// The hour whose details are in the bottom bar, as an index into the forecast's hours.
-    pub hour: Option<usize>,
-    /// Whether the headline has been scrolled out of sight.
-    pub hero_hidden: bool,
+    /// The hour whose bubble is open, on the forecast or on the day page over it.
+    pub hour: Option<Picked>,
+    /// Whether the sky of the page on top has been scrolled out of sight.
+    pub sky_hidden: bool,
 
     pub search: Search,
     pub locating: Locating,
@@ -125,9 +126,8 @@ impl State {
             hand: random.below(HANDS.len()),
             writing: 1,
             random,
-            day: None,
             hour: None,
-            hero_hidden: false,
+            sky_hidden: false,
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -274,11 +274,13 @@ impl State {
     pub fn back(&mut self) -> bool {
         if self.cities_open {
             self.close_cities();
+        } else if matches!(self.pages.last(), None | Some(Page::Day(_))) && self.hour.take().is_some() {
+            // Closed the hour's bubble.
         } else if let Some(page) = self.pages.pop() {
             if page == Page::Settings {
                 self.save_server();
             }
-        } else if self.hour.take().is_none() {
+        } else {
             match self.step {
                 Some(Step::Place) => self.step = Some(Step::Level),
                 Some(Step::Source) => self.step = Some(Step::Place),
@@ -312,19 +314,11 @@ impl State {
         self.search = Search::default();
     }
 
-    /// Picks a day in the week; picking it again goes back to the next 24 hours.
-    pub fn pick_day(&mut self, day: usize) {
-        self.day = if self.day == Some(day) { None } else { Some(day) };
-        self.hour = None;
-    }
-
-    /// Shows an hour's details in the bottom bar; picking it again puts them away.
-    pub fn pick_hour(&mut self, hour: usize, tx: &mut Tx) {
-        tx.haptic(Haptic::Selection);
-        self.hour = if self.hour == Some(hour) { None } else { Some(hour) };
-        if self.hour.is_some() {
-            tx.scroll_into_view("reach");
-        }
+    /// Opens the page of the day that begins at `start`, in place of any other day's.
+    pub fn open_day(&mut self, start: i64) {
+        self.pages.retain(|page| !matches!(page, Page::Day(_)));
+        (self.hour, self.sky_hidden) = (None, false);
+        self.open(Page::Day(start));
     }
 
     // Places
@@ -332,7 +326,7 @@ impl State {
     pub fn show_place(&mut self, index: usize) {
         self.settings.current = index;
         self.settings.save();
-        (self.day, self.hour, self.error) = (None, None, None);
+        (self.hour, self.error) = (None, None);
         self.close_cities();
         self.brief();
         self.refresh(false);
@@ -383,7 +377,7 @@ impl State {
         }
         self.settings.save();
         store::tidy(&self.settings.places);
-        (self.day, self.hour, self.error) = (None, None, None);
+        (self.hour, self.error) = (None, None);
         self.brief();
         self.refresh(false);
     }
@@ -461,7 +455,7 @@ impl State {
         self.settings.source = source;
         self.settings.save();
         self.error = None;
-        (self.day, self.hour) = (None, None);
+        self.hour = None;
         self.load_saved();
         self.brief();
         self.refresh(false);

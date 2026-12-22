@@ -5,6 +5,7 @@ use super::bar;
 use super::hand::PRINT;
 use super::palette::{Mood, Rgb, WHITE, heat, rgb};
 use super::parts::{Icon, button, print};
+use super::sheet::{self, LIP, Sheet};
 use super::sky::{self, Look};
 use super::strip;
 use crate::barry::{Level, Scene, lines};
@@ -12,62 +13,50 @@ use crate::net::Error;
 use crate::place::{Place, Zone};
 use crate::units::compass;
 use crate::weather::{Day, Forecast, HOUR, Hour, Sky, Source, sun};
-use rune::{Cx, El, LineCap, ScrollPos, ScrollSpec, Shape, Transition, Tx, canvas, col, el, row};
+use rune::{Cx, El, LineCap, Shape, Transition, Tx, canvas, col, el, row};
 use std::f32::consts::PI;
 
 /// Space on both sides of the page.
-const SIDE: f32 = 24.0;
+pub const SIDE: f32 = 24.0;
 /// Room the bottom bar needs at the end of the page.
 const BAR_ROOM: f32 = 96.0;
-/// How far the sheet with the hours reaches up over the sky.
-const LIP: f32 = 28.0;
 
-pub fn view(s: &State, cx: &Cx<State>) -> El {
+/// `covered` is whether another page is on top.
+pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
     let [top, _, bottom, _] = cx.safe_area();
-    let width = cx.window_size().0;
-    let moving = !s.hero_hidden && s.pages.is_empty() && !cx.is_reduced_motion();
+    let (width, height) = cx.window_size();
+    let moving = !cx.is_reduced_motion();
+    let mut sheet =
+        Sheet { key: "forecast", width, start: 900.0, room: [top + 6.0, height - bar::reach(bottom) - 6.0] };
+
+    let shown = s.place().zip(s.forecast()).and_then(|(place, f)| Some((place, f, s.conditions(place)?)));
+    let Some((place, forecast, (now, look))) = shown else {
+        let look = Look::sample(Scene::Night);
+        return sheet::view(s, sheet, &look, moving, None, covered, waiting(s, &look, width, top));
+    };
+    let zone = place.zone();
+    let days = forecast.days(&zone, s.now);
+    let hero;
+    (hero, sheet.start) = self::hero(s, forecast, &now, &look, [width, top], moving && !covered && !s.sky_hidden);
+    let hours = strip::view(s, place, forecast, &zone, None, look.mood, sheet);
+    let foot = look.mood.foot();
+    let rest = col()
+        .w_full()
+        .fill(foot.into())
+        .pb(bottom + BAR_ROOM)
+        .child(week(s, &zone, &days, width))
+        .child(cards(s, place, forecast, &zone, &now))
+        .child(footer(s, forecast, &zone));
+    let content = col().w_full().child(hero).child(hours.view).child(rest).children(hours.bubble);
     // Keeps the words that scroll by out of the phone's own clock and icons.
-    let shade = |foot: Rgb| {
+    let shade = (s.sky_hidden && top > 0.0).then(|| {
         el().key("shade")
             .pin(Some(0.0), Some(0.0), Some(0.0), None)
             .h(top + 10.0)
             .linear_gradient(PI, [(0.0, foot.alpha(0.96)), (0.6, foot.alpha(0.9)), (1.0, foot.alpha(0.0))])
             .transition(Transition::opacity())
-    };
-    let scroll = |content: El, foot: Rgb| {
-        let page = el().w_full().h_full().fill(foot.into()).child(
-            col()
-                .key("forecast")
-                .w_full()
-                .h_full()
-                .scroll(ScrollSpec::default())
-                .on_scroll_offset_state(|s: &mut State, at: ScrollPos, tx: &mut Tx| {
-                    let hidden = at.offset[1] > 700.0;
-                    if hidden == s.hero_hidden { tx.live_only() } else { s.hero_hidden = hidden }
-                })
-                .child(content),
-        );
-        page.children((s.hero_hidden && top > 0.0).then(|| shade(foot)))
-    };
-
-    let shown = s.place().zip(s.forecast()).and_then(|(place, f)| Some((place, f, s.conditions(place)?)));
-    let Some((place, forecast, (now, look))) = shown else {
-        return scroll(waiting(s, width, top, moving), Look::sample(Scene::Night).mood.foot());
-    };
-    let zone = place.zone();
-    let days = forecast.days(&zone, s.now);
-    // The bar with an hour's details open, and a little air above it.
-    let covered = bottom.max(6.0) + 8.0 + 56.0 + bar::DETAILS + 12.0;
-    let ground = strip::ground(place, s.now, look.mood);
-    let content = col()
-        .w_full()
-        .pb(bottom + BAR_ROOM)
-        .child(hero(s, forecast, &now, &look, ground, [width, top], moving))
-        .child(strip::view(s, place, forecast, &zone, &days, look.mood, [width, covered]))
-        .child(week(s, &zone, &days, width))
-        .child(cards(s, place, forecast, &zone, &now))
-        .child(footer(s, forecast, &zone));
-    scroll(content, look.mood.foot())
+    });
+    sheet::view(s, sheet, &look, moving, hours.picked, covered, content).children(shade)
 }
 
 /// Barry's words on a moving sky. Also used by the line preview.
@@ -87,12 +76,10 @@ pub fn headline(s: &State, head: &[String], tail: &str, look: &Look, [width, top
 }
 
 /// Shown until the first forecast arrives, or when it cannot.
-fn waiting(s: &State, width: f32, top: f32, moving: bool) -> El {
-    let look = Look::sample(Scene::Night);
+fn waiting(s: &State, look: &Look, width: f32, top: f32) -> El {
     let mut page = el()
         .size(width, 900.0)
-        .child(look.draw(moving))
-        .child(headline(s, &s.script.head, &s.script.tail, &look, [width, top]).absolute(0.0, 0.0));
+        .child(headline(s, &s.script.head, &s.script.tail, look, [width, top]).absolute(0.0, 0.0));
     if let Some(error) = &s.error {
         let mut help = col().w(width - 2.0 * SIDE).gap(12.0).child(problem(error, s.settings.source));
         if *error == Error::NotCovered {
@@ -115,15 +102,8 @@ fn problem(error: &Error, source: Source) -> El {
     print(words, 15.0, 400.0, WHITE).wrap().w_full()
 }
 
-fn hero(
-    s: &State,
-    forecast: &Forecast,
-    now: &Hour,
-    look: &Look,
-    ground: Rgb,
-    [width, top]: [f32; 2],
-    moving: bool,
-) -> El {
+/// What stands on the sky, and its height, which ends where the hours begin.
+fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [f32; 2], moving: bool) -> (El, f32) {
     let units = s.units();
     let ink: Rgb = look.ink();
     let serious = forecast.alerts.iter().find(|a| a.severe);
@@ -185,11 +165,8 @@ fn hero(
         height += 46.0;
     }
     height += LIP;
-    // The hours below are a sheet over the sky, and this is its rounded top. It runs on under
-    // them so its own bottom corners stay out of sight.
-    let sheet = el().absolute(0.0, height - LIP).size(width, 2.0 * LIP).radius(LIP).fill(ground.into());
-    page = page.h(height).child(look.draw(moving)).child(words.absolute(0.0, 0.0));
-    page.child(reading.absolute(SIDE - 3.0, top + 508.0)).children(extras).child(sheet)
+    page = page.h(height).child(words.absolute(0.0, 0.0));
+    (page.child(reading.absolute(SIDE - 3.0, top + 508.0)).children(extras), height)
 }
 
 /// Breaks a warning's name into at most three rows.
@@ -257,6 +234,7 @@ fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
             }
             None => String::new(),
         };
+        let start = day.start;
         let at = |t: f32| (t - lowest) / span * bar;
         // Coloured like the line of the hours, end to end.
         let heats = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, heat(day.low + (day.high - day.low) * k).into()));
@@ -274,7 +252,7 @@ fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
             .px(10.0)
             .items_center()
             .radius(12.0)
-            .fill(WHITE.alpha(if s.day == Some(i) { 0.14 } else { 0.0 }))
+            .press_scale(0.98)
             .role("button")
             .label(format!(
                 "{}, {} to {}",
@@ -282,12 +260,9 @@ fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
                 units.temp(day.low),
                 units.temp(day.high)
             ))
-            .on_press(move |s: &mut State, tx: &mut Tx| {
-                s.pick_day(i);
-                tx.scroll_into_view("strip");
-            })
+            .on_press(move |s: &mut State, _: &mut Tx| s.open_day(start))
             .child(cell(46.0, print(name, 14.0, 700.0, WHITE)))
-            .child(cell(22.0, sky_icon(day.sky, 20.0)))
+            .child(cell(22.0, sky_icon(day.sky, false, 20.0)))
             .child(right(42.0, print(wet, 13.0, 400.0, rgb(0xBFE2FF)).pr(4.0)))
             .child(right(38.0, print(units.temp(day.low), 14.0, 400.0, WHITE.alpha(0.8)).pr(8.0)))
             .child(range)
@@ -313,14 +288,20 @@ pub fn wind_arrow(from: f32, color: Rgb) -> El {
     canvas(Shape::new().fill(points, color.into())).size(13.0, 13.0)
 }
 
-/// A small picture of the weather, on a 20 by 20 grid.
-pub fn sky_icon(sky: Sky, size: f32) -> El {
+/// A small picture of the weather, on a 20 by 20 grid. A clear sky has a moon in it when `dark`.
+pub fn sky_icon(sky: Sky, dark: bool, size: f32) -> El {
     const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
     const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
     let (white, blue, gold) = (WHITE.into(), rgb(0xBFE2FF).into(), rgb(0xFFD27A).into());
     let dot = |shape: Shape, x: f32, y: f32| shape.line([x, y], [x, y + 0.01], 2.6, LineCap::Round, white);
     let shape = Shape::new();
     let shape = match sky {
+        Sky::Clear if dark => {
+            shape.fill_svg("M12.500 2.500A7.600 7.600 0 1 0 17.500 13A6.400 6.400 0 0 1 12.500 2.500Z", gold)
+        }
+        Sky::Partly if dark => {
+            shape.fill_svg("M13 2A5 5 0 1 0 18.300 9.500A4.300 4.300 0 0 1 13 2Z", gold).fill_svg(LOW_CLOUD, white)
+        }
         Sky::Clear => shape.line([10.0, 10.0], [10.0, 10.01], 9.2, LineCap::Round, gold).stroke_svg(
             "M10 1.5V3M10 17V18.5M1.5 10H3M17 10H18.5M4 4L5 5M15 15L16 16M4 16L5 15M15 5L16 4",
             1.7,
@@ -354,19 +335,38 @@ pub fn sky_icon(sky: Sky, size: f32) -> El {
     canvas(shape.view_box(20.0, 20.0)).size(size, size)
 }
 
-/// Six details in two columns. Sources differ in what they publish, so the first six that are
-/// known are shown.
-fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour) -> El {
-    let units = s.units();
-    let ahead = &forecast.hours[forecast.next_day(s.now)];
-    let mut cards: Vec<(String, &str, String)> = Vec::new();
-    let humid = match now.humidity {
+/// A detail: its value, its name, and a word about it.
+pub type Card = (String, &'static str, String);
+
+pub fn humidity(percent: f32) -> Card {
+    let word = match percent {
         h if h < 35.0 => "Dry",
         h if h < 65.0 => "Normal",
         h if h < 85.0 => "Damp",
         _ => "Humid",
     };
-    cards.push((format!("{:.0}%", now.humidity), "Humidity", humid.into()));
+    (format!("{percent:.0}%"), "Humidity", word.into())
+}
+
+/// The strongest sun in some hours, if the source knows.
+pub fn peak_uv(hours: &[Hour]) -> Option<Card> {
+    let uv = hours.iter().filter_map(|h| h.uv).reduce(f32::max)?;
+    let word = match uv.round() as i32 {
+        ..=2 => "Low",
+        3..=5 => "Moderate",
+        6..=7 => "High",
+        8..=10 => "Very high",
+        _ => "Extreme",
+    };
+    Some((format!("{uv:.0}"), "Peak UV", word.into()))
+}
+
+/// Six details about now. Sources differ in what they publish, so the first six that are known are
+/// shown.
+fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour) -> El {
+    let units = s.units();
+    let ahead = &forecast.hours[forecast.next_day(s.now)];
+    let mut cards = vec![humidity(now.humidity)];
     if let Some(dew) = now.dew {
         let feel = match dew {
             d if d < 10.0 => "Crisp",
@@ -376,16 +376,7 @@ fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour)
         };
         cards.push((units.temp(dew), "Dew point", feel.into()));
     }
-    if let Some(uv) = ahead.iter().filter_map(|h| h.uv).reduce(f32::max) {
-        let word = match uv.round() as i32 {
-            ..=2 => "Low",
-            3..=5 => "Moderate",
-            6..=7 => "High",
-            8..=10 => "Very high",
-            _ => "Extreme",
-        };
-        cards.push((format!("{uv:.0}"), "Peak UV", word.into()));
-    }
+    cards.extend(peak_uv(ahead));
     if let Some(air) = forecast.air {
         let (crate::weather::Air::European(index) | crate::weather::Air::American(index)) = air;
         cards.push((air.word().into(), "Air quality", format!("{index:.0}")));
@@ -418,7 +409,12 @@ fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour)
     }
     cards.push(daylight(place, zone, s.now));
     cards.push((units.wind(now.wind), "Wind now", units.wind_unit().into()));
-    let card = |(value, name, note): &(String, &str, String)| {
+    grid(&cards[..6])
+}
+
+/// Details in two columns.
+pub fn grid(cards: &[Card]) -> El {
+    let card = |(value, name, note): &Card| {
         col()
             .grow(1.0)
             .min_w(0.0)
@@ -436,12 +432,12 @@ fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour)
                     .child(print(note, 14.0, 400.0, WHITE.alpha(0.75)).shrink().truncate()),
             )
     };
-    let rows = cards[..6].chunks(2).map(|pair| row().w_full().gap(8.0).children(pair.iter().map(card)));
+    let rows = cards.chunks(2).map(|pair| row().w_full().gap(8.0).children(pair.iter().map(card)));
     col().w_full().px(16.0).pt(20.0).gap(8.0).children(rows)
 }
 
 /// Length of the day, or the next sunrise during a polar night.
-fn daylight(place: &Place, zone: &Zone, now: i64) -> (String, &'static str, String) {
+pub fn daylight(place: &Place, zone: &Zone, now: i64) -> Card {
     let midnight = zone.midnight(now);
     match sun::day(place.lat, place.lon, midnight) {
         sun::Sun::Rises { rise, set } => {

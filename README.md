@@ -6,15 +6,15 @@ A weather app for Android, presented by Barry, a television weatherman who was f
 
 He writes the headline by hand, in a different hand every time, and he is as rude as you let him be. Under the jokes is a dense, proper forecast.
 
-![The headline in Barry's handwriting, the hours, a hot day and the week](assets/screens.png)
+![The headline in Barry's handwriting, the hours with one open, a hot day, and the page of a single day](assets/screens.png)
 
 > **This is an early test version.** Expect rough edges. The map is only a placeholder.
 
 ## What it does
 
 - **Barry, at four levels.** On air is clean. Off air swears at the weather. Drunk is filthy and aims it at you. Fired is very dark: his breakdown, his suicide attempt and the hospital all come up. You choose on first launch and can change it any time.
-- **The next 24 hours at a glance**, running down the page. Rain rises from the right edge. A band around the temperature line shows where it will land eight times in ten, where the source says so: everywhere with Open-Meteo, in the Nordics with MET Norway. Tap an hour for its details.
-- **The week.** Tap a day to see its hours.
+- **The next 24 hours at a glance**, running down the page. Rain rises from the right edge. A band around the temperature line shows where it will land eight times in ten, where the source says so: everywhere with Open-Meteo, in the Nordics with MET Norway. Tap an hour and a bubble beside it tells you more.
+- **The week.** Tap a day to open its own page, with that day's sky, hours and details.
 - **Your choice of source:** Open-Meteo, MET Norway or the US National Weather Service. One is used at a time. You can also point it at your own Open-Meteo server.
 - **No jokes when it matters.** A severe official warning is shown in plain print, with what to do. Warnings come from the US National Weather Service only for now.
 

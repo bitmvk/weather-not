@@ -1,18 +1,19 @@
-//! The bottom bar, which grows to show a picked hour, and the city list that opens from it.
+//! The bottom bar, and the city list that opens from it.
 
 use super::app::{Locating, Page, State};
-use super::forecast::sky_icon;
 use super::palette::{Rgb, WHITE, rgb};
 use super::parts::{Icon, icon_button, print};
 use crate::barry::{self, Random};
 use crate::place::Place;
-use crate::weather::Hour;
-use rune::{
-    Curve, Cx, Drag, Easing, Edge, El, Phase, ScrollSpec, Spring, TextEdit, Transition, Tx, col, el, row, text_input,
-};
+use rune::{Cx, Drag, Edge, El, Phase, ScrollSpec, TextEdit, Transition, Tx, col, el, row, text_input};
 
-/// Height of an hour's details above the bar.
-pub const DETAILS: f32 = 156.0;
+/// Height of the bar.
+const HEIGHT: f32 = 56.0;
+
+/// How much of the bottom of the screen the bar takes, with `safe` the phone's own part.
+pub fn reach(safe: f32) -> f32 {
+    safe.max(6.0) + 8.0 + HEIGHT
+}
 
 /// Settings on the left, the city in the middle, the map on the right.
 pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
@@ -45,16 +46,13 @@ pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
         .on_press(|s: &mut State| s.open_cities())
         .child(print(name, 19.0, 800.0, WHITE).shrink().truncate())
         .child(Icon::Down.draw(18.0, WHITE));
-    let hour = s.hour.filter(|_| !on_map).and_then(|i| s.forecast()?.hours.get(i));
-    // The details stay their full height and the bar uncovers them as it grows.
-    let details = el()
-        .w_full()
-        .animated_height(if hour.is_some() { DETAILS } else { 0.0 }, Spring::new(0.36, 0.0))
-        .clip_y()
-        .children(hour.map(|hour| details(s, hour, cx.window_size().0 - 28.0)));
-    let buttons = row()
-        .w_full()
-        .h(56.0)
+    row()
+        .key("bar")
+        .pin(Some(14.0), None, Some(14.0), Some(reach(bottom) - HEIGHT))
+        .h(HEIGHT)
+        .radius(28.0)
+        .fill(raised(foot).into())
+        .shadow(6.0, 24.0, rgb(0).alpha(0.28))
         .claims_drag_axis(true)
         .on_drag(|s: &mut State, drag: &mut Drag, _: &mut Tx| {
             // Swipe the bar to change city.
@@ -64,85 +62,7 @@ pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
         })
         .child(icon_button(Icon::Sliders, "Settings", |s, _| s.open(Page::Settings)).size(56.0, 56.0))
         .child(city)
-        .child(map);
-    col()
-        .key("bar")
-        .pin(Some(14.0), None, Some(14.0), Some(bottom.max(6.0) + 8.0))
-        .radius(28.0)
-        .fill(raised(foot).into())
-        .shadow(6.0, 24.0, rgb(0).alpha(0.28))
-        .child(details)
-        .child(buttons)
-}
-
-/// What there is to know about one hour.
-fn details(s: &State, hour: &Hour, width: f32) -> El {
-    let units = s.units();
-    let column = (width - 40.0 - 24.0) / 4.0;
-    let time = s.place().map_or(String::new(), |p| units.clock(p.zone().hour(hour.time)));
-    let quiet = |words: String, size: f32| print(words, size, 400.0, WHITE.alpha(0.75));
-    let temp = row()
-        .items_end()
-        .gap(5.0)
-        .child(print(units.temp(hour.temp), 32.0, 600.0, WHITE))
-        .children(hour.margin.map(|m| quiet(units.margin(m), 17.0).pb(4.0)));
-    let head = row()
-        .w_full()
-        .h(48.0)
-        .gap(12.0)
-        .items_center()
-        .child(sky_icon(hour.sky, 30.0))
-        .child(col().grow(1.0).child(print(time, 17.0, 700.0, WHITE)).child(quiet(hour.sky.name().to_owned(), 13.5)))
-        .child(temp);
-
-    let percent = |part: f32| format!("{:.0}%", part * 100.0);
-    let fall = if hour.snow >= 0.05 { ("Snow", units.snow(hour.snow)) } else { ("Rain", units.rain(hour.water)) };
-    // Sources differ in what they publish, so the first eight that are known are shown.
-    let facts = [
-        Some(fall),
-        hour.chance.map(|c| ("Chance", percent(c))),
-        hour.gust.map(|g| ("Gusts", format!("{} {}", units.wind(g), units.wind_unit()))),
-        Some(("Humidity", format!("{:.0}%", hour.humidity))),
-        hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
-        hour.cloud.map(|c| ("Cloud", percent(c))),
-        hour.dew.map(|dew| ("Dew point", units.temp(dew))),
-        hour.pressure.map(|p| ("Pressure", format!("{p:.0} hPa"))),
-        hour.visibility.map(|v| ("Visibility", units.distance(v))),
-    ];
-    let facts: Vec<El> = facts
-        .into_iter()
-        .flatten()
-        .take(8)
-        .map(|(name, value)| {
-            col().w(column).child(quiet(name.to_owned(), 12.5)).child(print(value, 15.0, 600.0, WHITE))
-        })
-        .collect();
-    let mut facts = facts.into_iter();
-    let mut line = || row().w_full().gap(8.0).children(facts.by_ref().take(4).collect::<Vec<_>>());
-    let (first, second) = (line(), line());
-
-    col()
-        .key("details")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h(DETAILS)
-        .px(20.0)
-        .pt(14.0)
-        .gap(9.0)
-        .role("button")
-        .label("Close the details")
-        .on_press(|s: &mut State| s.hour = None)
-        .claims_drag_axis(false)
-        .on_drag(|s: &mut State, drag: &mut Drag, _: &mut Tx| {
-            if drag.phase == Phase::Up && !drag.cancelled() && drag.dy > 24.0 {
-                s.hour = None;
-            }
-        })
-        .transition(Transition::opacity())
-        .transition_motion(Curve::tween(0.22, Easing::EASE_OUT), Curve::tween(0.14, Easing::EASE_IN))
-        .child(head)
-        .child(first)
-        .child(second)
+        .child(map)
 }
 
 /// Panels are the page's own colour, a little lighter.

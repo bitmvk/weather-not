@@ -24,13 +24,17 @@ pub const SCENES: &[Sample] = &[
         s.settings.level = Level::Fired;
         rain(s, 0);
     }),
-    ("rain-open", |s| {
-        rain(s, 3);
-        s.hour = Some(14 + 4);
-    }),
     ("rain-day", |s| {
         rain(s, 3);
-        s.pick_day(2);
+        open_day(s, 2);
+    }),
+    ("mild-day", |s| {
+        mild(s, 1);
+        open_day(s, 3);
+    }),
+    ("snow-day", |s| {
+        snow(s, 4);
+        open_day(s, 1);
     }),
     ("hot", |s| {
         s.settings.level = Level::Fired;
@@ -52,7 +56,6 @@ pub const SCENES: &[Sample] = &[
     ("american", |s| {
         s.settings.units = Units::American;
         hot(s, 1);
-        s.hour = Some(15 + 3);
     }),
     ("warning", |s| {
         snow(s, 4);
@@ -93,6 +96,12 @@ pub const SCENES: &[Sample] = &[
         s.forget();
     }),
 ];
+
+/// Opens the page of a day, counted from today.
+fn open_day(s: &mut State, day: i64) {
+    let zone = s.place().expect("a sample place").zone();
+    s.open_day(zone.midnight(s.now + day * 24 * HOUR));
+}
 
 fn time(text: &str) -> i64 {
     text.parse::<jiff::Timestamp>().expect("a time").as_second()
@@ -184,7 +193,7 @@ fn hot(s: &mut State, hand: usize) {
     s.show_sample(place("Seville", 37.39, -5.99, "ES", "Europe/Madrid"), forecast, now, hand);
 }
 
-/// A winter day in Visakhapatnam, made up from rounded numbers, with the uneven steps of a forecast.
+/// A winter day in Mumbai, made up from rounded numbers, with the uneven steps of a forecast.
 fn mild(s: &mut State, hand: usize) {
     const TEMPS: [f32; 24] = [
         20.6, 20.4, 20.2, 19.9, 19.6, 19.2, 19.1, 20.1, 22.0, 24.1, 25.4, 26.3, 27.1, 27.3, 26.8, 26.1, 25.1, 24.2,
@@ -210,7 +219,7 @@ fn mild(s: &mut State, hand: usize) {
             ..Hour::default()
         }
     });
-    s.show_sample(place("Visakhapatnam", 17.69, 83.22, "IN", "Asia/Kolkata"), forecast, now, hand);
+    s.show_sample(place("Mumbai", 19.08, 72.88, "IN", "Asia/Kolkata"), forecast, now, hand);
 }
 
 fn snow(s: &mut State, hand: usize) {

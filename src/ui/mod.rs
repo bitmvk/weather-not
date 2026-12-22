@@ -2,6 +2,7 @@
 
 pub mod app;
 mod bar;
+mod day;
 #[cfg(debug_assertions)]
 mod demo;
 mod forecast;
@@ -11,6 +12,7 @@ mod onboarding;
 mod palette;
 mod parts;
 mod settings;
+mod sheet;
 mod sky;
 mod strip;
 
@@ -59,10 +61,11 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     // a page does not call off a press on something outside it, so without this a swipe presses
     // whatever is hidden underneath.
     let under = |layer: El, covered: bool| if covered || s.cities_open { layer.inert() } else { layer };
-    let mut root = root.child(under(forecast::view(s, cx), !s.pages.is_empty()));
+    let mut root = root.child(under(forecast::view(s, cx, !s.pages.is_empty()), !s.pages.is_empty()));
     for (i, page) in s.pages.iter().enumerate() {
         let layer = match page {
             Page::Map => map::view(s, cx),
+            Page::Day(start) => day::view(s, cx, *start),
             Page::Settings => settings::view(s, cx),
             Page::Lines => settings::all_lines(s, cx),
             Page::Preview(scene, index) => settings::preview(s, cx, *scene, *index),
@@ -126,9 +129,9 @@ mod tests {
     }
 
     /// Everything a stray press on the forecast could change.
-    fn traces(rt: &Runtime<State>) -> (Option<usize>, Option<usize>, u64, bool, Vec<f32>) {
+    fn traces(rt: &Runtime<State>) -> (Option<sheet::Picked>, u64, bool, Vec<f32>) {
         let s = &rt.state;
-        (s.hour, s.day, s.writing, s.cities_open, tops(rt, "strip"))
+        (s.hour, s.writing, s.cities_open, tops(rt, "strip"))
     }
 
     #[test]
@@ -162,32 +165,98 @@ mod tests {
         }
     }
 
+    /// The hours on screen, clear of the bottom bar: when each starts, and its middle.
+    fn hours(rt: &Runtime<State>) -> Vec<(i64, f32)> {
+        let first = rt.state.now / 3600 * 3600;
+        let times = (0..24).map(|ahead| first + ahead * 3600);
+        let middle = |time| Some(tops(rt, &format!("hour{time}")).first()? + 12.5);
+        times.filter_map(|time| Some((time, middle(time)?))).filter(|(_, y)| (20.0..710.0).contains(y)).collect()
+    }
+
     #[test]
-    fn an_hour_opens_in_the_bar_and_closes_again() {
+    fn a_bubble_follows_its_hour_and_leaves_with_it() {
         let mut rt = open("rain");
-        swipe(&mut rt, 180.0, 700.0, 500.0);
-        wait(&mut rt, 120);
-        let bar = tops(&rt, "bar")[0];
-        let middle = |rt: &Runtime<State>, hour: usize| tops(rt, &format!("hour{hour}"))[0] + 12.0;
-        // The lowest hour on screen, so the page has to move to keep it in sight.
-        let picked = (14..38).rfind(|&hour| middle(&rt, hour) < bar - 10.0).expect("an hour on screen");
-        let at = middle(&rt, picked);
-        tap(&mut rt, 150.0, at);
-        wait(&mut rt, 90);
-        assert_eq!(rt.state.hour, Some(picked));
-        let grown = tops(&rt, "bar")[0];
-        assert!((bar - grown - bar::DETAILS).abs() < 1.0, "the bar went from {bar} to {grown}");
-        assert!(middle(&rt, picked) < grown - 10.0, "the bar covers the hour");
-        // Swiping up on the details does nothing, swiping down puts them away.
-        swipe(&mut rt, 180.0, grown + 100.0, grown + 20.0);
+        for _ in 0..3 {
+            swipe(&mut rt, 180.0, 600.0, 480.0);
+            wait(&mut rt, 120);
+        }
+        let on_screen = hours(&rt);
+        let &(time, y) = on_screen.last().expect("an hour on screen");
+        tap(&mut rt, 60.0, y);
         wait(&mut rt, 60);
-        assert_eq!(rt.state.hour, Some(picked));
-        swipe(&mut rt, 180.0, grown + 20.0, grown + 100.0);
+        assert_eq!(rt.state.hour.map(|h| h.time), Some(time));
+        assert_eq!(hours(&rt), on_screen, "the page moved");
+        // Drag the hour up the screen until it is gone. Until then its bubble is all there.
+        let (mut sides, mut frames) = (Vec::new(), 0);
+        while let Some(picked) = rt.state.hour {
+            swipe(&mut rt, 20.0, 400.0, 380.0);
+            wait(&mut rt, 40);
+            let key = if picked.above { "bubble above" } else { "bubble below" };
+            if rt.state.hour == Some(picked) {
+                let bubble = tops(&rt, key)[0];
+                assert!((0.0..=600.0).contains(&bubble), "{key} at {bubble}");
+                sides.push(picked.above);
+            }
+            frames += 1;
+            assert!(frames < 100, "never closed");
+        }
+        sides.dedup();
+        assert_eq!(sides, [true, false]);
+        assert!(tops(&rt, &format!("hour{time}"))[0] < 0.0, "closed while its hour was on screen");
+    }
+
+    #[test]
+    fn a_bubble_closes_from_the_hour_itself_and_back() {
+        let mut rt = open("rain");
+        swipe(&mut rt, 180.0, 600.0, 400.0);
+        wait(&mut rt, 120);
+        let (time, y) = hours(&rt)[0];
+        tap(&mut rt, 60.0, y);
+        assert_eq!(rt.state.hour.map(|h| h.time), Some(time));
+        tap(&mut rt, 60.0, y);
         assert_eq!(rt.state.hour, None);
-        rt.state.hour = Some(picked);
+        tap(&mut rt, 60.0, y);
         assert!(rt.state.back());
         assert_eq!(rt.state.hour, None);
         assert!(!rt.state.back());
+    }
+
+    #[test]
+    fn pulling_past_the_top_shows_more_sky() {
+        for scene in ["mild", "mild-day"] {
+            let mut rt = open(scene);
+            // The page on top is drawn last.
+            let top = |rt: &Runtime<State>, key: &str| *tops(rt, key).last().unwrap();
+            let (sky, strip) = (top(&rt, "sky"), top(&rt, "strip"));
+            rt.touch(1, TouchPhase::Started, 180.0, 300.0, 0.0);
+            for k in 1..=12 {
+                rt.touch(1, TouchPhase::Moved, 180.0, 300.0 + 20.0 * k as f32, k as f64 * FRAME);
+                rt.frame(FRAME);
+            }
+            assert!(top(&rt, "strip") > strip + 30.0, "{scene} did not stretch");
+            assert_eq!(top(&rt, "sky"), sky, "{scene}");
+        }
+    }
+
+    #[test]
+    fn a_day_opens_its_own_page_and_steps_to_others() {
+        let mut rt = open("rain-day");
+        let Some(Page::Day(thursday)) = rt.state.pages.last().cloned() else { panic!("no day page") };
+        // The forecast underneath hears nothing.
+        let before = traces(&rt).1;
+        swipe(&mut rt, 180.0, 600.0, 300.0);
+        wait(&mut rt, 120);
+        assert_eq!(traces(&rt).1, before);
+        assert!(rt.state.sky_hidden);
+        // The last day in the calendar.
+        tap(&mut rt, 330.0, 34.0);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.pages, [Page::Day(thursday + 4 * 24 * 3600)]);
+        // The arrow.
+        tap(&mut rt, 26.0, 34.0);
+        wait(&mut rt, 60);
+        assert!(rt.state.pages.is_empty());
+        assert!(tops(&rt, "day page").is_empty());
     }
 
     #[test]
