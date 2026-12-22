@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install numpy==2.5.5 pillow==13.0.0 h5py==3.16.0 eccodes==2.51.0
+      - run: pip install numpy==2.5.5 pillow==13.0.0 h5py==3.16.0 eccodes==2.51.0 scipy==1.18.1
       - name: Start from what the last run made
         # Without it everything is made again, which only takes longer.
         continue-on-error: true
