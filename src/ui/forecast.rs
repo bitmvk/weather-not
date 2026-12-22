@@ -27,12 +27,12 @@ pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
     let (width, height) = cx.window_size();
     let moving = !cx.is_reduced_motion();
     let mut sheet =
-        Sheet { key: "forecast", width, start: 900.0, room: [top + 6.0, height - bar::reach(bottom) - 6.0] };
+        Sheet { key: "forecast", width, start: 900.0, room: [top + 6.0, height - bar::reach(bottom) - 6.0], covered };
 
     let shown = s.place().zip(s.forecast()).and_then(|(place, f)| Some((place, f, s.conditions(place)?)));
     let Some((place, forecast, (now, look))) = shown else {
         let look = Look::sample(Scene::Night);
-        return sheet::view(s, sheet, &look, moving, None, covered, waiting(s, &look, width, top));
+        return sheet::view(s, sheet, &look, moving, None, waiting(s, &look, width, top));
     };
     let zone = place.zone();
     let days = forecast.days(&zone, s.now);
@@ -47,7 +47,7 @@ pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
         .child(week(s, &zone, &days, width))
         .child(cards(s, place, forecast, &zone, &now))
         .child(footer(s, forecast, &zone));
-    let content = col().w_full().child(hero).child(hours.view).child(rest).children(hours.bubble);
+    let content = col().w_full().child(hero).child(hours.view).child(rest).child(hours.bubble);
     // Keeps the words that scroll by out of the phone's own clock and icons.
     let shade = (s.sky_hidden && top > 0.0).then(|| {
         el().key("shade")
@@ -56,7 +56,7 @@ pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
             .linear_gradient(PI, [(0.0, foot.alpha(0.96)), (0.6, foot.alpha(0.9)), (1.0, foot.alpha(0.0))])
             .transition(Transition::opacity())
     });
-    sheet::view(s, sheet, &look, moving, hours.picked, covered, content).children(shade)
+    sheet::view(s, sheet, &look, moving, hours.picked, content).children(shade)
 }
 
 /// Barry's words on a moving sky. Also used by the line preview.

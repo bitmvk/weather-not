@@ -3,13 +3,14 @@
 
 use super::app::State;
 use super::forecast::{sky_icon, wind_arrow};
+use super::marks::{ARROW, GLIDE, Line, SIZE};
 use super::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
 use super::parts::{Press, print};
-use super::sheet::{LIP, Picked, Sheet};
+use super::sheet::{LIP, Sheet};
 use super::sky;
 use crate::place::{Place, Zone};
 use crate::weather::{Forecast, HOUR, Hour, sun};
-use rune::{Drag, El, Haptic, ImpactStrength, LineCap, Phase, Shape, Spring, Transition, Tx, canvas, col, el, row};
+use rune::{Cx, Drag, El, Haptic, ImpactStrength, LineCap, Phase, Shape, Transition, Tx, canvas, col, el, row};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -17,12 +18,6 @@ pub const ROW: f32 = 25.0;
 /// Height of a sunrise or sunset row.
 const SUN_ROW: f32 = 20.0;
 const TAIL: f32 = 48.0;
-/// Height of an hour's bubble with the gap to its row.
-pub const BUBBLE: f32 = 142.0;
-/// How the marks of the picked hour move.
-const GLIDE: Spring = Spring::new(0.32, 0.0);
-/// How they follow a finger: closer, so they keep up.
-const FOLLOW: Spring = Spring::new(0.2, 0.0);
 
 /// Where things sit down the page. Positions are in hours from the first row and may fall
 /// between rows, so the curve and the water stretch with the rows.
@@ -77,16 +72,16 @@ pub struct Strip {
     pub view: El,
     /// How far down the page's content the row with the open bubble is.
     pub picked: Option<f32>,
-    /// The open bubble. It goes on top of everything else in the content, since it can reach past
+    /// Holds the bubble. It goes on top of everything else in the content, since it can reach past
     /// the hours.
-    pub bubble: Option<El>,
+    pub bubble: El,
 }
 
 /// Draws one `day`'s part of the forecast's hours, or the next 24.
 pub fn view(
     s: &State,
     place: &Place,
-    forecast: &Forecast,
+    forecast: &Rc<Forecast>,
     zone: &Zone,
     day: Option<Range<usize>>,
     mood: Mood,
@@ -111,7 +106,8 @@ pub fn view(
             }
         }
     }
-    let open = s.hour.and_then(|h| Some((hours.iter().position(|hour| hour.time == h.time)?, h)));
+    let open =
+        s.hour.filter(|_| !sheet.covered).and_then(|h| Some((hours.iter().position(|hour| hour.time == h.time)?, h)));
     // Barry can need three lines; a printed title only one.
     let top = if is_day || s.is_serious() { 72.0 } else { 124.0 };
     let rows = Rows { top, count, suns };
@@ -218,54 +214,68 @@ pub fn view(
             page.child(row().absolute(left, top - 22.0).w(right - left).justify_center().child(head("Likely range")));
     }
 
-    let mut bubble = None;
+    // The marks have a place of their own, always there, so what follows keeps its own when they come
+    // and go.
+    let mut marks = el().key("marks").absolute(0.0, 0.0).live_offset(&s.marks.lead);
+    let mut bubble = el().key("marks").absolute(0.0, 0.0).live_offset(&s.marks.lead);
+    let points = temps.iter().map(|&[y, temp]| [y, x(temp), temp]).collect();
+    let line = Line { points, width, start: sheet.start };
     if let Some((i, open)) = open {
-        // These two keep their keys, so they glide when another hour is picked.
-        let motion = if open.held.is_some() { FOLLOW } else { GLIDE };
-        let top = open.held.map_or(rows.y(i as f32), |y| y - ROW / 2.0);
-        let temp = temps.iter().find(|p| p[0] >= top + ROW / 2.0).map_or(hours[i].temp, |p| p[1]);
-        let dot = x(temp);
-        page = page
+        if open.held.is_none() {
+            s.marks.rest(&line, rows.middle(i as f32));
+        }
+        s.marks.turn(open.above);
+        marks = marks
             .child(
                 el().key("picked")
-                    .absolute(10.0, top)
+                    .absolute(0.0, 0.0)
                     .size(width - 20.0, ROW)
                     .radius(ROW / 2.0)
                     .fill(WHITE.alpha(0.13))
-                    .motion(motion)
+                    .live_offset(s.marks.band.smooth(GLIDE))
                     .transition(Transition::opacity()),
             )
             .child(
                 el().key("dot")
-                    .absolute(dot - 6.0, top + ROW / 2.0 - 6.0)
+                    .absolute(0.0, 0.0)
                     .size(12.0, 12.0)
                     .radius(6.0)
                     .fill(WHITE.into())
-                    .border(2.6, heat(temp).into())
-                    .motion(motion)
+                    .border(2.6, WHITE.into())
+                    .live_border(&s.marks.rim)
+                    .live_offset(s.marks.dot.smooth(GLIDE))
                     .transition(Transition::scale(0.3).combined(Transition::opacity())),
             );
-        bubble = Some(details(s, place, &hours[i], mood, [width, dot, sheet.start + top], open));
+        bubble = bubble.child(self::bubble(s, place, forecast, mood));
     }
+    page = page.child(marks);
 
     let tops: Rc<[(i64, f32)]> = hours.iter().enumerate().map(|(i, h)| (h.time, rows.y(i as f32))).collect();
-    // While a bubble is open, holding the temperature line and then dragging moves it through the
-    // hours. The page scrolls under any other drag.
+    // Holding the temperature line and then dragging takes the bubble through the hours. The page
+    // scrolls under any other drag.
     let handle = |i: usize| {
-        let (tops, (time, top)) = (tops.clone(), tops[i]);
+        let (tops, line, (time, top)) = (tops.clone(), line.clone(), tops[i]);
         el().key("handle")
             .absolute(left - 10.0, 0.0)
             .size(right - left, ROW)
             // It covers its row, so it has to take the row's taps too.
             .pick(move |s, tx| s.pick_hour(time, sheet.start + top, sheet, tx))
             .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| {
-                if drag.phase == Phase::Down {
-                    tx.haptic(Haptic::Impact(ImpactStrength::Heavy));
-                }
                 let y = (top + drag.y).clamp(tops[0].1 + ROW / 2.0, tops[tops.len() - 1].1 + ROW / 2.0);
                 let &(time, top) = tops.iter().rfind(|(_, top)| *top <= y).unwrap_or(&tops[0]);
-                let at = (drag.phase != Phase::Up).then_some(y);
-                s.hold_hour(time, sheet.start + top, at, sheet, tx);
+                let down = sheet.start + top;
+                match drag.phase {
+                    Phase::Down => {
+                        tx.haptic(Haptic::Impact(ImpactStrength::Heavy));
+                        s.marks.grab(&line, y, s.hour.is_some());
+                        s.show_hour(time, down, true, sheet, tx);
+                    }
+                    Phase::Move => {
+                        s.marks.follow(&line, y);
+                        s.slide_hour(time, down, sheet, tx);
+                    }
+                    Phase::Up => s.release_hour(),
+                }
             })
     };
     for (i, hour) in hours.iter().enumerate() {
@@ -298,7 +308,7 @@ pub fn view(
             .child(ends(print(rain, 14.0, 600.0, WHITE), width - 82.0, 3.0))
             .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
             .child(ends(print(units.wind(hour.wind), 14.0, 400.0, WHITE), width - 32.0, 3.0))
-            .children(open.map(|_| handle(i)));
+            .child(handle(i));
         page = page.child(line);
     }
     for &(at, time, sets) in &rows.suns {
@@ -320,17 +330,51 @@ pub fn view(
     Strip { view: page, picked: open.map(|(i, _)| sheet.start + rows.y(i as f32)), bubble }
 }
 
-/// What a row has no room for, in a pale bubble that points at the hour's `dot` from above or below
-/// the row. `row` is the top of that row.
-fn details(s: &State, place: &Place, hour: &Hour, mood: Mood, [width, dot, row_top]: [f32; 3], open: Picked) -> El {
-    let above = open.above;
-    let motion = if open.held.is_some() { FOLLOW } else { GLIDE };
-    const SIZE: [f32; 2] = [222.0, BUBBLE - 6.0];
-    const ARROW: f32 = 15.0;
+/// A pale bubble that points at the picked hour's dot. It grows out of its row, which is at the top
+/// of this.
+fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>, mood: Mood) -> El {
+    let (place, forecast) = (place.clone(), forecast.clone());
+    let details = s.marks.details.view("details", move |s: &State, _: &mut Cx<State>| {
+        let hour = s.hour.and_then(|picked| forecast.hours.iter().find(|hour| hour.time == picked.time));
+        hour.map_or_else(el, |hour| details(s, &place, hour, mood))
+    });
+    let arrow = el()
+        .size(ARROW, ARROW)
+        .radius(3.0)
+        .rotate(std::f32::consts::FRAC_PI_4)
+        .fill(paper(mood).into())
+        .live_offset(s.marks.arrow.smooth(GLIDE));
+    let bubble = el()
+        .key("bubble")
+        .size(SIZE[0], SIZE[1])
+        .radius(18.0)
+        .fill(paper(mood).into())
+        .shadow(6.0, 22.0, rgb(0).alpha(0.3))
+        .role("button")
+        .label("Close the details")
+        .tap(|s, _| s.hour = None)
+        .live_offset(s.marks.side.smooth(GLIDE))
+        .child(el().absolute(0.0, 0.0).live_offset(s.marks.edge.smooth(GLIDE)).child(arrow))
+        .child(details.absolute(0.0, 0.0).size(SIZE[0], SIZE[1]));
+    el().key("place")
+        .absolute(0.0, 0.0)
+        .size(SIZE[0], SIZE[1])
+        .origin(0.5, 0.0)
+        .live_offset(s.marks.bubble.smooth(GLIDE))
+        .transition(Transition::scale(0.85).combined(Transition::opacity()))
+        .child(bubble)
+}
+
+fn paper(mood: Mood) -> Rgb {
+    mood.foot().mix(WHITE, 0.93)
+}
+
+/// What a row has no room for.
+fn details(s: &State, place: &Place, hour: &Hour, mood: Mood) -> El {
     let units = s.units();
     let time = units.clock(place.zone().hour(hour.time));
     let dark = sun::height(place.lat, place.lon, hour.time + HOUR / 2).0 < 0.0;
-    let (paper, ink) = (mood.foot().mix(WHITE, 0.93), mood.foot());
+    let ink = mood.foot();
     let quiet = |words: String, size: f32| print(words, size, 400.0, ink.alpha(0.78));
     let head = row()
         .w_full()
@@ -365,39 +409,7 @@ fn details(s: &State, place: &Place, hour: &Hour, mood: Mood, [width, dot, row_t
         }))
     });
 
-    let most = width - SIZE[0] - 12.0;
-    let left = (dot - SIZE[0] / 2.0).clamp(most.min(104.0), most);
-    let arrow = (dot - left).clamp(24.0, SIZE[0] - 24.0) - ARROW / 2.0;
-    let top = if above { row_top - BUBBLE } else { row_top + ROW + 6.0 };
-    col()
-        // One element wherever it goes, so it glides to the other side of the row, and to the next
-        // hour that is picked.
-        .key("bubble")
-        .absolute(left, top)
-        .size(SIZE[0], SIZE[1])
-        .px(14.0)
-        .pt(11.0)
-        .gap(8.0)
-        .radius(18.0)
-        .fill(paper.into())
-        .shadow(6.0, 22.0, rgb(0).alpha(0.3))
-        .role("button")
-        .label("Close the details")
-        .tap(|s, _| s.hour = None)
-        .motion(motion)
-        .origin((arrow + ARROW / 2.0) / SIZE[0], if above { 1.0 } else { 0.0 })
-        .transition(Transition::scale(0.85).combined(Transition::opacity()))
-        .child(
-            el().key("arrow")
-                .absolute(arrow, if above { SIZE[1] - ARROW / 2.0 - 1.0 } else { 1.0 - ARROW / 2.0 })
-                .size(ARROW, ARROW)
-                .radius(3.0)
-                .rotate(std::f32::consts::FRAC_PI_4)
-                .fill(paper.into())
-                .motion(motion),
-        )
-        .child(head)
-        .children(lines)
+    col().size(SIZE[0], SIZE[1]).px(14.0).pt(11.0).gap(8.0).child(head).children(lines)
 }
 
 /// Barry's line about the next 24 hours, or a printed title for the page of a day.

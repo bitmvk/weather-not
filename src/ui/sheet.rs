@@ -1,8 +1,9 @@
 //! A sheet of forecast that slides up over a still sky. The forecast and the day pages share it.
 
 use super::app::State;
+use super::marks::BUBBLE;
 use super::sky::Look;
-use super::strip::{BUBBLE, ROW};
+use super::strip::ROW;
 use rune::{El, Haptic, ScrollPos, ScrollSpec, Tx, col, el};
 
 /// How far the sheet reaches up over the sky.
@@ -15,8 +16,8 @@ pub struct Picked {
     pub time: i64,
     /// Whether its bubble is above the row or below it.
     pub above: bool,
-    /// While the temperature line is held: how far down the strip the finger is. The bubble
-    /// follows it, and settles on the hour once let go.
+    /// How far the page is scrolled while a finger holds the temperature line; it stays put then.
+    /// The marks are wherever the finger is, and settle on the hour once it lets go.
     pub held: Option<f32>,
 }
 
@@ -31,6 +32,8 @@ pub struct Sheet {
     /// The top and bottom of what can be seen of the scrolling part, clear of the phone's own
     /// icons and the bottom bar.
     pub room: [f32; 2],
+    /// Another page is on top, so this one must not speak for it.
+    pub covered: bool,
 }
 
 impl Sheet {
@@ -53,43 +56,49 @@ impl State {
         if self.hour.is_some_and(|picked| picked.time == time) {
             self.hour = None;
         } else {
-            show_hour(time, y, None, sheet, tx);
+            self.show_hour(time, y, false, sheet, tx);
         }
     }
 
-    /// Takes the bubble along with a finger that is `at` down the strip, over the hour that starts
-    /// at `time`. `at` is `None` when it lets go.
-    pub fn hold_hour(&mut self, time: i64, y: f32, at: Option<f32>, sheet: Sheet, tx: &mut Tx) {
-        // A drag's changes land at once unless told otherwise, and a frame can bring several
-        // moves, so each has to ask.
-        tx.animated();
-        show_hour(time, y, at, sheet, tx);
-    }
-}
-
-/// Shows an hour's bubble. An hour that is out of sight is not gone to.
-fn show_hour(time: i64, y: f32, held: Option<f32>, sheet: Sheet, tx: &mut Tx) {
-    tx.read_scroll_offset(sheet.key, move |s: &mut State, at, tx| {
-        tx.animated();
-        let y = y - at.map_or(0.0, |at| at.offset[1]);
-        if let Some(above) = sheet.side(y, true) {
-            if held.is_some() && s.hour.is_some_and(|picked| picked.time != time) {
-                tx.haptic(Haptic::Selection);
+    /// Shows an hour's bubble. An hour that is out of sight is not gone to.
+    pub fn show_hour(&mut self, time: i64, y: f32, held: bool, sheet: Sheet, tx: &mut Tx) {
+        tx.read_scroll_offset(sheet.key, move |s: &mut State, at, _| {
+            let scrolled = at.map_or(0.0, |at| at.offset[1]);
+            if let Some(above) = sheet.side(y - scrolled, true) {
+                s.hour = Some(Picked { time, above, held: held.then_some(scrolled) });
             }
-            s.hour = Some(Picked { time, above, held });
-        } else if held.is_none()
-            && let Some(picked) = &mut s.hour
+        });
+    }
+
+    /// Takes the bubble a finger holds to another hour.
+    pub fn slide_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
+        // Unless told otherwise below, only the marks move, and the page can stay as it is.
+        tx.live_only();
+        let Some(Picked { time: old, held: Some(scrolled), .. }) = self.hour else { return };
+        if let Some(above) = sheet.side(y - scrolled, true)
+            && time != old
         {
+            self.hour = Some(Picked { time, above, held: Some(scrolled) });
+            self.marks.turn(above);
+            tx.haptic(Haptic::Selection);
+            // The bubble is all that shows which hour it is.
+            tx.retained_only(self.marks.details.token());
+        }
+    }
+
+    /// The finger lets go, and the marks settle on the hour.
+    pub fn release_hour(&mut self) {
+        if let Some(picked) = &mut self.hour {
             picked.held = None;
         }
-    });
+    }
 }
 
 /// The page: the sky stays put, `content` scrolls over it. `picked` is how far
 /// down the content the row of the open bubble is. Fill the parts below the sky, or it shows through them.
-pub fn view(s: &State, sheet: Sheet, look: &Look, moving: bool, picked: Option<f32>, covered: bool, content: El) -> El {
+pub fn view(s: &State, sheet: Sheet, look: &Look, moving: bool, picked: Option<f32>, content: El) -> El {
+    let covered = sheet.covered;
     let mut scroll = col().key(sheet.key).w_full().h_full().scroll(ScrollSpec::default()).child(content);
-    // A page that is covered must not speak for the one on top.
     if !covered {
         scroll = scroll.on_scroll_offset_state(move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
             let hidden = at.offset[1] > sheet.start - sheet.room[0];
@@ -99,10 +108,6 @@ pub fn view(s: &State, sheet: Sheet, look: &Look, moving: bool, picked: Option<f
             };
             if (hidden, hour) == (s.sky_hidden, s.hour) {
                 tx.live_only();
-            } else {
-                // What changes during a scroll lands at once unless told otherwise, and the bubble
-                // is meant to glide.
-                tx.animated();
             }
             (s.sky_hidden, s.hour) = (hidden, hour);
         });
@@ -122,7 +127,7 @@ mod tests {
 
     #[test]
     fn a_bubble_stays_on_screen_while_its_hour_does() {
-        let sheet = Sheet { key: "", width: 360.0, start: 700.0, room: [30.0, 730.0] };
+        let sheet = Sheet { key: "", width: 360.0, start: 700.0, room: [30.0, 730.0], covered: false };
         let side = |y, above| sheet.side(y, above);
         assert_eq!(side(400.0, true), Some(true));
         assert_eq!(side(400.0, false), Some(false));

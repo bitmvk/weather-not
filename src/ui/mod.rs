@@ -8,6 +8,7 @@ mod demo;
 mod forecast;
 mod hand;
 mod map;
+mod marks;
 mod onboarding;
 mod palette;
 mod parts;
@@ -250,7 +251,7 @@ mod tests {
         wait(&mut rt, 60);
         assert!(rt.state.hour.is_some());
         let mut during = paths(&rt);
-        during.retain(|path| !["/picked", "/dot", "/handle"].iter().any(|own| path.ends_with(own)));
+        during.retain(|path| !path.contains("/marks/"));
         assert_eq!(during, before);
     }
 
@@ -291,22 +292,58 @@ mod tests {
             row = now;
         }
         // Held, the mark never stops or leaps while the finger keeps its pace.
-        if rest > 30 && open {
-            assert!(steps[8..].iter().all(|step| (3.0..7.0).contains(step)), "{steps:?}");
+        if rest > 30 {
+            assert!(steps.len() == 40 && steps.iter().all(|step| (step - 5.0).abs() < 0.1), "{steps:?}");
         }
         // Held still at the end, so nothing coasts.
         wait(rt, 30);
         rt.touch(1, TouchPhase::Ended, 190.0, y - 200.0, (rest + 71) as f64 * FRAME);
         wait(rt, 60);
-        assert_eq!(rt.state.hour.and_then(|picked| picked.held), None);
+        assert!(rt.state.hour.is_none_or(|picked| picked.held.is_none()));
         (page - tops(rt, "strip")[0], rt.state.hour.map(|picked| (picked.time - time) / 3600))
     }
 
     #[test]
     fn holding_the_line_moves_the_bubble_and_not_the_page() {
-        let (scrolled, moved) = drag_line(&mut open("rain"), true, 45);
-        assert_eq!(scrolled, 0.0);
-        assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+        // Whether or not a bubble is open yet.
+        for is_open in [true, false] {
+            let (scrolled, moved) = drag_line(&mut open("rain"), is_open, 45);
+            assert_eq!(scrolled, 0.0);
+            assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+        }
+    }
+
+    #[test]
+    fn a_held_finger_builds_only_the_bubble_again() {
+        let mut rt = open("rain");
+        // It builds the page to look for mistakes.
+        rt.check_live_only(false);
+        swipe(&mut rt, 180.0, 600.0, 300.0);
+        wait(&mut rt, 120);
+        let (time, y) = hours(&rt)[0];
+        rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+        wait(&mut rt, 45);
+        let commits = rt.stats.commits;
+        // Within the hour, then across the next ones.
+        for k in 1..=10 {
+            rt.touch(1, TouchPhase::Moved, 190.0, y + k as f32, (45 + k) as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        assert_eq!(rt.stats.commits, commits);
+        for k in 1..=4 {
+            rt.touch(1, TouchPhase::Moved, 190.0, y + 25.0 * k as f32, (55 + k) as f64 * FRAME);
+            rt.frame(FRAME);
+            let picked = rt.state.hour.expect("an open bubble");
+            assert!(picked.time > time);
+            let zone = rt.state.place().unwrap().zone();
+            let clock = rt.state.units().clock(zone.hour(picked.time));
+            let says = |words: &str| {
+                rt.elements().iter().any(|e| e.path.contains("/details/") && e.text.as_deref() == Some(words))
+            };
+            assert!(says(&clock), "the bubble does not say {clock}");
+        }
+        let regions = rt.retained_stats();
+        assert_eq!((regions.fallbacks, regions.splices > 0), (0, true), "{regions:?}");
     }
 
     #[test]
@@ -366,7 +403,7 @@ mod tests {
         let (scrolled, moved) = drag_line(&mut open("rain"), true, 1);
         assert!(scrolled > 150.0, "scrolled {scrolled}");
         assert!(matches!(moved, Some(0) | None), "moved {moved:?} hours");
-        let (scrolled, moved) = drag_line(&mut open("rain"), false, 45);
+        let (scrolled, moved) = drag_line(&mut open("rain"), false, 1);
         assert!(scrolled > 150.0, "scrolled {scrolled}");
         assert_eq!(moved, None);
     }

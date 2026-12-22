@@ -35,7 +35,8 @@ pub fn view(s: &State, cx: &Cx<State>, start: i64) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let (width, height) = cx.window_size();
     let tall = top + CALENDAR;
-    let mut sheet = Sheet { key: "day", width, start: 0.0, room: [6.0, height - tall - bottom.max(6.0) - 6.0] };
+    let mut sheet =
+        Sheet { key: "day", width, start: 0.0, room: [6.0, height - tall - bottom.max(6.0) - 6.0], covered: false };
     let hero;
     (hero, sheet.start) = self::hero(s, place, &zone, day, index, &look, width);
     let hours = strip::view(s, place, forecast, &zone, Some(day.hours.clone()), look.mood, sheet);
@@ -51,9 +52,9 @@ pub fn view(s: &State, cx: &Cx<State>, start: i64) -> El {
         .child(hero)
         .child(hours.view)
         .child(rest)
-        .children(hours.bubble);
+        .child(hours.bubble);
     let moving = !cx.is_reduced_motion();
-    let below = sheet::view(s, sheet, &look, moving, hours.picked, false, content);
+    let below = sheet::view(s, sheet, &look, moving, hours.picked, content);
     page.child(
         col()
             .w_full()

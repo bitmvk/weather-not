@@ -1,6 +1,7 @@
 //! The app's state and everything that changes it. Drawing lives in the other files here.
 
 use super::hand::{HANDS, Hand, PRINT};
+use super::marks::Marks;
 use super::sheet::Picked;
 use super::sky::Look;
 use crate::barry::{self, Briefing, Facts, Level, Random, Scene, Script, lines};
@@ -98,6 +99,7 @@ pub struct State {
 
     /// The hour whose bubble is open, on the forecast or on the day page over it.
     pub hour: Option<Picked>,
+    pub marks: Marks,
     /// Whether the sky of the page on top has been scrolled out of sight.
     pub sky_hidden: bool,
 
@@ -127,6 +129,7 @@ impl State {
             writing: 1,
             random,
             hour: None,
+            marks: Marks::new(),
             sky_hidden: false,
             search: Search::default(),
             locating: Locating::Idle,
