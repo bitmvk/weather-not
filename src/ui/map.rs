@@ -950,6 +950,7 @@ fn notes(s: &State) -> El {
     let map = &s.map;
     let (layer, time) = map.key(s.now);
     let source = match map.index.last_seen(layer) {
+        Some(last) if time <= last && layer == Layer::Clouds => "Seen by satellite, NOAA. Poles: ECMWF",
         Some(last) if time <= last => "Seen by satellite, NOAA",
         None if time < s.now - HOUR => "Estimate, ECMWF",
         _ => "Forecast, ECMWF",

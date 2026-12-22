@@ -359,33 +359,48 @@ impl Ground {
     }
 }
 
-/// How many pixels share one value of the field. In between, values are blended.
-const COARSE: usize = 4;
-
 /// A layer laid out on a canvas.
 struct Weather {
     table: Vec<[f32; 4]>,
-    /// Values on every fourth pixel, from 0 to 255.
+    /// Values on some of the pixels, from 0 to 255. In between, they are blended.
     values: Vec<f32>,
     across: usize,
+    /// How many pixels share a value.
+    coarse: usize,
 }
 
 impl Weather {
     fn new(canvas: &Canvas, layer: Layer, style: Style, moment: &Moment) -> Weather {
         let [width, height] = canvas.pixels().map(|v| v as usize);
-        let (across, down) = (width / COARSE + 2, height / COARSE + 2);
-        let lons: Vec<f32> = (0..across).map(|x| canvas.degrees((x * COARSE) as f32, 0.0)[0]).collect();
-        let lats: Vec<f32> = (0..down).map(|y| canvas.degrees(0.0, (y * COARSE) as f32)[1]).collect();
+        // Every fourth will do, unless the field has more to show, as when the whole world is on
+        // screen.
+        let pixel = 360.0 / (canvas.view.zoom * f64::from(canvas.scale)) as f32;
+        let finest = moment.0.iter().map(|(field, _)| field.step).fold(f32::MAX, f32::min);
+        let coarse = ((finest / pixel).round() as usize).clamp(1, 4);
+        let (across, down) = (width / coarse + 2, height / coarse + 2);
+        let lons: Vec<f32> = (0..across).map(|x| canvas.degrees((x * coarse) as f32, 0.0)[0]).collect();
+        let lats: Vec<f32> = (0..down).map(|y| canvas.degrees(0.0, (y * coarse) as f32)[1]).collect();
         let lay_out = |plane: usize| {
             let mut values = vec![0.0; across * down];
+            let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+            let share = down.div_ceil(threads);
             for (field, weight) in &moment.0 {
                 let columns: Vec<_> = lons.iter().map(|&lon| field.column(lon)).collect();
-                for (line, &lat) in values.chunks_exact_mut(across).zip(&lats) {
-                    let row = field.row(lat);
-                    for (value, column) in line.iter_mut().zip(&columns) {
-                        *value += field.at(plane, column, &row) * weight * 255.0;
+                std::thread::scope(|scope| {
+                    for (part, lats) in values.chunks_mut(share * across).zip(lats.chunks(share)) {
+                        let columns = &columns;
+                        scope.spawn(move || {
+                            // Nothing shows past the edges of the world.
+                            let lines = part.chunks_exact_mut(across).zip(lats).filter(|(_, lat)| lat.abs() < 85.6);
+                            for (line, &lat) in lines {
+                                let row = field.row(lat);
+                                for (value, column) in line.iter_mut().zip(columns) {
+                                    *value += field.at(plane, column, &row) * weight * 255.0;
+                                }
+                            }
+                        });
                     }
-                }
+                });
             }
             values
         };
@@ -395,19 +410,19 @@ impl Weather {
                 *east = (2.0 * (*east - 127.5).hypot(north - 127.5)).min(255.0);
             }
         }
-        Weather { table: table(layer, style), values, across }
+        Weather { table: table(layer, style), values, across, coarse }
     }
 
-    /// The values along a row of pixels, still on every fourth only.
+    /// The values along a row of pixels, still on some of them only.
     fn row(&self, y: usize) -> Vec<f32> {
-        let part = (y % COARSE) as f32 / COARSE as f32;
-        let (above, below) = self.values[y / COARSE * self.across..].split_at(self.across);
+        let part = (y % self.coarse) as f32 / self.coarse as f32;
+        let (above, below) = self.values[y / self.coarse * self.across..].split_at(self.across);
         above.iter().zip(below).map(|(a, b)| a + (b - a) * part).collect()
     }
 
     fn color(&self, row: &[f32], x: usize) -> [f32; 4] {
-        let part = (x % COARSE) as f32 / COARSE as f32;
-        let (a, b) = (row[x / COARSE], row[x / COARSE + 1]);
+        let part = (x % self.coarse) as f32 / self.coarse as f32;
+        let (a, b) = (row[x / self.coarse], row[x / self.coarse + 1]);
         let value = (a + (b - a) * part).clamp(0.0, 255.0);
         let (low, part) = (value as usize, value.fract());
         let (a, b) = (self.table[low], self.table[(low + 1).min(255)]);
