@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.bitmvk.weathernot"
+    android:versionCode="1"
+    android:versionName="0.1.0-alpha.1">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="35" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Approximate only. A forecast needs nothing finer. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+
+    <!-- Saved places stay on the phone, so they are left out of cloud backups. -->
+    <application
+        android:label="weather not"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:theme="@style/Launch"
+        android:hasCode="true">
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:hardwareAccelerated="false"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|density|fontScale|locale|layoutDirection">
+            <meta-data
+                android:name="dev.rune.lib_name"
+                android:value="weather_not" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="dev.rune.RuneClipboardProvider"
+            android:authorities="io.github.bitmvk.weathernot.rune.clipboard"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name="dev.rune.RuneShareProvider"
+            android:authorities="io.github.bitmvk.weathernot.rune.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

@@ -1,0 +1,634 @@
+//! The app's state and everything that changes it. Drawing lives in the other files here.
+
+use super::hand::{HANDS, Hand, PRINT};
+use super::sky::Look;
+use crate::barry::{self, Briefing, Facts, Level, Random, Scene, Script, lines};
+use crate::location;
+use crate::net::Error;
+use crate::place::{self, Place};
+use crate::store::{self, Settings};
+use crate::units::Units;
+use crate::weather::{Forecast, HOUR, Hour, Source, sun};
+use rune::{AppHandle, Haptic, Key, KeyEvent, NetworkStatus, TextEdit, Tx};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::time::Duration;
+
+/// How old a forecast gets before it is fetched again, in seconds.
+const STALE: i64 = 30 * 60;
+
+/// A page that covers the forecast. Back closes the top one.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Page {
+    Map,
+    Settings,
+    /// Every line Barry has.
+    Lines,
+    /// One of those lines, as it would look on the forecast.
+    Preview(Scene, usize),
+    Alerts,
+    About,
+}
+
+/// The first-run questions, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Level,
+    Place,
+    Source,
+}
+
+/// Finding a place by name.
+#[derive(Default)]
+pub struct Search {
+    pub text: TextEdit,
+    /// What `results` belongs to, or is being fetched for.
+    asked: String,
+    due: Option<f64>,
+    pub busy: bool,
+    pub failed: bool,
+    pub results: Vec<Place>,
+}
+
+impl Search {
+    /// The answer to what is typed now has yet to come.
+    pub fn is_waiting(&self) -> bool {
+        let text = self.text.text.trim();
+        text.chars().count() >= 2 && (self.busy || self.due.is_some() || self.asked != text)
+    }
+}
+
+/// What is known about finding the phone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Locating {
+    #[default]
+    Idle,
+    Busy,
+    /// Only a phone can say no.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Denied,
+    /// Location is switched off, or no fix arrived in time.
+    Unavailable,
+}
+
+pub struct State {
+    handle: Option<AppHandle<State>>,
+    pub settings: Settings,
+    pub now: i64,
+    /// Fixed clock for screenshots.
+    pub frozen: bool,
+
+    pub step: Option<Step>,
+    pub pages: Vec<Page>,
+    pub cities_open: bool,
+
+    forecasts: HashMap<String, Rc<Forecast>>,
+    fetching: HashSet<String>,
+    pub error: Option<Error>,
+
+    pub briefing: Option<Briefing>,
+    pub script: Script,
+    hand: usize,
+    /// Counts how often Barry has written, so each time animates and wobbles anew.
+    pub writing: u64,
+    pub random: Random,
+
+    /// A day picked in the week, or the next 24 hours.
+    pub day: Option<usize>,
+    /// The hour whose details are open, as an index into the forecast's hours.
+    pub hour: Option<usize>,
+    /// Whether the headline has been scrolled out of sight.
+    pub hero_hidden: bool,
+
+    pub search: Search,
+    pub locating: Locating,
+    pub server: TextEdit,
+    pub lines_level: Level,
+    pub lines_scene: Option<Scene>,
+}
+
+impl State {
+    pub fn new(handle: Option<AppHandle<State>>, settings: Settings) -> State {
+        let mut random = Random::new();
+        let mut state = State {
+            handle,
+            now: jiff::Timestamp::now().as_second(),
+            frozen: false,
+            step: (!settings.onboarded).then_some(Step::Level),
+            pages: Vec::new(),
+            cities_open: false,
+            forecasts: HashMap::new(),
+            fetching: HashSet::new(),
+            error: None,
+            briefing: None,
+            script: Script::default(),
+            hand: random.below(HANDS.len()),
+            writing: 1,
+            random,
+            day: None,
+            hour: None,
+            hero_hidden: false,
+            search: Search::default(),
+            locating: Locating::Idle,
+            server: TextEdit::new(settings.open_meteo_server.clone()),
+            lines_level: settings.level,
+            lines_scene: None,
+            settings,
+        };
+        state.load_saved();
+        state.brief();
+        state
+    }
+
+    // What to show
+
+    pub fn hand(&self) -> &'static Hand {
+        if self.settings.always_print { &PRINT } else { &HANDS[self.hand] }
+    }
+
+    pub fn units(&self) -> Units {
+        self.settings.units
+    }
+
+    pub fn level(&self) -> Level {
+        self.settings.level
+    }
+
+    pub fn place(&self) -> Option<&Place> {
+        self.settings.place()
+    }
+
+    pub fn forecast(&self) -> Option<&Rc<Forecast>> {
+        self.forecast_for(self.place()?)
+    }
+
+    /// A severe official warning is in force, so Barry keeps quiet.
+    pub fn is_serious(&self) -> bool {
+        self.forecast().is_some_and(|f| f.alerts.iter().any(|a| a.severe))
+    }
+
+    pub fn forecast_for(&self, place: &Place) -> Option<&Rc<Forecast>> {
+        self.forecasts.get(&place.key()).filter(|f| f.source == self.settings.source)
+    }
+
+    /// Whether the current place is being fetched.
+    pub fn is_fetching(&self) -> bool {
+        self.place().is_some_and(|p| self.fetching.contains(&p.key()))
+    }
+
+    /// Conditions and sky for a place, once its forecast is here.
+    pub fn conditions(&self, place: &Place) -> Option<(Hour, Look)> {
+        let forecast = self.forecast_for(place)?;
+        let now = forecast.at(self.now);
+        let sun = sun::height(place.lat, place.lon, self.now);
+        let scene = Scene::read(&now, &forecast.hours[forecast.next_day(self.now)], sun.0 < -3.0);
+        let look = Look::of(&now, scene, sun);
+        Some((now, look))
+    }
+
+    // Barry
+
+    /// Tells Barry about the current forecast and has him write.
+    fn brief(&mut self) {
+        self.briefing = match (self.place(), self.forecast()) {
+            (Some(place), Some(forecast)) => Some(Briefing::new(forecast, place, self.units(), self.now)),
+            _ => None,
+        };
+        self.write();
+    }
+
+    /// Updates the facts, and rewrites only if the story has changed.
+    fn rebrief(&mut self) {
+        let old = self.briefing.clone();
+        let fresh = match (self.place(), self.forecast()) {
+            (Some(place), Some(forecast)) => Briefing::new(forecast, place, self.units(), self.now),
+            _ => return,
+        };
+        if old.as_ref() != Some(&fresh) {
+            self.briefing = Some(fresh);
+            self.write();
+        }
+    }
+
+    fn write(&mut self) {
+        let level = self.level();
+        self.script = match &self.briefing {
+            Some(briefing) => briefing.write(level, &self.script, &mut self.random),
+            None => {
+                let table = match self.error {
+                    None => &lines::LOADING,
+                    Some(Error::NotCovered) => &lines::NOT_COVERED,
+                    Some(_) => &lines::OFFLINE,
+                };
+                let (head, tail) = barry::fill_say(&table[level as usize][0], &Facts::default()).unwrap_or_default();
+                Script { head, tail, ..Script::default() }
+            }
+        };
+        self.change_hand();
+    }
+
+    fn change_hand(&mut self) {
+        let step = 1 + self.random.below(HANDS.len() - 1);
+        self.hand = (self.hand + step) % HANDS.len();
+        self.writing += 1;
+    }
+
+    /// Someone tapped his words.
+    pub fn rewrite(&mut self, tx: &mut Tx) {
+        tx.haptic(Haptic::Selection);
+        self.write();
+    }
+
+    /// In the preview the words stay and only the handwriting changes.
+    pub fn rewrite_hand(&mut self) {
+        self.change_hand();
+    }
+
+    pub fn set_level(&mut self, level: Level) {
+        self.settings.level = level;
+        self.lines_level = level;
+        self.settings.save();
+        self.write();
+    }
+
+    pub fn set_print(&mut self, on: bool) {
+        self.settings.always_print = on;
+        self.settings.save();
+        self.writing += 1;
+    }
+
+    pub fn set_units(&mut self, units: Units) {
+        self.settings.units = units;
+        self.settings.save();
+        self.brief();
+    }
+
+    // Moving around
+
+    pub fn open(&mut self, page: Page) {
+        self.cities_open = false;
+        self.pages.push(page);
+    }
+
+    /// Closes whatever is on top. False when there is nothing left to close.
+    pub fn back(&mut self) -> bool {
+        if self.cities_open {
+            self.close_cities();
+        } else if let Some(page) = self.pages.pop() {
+            if page == Page::Settings {
+                self.save_server();
+            }
+        } else {
+            match self.step {
+                Some(Step::Place) => self.step = Some(Step::Level),
+                Some(Step::Source) => self.step = Some(Step::Place),
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    /// Android's back button and gesture arrive as Escape.
+    pub fn on_key(&mut self, event: &KeyEvent, _: &mut Tx) -> bool {
+        event.key == Key::Escape && self.back()
+    }
+
+    pub fn toggle_map(&mut self) {
+        if self.pages.last() == Some(&Page::Map) {
+            self.pages.pop();
+        } else {
+            self.open(Page::Map)
+        }
+    }
+
+    pub fn open_cities(&mut self) {
+        self.cities_open = true;
+        self.search = Search::default();
+        self.locating = Locating::Idle;
+    }
+
+    pub fn close_cities(&mut self) {
+        self.cities_open = false;
+        self.search = Search::default();
+    }
+
+    /// Picks a day in the week; picking it again goes back to the next 24 hours.
+    pub fn pick_day(&mut self, day: usize) {
+        self.day = if self.day == Some(day) { None } else { Some(day) };
+        self.hour = None;
+    }
+
+    pub fn pick_hour(&mut self, hour: usize) {
+        self.hour = if self.hour == Some(hour) { None } else { Some(hour) };
+    }
+
+    // Places
+
+    pub fn show_place(&mut self, index: usize) {
+        self.settings.current = index;
+        self.settings.save();
+        (self.day, self.hour, self.error) = (None, None, None);
+        self.close_cities();
+        self.brief();
+        self.refresh(false);
+    }
+
+    /// Steps through the places, as swiping the bottom bar does.
+    pub fn step_place(&mut self, by: isize) {
+        let count = self.settings.places.len();
+        if count > 1 {
+            self.show_place((self.settings.current as isize + by).rem_euclid(count as isize) as usize);
+        }
+    }
+
+    pub fn add_place(&mut self, place: Place) {
+        if self.settings.places.is_empty() {
+            self.settings.units = Units::of_country(&place.country);
+        }
+        let places = &mut self.settings.places;
+        let known = places.iter().position(|p| if place.here { p.here } else { !p.here && p.key() == place.key() });
+        let index = match known {
+            Some(index) => {
+                places[index] = place;
+                index
+            }
+            // Where you are comes first.
+            None if place.here => {
+                places.insert(0, place);
+                0
+            }
+            None => {
+                places.push(place);
+                places.len() - 1
+            }
+        };
+        self.show_place(index);
+        if self.step == Some(Step::Place) {
+            self.step = Some(Step::Source);
+        }
+    }
+
+    pub fn remove_place(&mut self, index: usize) {
+        if self.settings.places.len() < 2 {
+            return;
+        }
+        self.settings.places.remove(index);
+        if self.settings.current >= index {
+            self.settings.current = self.settings.current.saturating_sub(1);
+        }
+        self.settings.save();
+        store::tidy(&self.settings.places);
+        (self.day, self.hour, self.error) = (None, None, None);
+        self.brief();
+        self.refresh(false);
+    }
+
+    pub fn locate(&mut self) {
+        let Some(handle) = &self.handle else { return };
+        self.locating = Locating::Busy;
+        location::find(handle.clone());
+    }
+
+    /// The phone answered. `quiet` updates come from the app itself, not from a tap.
+    pub fn located(&mut self, answer: Result<(f64, f64), Locating>) {
+        match answer.map(|(lat, lon)| place::nearest(lat, lon)) {
+            Ok(Some(place)) => {
+                self.locating = Locating::Idle;
+                self.add_place(place);
+            }
+            Ok(None) => self.locating = Locating::Unavailable,
+            Err(problem) => self.locating = problem,
+        }
+    }
+
+    /// Searches a moment after typing stops.
+    fn watch_search(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let text = self.search.text.text.trim().to_owned();
+        if text != self.search.asked {
+            self.search.asked = text;
+            self.search.due = Some(clock + 0.35);
+            tx.wake_after(Duration::from_millis(360));
+        }
+        if self.search.due.is_none_or(|due| clock < due) {
+            return false;
+        }
+        self.search.due = None;
+        self.search_now();
+        true
+    }
+
+    pub fn search_now(&mut self) {
+        let text = self.search.asked.clone();
+        self.search.busy = text.chars().count() >= 2;
+        if !self.search.busy {
+            self.search.results.clear();
+            return;
+        }
+        let Some(handle) = self.handle.clone() else { return };
+        let _ = rune::task::spawn("search", move || {
+            let found = place::search(&text);
+            handle.update(move |s: &mut State, _| {
+                // An answer to an older question is of no use.
+                if s.search.asked == text {
+                    s.search.busy = false;
+                    s.search.failed = found.is_err();
+                    s.search.results = found.unwrap_or_default();
+                }
+            });
+        });
+    }
+
+    // Forecasts
+
+    fn load_saved(&mut self) {
+        let source = self.settings.source;
+        for place in &self.settings.places {
+            if let Some(forecast) = store::load_forecast(place, source) {
+                // One that ended long ago would only mislead.
+                if forecast.hours.last().is_some_and(|h| h.time > self.now + 24 * HOUR) {
+                    self.forecasts.insert(place.key(), Rc::new(forecast));
+                }
+            }
+        }
+    }
+
+    pub fn set_source(&mut self, source: Source) {
+        self.settings.source = source;
+        self.settings.save();
+        self.error = None;
+        (self.day, self.hour) = (None, None);
+        self.load_saved();
+        self.brief();
+        self.refresh(false);
+    }
+
+    fn save_server(&mut self) {
+        let typed = self.server.text.trim().trim_end_matches('/');
+        let server = match typed {
+            "" => Settings::default().open_meteo_server,
+            url if url.starts_with("http://") || url.starts_with("https://") => url.to_owned(),
+            name => format!("https://{name}"),
+        };
+        self.server = TextEdit::new(server.clone());
+        if server != self.settings.open_meteo_server {
+            self.settings.open_meteo_server = server;
+            self.settings.save();
+            self.refresh(true);
+        }
+    }
+
+    /// Fetches every place whose forecast is out of date, the one on screen first. `force` is for
+    /// when someone asks for it; a source's own "not before" time is still respected.
+    pub fn refresh(&mut self, force: bool) {
+        let Some(handle) = self.handle.clone() else { return };
+        if self.step.is_some_and(|step| step != Step::Source) {
+            return;
+        }
+        let source = self.settings.source;
+        let is_due = |f: &Rc<Forecast>| {
+            let age = self.now - f.fetched;
+            f.expires.is_none_or(|t| self.now > t) && age > if force { 60 } else { STALE }
+        };
+        let current = self.settings.current;
+        let mut due: Vec<Place> = Vec::new();
+        for (i, place) in self.settings.places.iter().enumerate() {
+            let wanted = self.forecast_for(place).is_none_or(is_due) && !self.fetching.contains(&place.key());
+            if wanted && i == current {
+                due.insert(0, place.clone());
+            } else if wanted {
+                due.push(place.clone());
+            }
+        }
+        if due.is_empty() {
+            return;
+        }
+        self.fetching.extend(due.iter().map(Place::key));
+        let server = self.settings.open_meteo_server.clone();
+        let _ = rune::task::spawn("forecast", move || {
+            for place in due {
+                let answer = source.fetch(&place, &server);
+                if let Ok(forecast) = &answer {
+                    store::save_forecast(&place, forecast);
+                }
+                handle.update(move |s: &mut State, _| s.fetched(&place, source, answer));
+            }
+        });
+    }
+
+    fn fetched(&mut self, place: &Place, source: Source, answer: Result<Forecast, Error>) {
+        self.fetching.remove(&place.key());
+        if source != self.settings.source {
+            // The source was changed while this was on its way.
+            self.refresh(false);
+            return;
+        }
+        let on_screen = self.place().is_some_and(|p| p.key() == place.key());
+        match answer {
+            Ok(forecast) => {
+                self.forecasts.insert(place.key(), Rc::new(forecast));
+                if on_screen {
+                    self.error = None;
+                    self.rebrief();
+                }
+            }
+            Err(error) if on_screen => {
+                self.error = Some(error);
+                if self.briefing.is_none() {
+                    self.write();
+                }
+            }
+            Err(_) => {}
+        }
+    }
+
+    pub fn finish_onboarding(&mut self) {
+        self.step = None;
+        self.settings.onboarded = true;
+        self.settings.save();
+        // He may have written something before the level was picked.
+        self.write();
+        self.refresh(false);
+    }
+
+    // Time
+
+    /// Runs at the start of every frame.
+    pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let mut changed = self.watch_search(clock, tx);
+        let now = jiff::Timestamp::now().as_second();
+        if !self.frozen && now / 60 != self.now / 60 {
+            let hour_passed = now / HOUR != self.now / HOUR;
+            self.now = now;
+            if hour_passed {
+                self.hour = None;
+                self.rebrief();
+            }
+            self.refresh(false);
+            changed = true;
+        }
+        tx.wake_after(Duration::from_secs(60 - (now.rem_euclid(60)) as u64));
+        changed
+    }
+
+    /// The app came back on screen.
+    pub fn on_visible(&mut self, visible: bool, tx: &mut Tx) {
+        if !visible {
+            return;
+        }
+        self.poll(tx.clock(), tx);
+        self.refresh(false);
+        // Someone travelling should not have to ask again.
+        if self.place().is_some_and(|p| p.here)
+            && let Some(handle) = &self.handle
+        {
+            location::follow(handle.clone());
+        }
+    }
+
+    /// Moves "where you are" without changing what is on screen, if the phone has travelled far
+    /// enough for the weather to differ.
+    pub fn followed(&mut self, (lat, lon): (f64, f64)) {
+        let Some(index) = self.settings.places.iter().position(|p| p.here) else { return };
+        let old = &self.settings.places[index];
+        let moved = ((old.lat - lat) * 111.0).hypot((old.lon - lon) * 111.0 * lat.to_radians().cos());
+        if moved < 5.0 {
+            return;
+        }
+        if let Some(place) = place::nearest(lat, lon) {
+            self.settings.places[index] = place;
+            self.settings.save();
+            store::tidy(&self.settings.places);
+            self.brief();
+            self.refresh(false);
+        }
+    }
+
+    pub fn on_network(&mut self, status: NetworkStatus, _: &mut Tx) {
+        if status.online && self.error == Some(Error::Offline) {
+            self.refresh(true);
+        }
+    }
+
+    /// Puts a ready-made forecast on screen. Used for screenshots.
+    #[cfg(debug_assertions)]
+    pub fn show_sample(&mut self, place: Place, forecast: Forecast, now: i64, hand: usize) {
+        self.now = now;
+        self.frozen = true;
+        self.random = Random(3);
+        self.step = None;
+        self.settings.source = forecast.source;
+        self.forecasts.insert(place.key(), Rc::new(forecast));
+        self.settings.places = vec![place];
+        self.settings.current = 0;
+        self.brief();
+        self.hand = hand;
+    }
+
+    /// Drops every forecast, as on a first launch with no connection. Used for screenshots.
+    #[cfg(debug_assertions)]
+    pub fn forget(&mut self) {
+        self.forecasts.clear();
+        self.error = Some(Error::Offline);
+        self.brief();
+    }
+}

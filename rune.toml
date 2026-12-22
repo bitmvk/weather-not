@@ -1,0 +1,6 @@
+# How `rune android build` packs the app.
+[android]
+manifest = "android/AndroidManifest.xml"
+res = "android/res"
+sources = ["android/src"]
+proguard_rules = ["android/keep.pro"]

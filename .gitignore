@@ -1,0 +1,5 @@
+/target
+/dist
+*.jks
+*.keystore
+/android/signing.env

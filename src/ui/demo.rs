@@ -1,0 +1,222 @@
+//! Made-up forecasts for checking screens without a phone or a network, for example
+//! `cargo run -- --scene rain --snap rain.png --size 360x800 --scale 2 --settle`.
+//! Debug builds only.
+
+use super::app::{Page, State, Step};
+use crate::barry::{Level, Scene};
+use crate::place::Place;
+use crate::units::Units;
+use crate::weather::{Air, Alert, Forecast, HOUR, Hour, Sky, Source};
+use std::f32::consts::PI;
+
+/// A name, and what puts it on screen.
+type Sample = (&'static str, fn(&mut State));
+
+pub const SCENES: &[Sample] = &[
+    ("welcome", |s| s.step = Some(Step::Level)),
+    ("where", |s| s.step = Some(Step::Place)),
+    ("source", |s| {
+        rain(s, 0);
+        s.step = Some(Step::Source);
+    }),
+    ("rain", |s| rain(s, 3)),
+    ("rain-fired", |s| {
+        s.settings.level = Level::Fired;
+        rain(s, 0);
+    }),
+    ("rain-open", |s| {
+        rain(s, 4);
+        s.pick_hour(14 + 4);
+    }),
+    ("rain-day", |s| {
+        rain(s, 4);
+        s.pick_day(2);
+    }),
+    ("hot", |s| {
+        s.settings.level = Level::Fired;
+        hot(s, 1);
+    }),
+    ("hot-dafoe", |s| {
+        s.settings.level = Level::OnAir;
+        hot(s, 1);
+    }),
+    ("snow", |s| {
+        s.settings.level = Level::Drunk;
+        snow(s, 5);
+    }),
+    ("print", |s| {
+        s.settings.always_print = true;
+        rain(s, 0);
+    }),
+    ("american", |s| {
+        s.settings.units = Units::American;
+        hot(s, 2);
+        s.pick_hour(15 + 3);
+    }),
+    ("warning", |s| {
+        snow(s, 5);
+        warn(s, true);
+    }),
+    ("advisory", |s| {
+        snow(s, 2);
+        warn(s, false);
+    }),
+    ("cities", |s| {
+        rain(s, 3);
+        s.open_cities();
+    }),
+    ("map", |s| {
+        rain(s, 2);
+        s.toggle_map();
+    }),
+    ("settings", |s| {
+        rain(s, 3);
+        s.open(Page::Settings);
+    }),
+    ("lines", |s| {
+        rain(s, 3);
+        s.lines_level = Level::Fired;
+        s.open(Page::Lines);
+    }),
+    ("about", |s| {
+        rain(s, 3);
+        s.open(Page::About);
+    }),
+    ("preview", |s| {
+        rain(s, 3);
+        s.lines_level = Level::Fired;
+        s.open(Page::Preview(Scene::Storm, 2));
+    }),
+    ("loading", |s| {
+        rain(s, 3);
+        s.forget();
+    }),
+];
+
+fn time(text: &str) -> i64 {
+    text.parse::<jiff::Timestamp>().expect("a time").as_second()
+}
+
+fn place(name: &str, lat: f64, lon: f64, country: &str, zone: &str) -> Place {
+    Place { name: name.into(), area: String::new(), country: country.into(), lat, lon, zone: zone.into(), here: false }
+}
+
+/// Eight days of hours from midnight, each made from its number.
+fn forecast(start: i64, now: i64, hour: impl Fn(f32) -> Hour) -> Forecast {
+    Forecast {
+        source: Source::OpenMeteo,
+        fetched: now - 300,
+        expires: None,
+        hours: (0..8 * 24).map(|i| Hour { time: start + i * HOUR, ..hour(i as f32) }).collect(),
+        current: None,
+        soon: None,
+        air: Some(Air::European(18.0)),
+        alerts: Vec::new(),
+    }
+}
+
+fn rain(s: &mut State, hand: usize) {
+    let start = time("2026-10-13T00:00:00+01:00");
+    let now = start + 14 * HOUR + 600;
+    let mut forecast = forecast(start, now, |i| {
+        let ahead = i - 14.0;
+        let wet = match ahead {
+            a if a < 0.0 => 0.6,
+            a if a < 4.0 => 0.9 - 0.12 * a,
+            a if (14.0..19.0).contains(&a) => 0.45,
+            _ if (i / 24.0) as i32 == 2 => 0.0,
+            _ => (0.7 * ((i - 6.0) / 17.0).sin()).max(0.0),
+        };
+        let temp = 7.6 + 1.8 * ((i - 15.0) / 12.0 * PI).cos() + (i / 40.0).sin() * 2.0;
+        let wind = 24.0 * (1.0 + 0.3 * (i * 0.4).sin());
+        Hour {
+            temp,
+            feels: temp - 4.0,
+            sky: if wet > 0.3 {
+                Sky::Rain
+            } else if i > 40.0 && i < 70.0 {
+                Sky::Partly
+            } else {
+                Sky::Cloudy
+            },
+            chance: Some(wet),
+            water: (wet * 2.4 - 0.5).max(0.0),
+            wind,
+            gust: Some(wind * 1.6),
+            wind_from: 250.0 + 18.0 * (i * 0.4).sin(),
+            humidity: 85.0,
+            dew: Some(temp - 2.0),
+            uv: Some((2.0 * ((i % 24.0 - 6.0) / 12.0 * PI).sin()).max(0.0)),
+            cloud: Some(0.95),
+            pressure: Some(998.0 - i * 0.4),
+            visibility: Some(6.0),
+            ..Hour::default()
+        }
+    });
+    forecast.soon = Some((start + 14 * HOUR, vec![1.9, 2.0, 1.8, 1.4, 0.9, 0.5, 0.4, 0.3, 0.2]));
+    s.show_sample(place("Glasgow", 55.86, -4.25, "GB", "Europe/London"), forecast, now, hand);
+}
+
+fn hot(s: &mut State, hand: usize) {
+    let start = time("2026-07-14T00:00:00+02:00");
+    let now = start + 15 * HOUR + 600;
+    let forecast = forecast(start, now, |i| {
+        let temp = 29.0 + 8.0 * ((i - 16.5) / 12.0 * PI).cos();
+        Hour {
+            temp,
+            feels: temp + 2.0,
+            chance: Some(0.0),
+            wind: 9.0 + 3.0 * (i * 0.5).sin(),
+            gust: Some(16.0),
+            wind_from: 180.0,
+            humidity: 26.0,
+            dew: Some(11.0),
+            uv: Some((9.0 * ((i % 24.0 - 7.0) / 13.0 * PI).sin()).max(0.0)),
+            cloud: Some(0.05),
+            pressure: Some(1014.0),
+            visibility: Some(30.0),
+            ..Hour::default()
+        }
+    });
+    s.show_sample(place("Seville", 37.39, -5.99, "ES", "Europe/Madrid"), forecast, now, hand);
+}
+
+fn snow(s: &mut State, hand: usize) {
+    let start = time("2026-12-08T00:00:00+01:00");
+    let now = start + 21 * HOUR + 600;
+    let forecast = forecast(start, now, |i| {
+        let ahead = i - 21.0;
+        let wet = if (0.0..12.0).contains(&ahead) { 0.6 + 0.3 * (ahead * 0.7).sin() } else { 0.0 };
+        let temp = -9.8 + 2.4 * ((i - 13.0) / 12.0 * PI).cos();
+        Hour {
+            temp,
+            feels: temp - 6.0,
+            sky: if wet > 0.3 { Sky::Snow } else { Sky::Partly },
+            chance: Some(wet),
+            water: wet,
+            snow: wet * 1.2,
+            wind: 14.0,
+            wind_from: 45.0,
+            humidity: 79.0,
+            dew: Some(-14.0),
+            cloud: Some(if wet > 0.3 { 1.0 } else { 0.4 }),
+            pressure: Some(1003.0 + i * 0.4),
+            visibility: Some(2.0),
+            ..Hour::default()
+        }
+    });
+    s.show_sample(place("Tromsø", 69.65, 18.96, "NO", "Europe/Oslo"), forecast, now, hand);
+}
+
+fn warn(s: &mut State, severe: bool) {
+    let place = s.place().expect("a sample place").clone();
+    let mut forecast = (**s.forecast().expect("a sample forecast")).clone();
+    forecast.alerts = vec![Alert {
+        title: if severe { "Winter Storm Warning" } else { "Winter Weather Advisory" }.into(),
+        text: "Heavy snow expected.".into(),
+        advice: "Travel only in an emergency.".into(),
+        sender: "National Weather Service".into(),
+        severe,
+    }];
+    s.show_sample(place, forecast, s.now, 5);
+}

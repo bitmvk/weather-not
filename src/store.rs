@@ -1,0 +1,107 @@
+//! What the app remembers: settings and the last forecast for each place, as JSON files in the
+//! app's private folder.
+
+use crate::barry::Level;
+use crate::place::Place;
+use crate::units::Units;
+use crate::weather::{Forecast, Source, open_meteo};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Whether the first-run questions have been answered.
+    pub onboarded: bool,
+    pub level: Level,
+    /// Set Barry's words in print instead of handwriting.
+    pub always_print: bool,
+    pub units: Units,
+    pub source: Source,
+    /// Someone running their own Open-Meteo server can point the app at it.
+    pub open_meteo_server: String,
+    pub places: Vec<Place>,
+    /// Index into `places`.
+    pub current: usize,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            onboarded: false,
+            level: Level::default(),
+            always_print: false,
+            units: Units::default(),
+            source: Source::default(),
+            open_meteo_server: open_meteo::SERVER.into(),
+            places: Vec::new(),
+            current: 0,
+        }
+    }
+}
+
+impl Settings {
+    pub fn load() -> Settings {
+        let mut settings: Settings = read("settings.json").unwrap_or_default();
+        settings.current = settings.current.min(settings.places.len().saturating_sub(1));
+        settings.onboarded &= !settings.places.is_empty();
+        settings
+    }
+
+    pub fn save(&self) {
+        write("settings.json", self);
+    }
+
+    pub fn place(&self) -> Option<&Place> {
+        self.places.get(self.current)
+    }
+}
+
+fn forecast_file(place: &Place, source: Source) -> String {
+    format!("forecast_{}_{source:?}.json", place.key())
+}
+
+pub fn load_forecast(place: &Place, source: Source) -> Option<Forecast> {
+    read(&forecast_file(place, source)).filter(|f: &Forecast| f.hours.len() >= 24)
+}
+
+pub fn save_forecast(place: &Place, forecast: &Forecast) {
+    write(&forecast_file(place, forecast.source), forecast);
+}
+
+/// Deletes saved forecasts for places that are no longer followed.
+pub fn tidy(places: &[Place]) {
+    let Ok(files) = std::fs::read_dir(folder()) else { return };
+    for file in files.flatten() {
+        let name = file.file_name().to_string_lossy().into_owned();
+        let wanted = places.iter().any(|p| name.starts_with(&format!("forecast_{}_", p.key())));
+        if name.starts_with("forecast_") && !wanted {
+            let _ = std::fs::remove_file(file.path());
+        }
+    }
+}
+
+fn folder() -> PathBuf {
+    #[cfg(target_os = "android")]
+    if let Some(folder) = rune::android::files_dir() {
+        return folder;
+    }
+    std::env::temp_dir().join("weather-not")
+}
+
+fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
+    serde_json::from_slice(&std::fs::read(folder().join(name)).ok()?).ok()
+}
+
+/// Writes to a side file first, so a crash half-way never leaves a broken one. A full disk only
+/// costs the user their last change, so failing is not worth interrupting them.
+fn write(name: &str, value: &impl Serialize) {
+    let path = folder().join(name);
+    let draft = path.with_extension("tmp");
+    let _ = std::fs::create_dir_all(folder());
+    if let Ok(json) = serde_json::to_vec(value)
+        && std::fs::write(&draft, json).is_ok()
+    {
+        let _ = std::fs::rename(&draft, &path);
+    }
+}

@@ -1,0 +1,70 @@
+//! Plain HTTPS requests. Every call blocks, so call these from a background task only.
+
+use serde::de::DeserializeOwned;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+/// Names the app and nothing about the person using it. MET Norway and the US weather service
+/// refuse requests without a name.
+const USER_AGENT: &str = concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (open source Android app)");
+
+/// Why a forecast or search could not be fetched.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// No connection, or the server took too long.
+    Offline,
+    /// The source has no forecast for this place.
+    NotCovered,
+    /// The source answered with something unusable.
+    Bad(String),
+}
+
+/// A parsed answer, and when the server says a newer one may exist (Unix seconds).
+pub struct Answer<T> {
+    pub body: T,
+    pub expires: Option<i64>,
+}
+
+fn agent() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(|| {
+        ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(25)))
+            .user_agent(USER_AGENT)
+            .build()
+            .into()
+    })
+}
+
+/// Fetches `url` and reads it as JSON.
+pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
+    let mut answer = agent().get(url).call();
+    // The US weather service in particular fails now and then and works a moment later.
+    if matches!(answer, Err(ureq::Error::StatusCode(500..=599))) {
+        std::thread::sleep(Duration::from_secs(1));
+        answer = agent().get(url).call();
+    }
+    let mut answer = answer.map_err(|error| match error {
+        ureq::Error::StatusCode(404) => Error::NotCovered,
+        ureq::Error::StatusCode(code) => Error::Bad(format!("The server answered {code}")),
+        _ => Error::Offline,
+    })?;
+    let expires = answer
+        .headers()
+        .get("expires")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| jiff::fmt::rfc2822::parse(value).ok())
+        .map(|time| time.timestamp().as_second());
+    let body = answer.body_mut().read_json().map_err(|error| Error::Bad(error.to_string()))?;
+    Ok(Answer { body, expires })
+}
+
+/// Escapes text for use in a query string.
+pub fn escape(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}

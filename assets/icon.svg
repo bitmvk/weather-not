@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#d97706"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">WN</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="360" height="360"><circle cx="54" cy="54" r="36" fill="#141D45"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M54 41C46.5 40.6 41.2 46.4 41.4 54C41.6 61.4 47 66.8 54.4 66.6C61.8 66.4 66.9 60.8 66.6 53.6C66.3 46.4 60.6 41 52.6 41.6M54.2 34.4L53.8 28.6M67.6 40.2L71.8 35.6M73.6 54.2L79.6 53.4M67.8 67.6L72 72M54 73.4L54.6 79.6M40.4 67.4L36.2 71.8M34.6 53.8L28.4 54.6M40.6 40.4L36.4 36.4" stroke="#FFD27A" stroke-width="4.2"/><path d="M25 60L83 39.5L28 70L80 57.5" stroke="#fff" stroke-width="3.4"/></g></svg>
