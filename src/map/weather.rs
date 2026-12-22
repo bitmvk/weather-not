@@ -51,13 +51,35 @@ impl Index {
         self.frames(layer).iter().rev().find(|frame| frame.seen).map(|frame| frame.time)
     }
 
-    /// The times to choose from: what has been seen, or else this hour, and then the forecast.
-    pub fn times(&self, layer: Layer, now: i64) -> Vec<i64> {
-        let frames = self.frames(layer);
-        let seen = frames.iter().filter(|frame| frame.seen).map(|frame| frame.time);
-        let hour = self.last_seen(layer).is_none().then_some(now.div_euclid(HOUR) * HOUR);
-        let ahead = frames.iter().filter(|frame| !frame.seen && frame.time > now).map(|frame| frame.time);
-        seen.chain(hour).chain(ahead).collect()
+    /// The frames to show: all that was seen, and the forecast from there on.
+    fn usable(&self, layer: Layer) -> impl DoubleEndedIterator<Item = &Frame> {
+        let last_seen = self.last_seen(layer).unwrap_or(i64::MIN);
+        self.frames(layer).iter().filter(move |frame| frame.seen || frame.time > last_seen)
+    }
+
+    /// The first and the last time there is.
+    pub fn reach(&self, layer: Layer, now: i64) -> [i64; 2] {
+        let hour = now.div_euclid(HOUR) * HOUR;
+        [self.usable(layer).next(), self.usable(layer).next_back()].map(|end| end.map_or(hour, |frame| frame.time))
+    }
+
+    /// The time to stop at, near another. Rain and clouds move on between two frames, so a mix of
+    /// both would show them twice. Temperature and wind are good for every hour.
+    pub fn stop(&self, layer: Layer, time: i64) -> i64 {
+        let time = match layer {
+            Layer::Temperature | Layer::Wind => (time + HOUR / 2).div_euclid(HOUR) * HOUR,
+            Layer::Rain | Layer::Clouds => {
+                let near = self.usable(layer).min_by_key(|frame| (frame.time - time).abs());
+                near.map_or(time, |frame| frame.time)
+            }
+        };
+        let [first, last] = self.reach(layer, time);
+        time.clamp(first, last)
+    }
+
+    /// The frames that follow a time.
+    pub fn after(&self, layer: Layer, time: i64) -> impl Iterator<Item = &Frame> {
+        self.usable(layer).filter(move |frame| frame.time > time)
     }
 
     /// The time to start with, which is as close to now as it gets.
@@ -67,12 +89,8 @@ impl Index {
 
     /// The frames a time lies between, and how much each counts. One, if it is right on it.
     pub fn around(&self, layer: Layer, time: i64) -> Vec<(&Frame, f32)> {
-        let frames = self.frames(layer);
-        // A forecast gives way to what was seen at the same time.
-        let last_seen = self.last_seen(layer).unwrap_or(i64::MIN);
-        let usable = || frames.iter().filter(|frame| frame.seen || frame.time > last_seen);
-        let before = usable().rfind(|frame| frame.time <= time);
-        let after = usable().find(|frame| frame.time > time);
+        let before = self.usable(layer).rfind(|frame| frame.time <= time);
+        let after = self.usable(layer).find(|frame| frame.time > time);
         match (before, after) {
             (Some(a), Some(b)) if a.time < time => {
                 let part = (time - a.time) as f32 / (b.time - a.time) as f32;
@@ -93,13 +111,12 @@ impl Index {
             seen,
         };
         let layer = |layer: Layer| {
-            let (steps, apart) = match layer {
-                Layer::Rain => (18, 600),
-                Layer::Clouds => (6, HOUR),
-                Layer::Temperature | Layer::Wind => (0, HOUR),
-            };
-            let seen = (0..steps).map(|k| frame(layer.name(), hour - (steps - 1 - k) * apart, true));
-            let ahead = (0..41).map(|k| frame(layer.name(), now.div_euclid(3 * HOUR) * 3 * HOUR + k * 3 * HOUR, false));
+            let is_seen = matches!(layer, Layer::Rain | Layer::Clouds);
+            let past = (-168..-3).map(|k| frame(layer.name(), hour + k * HOUR, is_seen));
+            let recent = (0..18).map(|k| frame(layer.name(), hour - (17 - k) * 600, true));
+            let seen = past.chain(recent.filter(|_| layer == Layer::Rain));
+            let first = now.div_euclid(3 * HOUR) * 3 * HOUR;
+            let ahead = (0..41).map(|k| frame(layer.name(), first + k * 3 * HOUR, false));
             (layer, seen.chain(ahead).collect())
         };
         Index { layers: Layer::ALL.map(layer).into() }
@@ -244,7 +261,8 @@ impl Pieces {
                 packed.expect("a small picture");
                 let file: Arc<[u8]> = file.into();
                 for frame in frames {
-                    pieces.insert(PieceId { path: frame.path.clone(), level: 0, x: x as u16, y: 0 }, file.clone());
+                    // They share one file, so they take no more room than that.
+                    pieces.here.insert(PieceId { path: frame.path.clone(), level: 0, x: x as u16, y: 0 }, file.clone());
                 }
             }
         }
@@ -416,25 +434,31 @@ mod tests {
     const NOW: i64 = 1_797_939_240;
 
     #[test]
-    fn times_go_from_seen_to_forecast() {
+    fn times_go_from_a_week_ago_to_the_forecast() {
         let index = Index::sample(NOW);
-        let rain = index.times(Layer::Rain, NOW);
-        assert!(rain.is_sorted_by(|a, b| a < b));
-        assert_eq!(rain.iter().filter(|&&t| t <= index.last_seen(Layer::Rain).unwrap()).count(), 18);
-        assert!(rain[18] > NOW);
-        let wind = index.times(Layer::Wind, NOW);
-        assert_eq!((wind[0], index.latest(Layer::Wind, NOW)), (NOW / HOUR * HOUR, NOW / HOUR * HOUR));
-        assert_eq!(Index::default().times(Layer::Rain, NOW), [NOW / HOUR * HOUR]);
+        let hour = NOW / HOUR * HOUR;
+        for layer in Layer::ALL {
+            let [first, last] = index.reach(layer, NOW);
+            assert_eq!(first, hour - 168 * HOUR);
+            assert!(last > NOW + 117 * HOUR);
+        }
+        assert_eq!((index.latest(Layer::Rain, NOW), index.latest(Layer::Wind, NOW)), (hour, hour));
+        assert_eq!(Index::default().reach(Layer::Rain, NOW), [hour; 2]);
+        // Rain stops where there is a picture, and wind on any hour.
+        assert_eq!(index.stop(Layer::Rain, hour - 1300), hour - 1200);
+        assert_eq!(index.stop(Layer::Rain, hour - 100 * HOUR + 1300), hour - 100 * HOUR);
+        assert_eq!(index.stop(Layer::Wind, hour + 7 * HOUR - 1300), hour + 7 * HOUR);
+        assert_eq!(index.stop(Layer::Wind, i64::MAX / 2), index.reach(Layer::Wind, NOW)[1]);
     }
 
     #[test]
     fn a_time_lies_between_two_frames() {
         let index = Index::sample(NOW);
-        let times = index.times(Layer::Wind, NOW);
-        let around = index.around(Layer::Wind, times[1] + HOUR);
-        assert_eq!((around[0].0.time, around[1].0.time), (times[1], times[2]));
+        let next = index.after(Layer::Wind, NOW).next().unwrap().time;
+        let around = index.around(Layer::Wind, next + HOUR);
+        assert_eq!((around[0].0.time, around[1].0.time), (next, next + 3 * HOUR));
         assert!((around[1].1 - 1.0 / 3.0).abs() < 1e-6);
-        assert_eq!(index.around(Layer::Wind, times[3]).len(), 1);
+        assert_eq!(index.around(Layer::Wind, next).len(), 1);
         // The forecast for before the last picture is not used.
         let seen = index.last_seen(Layer::Rain).unwrap();
         assert!(index.around(Layer::Rain, seen - 300).iter().all(|(frame, _)| frame.seen));

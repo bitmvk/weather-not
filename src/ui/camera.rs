@@ -127,6 +127,12 @@ impl Camera {
         [((x - center[0]) * zoom) as f32 + self.size[0] / 2.0, ((y - center[1]) * zoom) as f32 + self.size[1] / 2.0]
     }
 
+    /// The point in the world at a place on the page.
+    pub fn unplace(&self, at: [f32; 2]) -> [f64; 2] {
+        let View { center, zoom } = self.base;
+        std::array::from_fn(|i| center[i] + f64::from(at[i] - self.size[i] / 2.0) / zoom)
+    }
+
     /// Keeps the middle of the screen on the world, which can be made small enough to see all of.
     /// There is space to see past its top and bottom, so every place can come to the middle.
     fn held(&self, view: View) -> View {

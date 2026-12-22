@@ -2,6 +2,7 @@
 
 pub mod app;
 mod bar;
+mod breeze;
 mod camera;
 mod day;
 #[cfg(debug_assertions)]
@@ -17,6 +18,7 @@ mod settings;
 mod sheet;
 mod sky;
 mod strip;
+mod tape;
 
 use crate::store::Settings;
 use app::{Page, State};
@@ -565,34 +567,79 @@ mod tests {
     }
 
     #[test]
-    fn time_slides_on_the_map() {
+    fn the_tape_runs_under_its_head() {
         let mut rt = open("map");
         rt.take_haptics();
         let scale = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("times")).unwrap().rect;
-        let x = scale[0] + 30.0;
-        let thumb = |rt: &Runtime<State>| tops(rt, "time")[0] - scale[1];
-        // It starts with the last rain that was seen, under three hours of it.
-        let from = thumb(&rt);
-        assert!(from > 60.0 && rt.state.map.time.is_none(), "{from}");
-        rt.touch(1, TouchPhase::Started, x, scale[1] + from, 0.0);
+        let (x, middle) = (scale[0] + 30.0, scale[1] + scale[3] / 2.0);
+        let (tape, head) = (|rt: &Runtime<State>| tops(rt, "tape")[0], |rt: &Runtime<State>| tops(rt, "time")[0]);
+        let (from, still, latest) = (tape(&rt), head(&rt), rt.state.map.key(rt.state.now).1);
+        assert!(rt.state.map.time.is_none());
+        // Down, and into the past.
+        rt.touch(1, TouchPhase::Started, x, middle, 0.0);
         for k in 1..=30 {
-            rt.touch(1, TouchPhase::Moved, x, scale[1] + from + 3.0 * k as f32, k as f64 * FRAME);
+            rt.touch(1, TouchPhase::Moved, x, middle + 4.0 * k as f32, k as f64 * FRAME);
             rt.frame(FRAME);
-            // Exactly under the finger once it has moved enough to mean it, not from step to step.
-            assert!(k < 4 || (thumb(&rt) - from - 3.0 * k as f32).abs() < 0.5, "{} at {k}", thumb(&rt));
+            assert!(k < 4 || (tape(&rt) - from - 4.0 * k as f32).abs() < 0.5, "{} at {k}", tape(&rt) - from);
+            assert_eq!(head(&rt), still);
         }
-        rt.touch(1, TouchPhase::Ended, x, scale[1] + from + 90.0, 31.0 * FRAME);
-        wait(&mut rt, 60);
+        // A finger that rests first does not flick.
+        for k in 31..=45 {
+            rt.touch(1, TouchPhase::Moved, x, middle + 120.0, k as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        rt.touch(1, TouchPhase::Ended, x, middle + 120.0, 46.0 * FRAME);
+        drift(&mut rt, 60);
         let steps = rt.take_haptics();
-        assert!(steps.len() >= 5 && steps.iter().all(|haptic| *haptic == Haptic::Selection), "{steps:?}");
-        let time = rt.state.map.time.expect("a later time");
-        assert!(time > rt.state.now + 12 * 3600);
+        assert!((8..=12).contains(&steps.len()), "{steps:?}");
+        assert!(steps.iter().all(|haptic| *haptic == Haptic::Selection));
+        // Ten hours, to the nearest picture.
+        let time = rt.state.map.time.expect("an earlier time");
+        assert!((time - latest + 10 * 3600).abs() <= 1800 && time % 3600 == 0, "{}", time - latest);
+        // A tap goes to the hour under the finger.
+        tap(&mut rt, x, middle + 48.0);
+        drift(&mut rt, 90);
+        assert_eq!(rt.state.map.time, Some(time + 4 * 3600));
         // Another layer keeps the time. The map underneath has not moved.
         tap(&mut rt, 205.0, 27.0);
-        wait(&mut rt, 60);
-        assert_eq!((rt.state.map.layer, rt.state.map.time), (crate::map::Layer::Temperature, Some(time)));
+        drift(&mut rt, 60);
+        assert_eq!((rt.state.map.layer, rt.state.map.time), (crate::map::Layer::Temperature, Some(time + 4 * 3600)));
         assert!((city(&rt)[0] - 180.0).abs() < 1.0);
+        let y = tops(&rt, "Now").first().copied().expect("a way back to now");
+        tap(&mut rt, scale[0] + 25.0, y + 15.0);
+        drift(&mut rt, 90);
+        assert!(rt.state.map.time.is_none() && tops(&rt, "Now").is_empty());
         assert!(rt.state.back() && rt.state.pages.is_empty());
+    }
+
+    #[test]
+    fn a_flick_takes_the_tape_to_the_end() {
+        let mut rt = open("map-wind");
+        let scale = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("times")).unwrap().rect;
+        for _ in 0..12 {
+            swipe(&mut rt, scale[0] + 30.0, scale[1] + 40.0, scale[1] + scale[3] - 20.0);
+            drift(&mut rt, 120);
+        }
+        let now = rt.state.now;
+        let [first, _] = rt.state.map.index.reach(rt.state.map.layer, now);
+        assert_eq!(rt.state.map.time, Some(first));
+        assert!(now - first >= 7 * 86_400);
+    }
+
+    #[test]
+    fn the_wind_blows() {
+        let mut rt = open("map-wind");
+        let drops = |rt: &Runtime<State>| rt.state.map.drops();
+        drift(&mut rt, 1);
+        rt.update(|s, tx| assert!(!s.move_map(tx.clock(), tx), "it builds the page again"));
+        rt.frame(FRAME);
+        let before = drops(&rt);
+        rt.update(|s, tx| assert!(!s.move_map(tx.clock(), tx)));
+        assert!(!before.is_empty() && drops(&rt) != before);
+        // It belongs to its layer.
+        tap(&mut rt, 205.0, 27.0);
+        drift(&mut rt, 30);
+        assert!(drops(&rt).is_empty());
     }
 
     #[test]
@@ -633,15 +680,17 @@ mod tests {
         let first = step(&mut rt, 30);
         let second = step(&mut rt, 60);
         assert!(second > first && first > rt.state.now - 3600, "{first} {second}");
-        // Close to the end, after which it starts over with the first picture.
+        // Close to the end, after which it starts over from where it was.
         let pause = button(&rt, "Pause").expect("a button to stop");
         tap(&mut rt, 330.0, pause + 19.0);
         let now = rt.state.now;
-        rt.update(|s, _| s.map.time = Some(now + 117 * 3600));
+        let start = now + 117 * 3600;
+        rt.update(|s, _| s.map.time = Some(start));
         tap(&mut rt, 330.0, pause + 19.0);
-        assert!((0..12).map(|_| step(&mut rt, 20)).any(|time| time < now - 2 * 3600));
+        let times: Vec<i64> = (0..12).map(|_| step(&mut rt, 20)).collect();
+        assert!(times.windows(2).any(|pair| pair[1] < pair[0]) && times.iter().all(|&time| time >= start - 5400));
         tap(&mut rt, 330.0, pause + 19.0);
-        wait(&mut rt, 30);
+        drift(&mut rt, 90);
         assert!(button(&rt, "Play").is_some());
         // It stops on a time that the scale has.
         assert_eq!(rt.state.map.time.unwrap_or(0) % 600, 0);
@@ -684,6 +733,20 @@ mod tests {
                 rt.frame(FRAME);
             }
             println!("{scene}: {:?} for the map alone, {:?}", started.elapsed() / 50, rt.retained_stats());
+            let mut taken = std::time::Duration::ZERO;
+            let mut drawn = std::time::Duration::ZERO;
+            for _ in 0..50 {
+                let started = std::time::Instant::now();
+                rt.frame(FRAME);
+                drawn += started.elapsed();
+                rt.update(|s, tx| {
+                    let started = std::time::Instant::now();
+                    s.move_map(tx.clock(), tx);
+                    taken += started.elapsed();
+                    tx.live_only();
+                });
+            }
+            println!("{scene}: {:?} to move the wind, {:?} to draw it", taken / 50, drawn / 50);
         }
     }
 }

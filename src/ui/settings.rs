@@ -250,7 +250,7 @@ pub fn about(cx: &Cx<State>) -> El {
                 ))
                 .child(web("ECMWF", "https://www.ecmwf.int/"))
                 .child(web("NOAA's satellite rain", "https://registry.opendata.aws/noaa-ghe/"))
-                .child(web("NOAA's satellite pictures", "https://nowcoast.noaa.gov/"))
+                .child(web("NOAA's satellite pictures", "https://registry.opendata.aws/noaa-gmgsi/"))
                 .child(note(
                     "The street map is OpenFreeMap's, \u{a9} OpenMapTiles, with data from OpenStreetMap's contributors. \
                      The satellite map is VersaTiles', from Copernicus Sentinel-2 and NASA's Blue Marble, and from national \

@@ -6,7 +6,7 @@ use super::{HEAT, Layer, Moment, Style, WIND, rain_part, street};
 use crate::ui::palette::{Rgb, heat, rgb};
 use std::f64::consts::PI;
 use std::sync::Arc;
-use tiny_skia::{FillRule, IntSize, LineCap, Mask, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{IntSize, Pixmap};
 
 const SEA: Rgb = rgb(0x17263A);
 const LAND: Rgb = rgb(0x2C4058);
@@ -20,12 +20,12 @@ pub fn space(style: Style) -> Rgb {
     }
 }
 
-/// Coasts and borders over the weather, how strong they are, and lines along the wind.
-fn inks(style: Style) -> (Rgb, f32, Rgb) {
+/// Coasts and borders over the weather, and how strong they are.
+fn lines(style: Style) -> (Rgb, f32) {
     match style {
-        Style::Night => (rgb(0xBED7F0), 0.42, rgb(0xFFFFFF)),
-        Style::Street => (rgb(0x5D6B80), 0.6, rgb(0x24344A)),
-        Style::Satellite => (rgb(0xFFFFFF), 0.5, rgb(0xFFFFFF)),
+        Style::Night => (rgb(0xBED7F0), 0.42),
+        Style::Street => (rgb(0x5D6B80), 0.6),
+        Style::Satellite => (rgb(0xFFFFFF), 0.5),
     }
 }
 
@@ -185,11 +185,22 @@ pub fn number(layer: Layer, weather: &Moment, at: [f64; 2]) -> Option<f32> {
     match layer {
         Layer::Temperature => Some(HEAT[0] + weather.at::<1>(lon, lat)[0] * (HEAT[1] - HEAT[0])),
         Layer::Wind => {
-            let [east, north] = weather.at::<2>(lon, lat).map(|v| (v - 0.5) * 2.0);
-            Some(east.hypot(north) * WIND * 3.6)
+            let [east, north] = blow(weather, at);
+            Some(east.hypot(north) * 3.6)
         }
         Layer::Rain | Layer::Clouds => None,
     }
+}
+
+/// Drops in the wind.
+pub fn streak(style: Style) -> Rgb {
+    if style.is_light() { rgb(0x24344A) } else { rgb(0xFFFFFF) }
+}
+
+/// The wind at a point in the world: to the east and to the north, in m/s.
+pub fn blow(wind: &Moment, at: [f64; 2]) -> [f32; 2] {
+    let [lon, lat] = degrees(at);
+    wind.at::<2>(lon, lat).map(|v| (v - 0.5) * 2.0 * WIND)
 }
 
 /// What is under the weather and the lines over it. It only changes with the view, so it is kept
@@ -325,19 +336,17 @@ impl Ground {
             line.as_chunks_mut::<4>().0.fill([r, g, b, 255]);
             return;
         }
-        let (base, lines) = (self.base[y * width * 4..].as_chunks::<4>().0, &self.lines[y * width..]);
-        let (ink, strength, streak) = inks(self.style);
-        let [ink, streak] = [ink, streak].map(|color| color.0.map(|v| v * 255.0));
+        let (base, traces) = (self.base[y * width * 4..].as_chunks::<4>().0, &self.lines[y * width..]);
+        let (ink, strength) = lines(self.style);
+        let ink = ink.0.map(|v| v * 255.0);
         let colors = weather.map(|weather| weather.row(y));
         for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let [r, g, b, cover] = weather.zip(colors.as_ref()).map_or([0.0; 4], |(w, row)| w.color(row, x));
-            let trace = f32::from(lines[x]) / 255.0 * strength;
-            let blown = weather.map_or(0.0, |w| w.streak(x, y));
+            let trace = f32::from(traces[x]) / 255.0 * strength;
             for (i, over) in [r, g, b].into_iter().enumerate() {
                 let mut v = f32::from(base[x][i]);
                 v += (over - v) * cover;
                 v += (ink[i] - v) * trace;
-                v += (streak[i] - v) * blown;
                 pixel[i] = v as u8;
             }
         }
@@ -353,8 +362,6 @@ struct Weather {
     /// Values on every fourth pixel, from 0 to 255.
     values: Vec<f32>,
     across: usize,
-    /// Lines along the wind.
-    streaks: Option<Mask>,
 }
 
 impl Weather {
@@ -382,8 +389,7 @@ impl Weather {
                 *east = (2.0 * (*east - 127.5).hypot(north - 127.5)).min(255.0);
             }
         }
-        let streaks = (layer == Layer::Wind).then(|| streaks(canvas, moment));
-        Weather { table: table(layer, style), values, across, streaks }
+        Weather { table: table(layer, style), values, across }
     }
 
     /// The values along a row of pixels, still on every fourth only.
@@ -401,60 +407,6 @@ impl Weather {
         let (a, b) = (self.table[low], self.table[(low + 1).min(255)]);
         std::array::from_fn(|i| a[i] + (b[i] - a[i]) * part)
     }
-
-    fn streak(&self, x: usize, y: usize) -> f32 {
-        self.streaks.as_ref().map_or(0.0, |mask| f32::from(mask.data()[y * mask.width() as usize + x]) / 255.0)
-    }
-}
-
-/// Between two streaks, in points, before zooming in doubles them.
-const APART: f64 = 15.0;
-
-/// Short lines that follow the wind and get brighter towards where it blows. They stay with the
-/// ground when the map moves.
-fn streaks(canvas: &Canvas, moment: &Moment) -> Mask {
-    const PARTS: usize = 6;
-    let [width, height] = canvas.pixels();
-    let zoom = canvas.view.zoom;
-    let cell = 0.5_f64.powi((zoom / APART).log2().floor() as i32);
-    let [left, top, right, bottom] = canvas.reach();
-    let mut paths: [PathBuilder; PARTS] = std::array::from_fn(|_| PathBuilder::new());
-    for j in (top / cell).floor() as i64 - 1..=(bottom / cell).ceil() as i64 {
-        for i in (left / cell).floor() as i64 - 1..=(right / cell).ceil() as i64 {
-            // Not on a grid that shows. The same place always gets the same shift.
-            let shift = |salt: i64| {
-                let n = (i * 7919 + j * 104_729 + salt).wrapping_mul(0x5851_F42D_4C95_7F2D);
-                ((n >> 40) & 0xFFFF) as f64 / 65536.0
-            };
-            let at = [(i as f64 + shift(1)) * cell, (j as f64 + shift(2)) * cell];
-            let mut at = canvas.pixel(at);
-            for path in &mut paths {
-                let [lon, lat] = canvas.degrees(at[0], at[1]);
-                let [east, north] = moment.at::<2>(lon, lat).map(|v| (v - 0.5) * 2.0 * WIND);
-                // Strong wind draws longer lines, though never very long ones.
-                let speed = east.hypot(north);
-                let step = canvas.scale * 32.0 * (speed / (speed + 9.0)) / PARTS as f32 / speed.max(0.1);
-                let next = [at[0] + east * step, at[1] - north * step];
-                path.move_to(at[0], at[1]);
-                path.line_to(next[0], next[1]);
-                at = next;
-            }
-        }
-    }
-    let mask = || Mask::new(width, height).expect("a map has a size");
-    let mut sum = mask();
-    for (i, path) in paths.into_iter().enumerate() {
-        let part = (i + 1) as f32 / PARTS as f32;
-        let stroke = Stroke { width: canvas.scale * (0.7 + 0.8 * part), line_cap: LineCap::Round, ..Stroke::default() };
-        let mut layer = mask();
-        if let Some(outline) = path.finish().and_then(|path| path.stroke(&stroke, 1.0)) {
-            layer.fill_path(&outline, FillRule::Winding, true, Transform::identity());
-        }
-        for (sum, &v) in sum.data_mut().iter_mut().zip(layer.data()) {
-            *sum = (*sum).max((f32::from(v) * part * 0.62) as u8);
-        }
-    }
-    sum
 }
 
 #[cfg(test)]
