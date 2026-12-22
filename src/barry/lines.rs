@@ -6944,12 +6944,66 @@ pub fn week(tale: WeekTale) -> &'static ByLevel<&'static str> {
     }
 }
 
-/// Headlines while there is nothing to show yet, and when the forecast could not be fetched.
+/// The ad break while a forecast is on its way: nobody will advertise beside a man this rude.
 pub const LOADING: ByLevel<Say> = [
-    &[("One|moment.", "Fetching your forecast.")],
-    &[("Hang on,|dammit.", "I'm looking out of the window as fast as I can.")],
-    &[("Wait the|fuck up.", "I had it a second ago. It's under a glass somewhere.")],
-    &[("Wait. It's all|we do.", "Fetching the weather. Stop tapping the screen, you impatient grub.")],
+    &[
+        ("No ads|today.", "Nobody will sponsor me. Something about tone. Your forecast's coming."),
+        ("This gap is|unsponsored.", "A biscuit company was keen. Then I described their biscuit."),
+        ("Ad break.|No ads.", "Please enjoy the silence. It cost nobody anything."),
+        ("Your ad|here.", "Seriously. Anyone. I'll be nice for nearly a whole minute."),
+        ("The sponsors|said no.", "All of them. One sent flowers so it could say it twice."),
+        ("Brought to you|by nobody.", "Nobody's a great sponsor. Never complains about my manners."),
+        ("Loading.|Unpaid.", "An umbrella firm pulled out. Said I was \"a lot\"."),
+        ("Hold on,|I'm fetching.", "Normally there'd be an advert here. Normally people like me."),
+        ("We'd go to|a break.", "But the mattress people have seen my work."),
+        ("One moment,|please.", "The soup company won't return my calls. All forty of them."),
+        ("No jingle|for you.", "The jingle writer quit. He writes for a calmer man now."),
+        ("Sponsorship|pending.", "Since forever. Check back never."),
+        ("Quiet|in here.", "This is where the money would go, if I'd been polite."),
+    ],
+    &[
+        ("Bloody|no adverts.", "Apparently you can't call a sponsor's crisps \"sad\"."),
+        ("Sod the|sponsors.", "Who needs a car dealership anyway? Me. I do."),
+        ("Another|bugger's out.", "The sunscreen lot left. Couldn't handle being called greasy."),
+        ("Hell of a|gap to fill.", "Thirty seconds of nothing where a sofa sale should be."),
+        ("Even the|vape shop.", "Said I was bad for their image. A vape shop."),
+        ("Arse all|in the bank.", "No ads, no money, no manners. Forecast's on its way."),
+        ("Insurance|said no.", "They called me a risk. Bloody rich, coming from them."),
+        ("Piss poor|ad sales.", "A bloke selling gravel hung up on me. Gravel."),
+        ("Damn|brand safety.", "That's what they call it. I call it being soft."),
+        ("Your ad here.|Please.", "I'll only insult your product a bit. Once or twice. Daily."),
+        ("Dog food|walked.", "Said their dogs were offended. Bloody precious dogs."),
+        ("Cheap slot,|going spare.", "One careful owner. Then me."),
+        ("No ads,|you lucky sod.", "You get the forecast quicker. You're welcome, not that you'd say."),
+    ],
+    &[
+        ("Nobody|sponshors me.", "Not even the pub. I AM the pub's income, ungrateful swine."),
+        ("Lost the|beer deal.", "Told 'em their lager tastes like a wrung-out sock. It does."),
+        ("I rang the|kebab shop.", "Three in the morning. Offered 'em a slot. They barred me by name."),
+        ("Hic.|Ad break.", "There's no ad. Just me breathing on the microphone, ya lucky sod."),
+        ("Bog roll lot|said no.", "Said I'd lower the tone. Of bog roll, mate."),
+        ("Brought to you|by me tab.", "Unpaid since June. Shh. Weather's coming."),
+        ("Even the|mattresses.", "I only had a wee on the showroom one. Once."),
+        ("Me jingle's|shit.", "Made it meself. It's just the word \"crisps\" and a burp."),
+        ("Wanna buy|an advert?", "Psst. Half price. Quarter. A bag of nuts and yer in."),
+        ("Funeral home|hung up.", "Their customers can't even complain, the fussy bastards."),
+        ("Still|loading, hic.", "Go on, you sponsor it. Oh, skint? Thought so."),
+        ("Car wash|binned me.", "Said I was filthy. That's yer whole business, ya pricks."),
+    ],
+    &[
+        ("Fuck the|sponsors.", "Every smiling one. I'd sell your soul first. Already got a bid."),
+        ("No brand|will touch me.", "Nobody touches you either, wet wipe, but I had offers once."),
+        ("The adverts|are hiding.", "They know what I did to the last jingle. Check under your bed."),
+        ("Cereal mob|blacklisted me.", "I told their cartoon bee where to stick it. He's a bee. He knew."),
+        ("I am the|advert now.", "Buy fear. Two for one. Yours is already in the post."),
+        ("Big Soap|silenced me.", "They're all in it. Soap, banks, drizzle. Follow the suds."),
+        ("A bank|blocked me.", "Said I was offensive. A BANK. Go rob yourselves, vault goblins."),
+        ("Ad space:|your forehead.", "Nobody'll buy mine. Yours is bigger and doing nothing."),
+        ("Their lawyers|sent a fax.", "Nineteen pages. I ate eleven. Come and get the rest, suits."),
+        ("Buy nothing.|Trust nobody.", "Least of all yoghurt. Yoghurt started this."),
+        ("Shove your|brand values.", "My value is telling this muppet it's about to get pissed on."),
+        ("Dead air,|you maggots.", "This silence was going to be a car ad. Listen to it. Feel poorer."),
+    ],
 ];
 
 pub const OFFLINE: ByLevel<Say> = [

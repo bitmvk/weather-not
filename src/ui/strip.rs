@@ -7,7 +7,7 @@ use super::marks::{ARROW, GLIDE, Line, RADIUS, SIZE};
 use super::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
 use super::parts::{Press, print};
 use super::sheet::{LIP, Sheet};
-use super::sky::{self, Tide};
+use super::sky::{self, Card, Tide};
 use crate::place::{Place, Zone};
 use crate::units::Units;
 use crate::weather::{Forecast, HOUR, Hour, Sky, sun};
@@ -112,6 +112,9 @@ pub fn view(
                 }
             }
         }
+    }
+    if s.hour.is_none() {
+        s.marks.blend.borrow_mut().clear();
     }
     let open =
         s.hour.filter(|_| !sheet.covered).and_then(|h| Some((hours.iter().position(|hour| hour.time == h.time)?, h)));
@@ -357,7 +360,7 @@ fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>) -> El {
         .size(SIZE[0], SIZE[1])
         .radius(RADIUS)
         // The card behind the details covers this; it casts the shadow.
-        .fill(Tide::Rain.edge(0.0).into())
+        .fill(rgb(0x142B3D).into())
         .shadow(6.0, 22.0, rgb(0).alpha(0.3))
         .role("button")
         .label("Close the details")
@@ -428,15 +431,18 @@ fn details(s: &State, place: &Place, hour: &Hour, moving: bool) -> El {
     }));
 
     let dark = sun::height(place.lat, place.lon, hour.time + HOUR / 2).0 < 0.0;
-    let tide = Tide::of(hour, dark);
     let chance = hour.chance.unwrap_or(0.0).clamp(0.0, 1.0);
     let depth = if snowy { hour.snow } else { hour.water };
-    // The arrow takes the colour of the edge it points out of.
-    let above = s.hour.is_some_and(|picked| picked.above);
-    s.marks.tail.set(tide.edge(if above { chance } else { 0.0 }).into());
+    {
+        let mut blend = s.marks.blend.borrow_mut();
+        blend.above = s.hour.is_some_and(|picked| picked.above);
+        blend.aim(Card::new(Tide::of(hour, dark), chance, depth), moving);
+    }
+    s.marks.show_card();
+    let card = s.marks.blend.borrow().draw(&s.marks.share, SIZE, moving);
 
     el().size(SIZE[0], SIZE[1])
-        .child(tide.draw(chance, depth, SIZE, moving).absolute(0.0, 0.0))
+        .child(card.absolute(0.0, 0.0))
         .child(col().size(SIZE[0], SIZE[1]).px(12.0).pt(8.0).gap(12.0).child(head).child(facts))
 }
 

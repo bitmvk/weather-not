@@ -5,6 +5,10 @@ use super::marks::BUBBLE;
 use super::sky::Look;
 use super::strip::ROW;
 use rune::{El, Haptic, ScrollPos, ScrollSpec, Tx, col, el};
+use std::time::Duration;
+
+/// Soon enough to be the next frame, for `State::poll` to start moving the bubble's card.
+pub const FRAME: Duration = Duration::from_millis(16);
 
 /// How far the sheet reaches up over the sky.
 pub const LIP: f32 = 28.0;
@@ -62,6 +66,7 @@ impl State {
 
     /// Shows an hour's bubble. An hour that is out of sight is not gone to.
     pub fn show_hour(&mut self, time: i64, y: f32, held: bool, sheet: Sheet, tx: &mut Tx) {
+        tx.wake_after(FRAME);
         tx.read_scroll_offset(sheet.key, move |s: &mut State, at, _| {
             let scrolled = at.map_or(0.0, |at| at.offset[1]);
             if let Some(above) = sheet.side(y - scrolled, true) {
@@ -80,6 +85,7 @@ impl State {
         {
             self.hour = Some(Picked { time, above, held: Some(scrolled) });
             self.marks.turn(above);
+            tx.wake_after(FRAME);
             tx.haptic(Haptic::Selection);
             // The bubble is all that shows which hour it is.
             tx.retained_only(self.marks.details.token());

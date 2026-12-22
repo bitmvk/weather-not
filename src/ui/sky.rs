@@ -5,7 +5,7 @@ use super::marks::RADIUS;
 use super::palette::{Mood, Rgb, WATER, rgb};
 use crate::barry::Scene;
 use crate::weather::{Hour, Sky};
-use rune::{Color, El, ElementShader, ShaderSpec, ShaderUniforms, el};
+use rune::{Color, El, ElementShader, Live, ShaderSpec, ShaderUniforms, el};
 use std::sync::OnceLock;
 
 /// Everything about the sky in one place, so a look can be made up for previews.
@@ -134,7 +134,7 @@ impl Tide {
         }
     }
 
-    fn card(self) -> Rgb {
+    fn color(self) -> Rgb {
         rgb(match self {
             Tide::Rain => 0x142B3D,
             Tide::Drizzle => 0x172C40,
@@ -161,29 +161,149 @@ impl Tide {
             _ => (rgb(0x3B8FD6), 0.55),
         }
     }
+}
 
-    /// The colour along the card's top edge, or along its bottom edge under this much water.
-    pub fn edge(self, chance: f32) -> Rgb {
-        let (water, opacity) = self.water();
-        if chance >= 0.05 { self.card().mix(water, opacity) } else { self.card() }
+/// Everything tide.wgsl draws a card from. All of it is numbers, so one card can turn into another.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Card {
+    color: [f32; 3],
+    /// The chance of rain, 0 to 1, which is how high the water stands.
+    chance: f32,
+    water: [f32; 3],
+    opacity: f32,
+    /// Waves across the card, their height in points, their speed, and how far the water leans.
+    wave: [f32; 4],
+    /// The square root of the amount expected.
+    rough: f32,
+    /// How much of each touch of weather there is, 0 to 1: a snow drift, ice, heat, sun, the
+    /// moon, a cloud, frost, a bolt and fog.
+    touches: [f32; 9],
+}
+
+impl Card {
+    pub fn new(tide: Tide, chance: f32, amount: f32) -> Card {
+        let (water, opacity) = tide.water();
+        let rough = amount.clamp(0.0, 15.0).sqrt();
+        let (mut waves, mut height, mut speed, mut lean) = (4.0, 1.0 + rough * 1.6, 1.0 + rough * 0.5, 0.0);
+        match tide {
+            Tide::Drizzle => (waves, height) = (9.0, height * 0.5),
+            Tide::Storm => (waves, height, speed) = (5.0, height * 1.5 + 1.0, speed * 1.6),
+            Tide::Wind => (waves, speed, lean) = (2.0, speed * 2.0, 12.0),
+            _ => {}
+        }
+        let touch = [
+            Tide::Snow,
+            Tide::Ice,
+            Tide::Heat,
+            Tide::Sunny,
+            Tide::Night,
+            Tide::Cloudy,
+            Tide::Cold,
+            Tide::Storm,
+            Tide::Fog,
+        ];
+        Card {
+            color: tide.color().0,
+            chance,
+            water: water.0,
+            opacity: if chance > 0.0 { opacity } else { 0.0 },
+            wave: [waves, height, speed, lean],
+            rough,
+            touches: touch.map(|t| if t == tide { 1.0 } else { 0.0 }),
+        }
     }
 
-    /// The card, with water as high as the chance of rain, rougher the more is expected.
-    pub fn draw(self, chance: f32, amount: f32, size: [f32; 2], moving: bool) -> El {
+    /// Part of the way, `t` from 0 to 1, to another card. Waves don't blend: the shader draws both
+    /// cards' waves, so they are taken from whichever card is nearer.
+    fn mix(self, other: Card, t: f32) -> Card {
+        let lerp = |a: f32, b: f32| a + (b - a) * t;
+        Card {
+            color: std::array::from_fn(|i| lerp(self.color[i], other.color[i])),
+            chance: lerp(self.chance, other.chance),
+            water: std::array::from_fn(|i| lerp(self.water[i], other.water[i])),
+            opacity: lerp(self.opacity, other.opacity),
+            wave: if t < 0.5 { self.wave } else { other.wave },
+            rough: lerp(self.rough, other.rough),
+            touches: std::array::from_fn(|i| lerp(self.touches[i], other.touches[i])),
+        }
+    }
+
+    /// The colour along the card's top edge, or along its bottom edge when `under` is set.
+    fn edge(self, under: bool) -> Rgb {
+        let color = Rgb(self.color);
+        if under && self.chance >= 0.05 { color.mix(Rgb(self.water), self.opacity) } else { color }
+    }
+
+    fn pack(self, values: ShaderUniforms) -> ShaderUniforms {
+        let [r, g, b] = self.color;
+        let [wr, wg, wb] = self.water;
+        let values = values.vec4([r, g, b, self.chance]).vec4([wr, wg, wb, self.opacity]).vec4(self.wave);
+        let [snow, ice, heat, sunny, night, cloudy, cold, storm, fog] = self.touches;
+        values.vec4([self.rough, snow, ice, heat]).vec4([sunny, night, cloudy, cold]).vec4([storm, fog, 0.0, 0.0])
+    }
+}
+
+/// How long one hour's card takes to turn into another's, in seconds.
+const BLEND: f64 = 0.35;
+
+/// The card in the bubble, on its way from what it showed to what it should.
+#[derive(Default)]
+pub struct Blend {
+    from: Card,
+    to: Card,
+    /// How far along it is, 0 to 1.
+    done: f32,
+    /// The clock when it set off.
+    since: Option<f64>,
+    /// Whether a card is up. The first one has nothing to blend from.
+    shown: bool,
+    /// The bubble is above its row, so its arrow points out of the card's bottom edge.
+    pub above: bool,
+}
+
+impl Blend {
+    fn eased(&self) -> f32 {
+        self.done * self.done * (3.0 - 2.0 * self.done)
+    }
+
+    /// Sets off towards a card, from wherever it has got to.
+    pub fn aim(&mut self, card: Card, animate: bool) {
+        if !self.shown || !animate {
+            (self.from, self.to, self.done, self.shown) = (card, card, 1.0, true);
+        } else if card != self.to {
+            (self.from, self.to, self.done, self.since) = (self.from.mix(self.to, self.eased()), card, 0.0, None);
+        }
+    }
+
+    /// Forgets the card, so that the next one starts as itself.
+    pub fn clear(&mut self) {
+        self.shown = false;
+    }
+
+    /// Moves on to the time `clock`. False when there was nowhere left to go.
+    pub fn step(&mut self, clock: f64) -> bool {
+        if !self.shown || self.done >= 1.0 {
+            return false;
+        }
+        let since = *self.since.get_or_insert(clock);
+        self.done = ((clock - since) / BLEND).clamp(0.0, 1.0) as f32;
+        true
+    }
+
+    /// The shader's share of the new card, and the colour of the edge the arrow points out of.
+    pub fn now(&self) -> (f32, Rgb) {
+        (self.eased(), self.from.mix(self.to, self.eased()).edge(self.above))
+    }
+
+    /// The card. `share` follows [`Blend::now`], and only moving it draws the card again.
+    pub fn draw(&self, share: &Live<f32>, size: [f32; 2], moving: bool) -> El {
         static SPEC: OnceLock<ShaderSpec> = OnceLock::new();
-        let (water, opacity) = self.water();
-        let values = ShaderUniforms::new()
-            .f32(self as u32 as f32)
-            .f32(chance)
-            .f32(amount.clamp(0.0, 15.0).sqrt())
-            .f32(self.card().packed())
-            .f32(water.packed())
-            .f32(opacity);
+        let values = self.to.pack(self.from.pack(ShaderUniforms::new())).live_f32(share);
         let shader =
             ElementShader::new(SPEC.get_or_init(|| ShaderSpec::new(include_str!("tide.wgsl")))).uniforms(values);
         let shader = if moving { shader.with_clock() } else { shader };
         // The fill is only shown until the shader is ready.
-        el().key("tide").size(size[0], size[1]).radius(RADIUS).fill(self.card().into()).shader(shader)
+        el().key("tide").size(size[0], size[1]).radius(RADIUS).fill(Rgb(self.to.color).into()).shader(shader)
     }
 }
 

@@ -1,5 +1,6 @@
 //! Everything on screen.
 
+mod ad;
 pub mod app;
 mod bar;
 mod breeze;
@@ -60,7 +61,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     if let Some(step) = s.step {
         return root.child(onboarding::view(s, cx, step));
     }
-    let foot = s.place().and_then(|p| s.conditions(p)).map_or(Mood::Clear, |(_, look)| look.mood).foot();
+    // The ad break has the sky of a clear night.
+    let shown = s.place().filter(|_| s.ad.is_none()).and_then(|p| s.conditions(p));
+    let foot = shown.map_or(Mood::Clear, |(_, look)| look.mood).foot();
     // Only what is on top may be touched. A page's empty parts do not stop a finger, and scrolling
     // a page does not call off a press on something outside it, so without this a swipe presses
     // whatever is hidden underneath.
@@ -180,6 +183,26 @@ mod tests {
         let times = (0..24).map(|ahead| first + ahead * 3600);
         let middle = |time| Some(tops(rt, &format!("hour{time}")).first()? + 12.5);
         times.filter_map(|time| Some((time, middle(time)?))).filter(|(_, y)| (20.0..710.0).contains(y)).collect()
+    }
+
+    #[test]
+    fn the_bubble_turns_from_one_hour_to_the_next() {
+        let mut rt = open("rain");
+        rt.poll = Some(State::poll);
+        rt.check_live_only(false);
+        swipe(&mut rt, 180.0, 600.0, 300.0);
+        wait(&mut rt, 120);
+        let (_, y) = hours(&rt)[0];
+        rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+        wait(&mut rt, 45);
+        assert_eq!(rt.state.marks.share.get(), 1.0, "the first card has nothing to turn from");
+        // Down to another hour's card.
+        rt.touch(1, TouchPhase::Moved, 190.0, y + 100.0, 46.0 * FRAME);
+        wait(&mut rt, 6);
+        let share = rt.state.marks.share.get();
+        assert!(share > 0.0 && share < 1.0, "jumped: {share}");
+        wait(&mut rt, 30);
+        assert_eq!(rt.state.marks.share.get(), 1.0, "never arrived");
     }
 
     #[test]

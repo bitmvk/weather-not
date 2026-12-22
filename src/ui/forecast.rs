@@ -1,7 +1,9 @@
 //! The page under everything: the headline, the next hours, the week and the details.
 
+use super::ad;
 use super::app::{Page, State};
 use super::bar;
+use super::hand::Hand;
 use super::hand::PRINT;
 use super::palette::{Mood, Rgb, WHITE, heat, rgb};
 use super::parts::{Icon, Press, button, print};
@@ -28,6 +30,14 @@ pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
     let moving = !cx.is_reduced_motion();
     let mut sheet =
         Sheet { key: "forecast", width, start: 900.0, room: [top + 6.0, height - bar::reach(bottom) - 6.0], covered };
+
+    if let Some(ad) = &s.ad {
+        // Its own key, so that it starts at the top, and so does the forecast after it.
+        (sheet.key, sheet.start) = ("break", height);
+        let look = Look::sample(Scene::Night);
+        let content = ad::view(s, ad, &look, [width, height], [top, bottom]);
+        return sheet::view(s, sheet, &look, moving, None, content);
+    }
 
     let shown = s.place().zip(s.forecast()).and_then(|(place, f)| Some((place, f, s.conditions(place)?)));
     let Some((place, forecast, (now, look))) = shown else {
@@ -60,19 +70,23 @@ pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
 }
 
 /// Barry's words on a moving sky. Also used by the line preview.
-pub fn headline(s: &State, head: &[String], tail: &str, look: &Look, [width, top]: [f32; 2]) -> El {
-    let hand = s.hand();
+pub fn headline(s: &State, head: &[String], tail: &str, look: &Look, size: [f32; 2]) -> El {
+    written_by(s.hand(), s.writing, head, tail, look, size)
+}
+
+/// A headline in a given hand. It is written afresh whenever `writing` changes.
+pub fn written_by(hand: &Hand, writing: u64, head: &[String], tail: &str, look: &Look, [width, top]: [f32; 2]) -> El {
     let ink = look.ink().into();
     let slip = match look.mood {
         Mood::Clear | Mood::Hot => "Mild",
         Mood::Snow => "Fresh",
         _ => "Sunny",
     };
-    let words = hand.headline(head, slip, [width, 372.0], ink, s.writing);
+    let words = hand.headline(head, slip, [width, 372.0], ink, writing);
     let tail = hand.remark(tail, [width - SIDE - 22.0, 104.0], 1.0, ink);
     el().size(width, 500.0 + top)
         .child(words.absolute(0.0, top + 8.0))
-        .child(tail.key(format!("tail{}", s.writing)).enter_delay(0.9).absolute(SIDE, top + 388.0))
+        .child(tail.key(format!("tail{writing}")).enter_delay(0.9).absolute(SIDE, top + 388.0))
 }
 
 /// Shown until the first forecast arrives, or when it cannot.

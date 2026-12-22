@@ -4,8 +4,10 @@
 //! them only draws them somewhere else, and the page is not built again.
 
 use super::palette::{WHITE, heat};
+use super::sky::Blend;
 use super::strip::ROW;
 use rune::{Color, Live, RetainedRegion, Spring, Tween};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -55,6 +57,10 @@ pub struct Marks {
     pub edge: Live<[f32; 2]>,
     /// The arrow's colour: the water's where the water reaches it.
     pub tail: Live<Color>,
+    /// The card inside the bubble, and how far it is from the last one to the next. What draws
+    /// the bubble sets its course, and `State::poll` moves it along.
+    pub blend: RefCell<Blend>,
+    pub share: Live<f32>,
     /// What is left of the way to a finger that grabbed the line elsewhere.
     pub lead: Tween<[f32; 2]>,
     /// What the bubble says. It can be built again without the rest of the page.
@@ -75,8 +81,17 @@ impl Marks {
             lead,
             rim: Live::new(WHITE.into()),
             tail: Live::new(WHITE.into()),
+            blend: RefCell::default(),
+            share: Live::new(1.0),
             details: RetainedRegion::new(),
         }
+    }
+
+    /// Puts the card's colours and progress on screen.
+    pub fn show_card(&self) {
+        let (share, edge) = self.blend.borrow().now();
+        self.share.snap(share);
+        self.tail.set(edge.into());
     }
 
     /// Glides to a height down the strip, or starts there if nothing is shown yet.

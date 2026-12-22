@@ -106,6 +106,12 @@ pub const SCENES: &[Sample] = &[
         rain(s, 2);
         s.forget();
     }),
+    // Ends after its two seconds, as nothing is being downloaded.
+    ("break", |s| {
+        rain(s, 2);
+        s.forget();
+        s.take_break();
+    }),
 ];
 
 /// Opens the page of a day, counted from today.

@@ -19,6 +19,22 @@ use std::time::Duration;
 
 /// How old a forecast gets before it is fetched again, in seconds.
 const STALE: i64 = 30 * 60;
+/// How long an ad break lasts at least, in seconds, which is time to read what Barry says.
+const BREAK: f64 = 2.0;
+
+/// The ad break nobody bought. It stands in for a forecast that is out of date until the new one
+/// is in, so the old one is never seen only to be swapped out.
+pub struct AdBreak {
+    pub head: Vec<String>,
+    pub tail: String,
+    /// Kept apart from the forecast's, which Barry may rewrite meanwhile.
+    pub hand: usize,
+    pub writing: u64,
+    /// The clock when it was first on screen.
+    since: Option<f64>,
+    /// It has lasted long enough.
+    over: bool,
+}
 
 /// A page that covers the forecast. Back closes the top one.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +106,7 @@ pub struct State {
     forecasts: HashMap<String, Rc<Forecast>>,
     fetching: HashSet<String>,
     pub error: Option<Error>,
+    pub ad: Option<AdBreak>,
 
     pub briefing: Option<Briefing>,
     pub script: Script,
@@ -125,6 +142,7 @@ impl State {
             forecasts: HashMap::new(),
             fetching: HashSet::new(),
             error: None,
+            ad: None,
             briefing: None,
             script: Script::default(),
             hand: random.below(HANDS.len()),
@@ -143,6 +161,7 @@ impl State {
         };
         state.load_saved();
         state.brief();
+        state.take_break();
         state
     }
 
@@ -154,7 +173,12 @@ impl State {
     // What to show
 
     pub fn hand(&self) -> &'static Hand {
-        if self.settings.always_print { &PRINT } else { &HANDS[self.hand] }
+        self.hand_of(self.hand)
+    }
+
+    /// The hand with this number, unless handwriting is turned off.
+    pub fn hand_of(&self, index: usize) -> &'static Hand {
+        if self.settings.always_print { &PRINT } else { &HANDS[index] }
     }
 
     pub fn units(&self) -> Units {
@@ -327,6 +351,8 @@ impl State {
         self.close_cities();
         self.brief();
         self.refresh(false);
+        self.ad = None;
+        self.take_break();
         self.center_map();
         self.tend_map();
     }
@@ -380,6 +406,8 @@ impl State {
         (self.hour, self.error) = (None, None);
         self.brief();
         self.refresh(false);
+        self.ad = None;
+        self.take_break();
     }
 
     pub fn locate(&mut self) {
@@ -461,6 +489,8 @@ impl State {
         self.load_saved();
         self.brief();
         self.refresh(false);
+        self.ad = None;
+        self.take_break();
     }
 
     fn save_server(&mut self) {
@@ -478,6 +508,11 @@ impl State {
         }
     }
 
+    /// Whether a forecast is over `age` seconds old and its source has something newer by now.
+    fn is_due(&self, forecast: &Forecast, age: i64) -> bool {
+        forecast.expires.is_none_or(|t| self.now > t) && self.now - forecast.fetched > age
+    }
+
     /// Fetches every place whose forecast is out of date, the one on screen first. `force` is for
     /// when someone asks for it; a source's own "not before" time is still respected.
     pub fn refresh(&mut self, force: bool) {
@@ -486,14 +521,12 @@ impl State {
             return;
         }
         let source = self.settings.source;
-        let is_due = |f: &Rc<Forecast>| {
-            let age = self.now - f.fetched;
-            f.expires.is_none_or(|t| self.now > t) && age > if force { 60 } else { STALE }
-        };
+        let age = if force { 60 } else { STALE };
         let current = self.settings.current;
         let mut due: Vec<Place> = Vec::new();
         for (i, place) in self.settings.places.iter().enumerate() {
-            let wanted = self.forecast_for(place).is_none_or(is_due) && !self.fetching.contains(&place.key());
+            let wanted =
+                self.forecast_for(place).is_none_or(|f| self.is_due(f, age)) && !self.fetching.contains(&place.key());
             if wanted && i == current {
                 due.insert(0, place.clone());
             } else if wanted {
@@ -540,6 +573,49 @@ impl State {
             }
             Err(_) => {}
         }
+        self.end_break();
+    }
+
+    // The ad break
+
+    /// Cuts to an ad break if what would be on screen is out of date. For the moments of arriving:
+    /// a forecast that ages while someone reads it is replaced in place, and an official warning
+    /// never waits for a joke.
+    pub(super) fn take_break(&mut self) {
+        if self.ad.is_some() || self.step.is_some() || self.place().is_none() || self.is_serious() {
+            return;
+        }
+        if self.forecast().is_some_and(|f| !self.is_due(f, STALE)) {
+            return;
+        }
+        let lines = lines::LOADING[self.level() as usize];
+        let say = &lines[self.random.below(lines.len())];
+        let (head, tail) = barry::fill_say(say, &Facts::default()).unwrap_or_default();
+        self.change_hand();
+        self.ad = Some(AdBreak { head, tail, hand: self.hand, writing: self.writing, since: None, over: false });
+        (self.hour, self.sky_hidden) = (None, false);
+    }
+
+    /// Ends the break once it has lasted long enough and nothing is still on its way.
+    fn end_break(&mut self) {
+        if self.ad.as_ref().is_some_and(|ad| ad.over) && !self.is_fetching() {
+            self.ad = None;
+            // Barry writes the forecast as he comes back.
+            self.change_hand();
+        }
+    }
+
+    /// Times the break. True when it has just ended.
+    fn time_break(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let Some(ad) = &mut self.ad else { return false };
+        let left = *ad.since.get_or_insert(clock) + BREAK - clock;
+        if left > 0.0 {
+            tx.wake_after(Duration::from_secs_f64(left));
+            return false;
+        }
+        ad.over = true;
+        self.end_break();
+        self.ad.is_none()
     }
 
     pub fn finish_onboarding(&mut self) {
@@ -549,13 +625,19 @@ impl State {
         // He may have written something before the level was picked.
         self.write();
         self.refresh(false);
+        self.take_break();
     }
 
     // Time
 
     /// Runs at the start of every frame.
     pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        let mut changed = self.watch_search(clock, tx) | self.move_map(clock, tx);
+        let mut changed = self.watch_search(clock, tx) | self.move_map(clock, tx) | self.time_break(clock, tx);
+        // The card draws itself again as this moves; the page stays as it is.
+        if self.marks.blend.get_mut().step(clock) {
+            self.marks.show_card();
+            tx.wake_after(Duration::ZERO);
+        }
         let now = jiff::Timestamp::now().as_second();
         if !self.frozen && now / 60 != self.now / 60 {
             let hour_passed = now / HOUR != self.now / HOUR;
@@ -579,6 +661,7 @@ impl State {
         }
         self.poll(tx.clock(), tx);
         self.refresh(false);
+        self.take_break();
         // Someone travelling should not have to ask again.
         if self.place().is_some_and(|p| p.here)
             && let Some(handle) = &self.handle
@@ -602,6 +685,7 @@ impl State {
             store::tidy(&self.settings.places);
             self.brief();
             self.refresh(false);
+            self.take_break();
         }
     }
 
@@ -635,5 +719,92 @@ impl State {
         self.forecasts.clear();
         self.error = Some(Error::Offline("not asked".into()));
         self.brief();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::{demo, view};
+    use rune::{Env, Runtime};
+
+    /// The rain scene, with its forecast downloaded this many seconds ago.
+    fn aged(age: i64) -> Runtime<State> {
+        let mut state = State::new(None, Settings::default());
+        let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == "rain").unwrap();
+        set(&mut state);
+        let key = state.place().unwrap().key();
+        let forecast = Rc::make_mut(state.forecasts.get_mut(&key).unwrap());
+        (forecast.fetched, forecast.expires) = (state.now - age, None);
+        let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+        rt.poll = Some(State::poll);
+        rt
+    }
+
+    fn wait(rt: &mut Runtime<State>, seconds: f64) {
+        for _ in 0..(seconds * 60.0) as usize {
+            rt.frame(1.0 / 60.0);
+        }
+    }
+
+    /// Opens the app again, with a download on its way if `fetching`.
+    fn reopen(rt: &mut Runtime<State>, fetching: bool) {
+        rt.update(|s, tx| {
+            s.on_visible(true, tx);
+            if fetching {
+                s.fetching.insert(s.place().unwrap().key());
+            }
+        });
+    }
+
+    fn arrive(rt: &mut Runtime<State>) {
+        rt.update(|s, _| {
+            let place = s.place().unwrap().clone();
+            let mut forecast = Forecast::clone(s.forecast().unwrap());
+            forecast.fetched = s.now;
+            s.fetched(&place, s.settings.source, Ok(forecast));
+        });
+    }
+
+    #[test]
+    fn an_old_forecast_waits_behind_the_ad_break_for_the_new_one() {
+        let mut rt = aged(STALE + 60);
+        reopen(&mut rt, true);
+        assert!(rt.state.ad.is_some());
+        wait(&mut rt, 5.0);
+        assert!(rt.state.ad.is_some(), "ended with the download still out");
+        arrive(&mut rt);
+        wait(&mut rt, 0.1);
+        assert!(rt.state.ad.is_none());
+    }
+
+    #[test]
+    fn the_ad_break_holds_for_two_seconds() {
+        let mut rt = aged(STALE + 60);
+        reopen(&mut rt, true);
+        wait(&mut rt, 0.1);
+        arrive(&mut rt);
+        wait(&mut rt, 1.6);
+        assert!(rt.state.ad.is_some(), "cut short");
+        wait(&mut rt, 0.6);
+        assert!(rt.state.ad.is_none(), "overran");
+    }
+
+    #[test]
+    fn a_current_forecast_or_a_warning_gets_no_ad_break() {
+        let mut rt = aged(STALE - 60);
+        reopen(&mut rt, false);
+        assert!(rt.state.ad.is_none());
+
+        let mut rt = aged(STALE + 60);
+        rt.update(|s, _| {
+            let key = s.place().unwrap().key();
+            let forecast = Rc::make_mut(s.forecasts.get_mut(&key).unwrap());
+            let words = String::new;
+            let (title, text, advice, sender) = (words(), words(), words(), words());
+            forecast.alerts.push(crate::weather::Alert { title, text, advice, sender, severe: true });
+        });
+        reopen(&mut rt, false);
+        assert!(rt.state.ad.is_none());
     }
 }
