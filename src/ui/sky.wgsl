@@ -6,10 +6,18 @@
 
 const RAIN_INK = vec3<f32>(0.84, 0.92, 0.97);
 
+// A random number from 0 to 1 for a point. It works in whole numbers, which every graphics chip
+// adds and multiplies alike. With fractions, two pixels could round the same point differently, get
+// unrelated numbers for it, and leave a straight edge in the clouds.
 fn hash(p: vec2<f32>) -> f32 {
-    var q = fract(p * vec2<f32>(0.1031, 0.1030));
-    q += dot(q, q.yx + 33.33);
-    return fract((q.x + q.y) * q.x * 13.7);
+    var v = vec2<u32>(vec2<i32>(floor(p * 16.0 + 0.5))) * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v ^= v >> vec2<u32>(16u);
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v ^= v >> vec2<u32>(16u);
+    return f32((v.x ^ v.y) >> 8u) / 16777216.0;
 }
 
 fn noise(p: vec2<f32>) -> f32 {
