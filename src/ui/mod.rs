@@ -65,7 +65,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     // a page does not call off a press on something outside it, so without this a swipe presses
     // whatever is hidden underneath.
     let under = |layer: El, covered: bool| if covered || s.cities_open { layer.inert() } else { layer };
-    let mut root = root.child(under(forecast::view(s, cx, !s.pages.is_empty()), !s.pages.is_empty()));
+    // Nothing of it shows under the map, which moves too much to draw both.
+    let forecast = forecast::view(s, cx, !s.pages.is_empty()).hidden(s.pages.last() == Some(&Page::Map));
+    let mut root = root.child(under(forecast, !s.pages.is_empty()));
     for (i, page) in s.pages.iter().enumerate() {
         let layer = match page {
             Page::Map => map::view(s),
@@ -643,6 +645,21 @@ mod tests {
     }
 
     #[test]
+    fn the_forecast_waits_under_the_map() {
+        let mut rt = open("rain");
+        swipe(&mut rt, 180.0, 700.0, 300.0);
+        wait(&mut rt, 120);
+        let before = tops(&rt, "strip");
+        assert!(!before.is_empty());
+        rt.update(|s, _| s.show_map(crate::map::Layer::Wind));
+        wait(&mut rt, 30);
+        assert!(tops(&rt, "tape").len() == 1);
+        rt.update(|s, _| assert!(s.back()));
+        wait(&mut rt, 30);
+        assert_eq!(tops(&rt, "strip"), before);
+    }
+
+    #[test]
     fn the_way_back_to_the_city() {
         let mut rt = open("map-wind");
         let button = |rt: &Runtime<State>| tops(rt, "Back to your city").first().copied();
@@ -733,20 +750,30 @@ mod tests {
                 rt.frame(FRAME);
             }
             println!("{scene}: {:?} for the map alone, {:?}", started.elapsed() / 50, rt.retained_stats());
-            let mut taken = std::time::Duration::ZERO;
-            let mut drawn = std::time::Duration::ZERO;
-            for _ in 0..50 {
-                let started = std::time::Instant::now();
-                rt.frame(FRAME);
-                drawn += started.elapsed();
-                rt.update(|s, tx| {
+            let step = |rt: &mut Runtime<State>, pan: f32| {
+                let mut taken = [std::time::Duration::ZERO; 2];
+                for _ in 0..50 {
                     let started = std::time::Instant::now();
-                    s.move_map(tx.clock(), tx);
-                    taken += started.elapsed();
-                    tx.live_only();
-                });
-            }
-            println!("{scene}: {:?} to move the wind, {:?} to draw it", taken / 50, drawn / 50);
+                    rt.frame(FRAME);
+                    taken[1] += started.elapsed();
+                    rt.update(|s, tx| {
+                        let started = std::time::Instant::now();
+                        if pan != 0.0 {
+                            s.map.camera.pan([pan, 0.0]);
+                            s.tend_map();
+                        }
+                        s.move_map(tx.clock(), tx);
+                        taken[0] += started.elapsed();
+                        tx.live_only();
+                    });
+                }
+                taken.map(|taken| taken / 50)
+            };
+            println!(
+                "{scene}: a frame takes {:?} at rest, and {:?} under a finger",
+                step(&mut rt, 0.0),
+                step(&mut rt, 0.2)
+            );
         }
     }
 }

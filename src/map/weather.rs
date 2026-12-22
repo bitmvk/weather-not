@@ -210,9 +210,14 @@ impl Pieces {
     /// What a frame still lacks for a canvas. With `spare` also the world around it, to have
     /// something to show when the map moves.
     pub fn missing(&self, frame: &Frame, canvas: &Canvas, spare: bool) -> Vec<PieceId> {
-        let window = frame.window(canvas);
-        let spare = (spare && window.level > 0).then(|| WORLD.pieces(&frame.path));
-        window.pieces(&frame.path).chain(spare.into_iter().flatten()).filter(|id| !self.here.contains_key(id)).collect()
+        let mut wanted: Vec<PieceId> = frame.window(canvas).pieces(&frame.path).collect();
+        if spare {
+            wanted.extend(WORLD.pieces(&frame.path));
+            wanted.sort_by_key(|id| (std::cmp::Reverse(id.level), id.x, id.y));
+            wanted.dedup();
+        }
+        wanted.retain(|id| !self.here.contains_key(id));
+        wanted
     }
 
     /// What there is of a frame, if that covers the canvas at all.

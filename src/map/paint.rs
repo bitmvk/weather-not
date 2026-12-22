@@ -251,6 +251,12 @@ impl Ground {
         ground
     }
 
+    /// Without coasts and borders, which are too thick once the picture is made larger.
+    pub fn without_lines(mut self) -> Ground {
+        self.lines.fill(0);
+        self
+    }
+
     fn draw_streets(&mut self, tiles: &[(TileId, Arc<Tile>)]) {
         let streets: Vec<_> = tiles
             .iter()

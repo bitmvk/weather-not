@@ -5,28 +5,84 @@
 use super::camera::Camera;
 use super::palette::Rgb;
 use crate::map::Moment;
-use crate::map::paint::{View, blow};
+use crate::map::paint::{Canvas, View, blow};
 use rune::{LineCap, LiveShape, Shape};
 
 /// Between two drops, in points.
-const APART: f32 = 17.0;
-/// Points kept of a tail, which are most of what the wind costs, and the seconds between two of them.
+const APART: f32 = 18.0;
+/// Points kept of a tail, which are most of what the wind costs, and the seconds between two of
+/// them.
 const TAIL: usize = 4;
-const BEAT: f32 = 0.16;
+const BEAT: f32 = 0.2;
 /// How far off the screen a drop may be.
-const ROOM: f32 = 30.0;
+const ROOM: f32 = 20.0;
+/// Where winds meet or the map was zoomed out, drops gather. No more than this many stay in a
+/// square of this size, in points.
+const CROWD: u8 = 4;
+const SQUARE: f32 = 30.0;
+/// Points a second on the screen for every metre a second.
+const PACE: f32 = 6.0;
+
+/// The wind over a picture, worked out ahead so that a drop finds its own at once.
+pub struct Flow {
+    size: [f32; 2],
+    across: usize,
+    /// In m/s to the right and down, row by row. Not a number past the poles.
+    cells: Vec<[f32; 2]>,
+}
+
+impl Flow {
+    /// Between two values, in points.
+    const CELL: f32 = 8.0;
+
+    /// This takes a while, so call it from a background task.
+    pub fn new(canvas: &Canvas, wind: &Moment) -> Flow {
+        let [across, down] = canvas.size.map(|v| (v / Flow::CELL).ceil() as usize + 1);
+        let [left, top, ..] = canvas.reach();
+        let place = |i: usize| f64::from(i as f32 * Flow::CELL) / canvas.view.zoom;
+        let cell = |i: usize| {
+            let at = [left + place(i % across), top + place(i / across)];
+            if !(0.0..=1.0).contains(&at[1]) {
+                return [f32::NAN; 2];
+            }
+            let [east, north] = blow(wind, at);
+            [east, -north]
+        };
+        Flow { size: canvas.size, across, cells: (0..across * down).map(cell).collect() }
+    }
+
+    /// The wind at a place on the page, if there is any.
+    fn at(&self, page: [f32; 2], screen: [f32; 2]) -> Option<[f32; 2]> {
+        let [x, y] = std::array::from_fn(|i| (page[i] + (self.size[i] - screen[i]) / 2.0) / Flow::CELL);
+        if x < 0.0 || y < 0.0 || x as usize + 1 >= self.across {
+            return None;
+        }
+        let i = y as usize * self.across + x as usize;
+        let [above, below] = [self.cells.get(i..i + 2)?, self.cells.get(i + self.across..i + self.across + 2)?];
+        let (right, down) = (x.fract(), y.fract());
+        let wind = std::array::from_fn(|k| {
+            let [a, b] = [above, below].map(|row| row[0][k] + (row[1][k] - row[0][k]) * right);
+            a + (b - a) * down
+        });
+        wind.iter().all(|v: &f32| v.is_finite()).then_some(wind)
+    }
+}
 
 struct Drop {
     /// Where it has been on the page, with the newest first.
     tail: [[f32; 2]; TAIL],
     age: f32,
     life: f32,
+    /// In m/s.
+    speed: f32,
 }
 
 #[derive(Default)]
 pub struct Breeze {
     pub shape: LiveShape,
     drops: Vec<Drop>,
+    /// How many drops are in each square of the screen.
+    crowd: Vec<u8>,
     /// Since the tails last grew.
     since: f32,
     seed: u32,
@@ -55,7 +111,7 @@ impl Breeze {
         }
     }
 
-    /// Where the drops are.
+    /// Where the drops are on the page.
     #[cfg(test)]
     pub fn places(&self) -> Vec<[f32; 2]> {
         self.drops.iter().map(|drop| drop.tail[0]).collect()
@@ -78,7 +134,7 @@ impl Breeze {
     }
 
     /// Moves every drop on for some seconds and draws them.
-    pub fn advance(&mut self, passed: f32, camera: &Camera, wind: &Moment, ink: Rgb) {
+    pub fn advance(&mut self, passed: f32, camera: &Camera, flow: &Flow, ink: Rgb) {
         let ([dx, dy], scale) = (camera.offset.get(), camera.scale.get());
         // What the screen shows of the page.
         let corner = [-dx / scale, -dy / scale];
@@ -96,48 +152,59 @@ impl Breeze {
         if grows {
             self.since %= BEAT;
         }
+        // The same wind crosses less of the screen when more of the world is on it.
+        let pace = PACE * ((camera.view.zoom / 9000.0) as f32).powf(0.25).clamp(0.45, 1.3) / scale;
+        let across = ((size[0] + 2.0 * ROOM) * scale / SQUARE) as usize + 2;
+        self.crowd.clear();
+        self.crowd.resize(across * (((size[1] + 2.0 * ROOM) * scale / SQUARE) as usize + 2), 0);
+
         let mut drops = std::mem::take(&mut self.drops);
         for drop in &mut drops {
             drop.age += passed;
-            let is_out = (0..2).any(|i| {
-                let at = drop.tail[0][i] - corner[i];
-                at < -ROOM || at > size[i] + ROOM
-            });
-            let at = camera.unplace(drop.tail[0]);
-            // Past the poles there is only space.
-            let is_out = is_out || !(0.0..1.0).contains(&at[1]);
-            if drop.age > drop.life || is_out {
+            let [x, y] = std::array::from_fn(|i| drop.tail[0][i] - corner[i] + ROOM / scale);
+            let is_out = x < 0.0 || y < 0.0 || x > size[0] + 2.0 * ROOM / scale || y > size[1] + 2.0 * ROOM / scale;
+            let wind = flow.at(drop.tail[0], camera.size).filter(|_| !is_out && drop.age < drop.life);
+            let Some(wind) = wind else {
                 *drop = self.fresh(corner, size);
                 continue;
+            };
+            let square = (y * scale / SQUARE) as usize * across + (x * scale / SQUARE) as usize;
+            if self.crowd[square] >= CROWD {
+                // It has a moment left to fade in.
+                drop.life = drop.life.min(drop.age + FADE);
             }
+            self.crowd[square] = self.crowd[square].saturating_add(1);
             if grows {
                 drop.tail.copy_within(..TAIL - 1, 1);
             }
-            let [east, north] = blow(wind, at);
-            // Strong wind is faster, but not by so much that it cannot be followed.
-            let speed = east.hypot(north).max(0.01);
-            let step = 7.5 * speed.powf(0.8) / speed * passed / scale;
-            drop.tail[0][0] += east * step;
-            drop.tail[0][1] -= north * step;
+            drop.speed = wind[0].hypot(wind[1]);
+            drop.tail[0] = std::array::from_fn(|i| drop.tail[0][i] + wind[i] * pace * passed);
         }
         self.drops = drops;
         self.draw(ink, scale);
     }
 
     fn fresh(&mut self, corner: [f32; 2], size: [f32; 2]) -> Drop {
-        let at = std::array::from_fn(|i| corner[i] - ROOM + self.random() * (size[i] + 2.0 * ROOM));
-        Drop { tail: [at; TAIL], age: 0.0, life: 1.5 + 2.5 * self.random() }
+        let at = std::array::from_fn(|i| corner[i] + self.random() * size[i]);
+        Drop { tail: [at; TAIL], age: 0.0, life: 1.4 + 2.2 * self.random(), speed: 0.0 }
     }
 
     fn draw(&self, ink: Rgb, scale: f32) {
+        // How much of a step the oldest point of the tails has faded.
+        let grown = self.since / BEAT;
         self.shape.update(|mut shape| {
             for drop in &self.drops {
                 // They come and go softly.
-                let fade = (drop.age / 0.4).min((drop.life - drop.age) / 0.5).clamp(0.0, 1.0);
+                let fade = (drop.age / FADE).min((drop.life - drop.age) / FADE).clamp(0.0, 1.0);
+                // A gale stands out, and what hardly blows hardly shows.
+                let strength = (drop.speed / 18.0).min(1.0);
+                let (thick, strong) = (0.9 + 1.1 * strength, fade * (0.45 + 0.5 * strength));
                 for (i, pair) in drop.tail.windows(2).enumerate() {
-                    let part = 1.0 - i as f32 / (TAIL - 1) as f32;
-                    let color = ink.alpha(0.75 * fade * part);
-                    shape = shape.segment(pair[0], pair[1], (0.7 + 0.8 * part) / scale, LineCap::Butt, color);
+                    let part = 1.0 - (i as f32 + if i == 0 { 0.0 } else { grown }) / (TAIL - 1) as f32;
+                    if pair[0] != pair[1] && part > 0.0 && strong > 0.0 {
+                        let width = thick * (0.4 + 0.6 * part) / scale;
+                        shape = shape.segment(pair[0], pair[1], width, LineCap::Butt, ink.alpha(strong * part));
+                    }
                 }
             }
             shape
@@ -145,14 +212,33 @@ impl Breeze {
     }
 }
 
+/// Seconds a drop takes to come and to go.
+const FADE: f32 = 0.3;
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const SCREEN: [f32; 2] = [360.0, 800.0];
+
+    fn camera(zoom: f64) -> Camera {
+        let mut camera = Camera::new([0.98, 0.3], 1e6);
+        camera.size = SCREEN;
+        camera.jump(View { center: [0.98, 0.3], zoom });
+        camera.rebase(camera.view);
+        camera
+    }
+
+    /// The same wind everywhere.
+    fn steady(wind: [f32; 2]) -> Flow {
+        let size = SCREEN.map(|v| v * 1.5);
+        let [across, down] = size.map(|v| (v / Flow::CELL).ceil() as usize + 1);
+        Flow { size, across, cells: vec![wind; across * down] }
+    }
+
     #[test]
     fn drops_stay_over_their_ground() {
-        let mut camera = Camera::new([0.98, 0.3], 1e6);
-        camera.size = [360.0, 800.0];
+        let mut camera = camera(9000.0);
         let mut breeze = Breeze::default();
         let drop = breeze.fresh([0.0; 2], camera.size);
         breeze.drops.push(drop);
@@ -164,5 +250,38 @@ mod tests {
         // The view went over the date line, where the world starts again.
         let across = (was[0] - is[0]) - (was[0] - is[0]).round();
         assert!(across.abs() < 1e-5 && (was[1] - is[1]).abs() < 1e-5, "{was:?} {is:?}");
+    }
+
+    #[test]
+    fn drops_spread_out_after_zooming_out() {
+        let (mut camera, mut breeze, flow) = (camera(18_000.0), Breeze::default(), steady([2.0, 1.0]));
+        let crowd = |breeze: &Breeze| {
+            // The middle tenth of the screen in both directions.
+            let is_near = |at: &[f32; 2]| (0..2).all(|i| (at[i] / SCREEN[i] - 0.5).abs() < 0.05);
+            breeze.places().iter().filter(|at| is_near(at)).count() as f32 / breeze.drops.len() as f32
+        };
+        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
+        let from = camera.base;
+        camera.jump(View { zoom: 1800.0, ..from });
+        camera.rebase(camera.view);
+        breeze.follow(from, camera.base, camera.size);
+        assert!(crowd(&breeze) > 0.9);
+        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
+        // Half a second later they are all over it again, instead of one in a hundred.
+        assert!(crowd(&breeze) < 0.04, "{}", crowd(&breeze));
+    }
+
+    #[test]
+    fn strong_wind_is_faster() {
+        let camera = camera(9000.0);
+        let moved = |speed: f32| {
+            let mut breeze = Breeze::default();
+            breeze.advance(0.0, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
+            breeze.drops.iter_mut().for_each(|drop| (drop.age, drop.life) = (0.5, 3.0));
+            let before = breeze.drops[0].tail[0];
+            breeze.advance(0.05, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
+            breeze.drops[0].tail[0][0] - before[0]
+        };
+        assert!((moved(20.0) / moved(2.0) - 10.0).abs() < 0.1);
     }
 }

@@ -2,7 +2,7 @@
 //! move with a finger or two.
 
 use super::app::{Page, State};
-use super::breeze::Breeze;
+use super::breeze::{Breeze, Flow};
 use super::camera::Camera;
 use super::palette::{Rgb, WHITE, rgb};
 use super::parts::{Icon, Press, print};
@@ -13,8 +13,8 @@ use crate::net::Error;
 use crate::units::Units;
 use crate::weather::HOUR;
 use rune::{
-    AppHandle, Cx, Drag, El, GesturePhase, LineCap, MagnifyEvent, Phase, Pixels, RetainedRegion, Shape, Tx, WheelEvent,
-    canvas, canvas_live, col, el, row,
+    AppHandle, Cx, Drag, El, GesturePhase, LineCap, Live, MagnifyEvent, Phase, Pixels, RetainedRegion, Shape, Tx,
+    WheelEvent, canvas, canvas_live, col, el, row,
 };
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -52,7 +52,31 @@ struct Painted {
     /// How many pieces of weather went into it.
     pieces: usize,
     moment: Option<Moment>,
+    /// On a map of the wind.
+    flow: Option<Flow>,
 }
+
+/// The whole world, painted coarsely. It lies under the picture, which covers little of the screen
+/// when someone zooms out fast.
+struct Atlas {
+    picture: Pixels,
+    /// Its style, how many tiles it has, and the weather on it.
+    painted: Option<(Style, usize, Option<Key>)>,
+    painting: bool,
+    /// It only shows where the picture ends.
+    opacity: Live<f32>,
+}
+
+impl Atlas {
+    /// In points. The middle of the world is in the middle.
+    const SIDE: f32 = 640.0;
+    const CANVAS: Canvas =
+        Canvas { view: View { center: [0.5; 2], zoom: Atlas::SIDE as f64 }, size: [Atlas::SIDE; 2], scale: 1.5 };
+}
+
+/// The names on the picture come in three groups. When the map is zoomed out, all but the first
+/// have to go before they run into each other: this is how small the picture can get until then.
+const NAMES: [f32; 3] = [0.25, 0.5, 0.85];
 
 /// What is on its way.
 #[derive(Default)]
@@ -76,8 +100,10 @@ pub struct Map {
     picture: Pixels,
     painted: Option<Painted>,
     painting: bool,
-    /// The towns with a name on the picture.
-    towns: Vec<Town>,
+    atlas: Atlas,
+    /// The towns with a name on the picture, in the groups of `NAMES`.
+    towns: [Vec<Town>; 3],
+    names: [Live<f32>; 3],
     pub index: Index,
     /// When that came.
     listed: i64,
@@ -113,7 +139,9 @@ impl Map {
             picture: Pixels::new(),
             painted: None,
             painting: false,
-            towns: Vec::new(),
+            atlas: Atlas { picture: Pixels::new(), painted: None, painting: false, opacity: Live::new(0.0) },
+            towns: Default::default(),
+            names: std::array::from_fn(|_| Live::new(1.0)),
             index: Index::default(),
             listed: 0,
             pieces: Pieces::default(),
@@ -147,6 +175,13 @@ impl Map {
     fn canvas(&self) -> Canvas {
         let size = std::array::from_fn(|i| (self.camera.size[i] * ROOM[i] / 2.0).round() * 2.0);
         Canvas { view: self.camera.view, size, scale: SCALE }
+    }
+
+    /// The tiles under what is looked at, and then those under the whole world.
+    fn wanted_tiles(&self) -> Vec<TileId> {
+        let mut wanted = TileId::covering(self.style, &self.canvas());
+        wanted.extend(TileId::covering(self.style, &Atlas::CANVAS));
+        wanted
     }
 
     /// The weather that can be painted: what should be there, or another time of the same layer
@@ -207,8 +242,10 @@ impl Map {
                 Err(error) => (None, Some(error)),
             };
             let picture = ground.paint(weather.map(|((layer, _), _)| layer).zip(moment.as_ref()));
+            let is_wind = weather.is_some_and(|((layer, _), _)| layer == Layer::Wind);
+            let flow = moment.as_ref().filter(|_| is_wind).map(|wind| Flow::new(&canvas, wind));
             let (key, pieces) = weather.map_or((None, 0), |(key, pieces)| (Some(key), pieces));
-            (Painted { ground, weather: key, pieces, moment }, picture, failed)
+            (Painted { ground, weather: key, pieces, moment, flow }, picture, failed)
         };
         self.painting = true;
         if let Some(handle) = handle.cloned() {
@@ -229,6 +266,59 @@ impl Map {
             return true;
         }
         false
+    }
+
+    /// Paints the whole world to go under the picture, once there is nothing better to do.
+    fn paint_atlas(&mut self, now: i64, handle: Option<&AppHandle<State>>) {
+        let is_busy = self.painting || self.atlas.painting || self.playing.is_some() || self.tape.is_moving();
+        if is_busy || self.pinching || self.camera.is_moving() || !self.is_current(now) {
+            return;
+        }
+        let canvas = Atlas::CANVAS;
+        let (style, tiles) = (self.style, self.tiles.best(&TileId::covering(self.style, &canvas)));
+        let key = self.key(now);
+        let parts = self.pieces.gather(&self.index.around(key.0, key.1), &canvas);
+        let painted = Some((style, tiles.len(), parts.as_ref().map(|_| key)));
+        if self.atlas.painted == painted {
+            return;
+        }
+        let fields = self.fields.clone();
+        let work = move || {
+            let moment = parts.and_then(|parts| fields.unpack(&parts).ok());
+            Ground::new(canvas, style, &tiles).without_lines().paint(moment.as_ref().map(|moment| (key.0, moment)))
+        };
+        let [width, height] = canvas.pixels();
+        self.atlas.painted = painted;
+        if let Some(handle) = handle.cloned() {
+            self.atlas.painting = true;
+            let _ = rune::task::spawn("map atlas", move || {
+                let picture = work();
+                handle.update(move |s: &mut State, tx| {
+                    s.map.atlas.painting = false;
+                    s.map.atlas.picture.set(width, height, picture);
+                    s.tend_map();
+                    tx.instant();
+                    tx.retained_only(s.map.region.token());
+                });
+            });
+        } else {
+            self.atlas.picture.set(width, height, work());
+        }
+    }
+
+    /// Shows the world under the picture, and fewer names, when the picture gets small.
+    fn reveal(&self) {
+        let Some(painted) = &self.painted else { return };
+        let (scale, offset) = (self.camera.scale.get(), self.camera.offset.get());
+        let is_covered = (0..2).all(|i| {
+            let (screen, size) = (self.camera.size[i], painted.ground.canvas.size[i]);
+            let start = (screen - size) / 2.0 * scale + offset[i];
+            start <= 0.0 && start + size * scale >= screen
+        });
+        self.atlas.opacity.snap(if is_covered { 0.0 } else { 1.0 });
+        for (names, least) in self.names.iter().zip(NAMES) {
+            names.snap(((scale - least) / (0.15 * least) + 1.0).clamp(0.0, 1.0));
+        }
     }
 
     /// Puts a finished picture on screen.
@@ -301,63 +391,53 @@ impl Map {
         self.time = Some((head + (passed * speed * HOUR as f64) as i64).min(next));
     }
 
-    /// Where drops in the wind belong: on a map of it.
-    fn wind(&self) -> Option<&Moment> {
-        let painted = self.painted.as_ref()?;
-        painted.moment.as_ref().filter(|_| painted.weather.is_some_and(|(layer, _)| layer == Layer::Wind))
-    }
-
     #[cfg(test)]
     pub fn drops(&self) -> Vec<[f32; 2]> {
         self.breeze.places()
     }
 
-    /// Moves the drops in the wind on. The time to do it again, if they go on moving.
-    fn blow(&mut self, clock: f64) -> Option<f64> {
-        // Often enough to look smooth. Some screens draw twice as often.
-        const PAUSE: f64 = 1.0 / 60.0;
-        let is_still = self.is_still.get();
-        let is_blowing = self.wind().is_some() && !is_still;
-        // A little early is right on time for a screen that is not exact.
-        if self.layer == Layer::Wind && (0.0..0.8 * PAUSE).contains(&(clock - self.blown)) {
-            return is_blowing.then_some(self.blown + PAUSE);
-        }
+    /// Moves the drops in the wind on, if the map shows any. True if they go on moving.
+    fn blow(&mut self, clock: f64) -> bool {
         let passed = (clock - self.blown).clamp(0.0, 0.05) as f32;
         self.blown = clock;
-        let mut breeze = std::mem::take(&mut self.breeze);
-        match self.wind().filter(|_| self.layer == Layer::Wind) {
-            Some(wind) if !is_still => breeze.advance(passed, &self.camera, wind, paint::streak(self.style)),
+        let flow = self.painted.as_ref().and_then(|painted| painted.flow.as_ref());
+        let (ink, is_still) = (paint::streak(self.style), self.is_still.get());
+        match flow.filter(|_| self.layer == Layer::Wind) {
+            Some(flow) if !is_still => self.breeze.advance(passed, &self.camera, flow, ink),
             // A picture of it, with the same tails.
-            Some(wind) if breeze.is_empty() => {
-                (0..40).for_each(|_| breeze.advance(0.05, &self.camera, wind, paint::streak(self.style)));
+            Some(flow) if self.breeze.is_empty() => {
+                (0..40).for_each(|_| self.breeze.advance(0.05, &self.camera, flow, ink));
             }
             Some(_) => {}
-            None => breeze.clear(),
+            None => self.breeze.clear(),
         }
-        self.breeze = breeze;
-        is_blowing.then_some(clock + PAUSE)
+        !is_still && !self.breeze.is_empty()
     }
 }
 
-/// The towns that get a name: the largest first, and none where there is one already.
-fn named(camera: &Camera, ground: &Ground) -> Vec<Town> {
+/// The towns that get a name: the largest first, and none where there is one already. They come in
+/// the groups of `NAMES`, by how small the picture can get before they run into a larger one.
+fn named(camera: &Camera, ground: &Ground) -> [Vec<Town>; 3] {
     let canvas = ground.canvas;
     let mut taken: Vec<[f32; 2]> = Vec::new();
+    let mut groups: [Vec<Town>; 3] = Default::default();
     let edge = std::array::from_fn::<f32, 2, _>(|i| (canvas.size[i] - camera.size[i]) / 2.0);
     // Street tiles hold only the towns that belong on them.
     let most = ground.towns.as_ref().map_or((canvas.view.zoom / 256.0).log2() as u8 + 2, |_| u8::MAX);
-    let mut free = |town: &&Town| {
-        let [x, y] = camera.place(town.at);
-        let is_near =
-            (-edge[0]..camera.size[0] + edge[0]).contains(&x) && (-edge[1]..camera.size[1] + edge[1]).contains(&y);
-        let is_free = is_near && taken.iter().all(|[a, b]| (x - a).abs() > 96.0 || (y - b).abs() > 44.0);
-        if is_free {
-            taken.push([x, y]);
-        }
-        is_free
-    };
     let towns = ground.towns.as_deref().unwrap_or(crate::map::towns());
-    towns.iter().filter(|town| town.rank <= most).filter(|town| free(town)).cloned().collect()
+    for town in towns.iter().filter(|town| town.rank <= most) {
+        let at = camera.place(town.at);
+        if (0..2).any(|i| !(-edge[i]..camera.size[i] + edge[i]).contains(&at[i])) {
+            continue;
+        }
+        let least = |other: &[f32; 2]| (96.0 / (at[0] - other[0]).abs()).min(44.0 / (at[1] - other[1]).abs());
+        let least = taken.iter().map(least).fold(0.0, f32::max);
+        if least < 1.0 {
+            taken.push(at);
+            groups[NAMES.iter().position(|&group| least <= group).unwrap_or(2)].push(town.clone());
+        }
+    }
+    groups
 }
 
 impl State {
@@ -394,7 +474,10 @@ impl State {
         if let Some(handle) = handle.as_ref().filter(|_| is_settled && self.map.failed.is_none()) {
             self.ask(handle);
         }
-        self.map.paint(self.now, handle.as_ref())
+        let changed = self.map.paint(self.now, handle.as_ref());
+        self.map.paint_atlas(self.now, handle.as_ref());
+        self.map.reveal();
+        changed
     }
 
     /// Asks for all that is missing.
@@ -442,8 +525,7 @@ impl State {
                 });
             });
         }
-        let wanted = TileId::covering(map.style, &map.canvas());
-        for &id in &wanted {
+        for id in map.wanted_tiles() {
             if map.asked.tiles.len() >= 6 {
                 break;
             }
@@ -462,7 +544,7 @@ impl State {
         self.map.asked.tiles.remove(&id);
         match tile {
             Ok(tile) => {
-                let wanted = TileId::covering(self.map.style, &self.map.canvas());
+                let wanted = self.map.wanted_tiles();
                 self.map.tiles.insert(id, tile, &wanted);
             }
             Err(error) => self.map.failed = Some(error),
@@ -545,9 +627,8 @@ impl State {
         let (map, now) = (&mut self.map, self.now);
         let is_moving = map.camera.is_moving() || map.tape.is_moving() || map.playing.is_some();
         map.camera.advance(clock);
-        let blows = map.blow(clock);
-        if let Some(next) = if is_moving { Some(clock) } else { blows } {
-            tx.wake_at(next);
+        if map.blow(clock) || is_moving {
+            tx.wake_at(clock);
         }
         if !is_moving {
             return false;
@@ -748,7 +829,7 @@ fn ground(s: &State, [width, height]: [f32; 2]) -> El {
         let words = |color: rune::Color| print(words, size, weight, color);
         el().child(words(around.alpha(0.85)).absolute(0.6, 0.9)).child(words(ink.into()))
     };
-    let names = map.towns.iter().filter(is_clear).map(|town| {
+    let name = |town: &Town| {
         let name = row()
             .absolute(7.0, -9.0)
             .gap(4.0)
@@ -759,6 +840,10 @@ fn ground(s: &State, [width, height]: [f32; 2]) -> El {
             .child(dot(6.0, around.alpha(0.5)))
             .child(dot(4.0, ink.into()))
             .child(name)
+    };
+    let names = map.towns.iter().zip(&map.names).map(|(towns, opacity)| {
+        let all = el().absolute(0.0, 0.0).size(width, height).live_opacity(opacity);
+        all.children(towns.iter().filter(is_clear).map(name))
     });
     let city = city.map(|at| {
         pin(at)
@@ -769,7 +854,14 @@ fn ground(s: &State, [width, height]: [f32; 2]) -> El {
             .children(number(at).map(|number| shaded(&number, 19.0, 850.0).absolute(16.0, -12.0)))
     });
     let wind = canvas_live(&map.breeze.shape).absolute(0.0, 0.0).size(width, height);
-    world.child(picture).child(wind).children(names).children(city)
+    // The world, and the same again on both sides of it.
+    let side = map.camera.base.zoom as f32;
+    let [left, top] = [0, 1].map(|i| (-map.camera.base.center[i] * map.camera.base.zoom) as f32);
+    let atlas = map.atlas.painted.iter().flat_map(|_| [-1.0, 0.0, 1.0]).map(|turn| {
+        el().absolute(left + width / 2.0 + turn * side, top + height / 2.0).size(side, side).pixels(&map.atlas.picture)
+    });
+    let atlas = el().absolute(0.0, 0.0).size(width, height).live_opacity(&map.atlas.opacity).children(atlas);
+    world.child(atlas).child(picture).child(wind).children(names).children(city)
 }
 
 /// Chooses the layer.

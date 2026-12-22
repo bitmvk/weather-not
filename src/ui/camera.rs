@@ -128,6 +128,7 @@ impl Camera {
     }
 
     /// The point in the world at a place on the page.
+    #[cfg(test)]
     pub fn unplace(&self, at: [f32; 2]) -> [f64; 2] {
         let View { center, zoom } = self.base;
         std::array::from_fn(|i| center[i] + f64::from(at[i] - self.size[i] / 2.0) / zoom)
