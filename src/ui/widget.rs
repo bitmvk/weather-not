@@ -162,13 +162,19 @@ impl Widget {
         let mut painter = Painter::new()?;
         let widget = Rc::new(self);
         let draw = |&size: &[u32; 2]| {
-            let mut runtime = widget.lay_out(size, scale);
+            let mut runtime = widget.lay_out(size, scale, |runtime| painter.attach(runtime));
             Picture { zones: zones(&runtime, size, scale), pixels: painter.paint(&mut runtime, size) }
         };
         Ok(sizes.iter().map(draw).collect())
     }
 
-    fn lay_out(self: &Rc<Self>, size: [u32; 2], scale: f32) -> Runtime<Rc<Widget>> {
+    /// `prepare` gets the runtime before its first frame.
+    fn lay_out(
+        self: &Rc<Self>,
+        size: [u32; 2],
+        scale: f32,
+        prepare: impl FnOnce(&mut Runtime<Rc<Widget>>),
+    ) -> Runtime<Rc<Widget>> {
         let [width, height] = size.map(|pixels| pixels as f32 / scale);
         let mut runtime = Runtime::new(self.clone(), view, (width, height), Env::new(true, scale));
         for font in FONTS {
@@ -177,6 +183,7 @@ impl Widget {
         runtime.set_font_families(family::PRINT, "ui-monospace");
         // The home screen shows around the round corners.
         runtime.set_transparent(true);
+        prepare(&mut runtime);
         // Until the pen has come to rest.
         for _ in 0..240 {
             runtime.frame(1.0 / 60.0);
@@ -310,7 +317,7 @@ mod tests {
 
     /// Everything that can be tapped, at a scale of one.
     fn tapped(scene: &str, size: [u32; 2]) -> Vec<Zone> {
-        zones(&Rc::new(sample(scene).unwrap()).lay_out(size, 1.0), size, 1.0)
+        zones(&Rc::new(sample(scene).unwrap()).lay_out(size, 1.0, |_| ()), size, 1.0)
     }
 
     #[test]
