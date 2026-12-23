@@ -38,6 +38,7 @@ import eccodes
 import h5py
 import numpy as np
 from PIL import Image, ImageFilter
+from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
 HOUR = 3600
@@ -129,14 +130,15 @@ def write(folder, layer, grids, west, north, step, deepest):
 # The forecast of ECMWF, every three hours
 
 
-def values(message):
-    """A GRIB message from ECMWF: a value every 0.1 degrees, from 180 west and 90 north."""
+def values(message, wanted=(1801, 3600)):
+    """A GRIB message from ECMWF: values around the world, every 0.1 degrees if nothing else is wanted,
+    from 180 west and 90 north."""
     handle = eccodes.codes_new_from_message(message)
     try:
         read = lambda key: eccodes.codes_get(handle, key)
         shape = read("Nj"), read("Ni")
         corner = read("latitudeOfFirstGridPointInDegrees"), read("longitudeOfFirstGridPointInDegrees") % 360
-        if shape != (1801, 3600) or corner != (90, 180):
+        if shape != wanted or corner != (90, 180):
             raise ValueError(f"the forecast has a new shape: {shape} from {corner}")
         return eccodes.codes_get_values(handle).reshape(shape)
     finally:
@@ -195,9 +197,9 @@ def forecast_humidity(run, hours):
     return holds(dew) / holds(air)
 
 
-def forecast_step(root, run, hours, paths):
+def forecast_step(root, run, hours, paths, last):
     """Writes the frames of one step of a forecast: a path and its finest level for every layer
-    wanted. Runs in a process of its own."""
+    wanted. `last` has what satellites saw last. Runs in a process of its own."""
     paths = {layer: (root / path, level) for layer, (path, level) in paths.items() if not (root / path).exists()}
 
     grids = {
@@ -210,7 +212,10 @@ def forecast_step(root, run, hours, paths):
         "humidity": lambda: [forecast_humidity(run, hours)],
     }
     for layer, (path, level) in paths.items():
-        write(path, layer, grids[layer](), -180, 90, 0.1, level)
+        planes = grids[layer]()
+        if layer in last:
+            planes = [last[layer].lead_into(planes[0], run + hours * HOUR)]
+        write(path, layer, planes, -180, 90, 0.1, level)
 
 
 # Rain and temperature have more details than the others.
@@ -224,7 +229,7 @@ def run_for(newest, t):
     return min(newest, (t - 3 * HOUR) // (6 * HOUR) * 6 * HOUR)
 
 
-def forecast(now, newest, icon, pool, root):
+def forecast(now, newest, icon, last, pool, root):
     """From the week that is over, as the forecasts of then had it, to the days ahead. ICON has the
     rain and the clouds as far as it goes, if there is one."""
     this = now // (3 * HOUR) * 3 * HOUR
@@ -237,12 +242,13 @@ def forecast(now, newest, icon, pool, root):
             paths = {layer: (f"{layer}/past-{name}", 1) for layer in UNSEEN}
         else:
             layers = UNSEEN if icon and t <= icon.run + icon.JOINED * HOUR else FORECAST_LEVEL
-            paths = {layer: (f"{layer}/{name}", FORECAST_LEVEL[layer]) for layer in layers}
+            layers = [layer for layer in layers if not is_seen(last, layer, t)]
+            paths = {layer: (path_after(last, layer, name, t), FORECAST_LEVEL[layer]) for layer in layers}
         frames = [
             (layer, {"time": t, "path": path, "level": level, "seen": False, "by": "ecmwf"})
             for layer, (path, level) in paths.items()
         ]
-        yield frames, pool.submit(forecast_step, root, run, hours, paths)
+        yield frames, pool.submit(forecast_step, root, run, hours, paths, last)
 
 
 # ICON, the forecast of the German weather service: every hour, and hours before ECMWF's is out
@@ -307,8 +313,9 @@ class Icon:
         near, weights = (np.load(self.folder / f"{name}.npy", mmap_mode="r") for name in ("near", "weights"))
         return np.einsum("ij,ij->i", values.astype("f4")[near], weights).reshape(1801, 3600)
 
-    def step(self, root, layer, hours, path, level, other):
-        """Writes a frame. `other` is the run of ECMWF that it gives way to."""
+    def step(self, root, layer, hours, path, level, other, last):
+        """Writes a frame. `other` is the run of ECMWF that it gives way to, and `last` has what
+        satellites saw last."""
         if (root / path).exists():
             return
         span = 1 if hours <= self.HOURLY else 3
@@ -323,9 +330,11 @@ class Icon:
             theirs = forecast_rain if layer == "rain" else forecast_clouds
             part = (hours - self.HOURLY) / (self.JOINED + 3 - self.HOURLY)
             grid = grid * (1 - part) + theirs(other, (self.run - other) // HOUR + hours) * part
+        if layer in last:
+            grid = last[layer].lead_into(grid, self.run + hours * HOUR)
         write(root / path, layer, [grid], -180, 90, 0.1, level)
 
-    def forecast(self, now, newest, pool, root):
+    def forecast(self, now, newest, last, pool, root):
         """The rain and the clouds from the last picture of the satellites on."""
         first = (now - self.run) // HOUR - 2
         for hours in [*range(max(first, 1), self.HOURLY + 1), *range(self.HOURLY + 3, self.JOINED + 1, 3)]:
@@ -334,9 +343,11 @@ class Icon:
             if hours > self.HOURLY:
                 by, path = ("both", f"joined-{name}-{stamp(newest, '%Y%m%d%H')}")
             for layer in ("rain", "clouds"):
+                if is_seen(last, layer, t):
+                    continue
                 level = FORECAST_LEVEL[layer]
-                frame = {"time": t, "path": f"{layer}/{path}", "level": level, "seen": False, "by": by}
-                yield [(layer, frame)], pool.submit(self.step, root, layer, hours, frame["path"], level, newest)
+                frame = {"time": t, "path": path_after(last, layer, path, t), "level": level, "seen": False, "by": by}
+                yield [(layer, frame)], pool.submit(self.step, root, layer, hours, frame["path"], level, newest, last)
 
 
 # What satellites have seen
@@ -427,6 +438,127 @@ def seen(now, newest, pool, root):
     for t, path, level in clouds:
         frame = {"time": t, "path": path, "level": level, "seen": True, "by": "noaa"}
         yield [("clouds", frame)], pool.submit(clouds_frame, root / path, level, t, run_for(newest, t))
+
+
+# From what satellites saw to the forecast
+
+
+class Last:
+    """The last picture that satellites took of the rain or the clouds, which the forecast starts from.
+
+    A forecast does not see the weather as satellites do: over warm seas it spreads the rain of a few
+    showers thinly over everything around them, and it has its own idea of where they are. Without
+    this the map would show other weather from one moment to the next."""
+
+    # How long what was seen can still be made out in the forecast. After that wind alone does not
+    # tell where rain is.
+    FADES = 6 * HOUR
+    # The wind that carries it, by its pressure: about the middle of rain, and the height of clouds.
+    CARRIED_BY = {"rain": 700, "clouds": 500}
+    # Back from the scale to what a forecast comes in.
+    AMOUNT = {"rain": lambda part: 0.025 * 2000**part, "clouds": lambda part: part}
+
+    def __init__(self, layer, root, frame, run, folder):
+        self.layer, self.time, self.file = layer, frame["time"], pathlib.Path(folder) / f"last-{layer}.npz"
+        seen = read_level(root / frame["path"], 2)
+        # A forecast also has a row for the south pole.
+        seen = np.vstack([seen, seen[-1:]])
+        hours = max((self.time - run) // (3 * HOUR) * 3, 0)
+        np.savez(self.file, seen=seen, wind=read_wind(run, hours, self.CARRIED_BY[layer]))
+
+    def lead_into(self, grid, t):
+        """A forecast for a time, like satellites would see it, and close to the last picture where
+        that is not long ago."""
+        with np.load(self.file) as file:
+            seen, wind = file["seen"], file["wind"]
+        expected = np.clip(SCALES[self.layer](grid), 0, 1).astype("f4")
+        near = np.float32(np.clip(1 - (t - self.time) / self.FADES, 0, 1))
+        latitude = (90 - 0.1 * np.arange(len(grid), dtype="f4"))[:, None]
+        if self.layer == "rain":
+            # They see none past 70 north and 60 south, and miss drizzle and snow outside the tropics.
+            # So there the forecast knows better, and takes over with time.
+            trust = np.clip(np.minimum(68 - latitude, latitude + 60) / 6, 0, 1)
+            alike = np.maximum(near, np.clip((45 - np.abs(latitude)) / 20, 0, 1)) * trust
+        else:
+            trust = alike = np.float32(1)
+        expected += (as_much_as(seen, expected) - expected) * alike
+        if near > 0:
+            part = near * trust
+            mix = carry(seen, wind, t - self.time) * part + expected * (1 - part)
+            # Where the two do not agree there is a bit of both, which is too much weather.
+            expected = as_much_as(expected, mix)
+        return self.AMOUNT[self.layer](expected)
+
+
+def is_seen(last, layer, t):
+    """Whether satellites saw this time, so that it takes no forecast."""
+    return layer in last and t <= last[layer].time
+
+
+def path_after(last, layer, name, t):
+    """The folder of a forecast that starts from what was seen. The next picture changes its first
+    hours."""
+    if layer not in last:
+        return f"{layer}/{name}"
+    seen = last[layer].time
+    return f"{layer}/{name}-" + (f"after-{stamp(seen, '%Y%m%d%H%M')}" if t < seen + Last.FADES else "alike")
+
+
+def read_level(folder, level):
+    """A level of a frame that is done, from 0 to 1."""
+    piece = lambda x, y: np.asarray(Image.open(folder / f"{level}-{x}-{y}.webp"))[..., 0]
+    rows = [np.hstack([piece(x, y) for x in range(2 ** (level + 1))]) for y in range(2**level)]
+    return np.vstack(rows).astype("f4") / 255
+
+
+def read_wind(run, hours, pressure):
+    """The wind high up, to the east and to the north, every 0.25 degrees."""
+    url = f"{ECMWF}/{stamp(run, '%Y%m%d/%Hz')}/ifs/0p25/oper/{stamp(run, '%Y%m%d%H')}0000-{hours}h-oper-fc"
+    found = {}
+    for line in fetch(url + ".index").splitlines():
+        entry = json.loads(line)
+        if entry["levtype"] == "pl" and entry["levelist"] == str(pressure) and entry["param"] in ("u", "v"):
+            found[entry["param"]] = entry["_offset"], entry["_offset"] + entry["_length"] - 1
+    parts = [values(fetch(url + ".grib2", *found[name]), (721, 1440)) for name in ("u", "v")]
+    return np.stack(parts).astype("f4")
+
+
+def carry(grid, wind, seconds):
+    """Where the wind takes the values of a grid."""
+    metres = 111_195
+    step = 180 / (wind.shape[1] - 1)
+    pick = lambda values, down, across: map_coordinates(values, [down, across], order=1, mode="grid-wrap")
+    rows, columns = np.indices(wind.shape[1:], dtype="f4")
+    down, across = rows.copy(), columns.copy()
+    # Back along the wind, a bit at a time because it turns.
+    legs = max(round(seconds / HOUR), 1)
+    for _ in range(legs):
+        # A degree to the east gets short towards the poles.
+        wide = np.maximum(np.cos(np.radians(90 - down * step)), 0.1)
+        east, north = (pick(part, down, across) * seconds / legs / metres / step for part in wind)
+        down, across = np.clip(down + north, 0, len(rows) - 1), across - east / wide
+    # How far it came, on the finer grid.
+    fine_down, fine_across = np.indices(grid.shape, dtype="f4")
+    ratio = 180 / (len(grid) - 1) / step
+    moved = [pick(part, fine_down * ratio, fine_across * ratio) / ratio for part in (down - rows, across - columns)]
+    return pick(grid, np.clip(fine_down + moved[0], 0, len(grid) - 1), fine_across + moved[1])
+
+
+def as_much_as(model, grid):
+    """A grid with its highest and lowest values where they are, but with as much of each as another
+    one has at that latitude."""
+    # Close to the highest, few points make a large difference.
+    ranks = np.concatenate([np.linspace(0, 0.997, 400), 1 - np.logspace(-2.6, -5, 60)])
+    room = 100
+    result = np.zeros_like(grid)
+    for middle in range(0, len(grid), room):
+        rows = np.s_[max(middle - room, 0) : middle + room + 1]
+        have, want = (np.quantile(values[rows][::2, ::2], ranks) for values in (grid, model))
+        # Bands overlap, and each counts less towards its edges.
+        weight = 1 - np.abs(np.arange(len(grid))[rows] - middle) / room
+        result[rows] += np.interp(grid[rows], have, want) * weight[:, None].astype("f4")
+    # Dry stays dry.
+    return np.where(grid > 0, result, 0)
 
 
 # Tropical storms
@@ -531,7 +663,7 @@ def main():
     root = pathlib.Path(sys.argv[1])
     root.mkdir(parents=True, exist_ok=True)
     now = int(time.time())
-    layers = {layer: [] for layer in SCALES}
+    layers, last = {layer: [] for layer in SCALES}, {}
     newest = newest_run(now, lambda run: [(now // (3 * HOUR) * 3 * HOUR + AHEAD - run) // HOUR])
     print("forecast of", stamp(newest, "%Y-%m-%d %H:%M"))
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ProcessPoolExecutor() as pool:
@@ -542,30 +674,45 @@ def main():
             # ECMWF has the same, every three hours.
             print("without ICON", repr(error)[:200])
             icon = None
-        jobs = [*seen(now, newest, pool, root), *forecast(now, newest, icon, pool, root)]
+
+        def collect(jobs):
+            for frames, job in jobs:
+                try:
+                    job.result()
+                except Exception as error:
+                    # The newest are often not out yet, and the map does without one that is broken.
+                    print("without", frames[0][1]["path"], repr(error)[:200])
+                    continue
+                for layer, frame in frames:
+                    layers[layer].append(frame)
+
+        collect([*seen(now, newest, pool, root)])
+        for layer in Last.CARRIED_BY:
+            try:
+                frame = max(layers[layer], key=lambda frame: frame["time"])
+                last[layer] = Last(layer, root, frame, run_for(newest, frame["time"]), folder)
+            except Exception as error:
+                # The forecast is still good, it only starts with a jump.
+                print("without the last", layer, repr(error)[:200])
+        jobs = [*forecast(now, newest, icon, last, pool, root)]
         if icon:
             print("ICON of", stamp(run, "%Y-%m-%d %H:%M"))
-            jobs += icon.forecast(now, newest, pool, root)
-        for frames, job in jobs:
-            try:
-                job.result()
-            except Exception as error:
-                # The newest are often not out yet, and the map does without one that is broken.
-                print("without", frames[0][1]["path"], repr(error)[:200])
-                continue
-            for layer, frame in frames:
-                layers[layer].append(frame)
+            jobs += icon.forecast(now, newest, last, pool, root)
+        collect(jobs)
     ahead = [len([frame for frame in frames if frame["time"] > now]) for frames in layers.values()]
     if min(ahead) < 30:
         raise RuntimeError(f"too little of the forecast to publish: {ahead}")
+    index = root / "index.json"
+    # Apps have the list of the last run for a while, so what it names stays for one more.
+    before = json.loads(index.read_text()) if index.exists() else {"layers": {}, "more": {}}
+    before = before["layers"] | before["more"]
     for layer, frames in layers.items():
         frames.sort(key=lambda frame: frame["time"])
-        keep = {frame["path"] for frame in frames}
+        keep = {frame["path"] for frame in [*frames, *before.get(layer, [])]}
         for path in (root / layer).iterdir():
             if f"{layer}/{path.name}" not in keep:
                 shutil.rmtree(path)
         print(layer, len(frames), "frames,", sum(frame["seen"] for frame in frames), "seen")
-    index = root / "index.json"
     try:
         there = storms(now)
         print("storms:", ", ".join(f"{s['name']} {s['id']}, {len(s['ahead'])} ahead" for s in there) or "none")
