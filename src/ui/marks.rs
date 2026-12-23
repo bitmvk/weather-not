@@ -34,7 +34,7 @@ pub struct Line {
 
 impl Line {
     /// How far across it is at a height, and the temperature.
-    fn at(&self, y: f32) -> [f32; 2] {
+    pub fn at(&self, y: f32) -> [f32; 2] {
         let next = self.points.partition_point(|p| p[0] < y).clamp(1, self.points.len() - 1);
         let ([y0, x0, t0], [y1, x1, t1]) = (self.points[next - 1], self.points[next]);
         let part = ((y - y0) / (y1 - y0)).clamp(0.0, 1.0);

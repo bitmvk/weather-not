@@ -30,6 +30,12 @@ const STALE: i64 = 10 * 60;
 const CLOSE: f64 = 20.0;
 /// How far from a storm a finger may land, in points.
 const REACH: f32 = 26.0;
+/// How far a finger may move and still tap, in points.
+const TAP: f32 = 8.0;
+/// How much closer a double tap goes.
+const CLOSER: f32 = 3.0;
+/// How far a finger that stays down after a double tap moves to double the zoom, in points.
+const DOUBLE: f32 = 90.0;
 
 /// A kind of weather at a time.
 type Key = (Kind, i64);
@@ -152,8 +158,10 @@ pub struct Map {
     asked: Asked,
     /// Why the last download did not come. Nothing is asked for again before someone says so.
     pub failed: Option<Error>,
-    /// Two fingers are on the map.
-    pinching: bool,
+    /// Fingers are changing the zoom.
+    zooming: bool,
+    /// The zoom that the last double tap left, for the next one to go back to.
+    left: Option<f64>,
     /// How far the finger on the map has come so far.
     travel: [f32; 2],
     /// The page, which can be built again without the forecast under it.
@@ -192,7 +200,8 @@ impl Map {
             tiles: Tiles::default(),
             asked: Asked::default(),
             failed: None,
-            pinching: false,
+            zooming: false,
+            left: None,
             travel: [0.0; 2],
             region: RetainedRegion::new(),
             breeze: Breeze::default(),
@@ -311,11 +320,8 @@ impl Map {
         let Some(painted) = &self.painted else { return Some(wanted) };
         let canvas = painted.ground.canvas;
         let ratio = camera.view.zoom / canvas.view.zoom;
-        let is_sharp = if self.pinching || camera.is_moving() {
-            (0.75..1.4).contains(&ratio)
-        } else {
-            (ratio - 1.0).abs() < 0.001
-        };
+        let is_sharp =
+            if self.zooming || camera.is_moving() { (0.75..1.4).contains(&ratio) } else { (ratio - 1.0).abs() < 0.001 };
         let is_near = (0..2).all(|i| {
             let moved = (camera.view.center[i] - canvas.view.center[i]).abs() * camera.view.zoom;
             moved < f64::from((wanted.size[i] - camera.size[i]) / 2.0) * 0.5
@@ -390,7 +396,7 @@ impl Map {
     /// Paints the whole world to go under the picture, once there is nothing better to do.
     fn paint_atlas(&mut self, now: i64, handle: Option<&AppHandle<State>>) {
         let is_busy = self.painting || self.atlas.painting || self.playing.is_some() || self.tape.is_moving();
-        if is_busy || self.pinching || self.camera.is_moving() || !self.is_current(now) {
+        if is_busy || self.zooming || self.camera.is_moving() || !self.is_current(now) {
             return;
         }
         let canvas = Atlas::CANVAS;
@@ -487,6 +493,22 @@ impl Map {
                 (!missing.is_empty()).then_some(missing)
             })
         })
+    }
+
+    /// Goes closer to a place on the screen, or back out after having done so. Fingers that zoom
+    /// themselves in between make it start over.
+    fn step_zoom(&mut self, at: [f32; 2], clock: f64) {
+        let zoom = self.camera.view.zoom;
+        let factor = match self.left.take().filter(|left| *left < zoom) {
+            Some(left) => (left / zoom) as f32,
+            // There is no closer.
+            None if zoom > self.camera.deepest * 0.95 => 1.0 / CLOSER,
+            None => {
+                self.left = Some(zoom);
+                CLOSER
+            }
+        };
+        self.camera.approach(self.camera.zoomed(factor, at), clock);
     }
 
     /// Has the night lie where it is at the time under the head.
@@ -630,7 +652,7 @@ impl State {
         }
         let handle = self.handle();
         // Not for every view on the way to one.
-        let is_settled = !self.map.pinching && !self.map.camera.is_moving() && self.map.camera.size[0] > 1.0;
+        let is_settled = !self.map.zooming && !self.map.camera.is_moving() && self.map.camera.size[0] > 1.0;
         if let Some(handle) = handle.as_ref().filter(|_| is_settled && self.map.failed.is_none()) {
             self.ask(handle);
         }
@@ -918,20 +940,33 @@ impl State {
             }
             Phase::Move => {
                 let step = [drag.dx - map.travel[0], drag.dy - map.travel[1]];
+                // The second tap of two that stays down zooms.
+                if drag.clicks.is_multiple_of(2) {
+                    if !map.zooming && drag.dx.hypot(drag.dy) < TAP {
+                        return tx.live_only();
+                    }
+                    // It starts from here, or the map would leap by what it takes to tell it from a tap.
+                    if map.zooming {
+                        map.camera.zoom((step[1] / DOUBLE).exp2(), [drag.start_x, drag.start_y]);
+                    }
+                    (map.zooming, map.left) = (true, None);
+                } else {
+                    map.camera.pan(step);
+                }
                 map.travel = [drag.dx, drag.dy];
-                map.camera.pan(step);
                 self.moved_map(tx);
             }
             Phase::Up => {
-                let is_tap = drag.dx.hypot(drag.dy) < 8.0;
-                if is_tap && drag.clicks == 2 && !drag.cancelled() {
-                    let closer = map.camera.zoomed(2.0, [drag.x, drag.y]);
-                    map.camera.approach(closer, tx.clock());
-                } else if !is_tap && !drag.cancelled() {
+                let has_zoomed = std::mem::take(&mut map.zooming);
+                let is_tap = !has_zoomed && drag.dx.hypot(drag.dy) < TAP && !drag.cancelled();
+                let is_double = drag.clicks.is_multiple_of(2);
+                if is_tap && is_double {
+                    map.step_zoom([drag.x, drag.y], tx.clock());
+                } else if !is_tap && !has_zoomed && !drag.cancelled() {
                     map.camera.coast(drag.velocity(), tx.clock());
                 }
                 tx.wake_at(tx.clock());
-                if is_tap && !drag.cancelled() && drag.clicks < 2 && self.tap_map([drag.x, drag.y], tx) {
+                if is_tap && !is_double && self.tap_map([drag.x, drag.y], tx) {
                     self.tend_map();
                     tx.retained_only(self.map.region.token());
                     // What a drag changes would come and go at once otherwise.
@@ -945,7 +980,8 @@ impl State {
 
     pub fn pinch_map(&mut self, pinch: MagnifyEvent, tx: &mut Tx) {
         self.map.camera.stop();
-        self.map.pinching = pinch.phase != GesturePhase::Ended && !pinch.wheel;
+        self.map.left = None;
+        self.map.zooming = pinch.phase != GesturePhase::Ended && !pinch.wheel;
         self.map.camera.zoom(1.0 + pinch.delta, [pinch.x, pinch.y]);
         self.moved_map(tx);
     }
@@ -956,6 +992,7 @@ impl State {
         if wheel.touch {
             self.map.camera.pan([wheel.dx, wheel.dy]);
         } else {
+            self.map.left = None;
             self.map.camera.zoom((wheel.dy / 300.0).exp(), [wheel.x, wheel.y]);
         }
         self.moved_map(tx);

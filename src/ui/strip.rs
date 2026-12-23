@@ -19,6 +19,8 @@ pub const ROW: f32 = 25.0;
 /// Height of a sunrise or sunset row.
 const SUN_ROW: f32 = 20.0;
 const TAIL: f32 = 48.0;
+/// How far beside the temperature line a finger still lands on it.
+const AROUND: f32 = 36.0;
 
 /// Where things sit down the page. Positions are in hours from the first row and may fall
 /// between rows, so the curve and the water stretch with the rows.
@@ -47,6 +49,39 @@ impl Rows {
         let row = at.floor();
         let here = self.y(row) + ROW / 2.0;
         here + (at - row) * (self.y(row + 1.0) + ROW / 2.0 - here)
+    }
+}
+
+/// Takes the bubble along the temperature line with a finger that landed on one of the rows.
+struct Grip {
+    /// When each hour starts, and the top of its row.
+    tops: Rc<[(i64, f32)]>,
+    line: Line,
+    row: usize,
+    sheet: Sheet,
+}
+
+impl Grip {
+    /// The height down the strip of a finger `y` points down the row, with the hour there and how
+    /// far down the page's content that begins.
+    fn find(&self, y: f32) -> (f32, i64, f32) {
+        let tops = &self.tops;
+        let y = (tops[self.row].1 + y).clamp(tops[0].1 + ROW / 2.0, tops[tops.len() - 1].1 + ROW / 2.0);
+        let &(time, top) = tops.iter().rfind(|(_, top)| *top <= y).unwrap_or(&tops[0]);
+        (y, time, self.sheet.start + top)
+    }
+
+    fn grab(&self, s: &mut State, y: f32, feel: ImpactStrength, tx: &mut Tx) {
+        let (y, time, down) = self.find(y);
+        tx.haptic(Haptic::Impact(feel));
+        s.marks.grab(&self.line, y, s.hour.is_some());
+        s.show_hour(time, down, true, self.sheet, tx);
+    }
+
+    fn follow(&self, s: &mut State, y: f32, tx: &mut Tx) {
+        let (y, time, down) = self.find(y);
+        s.marks.follow(&self.line, y);
+        s.slide_hour(time, down, self.sheet, tx);
     }
 }
 
@@ -261,32 +296,41 @@ pub fn view(
     page = page.child(marks);
 
     let tops: Rc<[(i64, f32)]> = hours.iter().enumerate().map(|(i, h)| (h.time, rows.y(i as f32))).collect();
+    let grip = |row: usize| Grip { tops: tops.clone(), line: line.clone(), row, sheet };
     // Holding the temperature line and then dragging takes the bubble through the hours. The page
     // scrolls under any other drag.
-    let handle = |i: usize| {
-        let (tops, line, (time, top)) = (tops.clone(), line.clone(), tops[i]);
-        el().key("handle")
-            .absolute(left - 10.0, 0.0)
-            .size(right - left, ROW)
+    let handle = |i: usize, key: &'static str, from: f32, to: f32| {
+        let (grip, (time, top)) = (grip(i), tops[i]);
+        el().key(key)
+            .absolute(from, 0.0)
+            .size(to - from, ROW)
             // It covers its row, so it has to take the row's taps too.
             .pick(move |s, tx| s.pick_hour(time, sheet.start + top, sheet, tx))
-            .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| {
-                let y = (top + drag.y).clamp(tops[0].1 + ROW / 2.0, tops[tops.len() - 1].1 + ROW / 2.0);
-                let &(time, top) = tops.iter().rfind(|(_, top)| *top <= y).unwrap_or(&tops[0]);
-                let down = sheet.start + top;
-                match drag.phase {
-                    Phase::Down => {
-                        tx.haptic(Haptic::Impact(ImpactStrength::Heavy));
-                        s.marks.grab(&line, y, s.hour.is_some());
-                        s.show_hour(time, down, true, sheet, tx);
-                    }
-                    Phase::Move => {
-                        s.marks.follow(&line, y);
-                        s.slide_hour(time, down, sheet, tx);
-                    }
-                    Phase::Up => s.release_hour(),
-                }
+            .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
+                Phase::Down => grip.grab(s, drag.y, ImpactStrength::Heavy, tx),
+                Phase::Move => grip.follow(s, drag.y, tx),
+                Phase::Up => s.release_hour(),
             })
+    };
+    // With the bubble open, a finger on the line itself takes it along without holding first.
+    let thread = |i: usize| {
+        let across = [0.0, 0.5, 1.0].map(|part| line.at(tops[i].1 + part * ROW)[0]);
+        let (from, to) = across.iter().fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+        let thread = handle(i, "thread", from - AROUND, to + AROUND);
+        if open.is_none() {
+            return thread;
+        }
+        let grip = grip(i);
+        thread.on_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
+            Phase::Move if drag.data == 0.0 => {
+                drag.data = 1.0;
+                grip.grab(s, drag.y, ImpactStrength::Light, tx);
+            }
+            Phase::Move => grip.follow(s, drag.y, tx),
+            Phase::Up if drag.data != 0.0 => s.release_hour(),
+            // It may still be a tap, or was one.
+            Phase::Down | Phase::Up => tx.live_only(),
+        })
     };
     for (i, hour) in hours.iter().enumerate() {
         let top = rows.y(i as f32);
@@ -318,7 +362,8 @@ pub fn view(
             .child(ends(print(rain, 14.0, 600.0, WHITE), width - 82.0, 3.0))
             .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
             .child(ends(print(units.wind(hour.wind), 14.0, 400.0, WHITE), width - 32.0, 3.0))
-            .child(handle(i));
+            .child(handle(i, "handle", left - 10.0, right - 10.0))
+            .child(thread(i));
         page = page.child(line);
     }
     for &(at, time, sets) in &rows.suns {

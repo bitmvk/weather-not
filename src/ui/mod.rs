@@ -289,6 +289,14 @@ mod tests {
         assert_eq!(during, before);
     }
 
+    /// How far across the temperature line is in the row at a height.
+    fn line_at(rt: &Runtime<State>, y: f32) -> f32 {
+        let elements = rt.elements();
+        let threads = elements.iter().filter(|e| e.key.as_deref() == Some("thread"));
+        let mut rects = threads.map(|e| e.rect).filter(|rect| (rect[1]..rect[1] + rect[3]).contains(&y));
+        rects.next().map(|rect| rect[0] + rect[2] / 2.0).expect("a line in the row")
+    }
+
     /// Opens an hour's bubble, then drags the temperature line at that hour 200 points up after
     /// the finger has rested there for some frames. Returns how far the page scrolled and how many
     /// hours the bubble moved.
@@ -298,12 +306,13 @@ mod tests {
             wait(rt, 120);
         }
         let &(time, y) = hours(rt).iter().rfind(|(_, y)| *y < 600.0).expect("an hour on screen");
+        let x = line_at(rt, y);
         if open {
             tap(rt, 60.0, y);
             wait(rt, 60);
         }
         let page = tops(rt, "strip")[0];
-        rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+        rt.touch(1, TouchPhase::Started, x, y, 0.0);
         wait(rt, rest);
         let mut row = tops(rt, "picked").first().copied();
         let mut bubble = tops(rt, "bubble").first().copied();
@@ -312,7 +321,7 @@ mod tests {
             // A phone reports a finger more often than it draws.
             for part in 1..=4 {
                 let moves = k as f64 + part as f64 / 4.0;
-                rt.touch(1, TouchPhase::Moved, 190.0, y - 5.0 * moves as f32, (rest as f64 + moves) * FRAME);
+                rt.touch(1, TouchPhase::Moved, x, y - 5.0 * moves as f32, (rest as f64 + moves) * FRAME);
             }
             rt.frame(FRAME);
             let side = tops(rt, "bubble").first().copied();
@@ -331,7 +340,7 @@ mod tests {
         }
         // Held still at the end, so nothing coasts.
         wait(rt, 30);
-        rt.touch(1, TouchPhase::Ended, 190.0, y - 200.0, (rest + 71) as f64 * FRAME);
+        rt.touch(1, TouchPhase::Ended, x, y - 200.0, (rest + 71) as f64 * FRAME);
         wait(rt, 60);
         assert!(rt.state.hour.is_none_or(|picked| picked.held.is_none()));
         (page - tops(rt, "strip")[0], rt.state.hour.map(|picked| (picked.time - time) / 3600))
@@ -433,10 +442,30 @@ mod tests {
     }
 
     #[test]
+    fn an_open_bubble_goes_with_a_finger_on_the_line_at_once() {
+        let mut rt = open("rain");
+        let (scrolled, moved) = drag_line(&mut rt, true, 1);
+        assert_eq!(scrolled, 0.0);
+        assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap().time)));
+        // Beside the line the page scrolls as ever.
+        for x in [60.0, 330.0] {
+            let mut rt = open("rain");
+            swipe(&mut rt, 180.0, 600.0, 300.0);
+            wait(&mut rt, 120);
+            let y = hours(&rt)[2].1;
+            tap(&mut rt, 60.0, y);
+            wait(&mut rt, 60);
+            let (page, picked) = (tops(&rt, "strip")[0], rt.state.hour.unwrap().time);
+            swipe(&mut rt, x, 500.0, 440.0);
+            wait(&mut rt, 60);
+            assert!(tops(&rt, "strip")[0] < page - 30.0, "did not scroll at {x}");
+            assert!(rt.state.hour.is_none_or(|hour| hour.time == picked));
+        }
+    }
+
+    #[test]
     fn other_drags_on_the_line_scroll() {
-        let (scrolled, moved) = drag_line(&mut open("rain"), true, 1);
-        assert!(scrolled > 150.0, "scrolled {scrolled}");
-        assert!(matches!(moved, Some(0) | None), "moved {moved:?} hours");
         let (scrolled, moved) = drag_line(&mut open("rain"), false, 1);
         assert!(scrolled > 150.0, "scrolled {scrolled}");
         assert_eq!(moved, None);
@@ -569,17 +598,48 @@ mod tests {
         assert_eq!(rt.state.map.camera.scale.get(), 1.0);
     }
 
-    #[test]
-    fn a_double_tap_goes_closer() {
-        let mut rt = open("map");
+    /// Taps the map twice, as unsteadily as a thumb does. The second tap goes on to `drag` points
+    /// down before the finger lifts. Returns how much larger the map is after that.
+    fn double_tap(rt: &mut Runtime<State>, start: f64, drag: f32) -> f64 {
         let zoom = rt.state.map.camera.view.zoom;
-        for start in [0.0, 0.15] {
-            rt.touch(1, TouchPhase::Started, 120.0, 500.0, start);
-            rt.touch(1, TouchPhase::Ended, 120.0, 500.0, start + 0.05);
-            wait(&mut rt, 4);
+        rt.touch(1, TouchPhase::Started, 120.0, 500.0, start);
+        rt.touch(1, TouchPhase::Moved, 122.0, 503.0, start + 0.03);
+        rt.touch(1, TouchPhase::Ended, 122.0, 503.0, start + 0.05);
+        wait(rt, 9);
+        let mut time = start + 0.15;
+        rt.touch(1, TouchPhase::Started, 131.0, 492.0, time);
+        wait(rt, 3);
+        for k in 1..=20 {
+            time += FRAME;
+            rt.touch(1, TouchPhase::Moved, 131.0, 492.0 + drag * k as f32 / 20.0, time);
+            rt.frame(FRAME);
         }
-        drift(&mut rt, 90);
-        assert!((rt.state.map.camera.view.zoom / zoom - 2.0).abs() < 0.01);
+        rt.touch(1, TouchPhase::Ended, 131.0, 492.0 + drag, time + 0.01);
+        drift(rt, 90);
+        rt.state.map.camera.view.zoom / zoom
+    }
+
+    #[test]
+    fn a_double_tap_goes_closer_and_the_next_one_back() {
+        let mut rt = open("map");
+        assert!((double_tap(&mut rt, 0.0, 0.0) - 3.0).abs() < 0.01);
+        assert!((double_tap(&mut rt, 3.0, 0.0) * 3.0 - 1.0).abs() < 0.01);
+        assert!((double_tap(&mut rt, 6.0, 0.0) - 3.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_double_tap_that_stays_down_zooms() {
+        let mut rt = open("map");
+        let mark = city(&rt);
+        let grown = double_tap(&mut rt, 0.0, 100.0);
+        assert!((1.9..2.2).contains(&grown), "grew {grown}");
+        // Around the place it was on.
+        let now = city(&rt);
+        assert!((now[0] - 131.0 - (mark[0] - 131.0) * grown as f32).abs() < 2.0, "{mark:?} {now:?}");
+        assert!((now[1] - 492.0 - (mark[1] - 492.0) * grown as f32).abs() < 2.0, "{mark:?} {now:?}");
+        assert_eq!(rt.state.map.camera.scale.get(), 1.0);
+        let shrunk = double_tap(&mut rt, 3.0, -100.0);
+        assert!((shrunk * grown - 1.0).abs() < 0.02, "{shrunk}");
     }
 
     #[test]

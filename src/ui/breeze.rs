@@ -14,12 +14,15 @@ const APART: f32 = 18.0;
 /// Points kept of a tail, which are most of what the wind costs, and the seconds between two of
 /// them.
 const TAIL: usize = 4;
-const BEAT: f32 = 0.2;
+const BEAT: f32 = 0.24;
+/// How old a tail's end is, in seconds. The oldest point is past it, so a tail never gets shorter
+/// or longer at once when that point goes.
+const LONG: f32 = BEAT * (TAIL - 2) as f32;
 /// How far off the screen a drop may be.
 const ROOM: f32 = 20.0;
 /// Where winds meet or the map was zoomed out, drops gather. No more than this many stay in a
 /// square of this size, in points.
-const CROWD: u8 = 4;
+const CROWD: u8 = 6;
 const SQUARE: f32 = 30.0;
 /// Points a second on the screen for every metre a second.
 const PACE: f32 = 6.0;
@@ -72,10 +75,29 @@ impl Flow {
 struct Drop {
     /// Where it has been on the page, with the newest first.
     tail: [[f32; 2]; TAIL],
+    /// How long ago that was, in seconds. Drops take turns, or all of the wind would throb.
+    since: [f32; TAIL],
     age: f32,
     life: f32,
     /// In m/s.
     speed: f32,
+}
+
+impl Drop {
+    /// The pieces of its tail, each with how fresh it is, from 1 at the drop to 0 at the end.
+    fn pieces(&self) -> impl Iterator<Item = ([f32; 2], [f32; 2], f32)> {
+        (1..TAIL).filter(|&i| self.since[i - 1] < LONG).map(|i| {
+            let ([from, to], [young, old]) = ([self.tail[i - 1], self.tail[i]], [self.since[i - 1], self.since[i]]);
+            let end = old.min(LONG);
+            let part = if old > young { (end - young) / (old - young) } else { 0.0 };
+            (from, std::array::from_fn(|k| from[k] + (to[k] - from[k]) * part), 1.0 - (young + end) / 2.0 / LONG)
+        })
+    }
+
+    /// Whether it is on its way out.
+    fn is_going(&self) -> bool {
+        self.life - self.age <= FADE
+    }
 }
 
 #[derive(Default)]
@@ -84,8 +106,6 @@ pub struct Breeze {
     drops: Vec<Drop>,
     /// How many drops are in each square of the screen.
     crowd: Vec<u8>,
-    /// Since the tails last grew.
-    since: f32,
     seed: u32,
 }
 
@@ -160,9 +180,9 @@ impl Breeze {
                 at = std::array::from_fn(|i| at[i] - wind[i] * pace * BEAT);
                 *place = at;
             }
-            self.drops.push(Drop { tail, age: 1.0, life: 2.0, speed: wind[0].hypot(wind[1]) });
+            let since = std::array::from_fn(|i| LONG * i as f32 / (TAIL - 1) as f32);
+            self.drops.push(Drop { tail, since, age: 1.0, life: 2.0, speed: wind[0].hypot(wind[1]) });
         }
-        self.since = 0.0;
         self.draw(ink, 1.0);
     }
 
@@ -180,35 +200,48 @@ impl Breeze {
             let age = self.random() * drop.life;
             self.drops.push(Drop { age, ..drop });
         }
-        self.since += passed;
-        let grows = self.since >= BEAT;
-        if grows {
-            self.since %= BEAT;
-        }
         // The same wind crosses less of the screen when more of the world is on it.
         let pace = PACE * ((camera.view.zoom / 9000.0) as f32).powf(0.25).clamp(0.45, 1.3) / scale;
         let across = ((size[0] + 2.0 * ROOM) * scale / SQUARE) as usize + 2;
-        self.crowd.clear();
-        self.crowd.resize(across * (((size[1] + 2.0 * ROOM) * scale / SQUARE) as usize + 2), 0);
+        let down = ((size[1] + 2.0 * ROOM) * scale / SQUARE) as usize + 2;
+        // The square of the screen a place is in, if it is not too far off.
+        let square = |at: [f32; 2]| {
+            let [x, y] = std::array::from_fn(|i| at[i] - corner[i] + ROOM / scale);
+            let is_out = x < 0.0 || y < 0.0 || x > size[0] + 2.0 * ROOM / scale || y > size[1] + 2.0 * ROOM / scale;
+            (!is_out).then(|| (y * scale / SQUARE) as usize * across + (x * scale / SQUARE) as usize)
+        };
 
         let mut drops = std::mem::take(&mut self.drops);
+        self.crowd.clear();
+        self.crowd.resize(across * down, 0);
+        for i in drops.iter().filter(|drop| !drop.is_going()).filter_map(|drop| square(drop.tail[0])) {
+            self.crowd[i] = self.crowd[i].saturating_add(1);
+        }
         for drop in &mut drops {
             drop.age += passed;
-            let [x, y] = std::array::from_fn(|i| drop.tail[0][i] - corner[i] + ROOM / scale);
-            let is_out = x < 0.0 || y < 0.0 || x > size[0] + 2.0 * ROOM / scale || y > size[1] + 2.0 * ROOM / scale;
-            let wind = flow.at(drop.tail[0], camera.size).filter(|_| !is_out && drop.age < drop.life);
-            let Some(wind) = wind else {
-                *drop = self.fresh(corner, size);
+            let there = square(drop.tail[0]).filter(|_| drop.age < drop.life);
+            let Some((i, wind)) = there.zip(flow.at(drop.tail[0], camera.size)) else {
+                // Where there is room, or it would have to go again at once.
+                for _ in 0..4 {
+                    *drop = self.fresh(corner, size);
+                    if square(drop.tail[0]).is_some_and(|i| self.crowd[i] < CROWD) {
+                        break;
+                    }
+                }
+                if let Some(i) = square(drop.tail[0]) {
+                    self.crowd[i] = self.crowd[i].saturating_add(1);
+                }
                 continue;
             };
-            let square = (y * scale / SQUARE) as usize * across + (x * scale / SQUARE) as usize;
-            if self.crowd[square] >= CROWD {
-                // It has a moment left to fade in.
-                drop.life = drop.life.min(drop.age + FADE);
+            if self.crowd[i] > CROWD && !drop.is_going() {
+                drop.life = drop.age + FADE;
+                self.crowd[i] -= 1;
             }
-            self.crowd[square] = self.crowd[square].saturating_add(1);
-            if grows {
+            drop.since.iter_mut().skip(1).for_each(|since| *since += passed);
+            if drop.since[1] >= BEAT {
                 drop.tail.copy_within(..TAIL - 1, 1);
+                drop.since.copy_within(..TAIL - 1, 1);
+                drop.since[1] = passed;
             }
             drop.speed = wind[0].hypot(wind[1]);
             drop.tail[0] = std::array::from_fn(|i| drop.tail[0][i] + wind[i] * pace * passed);
@@ -219,25 +252,22 @@ impl Breeze {
 
     fn fresh(&mut self, corner: [f32; 2], size: [f32; 2]) -> Drop {
         let at = std::array::from_fn(|i| corner[i] + self.random() * size[i]);
-        Drop { tail: [at; TAIL], age: 0.0, life: 1.4 + 2.2 * self.random(), speed: 0.0 }
+        let turn = self.random() * BEAT;
+        let since = std::array::from_fn(|i| if i == 0 { 0.0 } else { turn + (i - 1) as f32 * BEAT });
+        Drop { tail: [at; TAIL], since, age: 0.0, life: 2.4 + 2.6 * self.random(), speed: 0.0 }
     }
 
     fn draw(&self, ink: Rgb, scale: f32) {
-        // How much of a step the oldest point of the tails has faded.
-        let grown = self.since / BEAT;
         self.shape.update(|mut shape| {
             for drop in &self.drops {
                 // They come and go softly.
                 let fade = (drop.age / FADE).min((drop.life - drop.age) / FADE).clamp(0.0, 1.0);
                 // A gale stands out, and what hardly blows hardly shows.
                 let strength = (drop.speed / 18.0).min(1.0);
-                let (thick, strong) = (0.9 + 1.1 * strength, fade * (0.45 + 0.5 * strength));
-                for (i, pair) in drop.tail.windows(2).enumerate() {
-                    let part = 1.0 - (i as f32 + if i == 0 { 0.0 } else { grown }) / (TAIL - 1) as f32;
-                    if pair[0] != pair[1] && part > 0.0 && strong > 0.0 {
-                        let width = thick * (0.4 + 0.6 * part) / scale;
-                        shape = shape.segment(pair[0], pair[1], width, LineCap::Butt, ink.alpha(strong * part));
-                    }
+                let (thick, strong) = (0.9 + 1.1 * strength, fade * (0.55 + 0.45 * strength));
+                for (from, to, part) in drop.pieces().filter(|(from, to, _)| from != to && strong > 0.0) {
+                    let width = thick * (0.4 + 0.6 * part) / scale;
+                    shape = shape.segment(from, to, width, LineCap::Butt, ink.alpha(strong * part));
                 }
             }
             shape
@@ -246,7 +276,7 @@ impl Breeze {
 }
 
 /// Seconds a drop takes to come and to go.
-const FADE: f32 = 0.3;
+const FADE: f32 = 0.45;
 
 #[cfg(test)]
 mod tests {
@@ -319,6 +349,35 @@ mod tests {
         let is_there = |at: &&[f64; 2]| after.iter().any(|b| (at[0] - b[0]).hypot(at[1] - b[1]) < 1e-5);
         let kept = before.iter().filter(is_there).count();
         assert!(before.len() > 500 && kept as f32 > before.len() as f32 * 0.8, "{kept} of {}", before.len());
+    }
+
+    #[test]
+    fn the_wind_does_not_throb() {
+        let (camera, flow, mut breeze) = (camera(9000.0), steady([8.0, 3.0]), Breeze::default());
+        // How long and bright a drop's tail is, and all of the wind.
+        let ink = |drop: &Drop| {
+            let far = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+            drop.pieces().map(|(from, to, part)| part * far(from, to)).sum::<f32>()
+        };
+        let step = |breeze: &mut Breeze| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3]));
+        (0..60).for_each(|_| step(&mut breeze));
+        let (mut before, mut compared) = (Vec::new(), 0);
+        let mut totals = Vec::new();
+        for _ in 0..120 {
+            step(&mut breeze);
+            let now: Vec<(f32, f32)> = breeze.drops.iter().map(|drop| (drop.age, ink(drop))).collect();
+            // Its first moments are for growing.
+            for (was, is) in before.iter().zip(&now).filter(|(was, is): &(&(f32, f32), _)| was.0 > 0.8 && is.0 > was.0)
+            {
+                assert!((is.1 / was.1 - 1.0).abs() < 0.02, "a tail leapt from {} to {}", was.1, is.1);
+                compared += 1;
+            }
+            totals.push(now.iter().map(|(_, ink)| ink).sum::<f32>());
+            before = now;
+        }
+        assert!(compared > 10_000);
+        let (least, most) = totals.iter().fold((f32::MAX, 0.0f32), |(a, b), v| (a.min(*v), b.max(*v)));
+        assert!(most / least < 1.1, "from {least} to {most}");
     }
 
     #[test]
