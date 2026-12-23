@@ -7,7 +7,7 @@
 use crate::ui::widget::{Widget, Zone};
 use jni::JNIEnv;
 use jni::objects::{JByteBuffer, JIntArray, JObject, JObjectArray, JString};
-use jni::sys::{jboolean, jfloat, jstring};
+use jni::sys::{jfloat, jstring};
 use serde::Serialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -31,7 +31,6 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
     sizes: JIntArray,
     scale: jfloat,
     buffers: JObjectArray,
-    rewrite: jboolean,
 ) -> jstring {
     let answer = guarded(|| {
         set_folders(&mut env, &files, &cache)?;
@@ -40,7 +39,7 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
         let sizes: Vec<[u32; 2]> =
             numbers.as_chunks::<2>().0.iter().map(|size| size.map(|v| v.max(1) as u32)).collect();
 
-        let widget = Widget::load(rewrite != 0);
+        let widget = Widget::load();
         let due = widget.is_due();
         let mut zones = Vec::new();
         for (i, picture) in widget.draw(&sizes, scale)?.into_iter().enumerate() {
@@ -71,7 +70,7 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_fetch(
 ) {
     guarded(|| {
         set_folders(&mut env, &files, &cache)?;
-        Widget::load(false).fetch();
+        Widget::load().fetch();
         Ok(())
     });
 }

@@ -11,7 +11,7 @@ import kotlin.concurrent.thread
 /** Downloads the forecast for the home screen as soon as there is a network, and draws it. */
 class RefreshJob : JobService() {
     override fun onStartJob(job: JobParameters): Boolean {
-        // Not where the drawing is done: a tap should not have to wait for a slow server.
+        // Not where the drawing is done: a resized widget should not have to wait for a slow server.
         thread(name = "refresh") {
             Widgets.fetch(this)
             Widgets.later {

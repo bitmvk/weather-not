@@ -45,18 +45,15 @@ pub enum Tap {
     Hour(i64),
     /// Opens the official warnings.
     Alerts,
-    /// Has Barry write something else, right there.
-    Rewrite,
 }
 
 impl Tap {
-    /// As a link. The ones that open the app reach it as this.
+    /// As a link, which is how it reaches the app.
     pub fn link(self) -> String {
         match self {
             Tap::Open => "weathernot://open".into(),
             Tap::Hour(time) => format!("weathernot://hour/{time}"),
             Tap::Alerts => "weathernot://alerts".into(),
-            Tap::Rewrite => "weathernot://rewrite".into(),
         }
     }
 
@@ -64,7 +61,6 @@ impl Tap {
         match link.strip_prefix("weathernot://")? {
             "open" => Some(Tap::Open),
             "alerts" => Some(Tap::Alerts),
-            "rewrite" => Some(Tap::Rewrite),
             other => other.strip_prefix("hour/")?.parse().ok().map(Tap::Hour),
         }
     }
@@ -77,8 +73,8 @@ pub struct Zone {
     pub inset: [i32; 4],
     /// For screen readers.
     pub label: String,
-    /// What to open in the app. Without it, Barry writes something else.
-    pub link: Option<String>,
+    /// What to open in the app.
+    pub link: String,
 }
 
 /// One drawing. The last zones are on top.
@@ -104,9 +100,9 @@ pub struct Widget {
 }
 
 impl Widget {
-    /// Reads what the app saved. `rewrite` has Barry write something else; he also does when the
-    /// weather or his level has changed.
-    pub fn load(rewrite: bool) -> Widget {
+    /// Reads what the app saved. Barry writes something else when the weather or his level has
+    /// changed.
+    pub fn load() -> Widget {
         let settings = Settings::load();
         let now = jiff::Timestamp::now().as_second();
         let place = settings.place().filter(|_| settings.onboarded);
@@ -114,7 +110,7 @@ impl Widget {
         let Saved { desk, level: wrote_at } = store::read(FILE).unwrap_or_default();
         let mut widget = Widget { settings, now, forecast, desk };
         let level = widget.level();
-        if widget.brief() || rewrite || wrote_at != Some(level) {
+        if widget.brief() || wrote_at != Some(level) {
             widget.desk.write(level, None);
             store::write(FILE, &Saved { desk: widget.desk.clone(), level: Some(level) });
         }
@@ -198,8 +194,7 @@ fn zones(runtime: &Runtime<Rc<Widget>>, [width, height]: [u32; 2], scale: f32) -
         let tap = Tap::read(e.key.as_deref()?)?;
         let [left, top, w, h] = e.rect.map(|v| (v * scale).round() as i32);
         let inset = [left, top, width as i32 - left - w, height as i32 - top - h].map(|v| v.max(0));
-        let link = (tap != Tap::Rewrite).then(|| tap.link());
-        Some(Zone { inset, label: e.label.unwrap_or_default(), link })
+        Some(Zone { inset, label: e.label.unwrap_or_default(), link: tap.link() })
     };
     runtime.elements().into_iter().filter_map(zone).collect()
 }
@@ -283,10 +278,9 @@ fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
     let (hand, head, tail, tap) = match widget.warning() {
         // Print, not handwriting: this one matters.
         Some(alert) => (&PRINT, &in_rows(&alert.title), lines::SERIOUS, Tap::Alerts),
-        None => (hand_of(widget), &desk.script.head, &*desk.script.tail, Tap::Rewrite),
+        None => (hand_of(widget), &desk.script.head, &*desk.script.tail, Tap::Open),
     };
     let label = format!("{} {tail}", head.join(" "));
-    let label = if tap == Tap::Rewrite { format!("{label} Tap for another line.") } else { label };
     let mut words = el().absolute(0.0, 0.0).size(room[0], room[1]).child(
         hand.headline(head, "", [room[0], room[1] - remark - climb], ink.into(), desk.writing).absolute(0.0, climb),
     );
@@ -322,7 +316,7 @@ mod tests {
 
     #[test]
     fn links_say_what_they_do() {
-        for tap in [Tap::Open, Tap::Hour(1_790_000_000), Tap::Alerts, Tap::Rewrite] {
+        for tap in [Tap::Open, Tap::Hour(1_790_000_000), Tap::Alerts] {
             assert_eq!(Tap::read(&tap.link()), Some(tap));
         }
         for link in ["", "weathernot://", "weathernot://hour/", "weathernot://hour/soon", "https://hour/1"] {
@@ -335,8 +329,8 @@ mod tests {
         for (size, count) in [([250, 110], 4), ([360, 180], 7), ([411, 300], 8), ([800, 150], 8)] {
             let zones = tapped("rain", size);
             assert_eq!(zones[0].inset, [0; 4], "the app opens from anywhere else");
-            assert_eq!(zones[0].link, Some(Tap::Open.link()));
-            assert_eq!(zones[1].link, None, "his line is under the hours");
+            assert_eq!(zones[0].link, Tap::Open.link());
+            assert_eq!(zones[1].link, Tap::Open.link(), "his line opens it too");
             let hours = &zones[2..];
             assert_eq!(hours.len(), count, "{size:?}");
             assert!(hours[0].label.starts_with("Now, 10°"), "{}", hours[0].label);
@@ -350,9 +344,9 @@ mod tests {
     }
 
     #[test]
-    fn a_warning_is_not_rewritten() {
+    fn a_warning_opens_the_warnings() {
         let zones = tapped("warning", [360, 180]);
-        assert_eq!(zones[1].link, Some(Tap::Alerts.link()));
+        assert_eq!(zones[1].link, Tap::Alerts.link());
         assert!(zones[1].label.starts_with("Winter Storm Warning"));
         assert_eq!(tapped("loading", [360, 180]).len(), 1);
     }

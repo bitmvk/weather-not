@@ -55,7 +55,6 @@ internal object Widgets {
         sizes: IntArray,
         scale: Float,
         pixels: Array<ByteBuffer>,
-        rewrite: Boolean,
     ): String?
 
     private external fun fetch(files: String, cache: String)
@@ -66,11 +65,8 @@ internal object Widgets {
     /** Downloads the forecast if there should be a newer one. Blocks. */
     fun fetch(context: Context) = fetch(context.filesDir.path, context.cacheDir.path)
 
-    /**
-     * Draws every widget there is. With [rewrite], Barry writes something else. True when there
-     * should be a newer forecast by now.
-     */
-    fun update(context: Context, rewrite: Boolean = false): Boolean {
+    /** Draws every widget there is. True when there should be a newer forecast by now. */
+    fun update(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
         val ids = manager.getAppWidgetIds(ComponentName(context, ForecastWidget::class.java))
         if (ids.isEmpty()) return false
@@ -90,7 +86,6 @@ internal object Widgets {
             pixels.flatMap { it.asIterable() }.toIntArray(),
             scale,
             buffers.toTypedArray(),
-            rewrite,
         ) ?: return false
         val json = JSONObject(answer)
         val zones = json.getJSONArray("zones")
@@ -142,16 +137,10 @@ internal object Widgets {
             val view = RemoteViews(context.packageName, R.layout.widget_zone)
             view.setViewPadding(R.id.zone, left, top, right, bottom)
             view.setContentDescription(R.id.target, zone.getString("label"))
-            val tap = if (zone.isNull("link")) rewrite(context) else open(context, zone.getString("link"))
-            view.setOnClickPendingIntent(R.id.target, tap)
+            view.setOnClickPendingIntent(R.id.target, open(context, zone.getString("link")))
             views.addView(R.id.zones, view)
         }
         return views
-    }
-
-    private fun rewrite(context: Context): PendingIntent {
-        val intent = Intent(ForecastWidget.REWRITE, null, context, ForecastWidget::class.java)
-        return PendingIntent.getBroadcast(context, 0, intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND), FLAGS)
     }
 
     private fun open(context: Context, link: String): PendingIntent {
