@@ -24,6 +24,10 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
             },
         )
     });
+    let same = chip("As in the app", s.settings.widget_level.is_none(), |s, _| s.set_widget_level(None));
+    let widget_levels = Level::ALL.map(|level| {
+        chip(level.name(), s.settings.widget_level == Some(level), move |s, _| s.set_widget_level(Some(level)))
+    });
     let print_on = s.settings.always_print;
     let writing = [
         choice("Handwriting", "A different hand each time he writes.", !print_on, |s, _| s.set_print(false)),
@@ -44,6 +48,11 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
         col()
             .gap(30.0)
             .child(section("How rude is Barry?").children(levels))
+            .child(
+                section("On the home screen")
+                    .child(note("How rude he is on the widget, where other people can see him."))
+                    .child(row().w_full().flex_wrap().gaps(8.0, 8.0).child(same).children(widget_levels)),
+            )
             .child(section("His writing").children(writing))
             .child(section("Units").child(units(s)))
             .child(source)

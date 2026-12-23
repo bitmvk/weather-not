@@ -8,6 +8,7 @@ mod camera;
 mod day;
 #[cfg(debug_assertions)]
 mod demo;
+mod desk;
 mod forecast;
 mod hand;
 mod map;
@@ -16,6 +17,7 @@ mod map_key;
 mod map_page;
 mod marks;
 mod night;
+mod offscreen;
 mod onboarding;
 pub mod palette;
 mod parts;
@@ -24,6 +26,7 @@ mod sheet;
 mod sky;
 mod strip;
 mod tape;
+pub mod widget;
 
 use crate::store::Settings;
 use app::{Page, State};
@@ -55,6 +58,7 @@ pub fn start() {
     app.init(move || State::new(Some(handle), Settings::load()))
         .on_visibility(State::on_visible)
         .on_network_change(State::on_network)
+        .on_open_url(State::on_link)
         // The sky drifts; it does not need every frame a fast screen can show.
         .ambient_fps(40.0)
         .run();
@@ -145,10 +149,63 @@ mod tests {
         rt.elements().iter().filter(|e| e.key.as_deref() == Some(key)).map(|e| e.rect[1]).collect()
     }
 
+    /// Opens a link, as a tap on the home screen does.
+    fn follow(rt: &mut Runtime<State>, tap: widget::Tap) {
+        rt.poll = Some(State::poll);
+        rt.update(move |s, tx| s.on_link(&tap.link(), tx));
+        wait(rt, 60);
+    }
+
+    #[test]
+    fn an_hour_on_the_home_screen_opens_in_the_app() {
+        for scene in ["rain", "settings", "map", "rain-day", "cities"] {
+            let mut rt = open(scene);
+            for ahead in [0, 3, 12, 21] {
+                let state = &rt.state;
+                let forecast = state.forecast().unwrap();
+                let time = forecast.hours[forecast.next_day(state.now)][ahead].time;
+                follow(&mut rt, widget::Tap::Hour(time));
+                assert!(rt.state.pages.is_empty() && !rt.state.cities_open, "{scene}");
+                assert_eq!(rt.state.hour.map(|h| h.time), Some(time), "{scene}, {ahead} hours ahead");
+                let (row, bubble) = (tops(&rt, &format!("hour{time}"))[0], tops(&rt, "bubble")[0]);
+                assert!((0.0..700.0).contains(&row), "{scene}: the hour is out of sight, at {row}");
+                assert!((0.0..700.0).contains(&bubble), "{scene}: the bubble is out of sight, at {bubble}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_hour_waits_for_the_ad_break_and_a_past_one_does_nothing() {
+        let mut rt = open("rain");
+        let time = rt.state.now / 3600 * 3600 + 6 * 3600;
+        follow(&mut rt, widget::Tap::Hour(time - 12 * 3600));
+        assert!(rt.state.hour.is_none());
+
+        // The app comes back with a forecast that is out of date.
+        rt.state.now += 2 * 3600;
+        rt.update(|s, tx| s.on_visible(true, tx));
+        assert!(rt.state.ad.is_some());
+        follow(&mut rt, widget::Tap::Hour(time));
+        assert!(rt.state.hour.is_none(), "opened under the ad break");
+        wait(&mut rt, 120);
+        assert_eq!(rt.state.hour.map(|h| h.time), Some(time));
+        assert!((0.0..700.0).contains(&tops(&rt, &format!("hour{time}"))[0]));
+    }
+
+    #[test]
+    fn a_warning_on_the_home_screen_opens_the_warnings() {
+        let mut rt = open("warning");
+        follow(&mut rt, widget::Tap::Alerts);
+        assert_eq!(rt.state.pages, [Page::Alerts]);
+        let mut rt = open("rain");
+        follow(&mut rt, widget::Tap::Alerts);
+        assert!(rt.state.pages.is_empty(), "there are none");
+    }
+
     /// Everything a stray press on the forecast could change.
     fn traces(rt: &Runtime<State>) -> (Option<sheet::Picked>, u64, bool, Vec<f32>) {
         let s = &rt.state;
-        (s.hour, s.writing, s.cities_open, tops(rt, "strip"))
+        (s.hour, s.desk.writing, s.cities_open, tops(rt, "strip"))
     }
 
     #[test]
@@ -532,7 +589,7 @@ mod tests {
             swipe(&mut rt, x, from, from - 200.0);
             wait(&mut rt, 60);
             let s = &rt.state;
-            assert!(s.pages.is_empty() && !s.cities_open && s.writing == 3, "pressed something at {x}, {from}");
+            assert!(s.pages.is_empty() && !s.cities_open && s.desk.writing == 3, "pressed something at {x}, {from}");
         }
     }
 

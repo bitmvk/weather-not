@@ -1,24 +1,24 @@
 //! The app's state and everything that changes it. Drawing lives in the other files here.
 
-use super::hand::{HANDS, Hand, PRINT};
+use super::desk::{self, Desk};
+use super::hand::Hand;
 use super::map::Map;
 use super::marks::Marks;
 use super::sheet::Picked;
 use super::sky::Look;
-use crate::barry::{self, Briefing, Facts, Level, Random, Scene, Script, lines};
+use super::widget::Tap;
+use crate::barry::{self, Briefing, Facts, Level, Scene, lines};
 use crate::location;
 use crate::net::Error;
 use crate::place::{self, Place};
 use crate::store::{self, Settings};
 use crate::units::Units;
-use crate::weather::{Forecast, HOUR, Hour, Source, sun};
+use crate::weather::{Forecast, HOUR, Hour, STALE, Source};
 use rune::{AppHandle, Haptic, HapticOutcome, Key, KeyEvent, NetworkStatus, TextEdit, Tx};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
-/// How old a forecast gets before it is fetched again, in seconds.
-const STALE: i64 = 30 * 60;
 /// How long an ad break lasts at least, in seconds, which is time to read what Barry says.
 const BREAK: f64 = 2.0;
 
@@ -108,15 +108,12 @@ pub struct State {
     pub error: Option<Error>,
     pub ad: Option<AdBreak>,
 
-    pub briefing: Option<Briefing>,
-    pub script: Script,
-    hand: usize,
-    /// Counts how often Barry has written, so each time animates and wobbles anew.
-    pub writing: u64,
-    pub random: Random,
+    pub desk: Desk,
 
     /// The hour whose bubble is open, on the forecast or on the day page over it.
     pub hour: Option<Picked>,
+    /// The hour that was tapped on the home screen, until there is a forecast to open it in.
+    wanted: Option<i64>,
     pub marks: Marks,
     /// Whether the sky of the page on top has been scrolled out of sight.
     pub sky_hidden: bool,
@@ -131,7 +128,6 @@ pub struct State {
 
 impl State {
     pub fn new(handle: Option<AppHandle<State>>, settings: Settings) -> State {
-        let mut random = Random::new();
         let mut state = State {
             handle,
             now: jiff::Timestamp::now().as_second(),
@@ -143,12 +139,9 @@ impl State {
             fetching: HashSet::new(),
             error: None,
             ad: None,
-            briefing: None,
-            script: Script::default(),
-            hand: random.below(HANDS.len()),
-            writing: 1,
-            random,
+            desk: Desk::default(),
             hour: None,
+            wanted: None,
             marks: Marks::new(),
             sky_hidden: false,
             map: Map::new(settings.map_style, settings.map_layers),
@@ -173,12 +166,12 @@ impl State {
     // What to show
 
     pub fn hand(&self) -> &'static Hand {
-        self.hand_of(self.hand)
+        self.hand_of(self.desk.hand)
     }
 
     /// The hand with this number, unless handwriting is turned off.
     pub fn hand_of(&self, index: usize) -> &'static Hand {
-        if self.settings.always_print { &PRINT } else { &HANDS[index] }
+        desk::hand(index, self.settings.always_print)
     }
 
     pub fn units(&self) -> Units {
@@ -213,64 +206,37 @@ impl State {
 
     /// Conditions and sky for a place, once its forecast is here.
     pub fn conditions(&self, place: &Place) -> Option<(Hour, Look)> {
-        let forecast = self.forecast_for(place)?;
-        let now = forecast.at(self.now);
-        let sun = sun::height(place.lat, place.lon, self.now);
-        let scene = Scene::read(&now, &forecast.hours[forecast.next_day(self.now)], sun.0 < -3.0);
-        let look = Look::of(&now, scene, sun);
-        Some((now, look))
+        Some(Look::over(place, self.forecast_for(place)?, self.now))
     }
 
     // Barry
 
+    fn briefing(&self) -> Option<Briefing> {
+        Some(Briefing::new(self.forecast()?, self.place()?, self.units(), self.now))
+    }
+
     /// Tells Barry about the current forecast and has him write.
     fn brief(&mut self) {
-        self.briefing = match (self.place(), self.forecast()) {
-            (Some(place), Some(forecast)) => Some(Briefing::new(forecast, place, self.units(), self.now)),
-            _ => None,
-        };
+        self.desk.briefing = self.briefing();
         self.write();
     }
 
     /// Updates the facts, and rewrites only if the story has changed.
     fn rebrief(&mut self) {
-        let old = self.briefing.clone();
-        let fresh = match (self.place(), self.forecast()) {
-            (Some(place), Some(forecast)) => Briefing::new(forecast, place, self.units(), self.now),
-            _ => return,
-        };
-        if old.as_ref() != Some(&fresh) {
-            self.briefing = Some(fresh);
+        let fresh = self.briefing();
+        if fresh.is_some() && fresh != self.desk.briefing {
+            self.desk.briefing = fresh;
             self.write();
         }
     }
 
     fn write(&mut self) {
-        let level = self.level();
-        self.script = match &self.briefing {
-            Some(briefing) => briefing.write(level, &self.script, &mut self.random),
-            None => {
-                let table = match self.error {
-                    None => &lines::LOADING,
-                    Some(Error::NotCovered) => &lines::NOT_COVERED,
-                    Some(_) => &lines::OFFLINE,
-                };
-                let (head, tail) = barry::fill_say(&table[level as usize][0], &Facts::default()).unwrap_or_default();
-                Script { head, tail, ..Script::default() }
-            }
-        };
-        self.change_hand();
-    }
-
-    fn change_hand(&mut self) {
-        let step = 1 + self.random.below(HANDS.len() - 1);
-        self.hand = (self.hand + step) % HANDS.len();
-        self.writing += 1;
+        self.desk.write(self.settings.level, self.error.as_ref());
     }
 
     /// In the preview the words stay and only the handwriting changes.
     pub fn rewrite_hand(&mut self) {
-        self.change_hand();
+        self.desk.change_hand();
     }
 
     pub fn set_level(&mut self, level: Level) {
@@ -280,10 +246,16 @@ impl State {
         self.write();
     }
 
+    /// How rude he is on the home screen, or as rude as in the app.
+    pub fn set_widget_level(&mut self, level: Option<Level>) {
+        self.settings.widget_level = level;
+        self.settings.save();
+    }
+
     pub fn set_print(&mut self, on: bool) {
         self.settings.always_print = on;
         self.settings.save();
-        self.writing += 1;
+        self.desk.writing += 1;
     }
 
     pub fn set_units(&mut self, units: Units) {
@@ -342,6 +314,44 @@ impl State {
         self.pages.retain(|page| !matches!(page, Page::Day(_)));
         (self.hour, self.sky_hidden) = (None, false);
         self.open(Page::Day(start));
+    }
+
+    /// Something on the home screen was tapped. Anyone can send a link, so it only ever goes places.
+    pub fn on_link(&mut self, link: &str, _: &mut Tx) {
+        if self.step.is_some() {
+            return;
+        }
+        match Tap::read(link) {
+            Some(Tap::Hour(time)) => {
+                self.go_home();
+                self.wanted = Some(time);
+            }
+            Some(Tap::Alerts) if self.forecast().is_some_and(|f| !f.alerts.is_empty()) => {
+                self.go_home();
+                self.open(Page::Alerts);
+            }
+            _ => {}
+        }
+    }
+
+    /// Closes everything that covers the forecast.
+    fn go_home(&mut self) {
+        while self.cities_open || !self.pages.is_empty() {
+            self.back();
+        }
+    }
+
+    /// Opens the hour that was tapped on the home screen, if it is not over yet.
+    fn open_wanted(&mut self, tx: &mut Tx) -> bool {
+        let Some(forecast) = self.forecast().filter(|_| self.ad.is_none()) else { return false };
+        let ahead = &forecast.hours[forecast.next_day(self.now)];
+        let Some(time) = self.wanted else { return false };
+        if ahead.iter().any(|hour| hour.time == time) {
+            self.hour = Some(Picked { time, above: true, held: None });
+            tx.scroll_center_in_instant("forecast", format!("hour{time}"));
+        }
+        self.wanted = None;
+        true
     }
 
     // Places
@@ -474,11 +484,8 @@ impl State {
     fn load_saved(&mut self) {
         let source = self.settings.source;
         for place in &self.settings.places {
-            if let Some(forecast) = store::load_forecast(place, source) {
-                // One that ended long ago would only mislead.
-                if forecast.hours.last().is_some_and(|h| h.time > self.now + 24 * HOUR) {
-                    self.forecasts.insert(place.key(), Rc::new(forecast));
-                }
+            if let Some(forecast) = store::load_forecast(place, source, self.now) {
+                self.forecasts.insert(place.key(), Rc::new(forecast));
             }
         }
     }
@@ -510,11 +517,6 @@ impl State {
         }
     }
 
-    /// Whether a forecast is over `age` seconds old and its source has something newer by now.
-    fn is_due(&self, forecast: &Forecast, age: i64) -> bool {
-        forecast.expires.is_none_or(|t| self.now > t) && self.now - forecast.fetched > age
-    }
-
     /// Fetches every place whose forecast is out of date, the one on screen first. `force` is for
     /// when someone asks for it; a source's own "not before" time is still respected.
     pub fn refresh(&mut self, force: bool) {
@@ -527,8 +529,8 @@ impl State {
         let current = self.settings.current;
         let mut due: Vec<Place> = Vec::new();
         for (i, place) in self.settings.places.iter().enumerate() {
-            let wanted =
-                self.forecast_for(place).is_none_or(|f| self.is_due(f, age)) && !self.fetching.contains(&place.key());
+            let wanted = self.forecast_for(place).is_none_or(|f| f.is_due(self.now, age))
+                && !self.fetching.contains(&place.key());
             if wanted && i == current {
                 due.insert(0, place.clone());
             } else if wanted {
@@ -569,7 +571,7 @@ impl State {
             }
             Err(error) if on_screen => {
                 self.error = Some(error);
-                if self.briefing.is_none() {
+                if self.desk.briefing.is_none() {
                     self.write();
                 }
             }
@@ -587,14 +589,15 @@ impl State {
         if self.ad.is_some() || self.step.is_some() || self.place().is_none() || self.is_serious() {
             return;
         }
-        if self.forecast().is_some_and(|f| !self.is_due(f, STALE)) {
+        if self.forecast().is_some_and(|f| !f.is_due(self.now, STALE)) {
             return;
         }
         let lines = lines::LOADING[self.level() as usize];
-        let say = &lines[self.random.below(lines.len())];
+        let say = &lines[self.desk.random.below(lines.len())];
         let (head, tail) = barry::fill_say(say, &Facts::default()).unwrap_or_default();
-        self.change_hand();
-        self.ad = Some(AdBreak { head, tail, hand: self.hand, writing: self.writing, since: None, over: false });
+        self.desk.change_hand();
+        self.ad =
+            Some(AdBreak { head, tail, hand: self.desk.hand, writing: self.desk.writing, since: None, over: false });
         (self.hour, self.sky_hidden) = (None, false);
     }
 
@@ -603,7 +606,7 @@ impl State {
         if self.ad.as_ref().is_some_and(|ad| ad.over) && !self.is_fetching() {
             self.ad = None;
             // Barry writes the forecast as he comes back.
-            self.change_hand();
+            self.desk.change_hand();
         }
     }
 
@@ -634,6 +637,10 @@ impl State {
 
     /// Runs at the start of every frame.
     pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        self.tick(clock, tx) | self.open_wanted(tx)
+    }
+
+    fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
         let mut changed = self.watch_search(clock, tx) | self.move_map(clock, tx) | self.time_break(clock, tx);
         // The card draws itself again as this moves; the page stays as it is.
         if self.marks.blend.get_mut().step(clock) {
@@ -661,7 +668,7 @@ impl State {
         if !visible {
             return;
         }
-        self.poll(tx.clock(), tx);
+        self.tick(tx.clock(), tx);
         self.refresh(false);
         self.take_break();
         // Someone travelling should not have to ask again.
@@ -705,14 +712,14 @@ impl State {
     pub fn show_sample(&mut self, place: Place, forecast: Forecast, now: i64, hand: usize) {
         self.now = now;
         self.frozen = true;
-        self.random = Random(3);
+        self.desk.random = barry::Random(3);
         self.step = None;
         self.settings.source = forecast.source;
         self.forecasts.insert(place.key(), Rc::new(forecast));
         self.settings.places = vec![place];
         self.settings.current = 0;
         self.brief();
-        self.hand = hand;
+        self.desk.hand = hand;
     }
 
     /// Drops every forecast, as on a first launch with no connection. Used for screenshots.

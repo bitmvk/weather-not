@@ -30,6 +30,13 @@ class MainActivity : RuneActivity() {
         nativeReady()
     }
 
+    /** Whatever was changed in the app, such as the city, shows on the home screen right away. */
+    override fun onStop() {
+        super.onStop()
+        val context = applicationContext
+        Widgets.later { Widgets.update(context) }
+    }
+
     override fun onDestroy() {
         stopListening()
         super.onDestroy()

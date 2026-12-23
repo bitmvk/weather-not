@@ -140,15 +140,18 @@ impl Hand {
     }
 
     /// The headline, filling a box of `width` by `height`. `writing` changes each time Barry
-    /// writes, which starts the pen again. `slip` is the wrong guess some hands cross out.
+    /// writes, which starts the pen again. `slip` is the wrong guess some hands cross out, where there
+    /// is room for it.
     pub fn headline(&self, lines: &[String], slip: &str, [width, height]: [f32; 2], ink: Color, writing: u64) -> El {
         let mut random = Random(writing.wrapping_mul(977) + 5);
+        let slips = self.slips && height >= 200.0;
+        let flourish = if height >= 100.0 { self.flourish } else { Flourish::None };
         let left = if self.flourish == Flourish::Line { 40.0 } else { 24.0 };
         let room = width - left - 28.0;
         let widths: Vec<f32> = lines.iter().map(|line| self.width(line, TRIAL).max(1.0)).collect();
-        let extras = if self.slips {
+        let extras = if slips {
             56.0
-        } else if self.flourish != Flourish::None {
+        } else if flourish != Flourish::None {
             34.0
         } else {
             0.0
@@ -170,7 +173,7 @@ impl Hand {
         let mut top = (height - tall) / 2.0;
         let mut page = el().size(width, height);
 
-        if self.slips {
+        if slips {
             let word = text(slip).font(self.at(46.0, 1.0)).color(ink);
             let wide = self.width(slip, 46.0);
             let strike =
@@ -183,7 +186,7 @@ impl Hand {
             page = page.child(written(slip.key(format!("slip{writing}")), 0.0).absolute(left, top));
             top += extras;
         }
-        let start = if self.slips { 0.5 } else { 0.0 };
+        let start = if slips { 0.5 } else { 0.0 };
         for (i, line) in lines.iter().enumerate() {
             let size = sizes[i];
             let wide = widths[i] * size / TRIAL;
@@ -206,7 +209,7 @@ impl Hand {
             page = page.child(place);
             top += size * self.leading;
         }
-        if let Some((path, pen, tilt)) = match self.flourish {
+        if let Some((path, pen, tilt)) = match flourish {
             Flourish::None => None,
             Flourish::Line => Some(("M2 20C80 8 170 4 262 3", 3.4, self.slope * 0.5)),
             Flourish::Scratch => Some(("M4 8L250 3L18 17L240 13L60 26", 5.0, 0.0)),

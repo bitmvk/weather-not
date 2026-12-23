@@ -42,7 +42,7 @@ impl Level {
 }
 
 /// What Barry thinks is going on right now.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Scene {
     Storm,
     Snow,
@@ -124,7 +124,7 @@ impl Scene {
 }
 
 /// The story of the next 24 hours.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DayTale {
     /// Wet now, stops, stays dry.
     WetEnds,
@@ -165,7 +165,7 @@ impl DayTale {
 }
 
 /// The story of the days after today.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WeekTale {
     Dry,
     OneDry,
@@ -201,7 +201,7 @@ impl WeekTale {
 }
 
 /// Values for the words in braces. An empty one means the line cannot be used.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Facts {
     pub temp: String,
     pub feels: String,
@@ -277,7 +277,7 @@ impl Facts {
 }
 
 /// What Barry has decided to say, ready to draw.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Script {
     pub head: Vec<String>,
     pub tail: String,
@@ -286,7 +286,7 @@ pub struct Script {
 }
 
 /// Everything Barry needs to know before he opens his mouth.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Briefing {
     pub scene: Scene,
     pub day: DayTale,

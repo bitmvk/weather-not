@@ -4,6 +4,7 @@
 //! screen. `ui` draws them with Rune.
 
 pub mod barry;
+mod home_screen;
 mod location;
 pub mod map;
 pub mod net;
@@ -13,6 +14,6 @@ mod ui;
 pub mod units;
 pub mod weather;
 
-pub use ui::start;
+pub use ui::{start, widget};
 
 rune::android_main!(start);

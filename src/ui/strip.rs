@@ -496,7 +496,7 @@ fn title(s: &State, is_day: bool, room: [f32; 2]) -> El {
     let words = match (is_day, s.is_serious()) {
         (true, _) => print("Hour by hour", 19.0, 600.0, WHITE),
         (false, true) => print("The next 24 hours", 19.0, 600.0, WHITE),
-        (false, false) => s.hand().remark(&s.script.hours, room, 1.0, WHITE.into()),
+        (false, false) => s.hand().remark(&s.desk.script.hours, room, 1.0, WHITE.into()),
     };
     el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words)
 }

@@ -5,9 +5,10 @@ use crate::barry::Level;
 use crate::map::{Layers, Style};
 use crate::place::Place;
 use crate::units::Units;
-use crate::weather::{Forecast, Source, open_meteo};
+use crate::weather::{Forecast, HOUR, Source, open_meteo};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -15,6 +16,8 @@ pub struct Settings {
     /// Whether the first-run questions have been answered.
     pub onboarded: bool,
     pub level: Level,
+    /// How rude he is on the home screen, where others can see him. The same as in the app if not set.
+    pub widget_level: Option<Level>,
     /// Set Barry's words in print instead of handwriting.
     pub always_print: bool,
     pub units: Units,
@@ -35,6 +38,7 @@ impl Default for Settings {
         Settings {
             onboarded: false,
             level: Level::default(),
+            widget_level: None,
             always_print: false,
             units: Units::default(),
             source: Source::default(),
@@ -68,8 +72,10 @@ fn forecast_file(place: &Place, source: Source) -> String {
     format!("forecast_{}_{source:?}.json", place.key())
 }
 
-pub fn load_forecast(place: &Place, source: Source) -> Option<Forecast> {
-    read(&forecast_file(place, source)).filter(|f: &Forecast| f.hours.len() >= 24)
+/// The saved forecast, unless it is about to run out: one that ended long ago would only mislead.
+pub fn load_forecast(place: &Place, source: Source, now: i64) -> Option<Forecast> {
+    read(&forecast_file(place, source))
+        .filter(|f: &Forecast| f.hours.len() >= 24 && f.hours[f.hours.len() - 1].time > now + 24 * HOUR)
 }
 
 pub fn save_forecast(place: &Place, forecast: &Forecast) {
@@ -96,15 +102,17 @@ fn folder() -> PathBuf {
     std::env::temp_dir().join("weather-not")
 }
 
-fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
+pub fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
     serde_json::from_slice(&std::fs::read(folder().join(name)).ok()?).ok()
 }
 
-/// Writes to a side file first, so a crash half-way never leaves a broken one. A full disk only
-/// costs the user their last change, so failing is not worth interrupting them.
-fn write(name: &str, value: &impl Serialize) {
+/// Writes to a side file first, so a crash half-way never leaves a broken one. Each has its own, as
+/// the app and the home screen can write at the same time. A full disk only costs the user their
+/// last change, so failing is not worth interrupting them.
+pub fn write(name: &str, value: &impl Serialize) {
+    static DRAFTS: AtomicU64 = AtomicU64::new(0);
     let path = folder().join(name);
-    let draft = path.with_extension("tmp");
+    let draft = path.with_extension(format!("{}.tmp", DRAFTS.fetch_add(1, Ordering::Relaxed)));
     let _ = std::fs::create_dir_all(folder());
     if let Ok(json) = serde_json::to_vec(value)
         && std::fs::write(&draft, json).is_ok()

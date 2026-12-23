@@ -71,7 +71,7 @@ pub fn view(s: &State, cx: &Cx<State>, covered: bool) -> El {
 
 /// Barry's words on a moving sky. Also used by the line preview.
 pub fn headline(s: &State, head: &[String], tail: &str, look: &Look, size: [f32; 2]) -> El {
-    written_by(s.hand(), s.writing, head, tail, look, size)
+    written_by(s.hand(), s.desk.writing, head, tail, look, size)
 }
 
 /// A headline in a given hand. It is written afresh whenever `writing` changes.
@@ -93,7 +93,7 @@ pub fn written_by(hand: &Hand, writing: u64, head: &[String], tail: &str, look: 
 fn waiting(s: &State, look: &Look, width: f32, top: f32) -> El {
     let mut page = el()
         .size(width, 900.0)
-        .child(headline(s, &s.script.head, &s.script.tail, look, [width, top]).absolute(0.0, 0.0));
+        .child(headline(s, &s.desk.script.head, &s.desk.script.tail, look, [width, top]).absolute(0.0, 0.0));
     if let Some(error) = &s.error {
         let mut help = col().w(width - 2.0 * SIDE).gap(12.0).child(problem(error, s.settings.source));
         if *error == Error::NotCovered {
@@ -133,10 +133,10 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
                 .label(format!("{}. {}", alert.title, lines::SERIOUS))
                 .tap(|s, _| s.open(Page::Alerts))
         }
-        None => headline(s, &s.script.head, &s.script.tail, look, [width, top]).label(format!(
+        None => headline(s, &s.desk.script.head, &s.desk.script.tail, look, [width, top]).label(format!(
             "{} {}",
-            s.script.head.join(" "),
-            s.script.tail
+            s.desk.script.head.join(" "),
+            s.desk.script.tail
         )),
     };
 
@@ -186,7 +186,7 @@ fn hero(s: &State, forecast: &Forecast, now: &Hour, look: &Look, [width, top]: [
 }
 
 /// Breaks a warning's name into at most two rows.
-fn in_rows(title: &str) -> Vec<String> {
+pub fn in_rows(title: &str) -> Vec<String> {
     let words: Vec<&str> = title.split_whitespace().collect();
     let per_row = words.len().div_ceil(2).max(1);
     words.chunks(per_row).map(|row| row.join(" ")).collect()
@@ -232,7 +232,7 @@ fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
     let title = if s.is_serious() {
         print("The week", 19.0, 600.0, WHITE)
     } else {
-        s.hand().remark(&s.script.week, [room, 90.0], 1.0, WHITE.into())
+        s.hand().remark(&s.desk.script.week, [room, 90.0], 1.0, WHITE.into())
     };
     // What is left for the bar once every other column has its place.
     let bar = (room - 46.0 - 22.0 - 42.0 - 38.0 - 38.0 - 50.0).max(24.0);

@@ -4,7 +4,8 @@
 use super::marks::RADIUS;
 use super::palette::{Mood, Rgb, WATER, rgb};
 use crate::barry::Scene;
-use crate::weather::{Hour, Sky};
+use crate::place::Place;
+use crate::weather::{Forecast, Hour, Sky, sun};
 use rune::{Color, El, ElementShader, Live, ShaderSpec, ShaderUniforms, el};
 use std::sync::OnceLock;
 
@@ -17,6 +18,15 @@ pub struct Look {
 }
 
 impl Look {
+    /// Conditions and sky over a place at a time, Unix seconds.
+    pub fn over(place: &Place, forecast: &Forecast, time: i64) -> (Hour, Look) {
+        let now = forecast.at(time);
+        let sun = sun::height(place.lat, place.lon, time);
+        let scene = Scene::read(&now, &forecast.hours[forecast.next_day(time)], sun.0 < -3.0);
+        let look = Look::of(&now, scene, sun);
+        (now, look)
+    }
+
     /// The sky for real conditions, with the sun at `sun` (height in degrees, and whether it is
     /// climbing).
     pub fn of(now: &Hour, scene: Scene, sun: (f32, bool)) -> Look {
