@@ -1843,7 +1843,7 @@ dependencies = [
 
 [[package]]
 name = "weather-not"
-version = "0.1.0-alpha.32"
+version = "0.1.0-alpha.33"
 dependencies = [
  "image-webp",
  "jiff",
