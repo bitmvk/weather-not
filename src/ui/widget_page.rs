@@ -3,16 +3,18 @@
 use super::app::State;
 use super::desk::Desk;
 use super::palette::rgb;
-use super::widget::{Choice, Kind, Placed, Spot, Widget};
+use super::widget::{Choice, Kind, Spot, Widget};
 use crate::barry::{Briefing, Level, Random};
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
 
 pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
     let t = s.theme();
-    let chosen = s.settings.widget(id);
+    let chosen = s.settings.widget(&s.placed(id));
     let kinds = Kind::ALL.map(|kind| {
-        t.choice(kind.name(), kind.about(), chosen.kind == kind, move |s, _| s.set_widget(id, |c| c.kind = kind))
+        t.choice(kind.name(), kind.about(), chosen.kind() == kind, move |s, _| {
+            s.set_widget(id, |c| c.kind = Some(kind));
+        })
     });
     let mut places =
         vec![t.choice("As in the app", "Changes with the city you pick there.", chosen.spot == Spot::App, {
@@ -52,8 +54,8 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
 /// The widget as it will look, with words Barry made up for here.
 fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
     let room = cx.window_size().0 - 40.0;
-    let placed = s.widgets.iter().find(|widget| widget.id == id).map_or([360.0, 180.0], |widget| widget.size);
-    let size = [placed[0].min(room), placed[1]];
+    let [width, height] = s.placed(id).size;
+    let size = [width.min(room), height];
     let see_through = choice.see_through;
     let place = choice.spot.find(&s.settings).cloned();
     let forecast = place.as_ref().and_then(|place| s.forecast_for(place)).map(|f| (**f).clone());
@@ -80,10 +82,10 @@ pub fn list(s: &State) -> El {
         return part
             .child(t.note("None yet. Hold an empty spot on your home screen, tap Widgets and look for weather not."));
     }
-    let rows = s.widgets.iter().map(|&Placed { id, .. }| {
-        let chosen = s.settings.widget(id);
+    let rows = s.widgets.iter().map(|placed| {
+        let (id, chosen) = (placed.id, s.settings.widget(placed));
         let city = chosen.spot.find(&s.settings).map_or("", |place| &place.name);
-        t.link(&format!("{}, {city}", chosen.kind.name()), move |s, _| s.open_widget(id))
+        t.link(&format!("{}, {city}", chosen.kind().name()), move |s, _| s.open_widget(id))
     });
     part.children(rows)
 }

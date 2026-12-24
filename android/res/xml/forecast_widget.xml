@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android asks for a new drawing every hour. -->
+<!-- Every other widget has a file like this one, which differs in its words, picture and size. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/widget_about"
+    android:description="@string/widget_forecast_about"
     android:initialLayout="@layout/widget_start"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
-    android:previewImage="@drawable/widget_preview"
+    android:previewImage="@drawable/widget_forecast"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"

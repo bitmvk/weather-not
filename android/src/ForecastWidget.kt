@@ -6,12 +6,13 @@ import android.content.Context
 import android.os.Bundle
 
 /**
- * Every widget, whatever it shows. Hears from Android when one is placed, resized or removed, once an
- * hour, and after the phone starts.
+ * A widget in Android's list. All of them work the same, and each can be changed to another in its
+ * settings. Hears from Android when one is placed, resized or removed, once an hour, and after the
+ * phone starts.
  *
- * Never rename this: phones remember the widgets that people placed by this name.
+ * Never rename these: phones remember the widgets that people placed by these names.
  */
-class ForecastWidget : AppWidgetProvider() {
+open class ForecastWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = update(context)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
@@ -19,18 +20,28 @@ class ForecastWidget : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, ids: IntArray) = update(context)
 
-    override fun onDisabled(context: Context) = RefreshJob.cancel(context)
+    /** The last one of its kind is gone. There can still be others. */
+    override fun onDisabled(context: Context) {
+        if (Widgets.placed(context).isEmpty()) RefreshJob.cancel(context)
+    }
 
     /** Draws from what is saved, as a broadcast has no time for a download. A job does that. */
-    private fun update(context: Context) {
-        val app = context.applicationContext
-        val broadcast = goAsync()
-        Widgets.later {
-            try {
-                Widgets.refresh(app)
-            } finally {
-                broadcast.finish()
-            }
-        }
-    }
+    private fun update(context: Context) = Widgets.refresh(context.applicationContext, goAsync()::finish)
 }
+
+class BarryWidget : ForecastWidget()
+
+class WeekWidget : ForecastWidget()
+
+class GraphWidget : ForecastWidget()
+
+class SmallWidget : ForecastWidget()
+
+/** In the order of `Kind::ALL` in `src/ui/widget.rs`. */
+internal val KINDS = listOf(
+    ForecastWidget::class.java,
+    BarryWidget::class.java,
+    WeekWidget::class.java,
+    GraphWidget::class.java,
+    SmallWidget::class.java,
+)

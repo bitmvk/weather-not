@@ -36,8 +36,7 @@ class MainActivity : RuneActivity() {
      */
     override fun onStop() {
         super.onStop()
-        val context = applicationContext
-        Widgets.later { Widgets.refresh(context) }
+        Widgets.refresh(applicationContext)
     }
 
     override fun onDestroy() {

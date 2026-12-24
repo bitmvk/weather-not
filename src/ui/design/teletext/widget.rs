@@ -30,7 +30,7 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let is_wide = size[0] >= NARROW;
     // On a low one, a severe warning leaves no room for a chart.
     let is_clear = face.warning().is_none() || !face.is_low();
-    match widget.choice.kind {
+    match widget.choice.kind() {
         Kind::Forecast if is_wide => forecast(&face),
         Kind::Week if is_clear => week(&face),
         Kind::Graph if is_clear => graph(&face),

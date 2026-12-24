@@ -41,8 +41,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Each is an entry in Android's list of widgets. -->
         <receiver
             android:name=".ForecastWidget"
+            android:label="@string/widget_forecast"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -50,6 +52,50 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/forecast_widget" />
+        </receiver>
+        <receiver
+            android:name=".BarryWidget"
+            android:label="@string/widget_barry"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/barry_widget" />
+        </receiver>
+        <receiver
+            android:name=".WeekWidget"
+            android:label="@string/widget_week"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/week_widget" />
+        </receiver>
+        <receiver
+            android:name=".GraphWidget"
+            android:label="@string/widget_graph"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/graph_widget" />
+        </receiver>
+        <receiver
+            android:name=".SmallWidget"
+            android:label="@string/widget_small"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/small_widget" />
         </receiver>
         <activity
             android:name=".WidgetSettings"

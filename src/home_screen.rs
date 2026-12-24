@@ -4,7 +4,7 @@
 
 #![cfg(target_os = "android")]
 
-use crate::ui::widget::{self, Painter, Placed, Widget, Zone};
+use crate::ui::widget::{self, Kind, Painter, Placed, Widget, Zone};
 use jni::JNIEnv;
 use jni::objects::{JByteBuffer, JFloatArray, JIntArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jstring};
@@ -21,8 +21,9 @@ struct Answer {
 }
 
 /// `Widgets.draw`: fills each buffer with a picture of the widget whose number is at the same place in
-/// `ids`, in the size there in `sizes`, which has a width and a height for each. A point is as many
-/// pixels as `scales` says. `on_light` is whether the wallpaper is a light one. These have to be all
+/// `ids`, in the size there in `sizes`, which has a width and a height for each. `kinds` says where in
+/// `Kind::ALL` the one is that was taken from Android's list. A point is as many pixels as `scales`
+/// says. `on_light` is whether the wallpaper is a light one. These have to be all
 /// the widgets there are. Null when that failed.
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
@@ -31,6 +32,7 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
     files: JString,
     cache: JString,
     ids: JIntArray,
+    kinds: JIntArray,
     sizes: JIntArray,
     scales: JFloatArray,
     on_light: jboolean,
@@ -39,26 +41,31 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
     let answer = guarded(|| {
         set_folders(&mut env, &files, &cache)?;
         let count = env.get_array_length(&ids).map_err(text)? as usize;
-        let (mut numbers, mut edges, mut points) = (vec![0; count], vec![0; 2 * count], vec![0.0; count]);
+        let (mut numbers, mut listed) = (vec![0; count], vec![0; count]);
+        let (mut edges, mut points) = (vec![0; 2 * count], vec![0.0; count]);
         env.get_int_array_region(&ids, 0, &mut numbers).map_err(text)?;
+        env.get_int_array_region(&kinds, 0, &mut listed).map_err(text)?;
         env.get_int_array_region(&sizes, 0, &mut edges).map_err(text)?;
         env.get_float_array_region(&scales, 0, &mut points).map_err(text)?;
         let sizes: Vec<[u32; 2]> = edges.as_chunks::<2>().0.iter().map(|size| size.map(|v| v.max(1) as u32)).collect();
 
+        let pictures: Vec<Placed> = (0..count)
+            .map(|i| Placed {
+                id: numbers[i],
+                kind: Kind::ALL.get(listed[i] as usize).copied().unwrap_or_default(),
+                size: sizes[i].map(|pixels| pixels as f32 / points[i]),
+            })
+            .collect();
         // The first picture of each widget is the one for a phone held upright.
-        let mut placed: Vec<Placed> = Vec::new();
-        for ((&id, size), scale) in numbers.iter().zip(&sizes).zip(&points) {
-            if placed.iter().all(|widget| widget.id != id) {
-                placed.push(Placed { id, size: size.map(|pixels| pixels as f32 / scale) });
-            }
-        }
+        let mut placed = pictures.clone();
+        placed.dedup_by_key(|widget| widget.id);
         widget::set_placed(&placed);
 
         let (mut due, mut zones) = (false, Vec::new());
         if count > 0 {
             let mut painter = Painter::new()?;
             for i in 0..count {
-                let mut widget = Widget::load(numbers[i]);
+                let mut widget = Widget::load(&pictures[i]);
                 widget.on_light = on_light != 0;
                 due |= widget.is_due();
                 let picture = widget.draw(&mut painter, sizes[i], points[i]);

@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets in Android's list. The same words as in `Kind` in src/ui/widget.rs. -->
 <resources>
-    <string name="widget_about">Barry\'s verdict, the temperature and the next hours.</string>
+    <string name="widget_forecast">Forecast</string>
+    <string name="widget_forecast_about">His line, the temperature and the next hours.</string>
+    <string name="widget_barry">Just Barry</string>
+    <string name="widget_barry_about">Only his words, as big as they go.</string>
+    <string name="widget_week">Week</string>
+    <string name="widget_week_about">Seven days, with their highs, lows and rain.</string>
+    <string name="widget_graph">Graph</string>
+    <string name="widget_graph_about">Temperature, rain and daylight over the next 24 hours.</string>
+    <string name="widget_small">Small</string>
+    <string name="widget_small_about">His line and the temperature. Fits two by two.</string>
 </resources>

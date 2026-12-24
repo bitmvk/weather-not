@@ -4,7 +4,7 @@
 
 use super::app::{Page, State, Step};
 use super::map::{Map, Panel};
-use super::widget::{self, Choice, Placed};
+use super::widget::{self, Placed};
 use crate::barry::{Level, Scene};
 use crate::map::{Kind, Layers, Lines, Style};
 use crate::place::Place;
@@ -109,8 +109,10 @@ pub const SCENES: &[Sample] = &[
     }),
     ("widget", |s| {
         changing(s, 2);
-        s.widgets = vec![Placed { id: 4, size: [360.0, 180.0] }, Placed { id: 7, size: [170.0, 180.0] }];
-        s.settings.widgets.insert(4, Choice { kind: widget::Kind::Week, ..Choice::default() });
+        s.widgets = vec![
+            Placed { id: 4, kind: widget::Kind::Week, size: [360.0, 180.0] },
+            Placed { id: 7, kind: widget::Kind::Small, size: [170.0, 180.0] },
+        ];
         s.open(Page::Settings);
         s.open_widget(4);
     }),

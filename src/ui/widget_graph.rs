@@ -5,7 +5,7 @@ use super::design::classic::strip::{calm, flow};
 use super::parts::print;
 use super::sky;
 use super::widget::Tap;
-use super::widget_face::{EDGE, Face, NOW, around, bend, chance, on_tap, water};
+use super::widget_face::{EDGE, Face, GAP, WARNING, around, bend, chance, on_tap, print_width, warning_row, water};
 use crate::weather::{HOUR, Hour, sun};
 use rune::{El, LineCap, Shape, canvas, el, row};
 
@@ -68,6 +68,15 @@ pub fn view(face: &Face) -> El {
         shape = shape.line([x0, y(a)], [x1, y(b)], 3.6, LineCap::Round, face.heat((a + b) / 2.0).into());
     }
 
+    let words = match face.warning() {
+        Some(title) => print_width(title, WARNING, 700.0) + GAP,
+        // The temperature matters more than his comment where there is not room for both.
+        None if face.is_low() && width < 290.0 => 0.0,
+        None => 116.0 + GAP,
+    };
+    let (reading, wide_reading) = face.reading(if face.is_low() { 26.0 } else { 34.0 }, ink, words);
+    let title = title(face, [width - 2.0 * EDGE - wide_reading - GAP, head - 14.0]);
+
     let middle = |words: El, x: f32, top: f32| {
         let left = (x - 30.0).clamp(EDGE - 6.0, width - EDGE + 6.0 - 60.0);
         let place = row().absolute(left, top).w(60.0);
@@ -85,7 +94,7 @@ pub fn view(face: &Face) -> El {
         // At the edges the label stands beside its hour.
         let (high, low) = around(&temps, x.clamp(24.0, width - 24.0));
         // Under the line after all where the name of the place is in the way.
-        let above = above && (x < width - EDGE - face.reading_width() - 20.0 || y(high) > head + 30.0);
+        let above = above && (x < width - EDGE - wide_reading - 20.0 || y(high) > head + 30.0);
         middle(print(units.temp(temp), 14.0, 700.0, ink), x, if above { y(high) - 22.0 } else { y(low) + 5.0 })
     });
     // How likely the most likely rain is, down in the water, where the coldest is not in the way.
@@ -117,10 +126,9 @@ pub fn view(face: &Face) -> El {
         on_tap(zone, Tap::Hour(part[0].time), format!("{name}, {}", units.temp(part[0].temp)))
     });
 
-    let title = title(face, head);
     face.sheet(light)
         .child(canvas(shape).absolute(0.0, 0.0).size(width, height))
-        .child(face.reading(if face.is_low() { 26.0 } else { 34.0 }, ink))
+        .child(reading)
         .children(title)
         .children(ends)
         .children(rain)
@@ -129,15 +137,14 @@ pub fn view(face: &Face) -> El {
 }
 
 /// Barry's comment on the hours, or a severe warning.
-fn title(face: &Face, head: f32) -> Option<El> {
-    let room = [face.size[0] - 2.0 * EDGE - NOW + 24.0, head - 14.0];
-    if room[0] < 130.0 && face.warning().is_none() {
+fn title(face: &Face, room: [f32; 2]) -> Option<El> {
+    if room[0] < 100.0 && face.warning().is_none() {
         return None;
     }
     let ink = face.chart_ink();
     let hours = &face.widget.desk.script.hours;
     let (words, tap, label) = match face.warning() {
-        Some(title) => (print(title, 16.0, 700.0, ink).wrap().w(room[0]), Tap::Alerts, title),
+        Some(title) => (warning_row(title, room[0], ink), Tap::Alerts, title),
         None => (face.hand().remark(hours, room, 0.88, ink.into()), Tap::Open, hours.as_str()),
     };
     Some(on_tap(el().absolute(EDGE, 10.0).size(room[0], room[1]).child(words), tap, label.to_owned()))
