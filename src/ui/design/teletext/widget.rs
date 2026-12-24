@@ -4,14 +4,14 @@
 use super::picture::{SIZE, heat, range, weather};
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::barry::lines;
+use crate::ui::face::{Face, NARROW, chance, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Spot, Tap, Widget};
-use crate::ui::widget_face::{Face, NARROW, chance, on_tap, sheet};
 use crate::weather::{Day, HOUR, Hour, Sky, sun};
 use rune::{El, Shape, canvas, col, el, row};
 
 /// Space at the sides, clear of the round corners.
-const SIDE: f32 = 14.0;
+const SIDE: f32 = 16.0;
 /// The height of the blue row.
 const HEAD: f32 = 28.0;
 /// The size of plain writing.
@@ -47,7 +47,7 @@ fn empty(widget: &Widget, [width, height]: [f32; 2]) -> El {
     let name = widget.place.as_ref().filter(|_| widget.choice.spot != Spot::App);
     let top = if name.is_some() { HEAD } else { 0.0 };
     let words = headline(widget, head, [width - 2.0 * SIDE, height - top - 16.0]).absolute(SIDE, top + 8.0);
-    page.children(name.map(|place| banner(&place.name, "", width))).child(words)
+    page.children(name.map(|place| banner(widget, &place.name, "", width))).child(words)
 }
 
 fn ground() -> El {
@@ -64,22 +64,25 @@ fn ink(widget: &Widget, color: Rgb) -> Rgb {
 }
 
 /// The blue row at the top. A long name gets narrower letters, and goes before the temperature.
-fn banner(name: &str, temp: &str, width: f32) -> El {
+fn banner(widget: &Widget, name: &str, temp: &str, width: f32) -> El {
     let count = |words: &str| words.chars().count() as f32;
     let room = (width - 2.0 * SIDE) / PLAIN.letter;
     let temp = if width < NARROW && count(name) + 1.0 + count(temp) > room { "" } else { temp };
     let beside = if temp.is_empty() { 0.0 } else { count(temp) + 1.0 };
     let g = Grid { letter: ((room - beside) / count(name).max(1.0) * PLAIN.letter).clamp(5.6, PLAIN.letter) };
+    let mut name = g.tall(name, YELLOW).grow(1.0).min_w(0.0).truncate();
+    if widget.choice.spot != Spot::App {
+        name = name.key("place");
+    }
     row()
-        .key("place")
         .absolute(0.0, 0.0)
         .size(width, HEAD)
         .px(SIDE)
         .gap(PLAIN.letter)
         .items_center()
         .fill(BLUE.into())
-        .child(g.tall(name, YELLOW).grow(1.0).min_w(0.0).truncate())
-        .child(PLAIN.tall(temp, WHITE))
+        .child(name)
+        .children((!temp.is_empty()).then(|| PLAIN.tall(temp, WHITE)))
 }
 
 /// Words cut into rows, and how wide a letter is so that they fill the room they have.
@@ -188,12 +191,12 @@ fn picture(face: &Face, sky: Sky, dark: bool, block: f32) -> El {
 }
 
 fn header(face: &Face) -> El {
-    banner(&face.place.name, &face.units().temp(face.now.temp), face.size[0])
+    banner(face.widget, &face.place.name, &face.units().temp(face.now.temp), face.size[0])
 }
 
 /// The blue row, for a kind that has it only to name a place that was chosen.
 fn chosen(face: &Face) -> Option<El> {
-    (face.widget.choice.spot != Spot::App).then(|| banner(&face.place.name, "", face.size[0]))
+    (face.widget.choice.spot != Spot::App).then(|| banner(face.widget, &face.place.name, "", face.size[0]))
 }
 
 /// His line and the hours ahead.
@@ -371,7 +374,7 @@ fn graph(face: &Face) -> El {
     let units = face.units();
     let color = |color| ink(face.widget, color);
     let is_wide = width >= NARROW;
-    let hours = &face.ahead()[..];
+    let hours = face.ahead();
     let hours = if is_wide { hours } else { &hours[..hours.len().min(13)] };
     let coldest = hours.iter().map(|hour| hour.temp).fold(face.now.temp, f32::min);
     let warmest = hours.iter().map(|hour| hour.temp).fold(face.now.temp, f32::max);
@@ -422,6 +425,10 @@ fn graph(face: &Face) -> El {
         let temp = if i == 0 { face.now.temp } else { hour.temp };
         let pile = (blocks * 0.3 + (temp - coldest) / degrees).round() as usize;
         let wet = (hour.wetness() * blocks * 0.28).ceil() as usize;
+        // Daylight is a line under them.
+        if sun::height(face.place.lat, face.place.lon, hour.time + HOUR / 2).0 > 0.0 {
+            shape = shape.rounded_rect([i as f32 * step, deep + 1.0, step, 2.5], 0.0, color(YELLOW).into());
+        }
         for k in 0..pile {
             let ground = if k < wet { BLUE } else { color(heat(coldest + (k as f32 + 0.5 - blocks * 0.3) * degrees)) };
             let spot = [i as f32 * step, deep - (k + 1) as f32 * BLOCK, step - 2.0, BLOCK - 1.2];
@@ -440,7 +447,7 @@ fn graph(face: &Face) -> El {
         on_tap(zone, Tap::Hour(part[0].time), format!("{name}, {}", units.temp(part[0].temp)))
     });
     page.child(facts)
-        .child(canvas(shape).absolute(SIDE, top).size(width - 2.0 * SIDE, deep))
+        .child(canvas(shape).absolute(SIDE, top).size(width - 2.0 * SIDE, deep + 4.0))
         .children(names)
         .children(taps)
 }

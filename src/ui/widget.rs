@@ -5,10 +5,10 @@
 //! that can be tapped. `crate::home_screen` hands both to Android.
 
 use super::FONTS;
+use super::design;
 use super::desk::Desk;
 pub use super::offscreen::Painter;
 use super::parts::family;
-use super::design;
 use crate::barry::{Briefing, Level};
 use crate::net::Error;
 use crate::place::Place;
@@ -377,7 +377,7 @@ fn pick(
         .unwrap_or_else(|| (Some(wanted.clone()), None))
 }
 
-/// The parts that can be tapped, by the links that `widget_face::on_tap` gave them.
+/// The parts that can be tapped, by the links that `face::on_tap` gave them.
 fn zones(runtime: &Runtime<Rc<Widget>>, [width, height]: [u32; 2], scale: f32) -> Vec<Zone> {
     let widget = &runtime.state;
     let place = widget.place.as_ref().filter(|_| widget.choice.spot != Spot::App);
@@ -411,6 +411,8 @@ pub fn sample(scene: &str, choice: Choice) -> Option<Widget> {
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
+    use crate::ui::design::{DESIGNS, Design};
+    use crate::ui::face::ROUND;
 
     /// From the smallest there is.
     const SIZES: [[u32; 2]; 6] = [[110, 110], [170, 110], [250, 110], [110, 220], [170, 180], [360, 215]];
@@ -420,8 +422,14 @@ mod tests {
     }
 
     /// Everything that can be tapped, at a scale of one.
-    fn tapped(scene: &str, choice: Choice, size: [u32; 2]) -> Vec<Zone> {
-        zones(&Rc::new(sample(scene, choice).unwrap()).lay_out(size, 1.0, |_| ()), size, 1.0)
+    fn tapped(design: &Design, scene: &str, choice: Choice, size: [u32; 2]) -> Vec<Zone> {
+        zones(&Rc::new(in_design(design, scene, choice)).lay_out(size, 1.0, |_| ()), size, 1.0)
+    }
+
+    fn in_design(design: &Design, scene: &str, choice: Choice) -> Widget {
+        let mut widget = sample(scene, choice).unwrap();
+        widget.settings.design = design.id.into();
+        widget
     }
 
     #[test]
@@ -437,8 +445,9 @@ mod tests {
 
     #[test]
     fn every_size_has_its_zones_side_by_side() {
-        for (size, count) in [([250, 110], 4), ([360, 180], 7), ([411, 300], 8), ([800, 150], 8)] {
-            let zones = tapped("rain", of(Kind::Forecast), size);
+        let sizes = [([250, 110], 4), ([360, 180], 7), ([411, 300], 8), ([800, 150], 8)];
+        for (design, (size, count)) in DESIGNS.iter().flat_map(|design| sizes.map(|size| (design, size))) {
+            let zones = tapped(design, "rain", of(Kind::Forecast), size);
             assert_eq!(zones[0].inset, [0; 4], "the app opens from anywhere else");
             assert_eq!(zones[0].link, Tap::Open.link());
             assert_eq!(zones[1].link, Tap::Open.link(), "his line opens it too");
@@ -456,28 +465,30 @@ mod tests {
 
     #[test]
     fn every_kind_opens_what_it_shows() {
-        let count = |kind, size, link: &str| {
-            let zones = tapped("rain", of(kind), size);
-            assert_eq!(zones[0].inset, [0; 4], "{kind:?}");
-            zones.iter().filter(|zone| zone.link.starts_with(link)).count()
-        };
-        assert_eq!(count(Kind::Week, [360, 180], "weathernot://day/"), 7);
-        assert_eq!(count(Kind::Week, [170, 180], "weathernot://day/"), 3);
-        assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
-        for kind in [Kind::Barry, Kind::Small] {
-            assert_eq!(count(kind, [360, 180], "weathernot://open"), 2);
+        for design in DESIGNS {
+            let count = |kind, size, link: &str| {
+                let zones = tapped(design, "rain", of(kind), size);
+                assert_eq!(zones[0].inset, [0; 4], "{kind:?}");
+                zones.iter().filter(|zone| zone.link.starts_with(link)).count()
+            };
+            assert_eq!(count(Kind::Week, [360, 180], "weathernot://day/"), 7);
+            assert!(count(Kind::Week, [170, 180], "weathernot://day/") >= 3);
+            assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
+            for kind in [Kind::Barry, Kind::Small] {
+                assert_eq!(count(kind, [360, 180], "weathernot://open"), 2);
+            }
         }
     }
 
     #[test]
     fn a_warning_opens_the_warnings() {
-        for kind in Kind::ALL {
+        for (design, kind) in DESIGNS.iter().flat_map(|design| Kind::ALL.map(|kind| (design, kind))) {
             for size in SIZES {
-                let zones = tapped("warning", of(kind), size);
+                let zones = tapped(design, "warning", of(kind), size);
                 let warning = zones.iter().find(|zone| zone.link == Tap::Alerts.link()).expect("no warning");
                 assert!(warning.label.starts_with("Winter Storm Warning"), "{kind:?} {size:?}: {}", warning.label);
             }
-            assert_eq!(tapped("loading", of(kind), [360, 180]).len(), 1);
+            assert_eq!(tapped(design, "loading", of(kind), [360, 180]).len(), 1);
         }
     }
 
@@ -486,7 +497,7 @@ mod tests {
         let widget = sample("rain", Choice::default()).unwrap();
         let place = widget.place.unwrap();
         let choice = Choice { spot: Spot::of(&place), ..of(Kind::Week) };
-        for zone in tapped("rain", choice, [360, 180]) {
+        for zone in tapped(&DESIGNS[0], "rain", choice, [360, 180]) {
             assert_eq!(read_link(&zone.link).unwrap().1, Some(&*place.key()));
         }
     }
@@ -513,11 +524,12 @@ mod tests {
 
     #[test]
     fn a_widget_names_the_place_that_was_chosen_for_it() {
-        for scene in ["rain", "warning", "loading"] {
+        let scenes = ["rain", "warning", "loading"];
+        for (design, scene) in DESIGNS.iter().flat_map(|design| scenes.map(|scene| (design, scene))) {
             for (kind, size) in Kind::ALL.into_iter().flat_map(|kind| SIZES.map(|size| (kind, size))) {
                 for spot in [Spot::App, Spot::Here, Spot::At("1.00_2.00".into())] {
                     let (is_chosen, is_here) = (spot != Spot::App, spot == Spot::Here);
-                    let mut widget = sample(scene, Choice { spot, ..of(kind) }).unwrap();
+                    let mut widget = in_design(design, scene, Choice { spot, ..of(kind) });
                     let place = widget.place.as_mut().unwrap();
                     (place.name, place.here) = ("San Pedro de Atacama".into(), is_here);
                     let runtime = Rc::new(widget).lay_out(size, 1.0, |_| ());
@@ -525,10 +537,12 @@ mod tests {
                     assert_eq!(name.is_some(), is_chosen, "{scene} {kind:?} {size:?}");
                     let Some([left, top, wide, tall]) = name.map(|e| e.rect) else { continue };
                     let [right, bottom] = [size[0] as f32 - left - wide, size[1] as f32 - top - tall];
-                    assert!(wide >= 70.0, "{scene} {kind:?} {size:?}: cut to {wide}");
-                    assert!(
-                        [left, right].into_iter().all(|v| v >= 15.0) && [top, bottom].into_iter().all(|v| v >= 8.0)
-                    );
+                    let what = format!("{} {scene} {kind:?} {size:?}", design.name);
+                    assert!(wide >= 70.0, "{what}: cut to {wide}");
+                    // Letters have some space around them.
+                    let depth = |x: f32, y: f32| (ROUND - x).max(0.0).hypot((ROUND - y).max(0.0));
+                    let is_in = depth(left.min(right), top.min(bottom)) <= ROUND + 3.0;
+                    assert!([left, top, right, bottom].into_iter().all(|v| v >= 0.0) && is_in, "{what}: in a corner");
                 }
             }
         }

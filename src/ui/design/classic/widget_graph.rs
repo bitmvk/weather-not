@@ -1,11 +1,12 @@
 //! The widget with the next 24 hours: the app's hours lying on their side. Daylight falls on them
 //! from above, the temperature is a line coloured by how warm it is, and rain rises from below.
 
-use super::design::classic::strip::{calm, flow};
-use super::parts::print;
-use super::sky;
-use super::widget::Tap;
-use super::widget_face::{EDGE, Face, GAP, WARNING, around, bend, chance, on_tap, print_width, warning_row, water};
+use super::strip::{calm, flow};
+use super::widget::{EDGE, GAP, WARNING, around, bend, print_width, warning_row, water};
+use crate::ui::face::{Face, chance, on_tap};
+use crate::ui::parts::print;
+use crate::ui::sky;
+use crate::ui::widget::Tap;
 use crate::weather::{HOUR, Hour, sun};
 use rune::{El, LineCap, Shape, canvas, el, row};
 

@@ -1,13 +1,12 @@
 //! The widget with the week: the sky of every day, melting into the next, and the temperatures as
 //! one ribbon that runs through them from each day's low to its high.
 
-use super::palette::Rgb;
-use super::parts::{print, sky_icon};
-use super::sky::{self, Look};
-use super::widget::Tap;
-use super::widget_face::{
-    EDGE, Face, GAP, NAME, NARROW, SIGN, WARNING, across, around, bend, chance, on_tap, print_width, warning_row, water,
-};
+use super::widget::{EDGE, GAP, NAME, SIGN, WARNING, across, around, bend, print_width, warning_row, water};
+use crate::ui::face::{Face, NARROW, chance, on_tap};
+use crate::ui::palette::Rgb;
+use crate::ui::parts::{print, sky_icon};
+use crate::ui::sky::{self, Look};
+use crate::ui::widget::Tap;
 use crate::weather::{Day, HOUR, sun};
 use rune::{El, LineCap, Shape, canvas, col, el, row};
 

@@ -1,19 +1,17 @@
 //! What the widgets look like. Each kind has one idea from the app and leaves the rest out: his
 //! words, the hours, the week, or one number.
 
-use super::design::classic::SIDE;
-use super::desk;
-use super::hand::{Hand, PRINT};
-use super::palette::{Rgb, WATER, WHITE, heat, rgb};
-use super::parts::{Icon, family, print, style};
-use super::sky::{self, Look};
-use super::widget::{Kind, Spot, Tap, Widget};
-use super::{widget_graph, widget_week};
+use super::{SIDE, widget_graph, widget_week};
 use crate::barry::{Scene, lines};
 use crate::place::Place;
 use crate::report::{in_rows, soon};
-use crate::units::Units;
-use crate::weather::{Forecast, Hour};
+use crate::ui::desk;
+use crate::ui::face::{Face, NARROW, chance, on_tap, sheet};
+use crate::ui::hand::{Hand, PRINT};
+use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
+use crate::ui::parts::{Icon, family, print, style};
+use crate::ui::sky::{self, Look};
+use crate::ui::widget::{Kind, Spot, Tap, Widget};
 use rune::text::measure;
 use rune::tok::TextStyle;
 use rune::{El, Shape, col, el, row, text};
@@ -28,16 +26,11 @@ pub const EDGE: f32 = 16.0;
 const NOW: f32 = 104.0;
 /// How tall the sign with the name of a chosen place is.
 pub const SIGN: f32 = 19.0;
-const ROUND: f32 = 26.0;
 const PIN: f32 = 14.0;
 /// Between the name of a chosen place and the temperature.
 const BESIDE: f32 = 9.0;
 /// Room over Barry's line, as most of his hands climb to the right.
 const CLIMB: f32 = 14.0;
-/// What is lower than this has no room for the smaller things.
-pub const LOW: f32 = 155.0;
-/// What is narrower than this has no room for words beside a number.
-pub const NARROW: f32 = 220.0;
 /// The least of a long name that is worth showing.
 pub const NAME: f32 = 72.0;
 /// The size of a warning's title over a chart.
@@ -49,16 +42,6 @@ pub const GAP: f32 = 14.0;
 const WORDS: f32 = 130.0;
 /// Ink on a light wallpaper.
 const DARK: Rgb = rgb(0x18232E);
-
-/// Everything a drawing is made from.
-pub struct Face<'a> {
-    pub widget: &'a Widget,
-    pub place: &'a Place,
-    pub forecast: &'a Forecast,
-    pub now: Hour,
-    pub look: Look,
-    pub size: [f32; 2],
-}
 
 /// What stands where Barry's line goes, and what a tap on it opens.
 pub struct Words<'a> {
@@ -81,17 +64,6 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
         Kind::Barry => barry(&face),
         Kind::Forecast | Kind::Week | Kind::Graph | Kind::Small => small(&face),
     }
-}
-
-/// Marks a part as one that can be tapped.
-pub fn on_tap(part: El, tap: Tap, label: String) -> El {
-    part.key(tap.link()).label(label)
-}
-
-/// The whole widget, on `under`, or on the wallpaper if that is to show.
-pub fn sheet(widget: &Widget, [width, height]: [f32; 2], under: impl FnOnce() -> El) -> El {
-    let page = el().size(width, height).clip_rounded(ROUND);
-    if widget.choice.see_through { page } else { page.child(under()) }
 }
 
 fn hand_of(widget: &Widget) -> &'static Hand {
@@ -137,28 +109,8 @@ fn wallpaper_ink(widget: &Widget) -> Rgb {
 }
 
 impl<'a> Face<'a> {
-    /// Nothing before there is a forecast.
-    pub fn new(widget: &'a Widget, size: [f32; 2]) -> Option<Face<'a>> {
-        let (place, forecast) = (widget.place.as_ref()?, widget.forecast.as_ref()?);
-        let (now, look) = Look::over(place, forecast, widget.now);
-        Some(Face { widget, place, forecast, now, look, size })
-    }
-
-    /// The next 24 hours.
-    pub fn ahead(&self) -> &'a [Hour] {
-        &self.forecast.hours[self.forecast.next_day(self.widget.now)]
-    }
-
-    pub fn units(&self) -> Units {
-        self.widget.settings.units
-    }
-
     pub fn hand(&self) -> &'static Hand {
         hand_of(self.widget)
-    }
-
-    pub fn is_low(&self) -> bool {
-        self.size[1] < LOW
     }
 
     /// The ink on the sky.
@@ -175,17 +127,6 @@ impl<'a> Face<'a> {
     pub fn heat(&self, celsius: f32) -> Rgb {
         let color = heat(celsius);
         if self.chart_ink() == DARK { color.mix(DARK, 0.38) } else { color }
-    }
-
-    /// The widget with nothing on it yet. It opens the app wherever nothing else is tapped.
-    pub fn sheet(&self, under: impl FnOnce() -> El) -> El {
-        let label = format!("weather not. {}, {}", self.place.name, self.units().temp(self.now.temp));
-        on_tap(sheet(self.widget, self.size, under), Tap::Open, label)
-    }
-
-    /// The title of a severe warning, which goes before any joke.
-    pub fn warning(&self) -> Option<&'a str> {
-        self.forecast.alerts.iter().find(|alert| alert.severe).map(|alert| alert.title.as_str())
     }
 
     fn words(&self) -> Words<'a> {
@@ -271,10 +212,6 @@ fn large(size: f32) -> TextStyle {
 /// The minus sign leaves a hole at a large size.
 fn hyphened(temp: String) -> String {
     temp.replace('−', "-")
-}
-
-pub fn chance(chance: Option<f32>) -> Option<String> {
-    chance.filter(|&c| c >= 0.05).map(|c| format!("{:.0}%", c * 100.0))
 }
 
 /// Barry's line, the temperature and the hours ahead.

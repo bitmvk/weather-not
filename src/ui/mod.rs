@@ -8,6 +8,7 @@ mod camera;
 mod demo;
 mod design;
 mod desk;
+mod face;
 mod hand;
 mod map;
 mod map_foot;
@@ -23,10 +24,7 @@ mod sky;
 mod tape;
 mod theme;
 pub mod widget;
-mod widget_face;
-mod widget_graph;
 mod widget_page;
-mod widget_week;
 
 use crate::store::Settings;
 use app::{Page, State};

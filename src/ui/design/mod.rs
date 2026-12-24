@@ -44,7 +44,7 @@ pub struct Design {
 
 /// What the page under everything has to show.
 pub enum Home<'a> {
-    Weather(Report<'a>),
+    Weather(Box<Report<'a>>),
     /// No forecast yet, or none to be had.
     Waiting(Option<&'a Error>),
     /// Barry talks while a new forecast is on its way.
@@ -86,7 +86,7 @@ impl State {
     pub fn home(&self) -> Home<'_> {
         match (&self.ad, self.report()) {
             (Some(ad), _) => Home::Break(ad),
-            (None, Some(report)) => Home::Weather(report),
+            (None, Some(report)) => Home::Weather(Box::new(report)),
             (None, None) => Home::Waiting(self.error.as_ref()),
         }
     }

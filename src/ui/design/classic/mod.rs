@@ -4,9 +4,12 @@
 mod ad;
 mod day;
 mod home;
-pub mod marks;
+mod marks;
 mod sheet;
 pub mod strip;
+mod widget;
+mod widget_graph;
+mod widget_week;
 
 use super::Design;
 use crate::ui::bar;
@@ -27,7 +30,7 @@ pub const DESIGN: Design = Design {
     bar: bar::bar,
     day: day::view,
     line: home::line,
-    widget: crate::ui::widget_face::view,
+    widget: widget::view,
     by_hand: true,
 };
 
