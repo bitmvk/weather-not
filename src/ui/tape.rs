@@ -3,9 +3,8 @@
 
 use super::app::State;
 use super::map::Map;
-use super::map_page::{EDGE, PANEL};
-use super::palette::{WHITE, rgb};
-use super::parts::{Icon, Press, print};
+use super::palette::rgb;
+use super::parts::{Icon, Press};
 use crate::weather::HOUR;
 use rune::{Drag, El, Haptic, LineCap, Live, Phase, Shape, Tx, canvas, el, row};
 
@@ -156,6 +155,7 @@ impl State {
 
 /// The part of the tape around the head, and the head, with the button to play below.
 pub fn view(s: &State, height: f32) -> El {
+    let t = s.theme();
     let map = &s.map;
     let zone = s.place().map(|place| place.zone());
     let clock = |time: i64| zone.as_ref().map_or(String::new(), |zone| s.units().clock(zone.hour(time)));
@@ -183,14 +183,14 @@ pub fn view(s: &State, height: f32) -> El {
                 h if h % 3 == 0 => (9.0, 0.7),
                 _ => (5.0, 0.4),
             };
-            marks = marks.line([WIDE - long, at], [WIDE, at], 1.2, LineCap::Butt, WHITE.alpha(strength));
+            marks = marks.line([WIDE - long, at], [WIDE, at], 1.2, LineCap::Butt, t.soft(strength));
             let name = match hour {
                 0 => zone.as_ref().map(|zone| {
                     let date = zone.date(time);
                     let number = date.split(' ').next().unwrap_or_default();
-                    print(format!("{} {number}", day(time)), 11.0, 800.0, WHITE).absolute(6.0, at + 2.0)
+                    t.print(format!("{} {number}", day(time)), 11.0, 800.0, t.ink).absolute(6.0, at + 2.0)
                 }),
-                h if h % 3 == 0 => Some(print(clock(time), 10.0, 500.0, WHITE.alpha(0.75)).absolute(6.0, at - 6.5)),
+                h if h % 3 == 0 => Some(t.print(clock(time), 10.0, 500.0, t.soft(0.75)).absolute(6.0, at - 6.5)),
                 _ => None,
             };
             names.extend(name.filter(|_| !is_near_now));
@@ -199,14 +199,14 @@ pub fn view(s: &State, height: f32) -> El {
     }
     if (from..=to).contains(&latest) {
         let at = y(latest);
-        marks = marks.line([0.0, at], [WIDE, at], 2.0, LineCap::Butt, WHITE.into());
+        marks = marks.line([0.0, at], [WIDE, at], 2.0, LineCap::Butt, t.ink.into());
         // Unless it is right under the head, and would show below it.
         let name = (at - y(head)).abs() > 24.0;
-        names.extend(name.then(|| print("Now", 11.0, 800.0, WHITE).absolute(6.0, at + 2.0)));
+        names.extend(name.then(|| t.print("Now", 11.0, 800.0, t.ink).absolute(6.0, at + 2.0)));
     }
     // What is still to come lies on lighter ground.
     let (dawn, end) = (y(latest.max(from)), y(to));
-    let ahead = (end > dawn).then(|| el().absolute(0.0, dawn).size(WIDE, end - dawn).fill(WHITE.alpha(0.09)));
+    let ahead = (end > dawn).then(|| el().absolute(0.0, dawn).size(WIDE, end - dawn).fill(t.tint(0.09)));
     let tape = el()
         .key("tape")
         .absolute(0.0, height / 2.0)
@@ -228,21 +228,21 @@ pub fn view(s: &State, height: f32) -> El {
         _ => clock(shown),
     };
     // Not white yet while the picture is still of another time.
-    let paper = if is_playing || map.is_current(s.now) { WHITE } else { PANEL.mix(WHITE, 0.55) };
+    let paper = if is_playing || map.is_current(s.now) { t.main } else { t.panel.mix(t.main, 0.55) };
     let label = row()
         .key("time")
         .pin(None, Some(height / 2.0 - 12.0), Some(13.0), None)
         .h(24.0)
         .px(9.0)
         .items_center()
-        .radius(12.0)
+        .radius(t.corner(12.0))
         .fill(paper.into())
         .shadow(2.0, 8.0, rgb(0).alpha(0.3))
-        .child(print(&says, 13.0, 750.0, PANEL))
+        .child(t.print(&says, 13.0, 750.0, t.panel))
         .children(
             storm
                 .and_then(|storm| storm.at(shown))
-                .map(|fix| print(s.units().wind(fix.wind * 3.6), 13.0, 850.0, PANEL)),
+                .map(|fix| t.print(s.units().wind(fix.wind * 3.6), 13.0, 850.0, t.panel)),
         );
     let label = if storm.is_some() { label.w(WINDS + WIDE - 13.0).justify_between() } else { label };
     let needle = el().pin(None, Some(height / 2.0 - 1.5), Some(0.0), None).size(16.0, 3.0).fill(paper.into());
@@ -254,8 +254,8 @@ pub fn view(s: &State, height: f32) -> El {
         for fix in storm.fixes().filter(|fix| (from..=to).contains(&fix.time)) {
             let (at, long) = (y(fix.time), 24.0 * fix.wind / strongest);
             let is_seen = storm.seen.last().is_some_and(|last| fix.time <= last.time);
-            bars = bars.rounded_rect([7.0, at - 3.0, long, 6.0], 2.0, WHITE.alpha(if is_seen { 0.95 } else { 0.45 }));
-            names.push(print(s.units().wind(fix.wind * 3.6), 10.5, 650.0, WHITE).absolute(10.0 + long, at - 7.0));
+            bars = bars.rounded_rect([7.0, at - 3.0, long, 6.0], 2.0, t.soft(if is_seen { 0.95 } else { 0.45 }));
+            names.push(t.print(s.units().wind(fix.wind * 3.6), 10.5, 650.0, t.ink).absolute(10.0 + long, at - 7.0));
         }
         let winds = el()
             .absolute(0.0, height / 2.0)
@@ -266,9 +266,9 @@ pub fn view(s: &State, height: f32) -> El {
         el().key("winds")
             .absolute(-WINDS - 3.0, 0.0)
             .size(WINDS, height)
-            .clip_rounded(14.0)
-            .fill(PANEL.into())
-            .border(1.0, WHITE.alpha(EDGE))
+            .clip_rounded(t.corner(14.0))
+            .fill(t.panel.into())
+            .border(1.0, t.edge())
             .child(winds)
     });
     let times = el()
@@ -292,15 +292,15 @@ pub fn view(s: &State, height: f32) -> El {
         .label(name)
         .press_scale(0.9)
         .tap(|s, tx| s.toggle_play(tx))
-        .child(icon.draw(20.0, WHITE));
+        .child(icon.draw(20.0, t.ink));
     let all = || el().absolute(0.0, 0.0).size(WIDE, height + FOOT);
-    let foot = el().absolute(0.0, height).size(WIDE, FOOT).fill(WHITE.alpha(0.16));
+    let foot = el().absolute(0.0, height).size(WIDE, FOOT).fill(t.tint(0.16));
     // What comes and goes over it must not make it another one.
     el().key("clock")
         .size(WIDE, height + FOOT)
         // Two fills, as what is ahead would shine through at the corners.
-        .child(all().clip_rounded(18.0).fill(PANEL.into()).child(foot))
+        .child(all().clip_rounded(t.corner(18.0)).fill(t.panel.into()).child(foot))
         .child(times)
-        .child(all().radius(18.0).border(1.0, WHITE.alpha(EDGE)))
+        .child(all().radius(t.corner(18.0)).border(1.0, t.edge()))
         .child(play)
 }

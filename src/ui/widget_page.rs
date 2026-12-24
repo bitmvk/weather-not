@@ -3,36 +3,34 @@
 use super::app::State;
 use super::desk::Desk;
 use super::palette::rgb;
-use super::parts::{chip, choice, note, page};
-use super::settings::section;
 use super::widget::{Choice, Kind, Placed, Spot, Widget};
-use super::widget_face;
 use crate::barry::{Briefing, Level, Random};
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
 
 pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
+    let t = s.theme();
     let chosen = s.settings.widget(id);
     let kinds = Kind::ALL.map(|kind| {
-        choice(kind.name(), kind.about(), chosen.kind == kind, move |s, _| s.set_widget(id, |c| c.kind = kind))
+        t.choice(kind.name(), kind.about(), chosen.kind == kind, move |s, _| s.set_widget(id, |c| c.kind = kind))
     });
     let mut places =
-        vec![choice("As in the app", "Changes with the city you pick there.", chosen.spot == Spot::App, {
+        vec![t.choice("As in the app", "Changes with the city you pick there.", chosen.spot == Spot::App, {
             move |s, _| s.set_widget(id, |c| c.spot = Spot::App)
         })];
     places.extend(s.settings.places.iter().map(|place| {
         let about = if place.here { "Where you are, as of the last time the app was open." } else { &place.area };
         let spot = Spot::of(place);
-        choice(&place.name, about, chosen.spot.is(place), move |s, _| {
+        t.choice(&place.name, about, chosen.spot.is(place), move |s, _| {
             s.set_widget(id, |c| c.spot = spot.clone());
         })
     }));
-    let same = chip("As in the app", chosen.level.is_none(), move |s, _| s.set_widget(id, |c| c.level = None));
+    let same = t.chip("As in the app", chosen.level.is_none(), move |s, _| s.set_widget(id, |c| c.level = None));
     let levels = Level::ALL.map(|level| {
-        chip(level.name(), chosen.level == Some(level), move |s, _| s.set_widget(id, |c| c.level = Some(level)))
+        t.chip(level.name(), chosen.level == Some(level), move |s, _| s.set_widget(id, |c| c.level = Some(level)))
     });
     let behind = [("The sky", false), ("Your wallpaper", true)].map(|(words, see_through)| {
-        chip(words, chosen.see_through == see_through, move |s, _| {
+        t.chip(words, chosen.see_through == see_through, move |s, _| {
             s.set_widget(id, |c| c.see_through = see_through);
         })
     });
@@ -40,15 +38,15 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
     let content = col()
         .gap(30.0)
         .child(preview(s, cx, id, chosen))
-        .child(section("What it shows").children(kinds))
-        .child(section("Which city").children(places))
+        .child(t.section("What it shows").children(kinds))
+        .child(t.section("Which city").children(places))
         .child(
-            section("How rude is Barry?")
-                .child(note("Other people can see your home screen."))
+            t.section("How rude is Barry?")
+                .child(t.note("Other people can see your home screen."))
                 .child(chips(std::iter::once(same).chain(levels).collect())),
         )
-        .child(section("Behind it").child(chips(behind.into())));
-    page(cx, "Widget", "widget", content)
+        .child(t.section("Behind it").child(chips(behind.into())));
+    t.page(cx, "Widget", "widget", content)
 }
 
 /// The widget as it will look, with words Barry made up for here.
@@ -71,20 +69,21 @@ fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
         // For want of the real wallpaper.
         stand = stand.linear_gradient(PI * 0.75, [(0.0, rgb(0x2F6C73).into()), (1.0, rgb(0x6B3F63).into())]);
     }
-    stand.child(widget_face::view(&widget, size).inert())
+    stand.child((s.design().widget)(&widget, size).inert())
 }
 
 /// The part of the settings page that lists the widgets.
 pub fn list(s: &State) -> El {
-    let part = section("Widgets");
+    let t = s.theme();
+    let part = t.section("Widgets");
     if s.widgets.is_empty() {
         return part
-            .child(note("None yet. Hold an empty spot on your home screen, tap Widgets and look for weather not."));
+            .child(t.note("None yet. Hold an empty spot on your home screen, tap Widgets and look for weather not."));
     }
     let rows = s.widgets.iter().map(|&Placed { id, .. }| {
         let chosen = s.settings.widget(id);
         let city = chosen.spot.find(&s.settings).map_or("", |place| &place.name);
-        super::settings::link(&format!("{}, {city}", chosen.kind.name()), move |s, _| s.open_widget(id))
+        t.link(&format!("{}, {city}", chosen.kind.name()), move |s, _| s.open_widget(id))
     });
     part.children(rows)
 }

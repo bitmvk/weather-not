@@ -4,3 +4,7 @@ rustc-wrapper = "sccache"
 [target.x86_64-unknown-linux-gnu]
 linker = "clang"
 rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+
+# Functions that came out the same are kept once, and the table of addresses is packed.
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,--icf=all", "-C", "link-arg=-Wl,--pack-dyn-relocs=android"]

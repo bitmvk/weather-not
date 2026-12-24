@@ -3,9 +3,9 @@
 //! A finger can drag them along the line, so where they are is kept apart from the page: moving
 //! them only draws them somewhere else, and the page is not built again.
 
-use super::palette::{WHITE, heat};
-use super::sky::Blend;
 use super::strip::ROW;
+use crate::ui::palette::{WHITE, heat};
+use crate::ui::sky::Blend;
 use rune::{Color, Live, RetainedRegion, Spring, Tween};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,7 +14,6 @@ use std::time::Duration;
 /// Height of an hour's bubble with the gap to its row.
 pub const BUBBLE: f32 = 110.0;
 pub const SIZE: [f32; 2] = [222.0, BUBBLE - 6.0];
-pub const RADIUS: f32 = 18.0;
 /// The side of the square whose corner is the bubble's arrow.
 pub const ARROW: f32 = 15.0;
 /// How the marks move by themselves.

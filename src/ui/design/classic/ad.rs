@@ -1,10 +1,10 @@
 //! The ad break: Barry's words over a billboard nobody has bought, while the forecast is fetched.
 
-use super::app::{AdBreak, State};
-use super::forecast::written_by;
-use super::palette::{WHITE, rgb};
-use super::parts::print;
-use super::sky::Look;
+use super::home::written_by;
+use crate::ui::app::{AdBreak, State};
+use crate::ui::palette::{WHITE, rgb};
+use crate::ui::parts::print;
+use crate::ui::sky::Look;
 use rune::{Beat, Color, Easing, El, LineCap, Sequence, Shape, canvas, col, el};
 use std::f32::consts::TAU;
 

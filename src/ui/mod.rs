@@ -1,31 +1,27 @@
 //! Everything on screen.
 
-mod ad;
 pub mod app;
 mod bar;
 mod breeze;
 mod camera;
-mod day;
 #[cfg(debug_assertions)]
 mod demo;
+mod design;
 mod desk;
-mod forecast;
 mod hand;
 mod map;
 mod map_foot;
 mod map_key;
 mod map_page;
-mod marks;
 mod night;
 mod offscreen;
 mod onboarding;
 pub mod palette;
 mod parts;
 mod settings;
-mod sheet;
 mod sky;
-mod strip;
 mod tape;
+mod theme;
 pub mod widget;
 mod widget_face;
 mod widget_graph;
@@ -34,7 +30,6 @@ mod widget_week;
 
 use crate::store::Settings;
 use app::{Page, State};
-use palette::Mood;
 use rune::{App, AppSpec, Cx, El, el};
 
 const FONTS: &[&[u8]] = &[
@@ -44,6 +39,9 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/JustMeAgainDownHere.ttf"),
     include_bytes!("../../assets/fonts/GloriaHallelujah.ttf"),
     include_bytes!("../../assets/fonts/ProtestRevolution.ttf"),
+    include_bytes!("../../assets/fonts/Bedstead.otf"),
+    include_bytes!("../../assets/fonts/BedsteadCondensed.otf"),
+    include_bytes!("../../assets/fonts/BedsteadUltraCondensed.otf"),
 ];
 
 pub fn start() {
@@ -73,37 +71,43 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     if let Some(step) = s.step {
         return root.child(onboarding::view(s, cx, step));
     }
-    // The ad break has the sky of a clear night.
-    let shown = s.place().filter(|_| s.ad.is_none()).and_then(|p| s.conditions(p));
-    let foot = shown.map_or(Mood::Clear, |(_, look)| look.mood).foot();
     // Only what is on top may be touched. A page's empty parts do not stop a finger, and scrolling
     // a page does not call off a press on something outside it, so without this a swipe presses
     // whatever is hidden underneath.
     let under = |layer: El, covered: bool| if covered || s.cities_open { layer.inert() } else { layer };
     // Nothing of it shows under the map, which moves too much to draw both.
-    let forecast = forecast::view(s, cx, !s.pages.is_empty()).hidden(s.pages.last() == Some(&Page::Map));
-    let mut root = root.child(under(forecast, !s.pages.is_empty()));
+    let home = (s.design().home)(s, cx, &s.home(), !s.pages.is_empty()).hidden(s.pages.last() == Some(&Page::Map));
+    let mut root = root.child(under(home, !s.pages.is_empty()));
     for (i, page) in s.pages.iter().enumerate() {
         let layer = match page {
             Page::Map => map_page::view(s),
-            Page::Day(start) => day::view(s, cx, *start),
+            Page::Day(start) => day(s, cx, *start),
             Page::Settings => settings::view(s, cx),
             Page::Lines => settings::all_lines(s, cx),
             Page::Preview(scene, index) => settings::preview(s, cx, *scene, *index),
             Page::Alerts => settings::alerts(s, cx),
-            Page::About => settings::about(cx),
+            Page::About => settings::about(s, cx),
             Page::Widget(id) => widget_page::view(s, cx, *id),
         };
         root = root.child(under(layer, i + 1 < s.pages.len()));
     }
     if s.pages.is_empty() {
-        root = root.child(under(bar::bar(s, cx, foot), false));
+        root = root.child(under((s.design().bar)(s, cx), false));
     }
-    root.children(bar::cities(s, cx, foot))
+    root.children(bar::cities(s, cx))
+}
+
+/// The page of the day that begins at `start`.
+fn day(s: &State, cx: &Cx<State>, start: i64) -> El {
+    let Some(report) = s.report().filter(|report| !report.days.is_empty()) else { return el() };
+    // Midnight may have passed since the page was opened.
+    let index = report.days.iter().position(|day| day.start == start).unwrap_or(0);
+    (s.design().day)(s, cx, &report, index)
 }
 
 #[cfg(all(test, debug_assertions))]
 mod tests {
+    use super::design::DESIGNS;
     use super::map::Panel;
     use super::*;
     use crate::map::{Kind, Layer, Lines, Style};
@@ -113,7 +117,11 @@ mod tests {
     const FRAME: f64 = 1.0 / 60.0;
 
     fn open(scene: &str) -> Runtime<State> {
-        let mut state = State::new(None, Settings::default());
+        open_in("classic", scene)
+    }
+
+    fn open_in(design: &str, scene: &str) -> Runtime<State> {
+        let mut state = State::new(None, Settings { design: design.into(), ..Settings::default() });
         let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
         set(&mut state);
         let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
@@ -163,6 +171,55 @@ mod tests {
     }
 
     #[test]
+    fn every_design_draws_every_scene() {
+        for design in DESIGNS {
+            assert!(DESIGNS.iter().filter(|other| other.id == design.id).count() == 1);
+            for (scene, _) in demo::SCENES.iter().filter(|(name, _)| !name.starts_with("map-")) {
+                let mut rt = open_in(design.id, scene);
+                // What Barry says is on screen, in all of its rows, unless he keeps quiet.
+                let words = rt.state.desk.script.head.join(" ");
+                let is_home = rt.state.pages.is_empty() && rt.state.step.is_none() && rt.state.ad.is_none();
+                let labels = |rt: &Runtime<State>| rt.elements().into_iter().filter_map(|e| e.label);
+                if is_home && !rt.state.is_serious() {
+                    assert!(labels(&rt).any(|label| label.contains(&words)), "{} {scene}: {words}", design.id);
+                }
+                // All the way down and back.
+                swipe(&mut rt, 180.0, 700.0, 100.0);
+                wait(&mut rt, 30);
+                assert!(rt.elements().len() > 10, "{} {scene}", design.id);
+            }
+        }
+    }
+
+    #[test]
+    fn every_design_opens_an_hour_and_a_day() {
+        for design in DESIGNS {
+            for scene in ["rain", "settings", "rain-day"] {
+                let mut rt = open_in(design.id, scene);
+                let time = rt.state.now / 3600 * 3600 + 12 * 3600;
+                follow(&mut rt, widget::Tap::Hour(time));
+                assert_eq!((rt.state.hour, rt.state.pages.len()), (Some(time), 0), "{} {scene}", design.id);
+                let row = tops(&rt, &format!("hour{time}"))[0];
+                assert!((0.0..700.0).contains(&row), "{} {scene}: the hour is out of sight, at {row}", design.id);
+                // Back closes the hour first.
+                rt.update(|s, _| assert!(s.back() && s.hour.is_none()));
+            }
+        }
+    }
+
+    #[test]
+    fn a_design_is_picked_and_an_unknown_one_costs_nothing() {
+        let mut rt = open("rain");
+        rt.update(|s, _| s.settings.design = "teletext".into());
+        wait(&mut rt, 10);
+        assert_eq!((rt.state.design().id, rt.state.theme().round), ("teletext", 0.0));
+        let old: Settings = serde_json::from_str(r#"{"design":"from the future","always_print":true}"#).unwrap();
+        assert!(old.always_print);
+        assert_eq!(design::find(&old.design).id, "classic");
+        assert_eq!(design::find("").id, "classic");
+    }
+
+    #[test]
     fn an_hour_on_the_home_screen_opens_in_the_app() {
         for scene in ["rain", "settings", "map", "rain-day", "cities"] {
             let mut rt = open(scene);
@@ -172,7 +229,7 @@ mod tests {
                 let time = forecast.hours[forecast.next_day(state.now)][ahead].time;
                 follow(&mut rt, widget::Tap::Hour(time));
                 assert!(rt.state.pages.is_empty() && !rt.state.cities_open, "{scene}");
-                assert_eq!(rt.state.hour.map(|h| h.time), Some(time), "{scene}, {ahead} hours ahead");
+                assert_eq!(rt.state.hour, Some(time), "{scene}, {ahead} hours ahead");
                 let (row, bubble) = (tops(&rt, &format!("hour{time}"))[0], tops(&rt, "bubble")[0]);
                 assert!((0.0..700.0).contains(&row), "{scene}: the hour is out of sight, at {row}");
                 assert!((0.0..700.0).contains(&bubble), "{scene}: the bubble is out of sight, at {bubble}");
@@ -194,7 +251,7 @@ mod tests {
         follow(&mut rt, widget::Tap::Hour(time));
         assert!(rt.state.hour.is_none(), "opened under the ad break");
         wait(&mut rt, 120);
-        assert_eq!(rt.state.hour.map(|h| h.time), Some(time));
+        assert_eq!(rt.state.hour, Some(time));
         assert!((0.0..700.0).contains(&tops(&rt, &format!("hour{time}"))[0]));
     }
 
@@ -240,7 +297,7 @@ mod tests {
     }
 
     /// Everything a stray press on the forecast could change.
-    fn traces(rt: &Runtime<State>) -> (Option<sheet::Picked>, u64, bool, Vec<f32>) {
+    fn traces(rt: &Runtime<State>) -> (Option<i64>, u64, bool, Vec<f32>) {
         let s = &rt.state;
         (s.hour, s.desk.writing, s.cities_open, tops(rt, "strip"))
     }
@@ -294,14 +351,14 @@ mod tests {
         let (_, y) = hours(&rt)[0];
         rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
         wait(&mut rt, 45);
-        assert_eq!(rt.state.marks.share.get(), 1.0, "the first card has nothing to turn from");
+        assert_eq!(rt.state.classic.marks.share.get(), 1.0, "the first card has nothing to turn from");
         // Down to another hour's card.
         rt.touch(1, TouchPhase::Moved, 190.0, y + 100.0, 46.0 * FRAME);
         wait(&mut rt, 6);
-        let share = rt.state.marks.share.get();
+        let share = rt.state.classic.marks.share.get();
         assert!(share > 0.0 && share < 1.0, "jumped: {share}");
         wait(&mut rt, 30);
-        assert_eq!(rt.state.marks.share.get(), 1.0, "never arrived");
+        assert_eq!(rt.state.classic.marks.share.get(), 1.0, "never arrived");
     }
 
     #[test]
@@ -315,7 +372,7 @@ mod tests {
         let &(time, y) = on_screen.last().expect("an hour on screen");
         tap(&mut rt, 60.0, y);
         wait(&mut rt, 60);
-        assert_eq!(rt.state.hour.map(|h| h.time), Some(time));
+        assert_eq!(rt.state.hour, Some(time));
         assert_eq!(hours(&rt), on_screen, "the page moved");
         // Drag the hour up the screen until it is gone. Until then its bubble is all there.
         let (mut sides, mut frames) = (Vec::new(), 0);
@@ -324,8 +381,8 @@ mod tests {
             wait(&mut rt, 40);
             if rt.state.hour == Some(picked) {
                 let bubble = tops(&rt, "bubble")[0];
-                assert!((0.0..=600.0).contains(&bubble), "above: {}, at {bubble}", picked.above);
-                sides.push(picked.above);
+                assert!((0.0..=600.0).contains(&bubble), "above: {}, at {bubble}", rt.state.classic.above);
+                sides.push(rt.state.classic.above);
             }
             frames += 1;
             assert!(frames < 100, "never closed");
@@ -357,7 +414,7 @@ mod tests {
             rt.frame(FRAME);
             path.push(offset(&rt));
         }
-        assert!(path[0] < -100.0 && path[path.len() - 1] > strip::ROW, "never moved over: {path:?}");
+        assert!(path[0] < -100.0 && path[path.len() - 1] > design::classic::strip::ROW, "never moved over: {path:?}");
         let steps: Vec<f32> = path.windows(2).map(|p| (p[1] - p[0]).abs()).collect();
         assert!(steps.iter().all(|&step| step < 40.0), "jumped: {steps:?}");
     }
@@ -436,8 +493,8 @@ mod tests {
         wait(rt, 30);
         rt.touch(1, TouchPhase::Ended, x, y - 200.0, (rest + 71) as f64 * FRAME);
         wait(rt, 60);
-        assert!(rt.state.hour.is_none_or(|picked| picked.held.is_none()));
-        (page - tops(rt, "strip")[0], rt.state.hour.map(|picked| (picked.time - time) / 3600))
+        assert!(rt.state.classic.held.is_none());
+        (page - tops(rt, "strip")[0], rt.state.hour.map(|picked| (picked - time) / 3600))
     }
 
     #[test]
@@ -471,8 +528,8 @@ mod tests {
             rt.touch(1, TouchPhase::Moved, 190.0, y + 25.0 * k as f32, (55 + k) as f64 * FRAME);
             rt.frame(FRAME);
             let picked = rt.state.hour.expect("an open bubble");
-            assert!(picked.time > time);
-            let hour = rt.state.forecast().unwrap().hours.iter().find(|hour| hour.time == picked.time).unwrap();
+            assert!(picked > time);
+            let hour = rt.state.forecast().unwrap().hours.iter().find(|hour| hour.time == picked).unwrap();
             let gust = rt.state.units().wind(hour.gust.unwrap());
             let says = |words: &str| {
                 rt.elements().iter().any(|e| e.path.contains("/details/") && e.text.as_deref() == Some(words))
@@ -499,8 +556,8 @@ mod tests {
         rt.touch(1, TouchPhase::Ended, 190.0, y + 60.0, 46.0 * FRAME);
         wait(&mut rt, 60);
         let picked = rt.state.hour.expect("an open bubble");
-        assert_eq!(picked.held, None);
-        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", picked.time)));
+        assert_eq!(rt.state.classic.held, None);
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{picked}")));
         assert_eq!(rt.take_haptics(), [Haptic::Impact(ImpactStrength::Heavy), Haptic::Selection]);
     }
 
@@ -527,7 +584,7 @@ mod tests {
         wait(&mut rt, 45);
         rt.touch(1, TouchPhase::Ended, 190.0, y, 45.0 * FRAME);
         wait(&mut rt, 60);
-        assert_eq!(rt.state.hour.map(|picked| picked.time), Some(time));
+        assert_eq!(rt.state.hour, Some(time));
         // A tap there still does.
         wait(&mut rt, 60);
         tap(&mut rt, 190.0, y);
@@ -541,7 +598,7 @@ mod tests {
         let (scrolled, moved) = drag_line(&mut rt, true, 1);
         assert_eq!(scrolled, 0.0);
         assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
-        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap().time)));
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap())));
         // Beside the line the page scrolls as ever.
         for x in [60.0, 330.0] {
             let mut rt = open("rain");
@@ -550,11 +607,11 @@ mod tests {
             let y = hours(&rt)[2].1;
             tap(&mut rt, 60.0, y);
             wait(&mut rt, 60);
-            let (page, picked) = (tops(&rt, "strip")[0], rt.state.hour.unwrap().time);
+            let (page, picked) = (tops(&rt, "strip")[0], rt.state.hour.unwrap());
             swipe(&mut rt, x, 500.0, 440.0);
             wait(&mut rt, 60);
             assert!(tops(&rt, "strip")[0] < page - 30.0, "did not scroll at {x}");
-            assert!(rt.state.hour.is_none_or(|hour| hour.time == picked));
+            assert!(rt.state.hour.is_none_or(|hour| hour == picked));
         }
     }
 
@@ -572,7 +629,7 @@ mod tests {
         wait(&mut rt, 120);
         let (time, y) = hours(&rt)[0];
         tap(&mut rt, 60.0, y);
-        assert_eq!(rt.state.hour.map(|h| h.time), Some(time));
+        assert_eq!(rt.state.hour, Some(time));
         tap(&mut rt, 60.0, y);
         assert_eq!(rt.state.hour, None);
         tap(&mut rt, 60.0, y);
@@ -607,7 +664,7 @@ mod tests {
         swipe(&mut rt, 180.0, 600.0, 300.0);
         wait(&mut rt, 120);
         assert_eq!(traces(&rt).1, before);
-        assert!(rt.state.sky_hidden);
+        assert!(rt.state.classic.sky_hidden);
         // The last day in the calendar.
         tap(&mut rt, 330.0, 34.0);
         wait(&mut rt, 60);

@@ -18,6 +18,7 @@ He writes the headline by hand, in a different hand every time, and he is as rud
 - **The map.** Rain, temperature, wind or humidity for the whole world, one at a time. Temperature is the actual one or how it feels, wind the average or the gusts, humidity relative or the dew point. It goes from a week ago to five days ahead: rain as satellites saw it, then the forecast. The tape on the right runs under a fixed marker. Drag it, flick it, tap an hour, or press play. Everything you choose is behind one button at the bottom, where your thumb is. It lies on a dark map, a street map or satellite photos. Double-tap to go closer and again to go back out, or keep the second tap down and drag to zoom with one thumb.
 - **Layers over it.** Town names, their temperatures when you are close enough, the night side of the world, longitudes and latitudes, and every tropical storm there is. Each map also has its own choice of clouds and of the wind as lines, still or moving. Tap a storm for its winds, where it was and where it is expected.
 - **Widgets for the home screen.** Five kinds: the forecast with the next hours, only Barry's words, the week, a graph of the next 24 hours, and a small one that fits two by two. Each has its own city, its own Barry, who can be tamer than in the app, and the sky or your wallpaper behind it. Tap an hour or a day to open it in the app. Change a widget in the app's settings, or hold it and tap the edit button on Android 12 or newer. It updates about once an hour and when you leave the app, as soon as Android lets it.
+- **More than one design.** Classic is Barry's handwriting on a living sky. Teletext is page 100 of an old television. Pick one in the settings.
 - **Your choice of source:** Open-Meteo, MET Norway or the US National Weather Service. One is used at a time. You can also point it at your own Open-Meteo server.
 - **No jokes when it matters.** A severe official warning is shown in plain print, with what to do. Warnings come from the US National Weather Service only for now.
 
@@ -70,8 +71,27 @@ cargo test
 | `src/map/` | The map's weather, what lies under it, and painting both |
 | `tools/weather.py` | The job that prepares the map's weather, see below |
 | `src/barry/` | Deciding what the weather is about, and every line Barry has |
-| `src/ui/` | The screens and the widgets |
+| `src/report.rs` | What there is to say about a forecast, in numbers and words, for every design |
+| `src/ui/design/` | The designs, a folder for each |
+| `src/ui/` | The other screens and the widgets |
+| `tools/fonts.py`, `tools/cities.py`, `tools/map.py` | Make the small fonts, town list and coastlines that are built into the app |
 | `android/` | The manifest, the icon and the small Kotlin part that finds the phone and puts the widgets on the home screen |
+
+### Adding a design
+
+A design draws the whole forecast its own way. Make a folder in `src/ui/design/` with a `Design` in it, and add it to `DESIGNS` in `src/ui/design/mod.rs`. Settings then offers it, and the tests run it through every kind of weather. It gets a `Report`, which has everything worked out already, so it is only about looks. Only `home`, the forecast's page, has to be new:
+
+```rust
+pub const DESIGN: Design = Design {
+    id: "poster",
+    name: "Poster",
+    about: "One big number.",
+    home,
+    ..classic::DESIGN
+};
+```
+
+What is left out looks like Classic. A `theme` changes the colours, letters and corners of the settings, the city list and the map's buttons.
 
 ### The map's weather
 
@@ -87,7 +107,7 @@ cargo test
 - The street map from [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). The satellite map from [VersaTiles](https://versatiles.org/sources/): Copernicus Sentinel-2, NASA Blue Marble and European mapping agencies.
 - Coasts, borders, lakes and the towns on the map from [Natural Earth](https://www.naturalearthdata.com/) (public domain), thinned out by [`tools/map.py`](tools/map.py).
 - Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), cut down to name, country, position and time zone.
-- Fonts: Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah and Protest Revolution (SIL Open Font License), Yellowtail (Apache License 2.0). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
+- Fonts: Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah and Protest Revolution (SIL Open Font License), Yellowtail (Apache License 2.0), and [Bedstead](https://bjh21.me.uk/bedstead/) (public domain). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
 
 ## Licence
 

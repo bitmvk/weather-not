@@ -1,9 +1,9 @@
 //! A sheet of forecast that slides up over a still sky. The forecast and the day pages share it.
 
-use super::app::State;
 use super::marks::BUBBLE;
-use super::sky::Look;
 use super::strip::ROW;
+use crate::ui::app::State;
+use crate::ui::sky::Look;
 use rune::{El, Haptic, ScrollPos, ScrollSpec, Tx, col, el};
 use std::time::Duration;
 
@@ -12,18 +12,6 @@ pub const FRAME: Duration = Duration::from_millis(16);
 
 /// How far the sheet reaches up over the sky.
 pub const LIP: f32 = 28.0;
-
-/// The hour whose details are open.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Picked {
-    /// When it starts, Unix seconds.
-    pub time: i64,
-    /// Whether its bubble is above the row or below it.
-    pub above: bool,
-    /// How far the page is scrolled while a finger holds the temperature line; it stays put then.
-    /// The marks are wherever the finger is, and settle on the hour once it lets go.
-    pub held: Option<f32>,
-}
 
 /// One scrolling page: where its parts are, so the rows and the scrolling agree.
 #[derive(Clone, Copy, Debug)]
@@ -57,7 +45,7 @@ impl State {
     /// Opens the bubble of the hour that starts at `time`, whose row is `y` points down the
     /// content. Picking the hour again closes it.
     pub fn pick_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
-        if self.hour.is_some_and(|picked| picked.time == time) {
+        if self.hour == Some(time) {
             self.hour = None;
         } else {
             self.show_hour(time, y, false, sheet, tx);
@@ -70,7 +58,8 @@ impl State {
         tx.read_scroll_offset(sheet.key, move |s: &mut State, at, _| {
             let scrolled = at.map_or(0.0, |at| at.offset[1]);
             if let Some(above) = sheet.side(y - scrolled, true) {
-                s.hour = Some(Picked { time, above, held: held.then_some(scrolled) });
+                s.hour = Some(time);
+                (s.classic.above, s.classic.held) = (above, held.then_some(scrolled));
             }
         });
     }
@@ -79,24 +68,22 @@ impl State {
     pub fn slide_hour(&mut self, time: i64, y: f32, sheet: Sheet, tx: &mut Tx) {
         // Unless told otherwise below, only the marks move, and the page can stay as it is.
         tx.live_only();
-        let Some(Picked { time: old, held: Some(scrolled), .. }) = self.hour else { return };
+        let (Some(old), Some(scrolled)) = (self.hour, self.classic.held) else { return };
         if let Some(above) = sheet.side(y - scrolled, true)
             && time != old
         {
-            self.hour = Some(Picked { time, above, held: Some(scrolled) });
-            self.marks.turn(above);
+            (self.hour, self.classic.above) = (Some(time), above);
+            self.classic.marks.turn(above);
             tx.wake_after(FRAME);
             tx.haptic(Haptic::Selection);
             // The bubble is all that shows which hour it is.
-            tx.retained_only(self.marks.details.token());
+            tx.retained_only(self.classic.marks.details.token());
         }
     }
 
     /// The finger lets go, and the marks settle on the hour.
     pub fn release_hour(&mut self) {
-        if let Some(picked) = &mut self.hour {
-            picked.held = None;
-        }
+        self.classic.held = None;
     }
 }
 
@@ -108,14 +95,17 @@ pub fn view(s: &State, sheet: Sheet, look: &Look, moving: bool, picked: Option<f
     if !covered {
         scroll = scroll.on_scroll_offset_state(move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
             let hidden = at.offset[1] > sheet.start - sheet.room[0];
-            let hour = match (s.hour, picked) {
-                (Some(open), Some(y)) => sheet.side(y - at.offset[1], open.above).map(|above| Picked { above, ..open }),
-                (open, _) => open,
-            };
-            if (hidden, hour) == (s.sky_hidden, s.hour) {
+            let before = (s.classic.sky_hidden, s.classic.above, s.hour);
+            s.classic.sky_hidden = hidden;
+            if let (Some(_), Some(y)) = (s.hour, picked) {
+                match sheet.side(y - at.offset[1], s.classic.above) {
+                    Some(above) => s.classic.above = above,
+                    None => s.hour = None,
+                }
+            }
+            if before == (s.classic.sky_hidden, s.classic.above, s.hour) {
                 tx.live_only();
             }
-            (s.sky_hidden, s.hour) = (hidden, hour);
         });
     }
     // Pulling the page past either end shows what is behind it: the sky at the top, the ground
@@ -123,7 +113,7 @@ pub fn view(s: &State, sheet: Sheet, look: &Look, moving: bool, picked: Option<f
     el().w_full()
         .h_full()
         .fill(look.mood.foot().into())
-        .children((covered || !s.sky_hidden).then(|| look.draw(moving && !covered)))
+        .children((covered || !s.classic.sky_hidden).then(|| look.draw(moving && !covered)))
         .child(scroll)
 }
 

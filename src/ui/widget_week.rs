@@ -1,11 +1,9 @@
 //! The widget with the week: the sky of every day, melting into the next, and the temperatures as
 //! one ribbon that runs through them from each day's low to its high.
 
-use super::day;
-use super::forecast::sky_icon;
 use super::palette::Rgb;
-use super::parts::print;
-use super::sky;
+use super::parts::{print, sky_icon};
+use super::sky::{self, Look};
 use super::widget::Tap;
 use super::widget_face::{EDGE, Face, across, around, bend, chance, on_tap, water};
 use crate::weather::{Day, HOUR, sun};
@@ -26,7 +24,7 @@ pub fn view(face: &Face) -> El {
     let skies = || {
         let of_day = |day: &Day| {
             let noon = sun::height(face.place.lat, face.place.lon, day.start + 12 * HOUR);
-            day::look(face.place, face.forecast, day).mood.ground(noon)
+            Look::of_day(face.place, face.forecast, day).mood.ground(noon)
         };
         let colors: Vec<[Rgb; 2]> = days.iter().map(of_day).collect();
         sky::ground(

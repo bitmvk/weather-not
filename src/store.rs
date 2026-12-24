@@ -22,6 +22,9 @@ pub struct Settings {
     pub widget_level: Option<Level>,
     /// What was chosen for each widget, by the number Android gave it.
     pub widgets: BTreeMap<i32, Choice>,
+    /// Which design the app has, by its id. Kept as text, so that a design this version does not know
+    /// costs no one their other settings.
+    pub design: String,
     /// Set Barry's words in print instead of handwriting.
     pub always_print: bool,
     pub units: Units,
@@ -44,6 +47,7 @@ impl Default for Settings {
             level: Level::default(),
             widget_level: None,
             widgets: BTreeMap::new(),
+            design: String::new(),
             always_print: false,
             units: Units::default(),
             source: Source::default(),

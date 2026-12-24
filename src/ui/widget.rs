@@ -8,7 +8,7 @@ use super::FONTS;
 use super::desk::Desk;
 pub use super::offscreen::Painter;
 use super::parts::family;
-use super::widget_face;
+use super::design;
 use crate::barry::{Briefing, Level};
 use crate::net::Error;
 use crate::place::Place;
@@ -317,7 +317,8 @@ impl Widget {
 }
 
 fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
-    widget_face::view(widget, cx.window_size().into())
+    let design = design::find(&widget.settings.design);
+    (design.widget)(widget, cx.window_size().into())
 }
 
 /// Downloads every forecast that a widget is due. Blocks. When one fails, the old one stays.

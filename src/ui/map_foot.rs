@@ -3,10 +3,11 @@
 
 use super::app::State;
 use super::map::{Map, Panel};
-use super::map_page::{EDGE, GAP, PANEL, THUMB, round};
+use super::map_page::{GAP, THUMB, round};
 use super::palette::{WHITE, rgb};
 use super::parts::{Icon, Press, Slides, print};
 use super::tape;
+use super::theme::Theme;
 use crate::map::storms::{Fix, distance};
 use crate::map::{Kind, Layer, Lines, Storm, Style};
 use crate::net::Error;
@@ -17,16 +18,8 @@ use std::sync::Arc;
 const TILE: f32 = 44.0;
 const ROW: f32 = 36.0;
 
-pub fn panel() -> El {
-    col().radius(14.0).fill(PANEL.into()).border(1.0, WHITE.alpha(EDGE))
-}
-
-pub fn small(words: impl Into<String>) -> El {
-    print(words, 11.0, 500.0, WHITE.alpha(0.82))
-}
-
 pub fn view(s: &State, width: f32) -> El {
-    let map = &s.map;
+    let (t, map) = (&s.theme(), &s.map);
     let is_open = map.open == Some(Panel::Sheet);
     // Beside the tape, and the winds of a storm that stand next to it.
     let narrow = width - tape::WIDE - GAP;
@@ -35,12 +28,12 @@ pub fn view(s: &State, width: f32) -> El {
         Some(Panel::Storms(only)) => Some(storms(s, only.as_deref(), narrow)),
         _ => None,
     };
-    let sheet = is_open.then(|| panel().key("sheet").w(width).slides(Edge::Bottom).child(sheet(s, width - 12.0)));
+    let sheet = is_open.then(|| t.panel().key("sheet").w(width).slides(Edge::Bottom).child(sheet(s, width - 12.0)));
     col()
         .key("foot")
         .items_start()
         .gap(GAP)
-        .children(failed(map))
+        .children(failed(t, map))
         .children(card.map(|card| card.slides(Edge::Bottom)))
         .children(credit(map.style))
         .children(sheet)
@@ -52,6 +45,7 @@ pub fn view(s: &State, width: f32) -> El {
 /// Back, which first closes what is open, and what is on. They stay where they are when the sheet
 /// opens.
 fn buttons(s: &State, width: f32, is_open: bool) -> El {
+    let t = s.theme();
     let map = &s.map;
     let on = row()
         .key("Maps and layers")
@@ -59,33 +53,43 @@ fn buttons(s: &State, width: f32, is_open: bool) -> El {
         .px(14.0)
         .gap(7.0)
         .items_center()
-        .radius(THUMB / 2.0)
-        .fill(PANEL.into())
-        .border(1.0, WHITE.alpha(EDGE))
+        .radius(t.corner(THUMB / 2.0))
+        .fill(t.panel.into())
+        .border(1.0, t.edge())
         .role("button")
         .label("Maps and layers")
         .expanded(is_open)
         .press_scale(0.95)
         .tap(|s, _| s.toggle_panel(Panel::Sheet))
         // A narrow screen has no room for it.
-        .children((width > 330.0).then(|| map_icon(map.kind).draw(18.0, WHITE)))
-        .child(print(map.kind.name(), 15.0, 750.0, WHITE))
-        .children(map.kind.type_name().map(|name| print(name, 13.5, 550.0, WHITE.alpha(0.8))))
-        .child(if is_open { Icon::Down } else { Icon::Up }.draw(14.0, WHITE.alpha(0.8)));
+        .children((width > 330.0).then(|| map_icon(map.kind).draw(18.0, t.ink)))
+        .child(t.print(map.kind.name(), 15.0, 750.0, t.ink))
+        .children(map.kind.type_name().map(|name| t.print(name, 13.5, 550.0, t.soft(0.8))))
+        .child(if is_open { Icon::Down } else { Icon::Up }.draw(14.0, t.soft(0.8)));
     row()
         .key("buttons")
         .gap(GAP)
-        .child(round(Icon::Back, "Back", |s, _| {
+        .child(round(&t, Icon::Back, "Back", |s, _| {
             s.back();
         }))
         .child(on)
 }
 
 /// One of a few that exclude each other. On a tall bar its picture is over its name.
-fn word(icon: Icon, name: &str, picked: bool, is_tall: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    let (fill, ink) = if picked { (WHITE.alpha(1.0), PANEL) } else { (WHITE.alpha(0.0), WHITE) };
-    let part =
-        if is_tall { col().h(TILE).gap(1.0).radius(12.0) } else { row().h(ROW - 6.0).gap(5.0).radius(ROW / 2.0 - 3.0) };
+fn word(
+    t: &Theme,
+    icon: Icon,
+    name: &str,
+    picked: bool,
+    is_tall: bool,
+    press: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
+    let (fill, ink) = if picked { (t.main.into(), t.panel) } else { (t.ink.alpha(0.0), t.ink) };
+    let part = if is_tall {
+        col().h(TILE).gap(1.0).radius(t.corner(12.0))
+    } else {
+        row().h(ROW - 6.0).gap(5.0).radius(t.corner(ROW / 2.0 - 3.0))
+    };
     part.key(name.to_owned())
         .grow(1.0)
         .items_center()
@@ -97,18 +101,18 @@ fn word(icon: Icon, name: &str, picked: bool, is_tall: bool, press: impl Fn(&mut
         .press_scale(0.95)
         .pick(press)
         .child(icon.draw(if is_tall { 19.0 } else { 15.0 }, ink))
-        .child(print(name, 12.5, 650.0, ink))
+        .child(t.print(name, 12.5, 650.0, ink))
 }
 
 /// What excludes each other, in a bar.
-fn bar(about: &str, height: f32, radius: f32, words: impl IntoIterator<Item = El>) -> El {
-    let bar = row().key(about.to_owned()).w_full().h(height).px(3.0).items_center().radius(radius);
+fn bar(t: &Theme, about: &str, height: f32, radius: f32, words: impl IntoIterator<Item = El>) -> El {
+    let bar = row().key(about.to_owned()).w_full().h(height).px(3.0).items_center().radius(t.corner(radius));
     bar.fill(rgb(0).alpha(0.18)).children(words)
 }
 
 /// Something to switch on or off. The wind has a level in between, which its two dots show, and the
 /// others have a tick.
-fn switch(map: &Map, layer: Layer, wide: f32) -> El {
+fn switch(t: &Theme, map: &Map, layer: Layer, wide: f32) -> El {
     let is_on = map.layers.has(layer, map.kind);
     let is_far = layer == Layer::Temps && is_on && !map.is_close();
     let name = match (layer, map.layers.over(map.kind).lines) {
@@ -117,15 +121,17 @@ fn switch(map: &Map, layer: Layer, wide: f32) -> El {
         _ if is_far => "Zoom in",
         _ => layer.name(),
     };
-    let ink = WHITE.alpha(if is_on && !is_far { 1.0 } else { 0.65 });
+    let ink = if is_on && !is_far { t.ink.into() } else { t.soft(0.65) };
     let corner = |mark: El| mark.pin(None, Some(5.0), Some(6.0), None);
     let mark = match map.layers.over(map.kind).lines {
         lines if layer == Layer::Wind => {
-            let dot = |is_lit: bool| el().size(5.0, 5.0).radius(2.5).fill(WHITE.alpha(if is_lit { 1.0 } else { 0.3 }));
+            let dot =
+                |is_lit: bool| el().size(5.0, 5.0).radius(2.5).fill(if is_lit { t.ink.into() } else { t.soft(0.3) });
             Some(row().gap(3.0).child(dot(is_on)).child(dot(lines == Lines::Moving)))
         }
-        _ => is_on
-            .then(|| el().size(11.0, 11.0).radius(5.5).center().fill(WHITE.into()).child(Icon::Check.draw(8.0, PANEL))),
+        _ => is_on.then(|| {
+            el().size(11.0, 11.0).radius(5.5).center().fill(t.ink.into()).child(Icon::Check.draw(8.0, t.panel))
+        }),
     };
     col()
         .key(format!("switch {}", layer.name()))
@@ -133,15 +139,15 @@ fn switch(map: &Map, layer: Layer, wide: f32) -> El {
         .items_center()
         .justify_center()
         .gap(2.0)
-        .radius(10.0)
-        .fill(WHITE.alpha(if is_on { 0.18 } else { 0.05 }))
+        .radius(t.corner(10.0))
+        .fill(if is_on { t.tint(0.18) } else { t.ink.alpha(0.05) })
         .role("switch")
         .label(name)
         .checked(is_on)
         .press_scale(0.94)
         .pick(move |s, _| s.switch_layer(layer))
         .child(layer_icon(layer).draw(18.0, ink))
-        .child(print(name, 10.5, if is_on { 700.0 } else { 550.0 }, ink))
+        .child(t.print(name, 10.5, if is_on { 700.0 } else { 550.0 }, ink))
         .children(mark.map(corner))
 }
 
@@ -188,30 +194,32 @@ fn style_icon(style: Style) -> Icon {
 /// thumb.
 fn sheet(s: &State, width: f32) -> El {
     const APART: f32 = 4.0;
-    let map = &s.map;
+    let (t, map) = (&s.theme(), &s.map);
     let tiles = |layers: &[Layer]| {
         let count = layers.len() as f32;
         let wide = (width - APART * (count - 1.0)) / count;
-        row().gap(APART).children(layers.iter().map(|&layer| switch(map, layer, wide)).collect::<Vec<_>>())
+        row().gap(APART).children(layers.iter().map(|&layer| switch(t, map, layer, wide)).collect::<Vec<_>>())
     };
-    let grounds = Style::ALL
-        .map(|style| word(style_icon(style), style.name(), style == map.style, false, move |s, _| s.pick_style(style)));
+    let grounds = Style::ALL.map(|style| {
+        word(t, style_icon(style), style.name(), style == map.style, false, move |s, _| s.pick_style(style))
+    });
     let types = map.kind.types().iter().map(|&kind| {
         let name = kind.type_name().unwrap_or_default();
-        word(type_icon(kind), name, kind == map.kind, false, move |s, tx| s.pick_type(kind, tx))
+        word(t, type_icon(kind), name, kind == map.kind, false, move |s, tx| s.pick_type(kind, tx))
     });
-    let types = (!map.kind.types().is_empty()).then(|| bar("Type", ROW, ROW / 2.0, types));
-    let maps = Kind::MAPS
-        .map(|kind| word(map_icon(kind), kind.name(), kind == map.kind.map(), true, move |s, tx| s.pick_map(kind, tx)));
+    let types = (!map.kind.types().is_empty()).then(|| bar(t, "Type", ROW, ROW / 2.0, types));
+    let maps = Kind::MAPS.map(|kind| {
+        word(t, map_icon(kind), kind.name(), kind == map.kind.map(), true, move |s, tx| s.pick_map(kind, tx))
+    });
     col()
         .w_full()
         .px(6.0)
         .py(6.0)
         .gap(GAP)
         .child(col().gap(APART).child(tiles(&Layer::WEATHER)).child(tiles(&Layer::MARKS)))
-        .child(bar("Ground", ROW, ROW / 2.0, grounds))
+        .child(bar(t, "Ground", ROW, ROW / 2.0, grounds))
         .children(types)
-        .child(bar("Map", TILE + 6.0, 15.0, maps))
+        .child(bar(t, "Map", TILE + 6.0, 15.0, maps))
 }
 
 /// Whether there is a button to the storms. It makes room for whatever is open.
@@ -221,6 +229,7 @@ fn has_storms(map: &Map) -> bool {
 
 /// Opens the list of tropical storms, and says how many there are. It stands over the way back.
 pub fn storm_button(s: &State) -> Option<El> {
+    let t = s.theme();
     if !has_storms(&s.map) {
         return None;
     }
@@ -230,10 +239,10 @@ pub fn storm_button(s: &State) -> Option<El> {
         .h(18.0)
         .px(if count > 9 { 4.0 } else { 6.0 })
         .center()
-        .radius(9.0)
-        .fill(WHITE.into())
-        .child(print(count.to_string(), 11.0, 800.0, PANEL));
-    let button = round(Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::Storms(None))).child(badge);
+        .radius(t.corner(9.0))
+        .fill(t.main.into())
+        .child(t.print(count.to_string(), 11.0, 800.0, t.panel));
+    let button = round(&t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::Storms(None))).child(badge);
     Some(button.slides(Edge::Leading))
 }
 
@@ -244,12 +253,13 @@ fn credit(style: Style) -> Option<El> {
     Some(el().px(5.0).py(1.0).radius(5.0).fill(around.alpha(0.55)).child(words))
 }
 
-fn failed(map: &Map) -> Option<El> {
+fn failed(t: &Theme, map: &Map) -> Option<El> {
     let why = match map.failed.as_ref()? {
         Error::NotCovered => "It is not on the server.",
         Error::Offline(why) | Error::Bad(why) => why,
     };
-    let card = panel()
+    let card = t
+        .panel()
         .key("failed")
         .max_w(230.0)
         .px(13.0)
@@ -258,13 +268,13 @@ fn failed(map: &Map) -> Option<El> {
         .role("button")
         .press_scale(0.96)
         .tap(|s, _| s.retry_map())
-        .child(print("No answer. Try again", 13.5, 700.0, WHITE))
-        .child(print(why, 11.0, 400.0, WHITE.alpha(0.8)).wrap().w_full());
+        .child(t.print("No answer. Try again", 13.5, 700.0, t.ink))
+        .child(t.print(why, 11.0, 400.0, t.soft(0.8)).wrap().w_full());
     Some(card)
 }
 
 /// The title of a card, and the way to close it.
-fn head(words: El) -> El {
+fn head(t: &Theme, words: El) -> El {
     let close = el()
         .key("Close")
         .size(36.0, 36.0)
@@ -275,12 +285,13 @@ fn head(words: El) -> El {
         .tap(|s, _| {
             s.map.close();
         })
-        .child(Icon::Close.draw(16.0, WHITE));
+        .child(Icon::Close.draw(16.0, t.ink));
     row().w_full().h(36.0).pl(12.0).items_center().justify_between().child(words).child(close)
 }
 
 /// A storm that was picked. Its winds stand beside the tape.
 pub fn storm(s: &State, width: f32) -> Option<El> {
+    let t = s.theme();
     let map = &s.map;
     let storm = map.picked()?;
     let time = map.key(s.now).1;
@@ -293,29 +304,30 @@ pub fn storm(s: &State, width: f32) -> Option<El> {
     let most = storm.ahead.iter().filter(|fix| fix.time > time).max_by(|a, b| a.wind.total_cmp(&b.wind));
     let most = most
         .zip(zone)
-        .map(|(fix, zone)| small(format!("Strongest ahead: {}, {}", speed(fix.wind), &zone.weekday(fix.time)[..3])));
-    let away = here.and_then(|fix| Some(small(format!("{} from {}", far(s, &fix)?, s.place()?.name))));
+        .map(|(fix, zone)| t.small(format!("Strongest ahead: {}, {}", speed(fix.wind), &zone.weekday(fix.time)[..3])));
+    let away = here.and_then(|fix| Some(t.small(format!("{} from {}", far(s, &fix)?, s.place()?.name))));
     let sample = |is_dashed: bool, words: &str| {
         let parts: &[[f32; 2]] = if is_dashed { &[[0.0, 5.0], [8.0, 13.0], [16.0, 21.0]] } else { &[[0.0, 21.0]] };
         let line = parts
             .iter()
-            .fold(Shape::new(), |shape, [a, b]| shape.line([*a, 1.5], [*b, 1.5], 2.0, LineCap::Butt, WHITE.into()));
-        row().gap(5.0).items_center().child(canvas(line).size(21.0, 3.0)).child(small(words))
+            .fold(Shape::new(), |shape, [a, b]| shape.line([*a, 1.5], [*b, 1.5], 2.0, LineCap::Butt, t.ink.into()));
+        row().gap(5.0).items_center().child(canvas(line).size(21.0, 3.0)).child(t.small(words))
     };
     // One under the other where there is no room for both.
     let lines = if width < 240.0 { col().gap(3.0) } else { row().gap(12.0) }
         .child(sample(false, "past, NOAA"))
         .children((!storm.ahead.is_empty()).then(|| sample(true, "expected, ECMWF")));
-    let name = row().gap(6.0).items_center().child(print(storm.name.as_str(), 16.0, 800.0, WHITE)).child(small(title));
+    let name =
+        row().gap(6.0).items_center().child(t.print(storm.name.as_str(), 16.0, 800.0, t.ink)).child(t.small(title));
     let body = col()
         .px(12.0)
         .pb(10.0)
         .gap(3.0)
-        .child(print(now, 13.0, 650.0, WHITE))
+        .child(t.print(now, 13.0, 650.0, t.ink))
         .children(away)
         .children(most)
         .child(lines);
-    Some(panel().key("storm card").w(width.min(250.0)).child(head(name)).child(body))
+    Some(t.panel().key("storm card").w(width.min(250.0)).child(head(&t, name)).child(body))
 }
 
 /// How far a storm is from the city.
@@ -327,6 +339,7 @@ fn far(s: &State, fix: &Fix) -> Option<String> {
 
 /// The tropical storms there are, the nearest first.
 fn storms(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
+    let t = s.theme();
     const ROW: f32 = 46.0;
     let map = &s.map;
     let mut there = map.storms(s.now);
@@ -343,10 +356,16 @@ fn storms(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
     let height = there.len().min(4) as f32 * ROW - if there.len() > 4 { ROW / 2.0 } else { 0.0 };
     let line = |(storm, fix): &(&Storm, Fix)| {
         let id = storm.id.clone();
-        let names =
-            col().gap(1.0).child(print(storm.name.as_str(), 14.0, 750.0, WHITE)).child(small(storm.title(fix.wind)));
+        let names = col()
+            .gap(1.0)
+            .child(t.print(storm.name.as_str(), 14.0, 750.0, t.ink))
+            .child(t.small(storm.title(fix.wind)));
         let wind = format!("{} {}", s.units().wind(fix.wind * 3.6), s.units().wind_unit());
-        let facts = col().items_end().gap(1.0).child(print(wind, 13.0, 700.0, WHITE)).children(far(s, fix).map(small));
+        let facts = col()
+            .items_end()
+            .gap(1.0)
+            .child(t.print(wind, 13.0, 700.0, t.ink))
+            .children(far(s, fix).map(|words| t.small(words)));
         let travels = only.is_none();
         row()
             .key(format!("row {}", storm.id))
@@ -362,10 +381,15 @@ fn storms(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
             .child(facts)
     };
     let nothing =
-        there.is_empty().then(|| el().px(12.0).pb(12.0).child(small("None at this hour. The layer stays on.")));
+        there.is_empty().then(|| el().px(12.0).pb(12.0).child(t.small("None at this hour. The layer stays on.")));
     let rows = (!there.is_empty()).then(|| {
         let rows = col().w_full().children(there.iter().map(line));
         el().key("storms").w_full().h(height).scroll(ScrollSpec::default()).child(rows)
     });
-    panel().key("storm list").w(width).child(head(print(title, 14.5, 800.0, WHITE))).children(nothing).children(rows)
+    t.panel()
+        .key("storm list")
+        .w(width)
+        .child(head(&t, t.print(title, 14.5, 800.0, t.ink)))
+        .children(nothing)
+        .children(rows)
 }

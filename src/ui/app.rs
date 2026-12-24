@@ -1,10 +1,9 @@
 //! The app's state and everything that changes it. Drawing lives in the other files here.
 
+use super::design::classic;
 use super::desk::{self, Desk};
 use super::hand::Hand;
 use super::map::Map;
-use super::marks::Marks;
-use super::sheet::Picked;
 use super::sky::Look;
 use super::widget::{self, Choice, Placed, Tap};
 use crate::barry::{self, Briefing, Facts, Level, Scene, lines};
@@ -112,13 +111,11 @@ pub struct State {
 
     pub desk: Desk,
 
-    /// The hour whose bubble is open, on the forecast or on the day page over it.
-    pub hour: Option<Picked>,
+    /// The hour whose details are open, on the forecast or on the day page over it, by when it starts.
+    pub hour: Option<i64>,
     /// The hour that was tapped on the home screen, until there is a forecast to open it in.
     wanted: Option<i64>,
-    pub marks: Marks,
-    /// Whether the sky of the page on top has been scrolled out of sight.
-    pub sky_hidden: bool,
+    pub classic: classic::Own,
     pub map: Map,
 
     pub search: Search,
@@ -146,8 +143,7 @@ impl State {
             desk: Desk::default(),
             hour: None,
             wanted: None,
-            marks: Marks::new(),
-            sky_hidden: false,
+            classic: classic::Own::new(),
             map: Map::new(settings.map_style, settings.map_layers),
             search: Search::default(),
             locating: Locating::Idle,
@@ -271,6 +267,13 @@ impl State {
         self.desk.writing += 1;
     }
 
+    pub fn set_design(&mut self, id: &str) {
+        self.settings.design = id.to_owned();
+        self.settings.save();
+        // Another design has not scrolled anything yet.
+        (self.hour, self.classic) = (None, classic::Own::new());
+    }
+
     pub fn set_units(&mut self, units: Units) {
         self.settings.units = units;
         self.settings.save();
@@ -291,7 +294,7 @@ impl State {
         } else if self.pages.last() == Some(&Page::Map) && self.map.close() {
             // Closed what was open over the map.
         } else if matches!(self.pages.last(), None | Some(Page::Day(_))) && self.hour.take().is_some() {
-            // Closed the hour's bubble.
+            // Closed the hour's details.
         } else if let Some(page) = self.pages.pop() {
             if page == Page::Settings {
                 self.save_server();
@@ -325,7 +328,7 @@ impl State {
     /// Opens the page of the day that begins at `start`, in place of any other day's.
     pub fn open_day(&mut self, start: i64) {
         self.pages.retain(|page| !matches!(page, Page::Day(_)));
-        (self.hour, self.sky_hidden) = (None, false);
+        (self.hour, self.classic.sky_hidden) = (None, false);
         self.open(Page::Day(start));
     }
 
@@ -375,7 +378,8 @@ impl State {
         let ahead = &forecast.hours[forecast.next_day(self.now)];
         let Some(time) = self.wanted else { return false };
         if ahead.iter().any(|hour| hour.time == time) {
-            self.hour = Some(Picked { time, above: true, held: None });
+            self.hour = Some(time);
+            (self.classic.above, self.classic.held) = (true, None);
             tx.scroll_center_in_instant("forecast", format!("hour{time}"));
         }
         self.wanted = None;
@@ -630,7 +634,7 @@ impl State {
         self.desk.change_hand();
         self.ad =
             Some(AdBreak { head, tail, hand: self.desk.hand, writing: self.desk.writing, since: None, over: false });
-        (self.hour, self.sky_hidden) = (None, false);
+        (self.hour, self.classic.sky_hidden) = (None, false);
     }
 
     /// Ends the break once it has lasted long enough and nothing is still on its way.
@@ -675,8 +679,8 @@ impl State {
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
         let mut changed = self.watch_search(clock, tx) | self.move_map(clock, tx) | self.time_break(clock, tx);
         // The card draws itself again as this moves; the page stays as it is.
-        if self.marks.blend.get_mut().step(clock) {
-            self.marks.show_card();
+        if self.classic.marks.blend.get_mut().step(clock) {
+            self.classic.marks.show_card();
             tx.wake_after(Duration::ZERO);
         }
         let now = jiff::Timestamp::now().as_second();

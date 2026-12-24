@@ -1,11 +1,11 @@
 //! The bottom bar, and the city list that opens from it.
 
 use super::app::{Locating, Page, State};
-use super::palette::{Rgb, WHITE, rgb};
-use super::parts::{Icon, Press, icon_button, print};
+use super::palette::rgb;
+use super::parts::{Icon, Press};
 use crate::barry::{self, Random};
 use crate::place::Place;
-use rune::{Cx, Drag, Edge, El, Phase, ScrollSpec, TextEdit, Transition, Tx, col, el, row, text_input};
+use rune::{Cx, Drag, Edge, El, Phase, ScrollSpec, Transition, Tx, col, el, row};
 
 /// Height of the bar.
 const HEIGHT: f32 = 56.0;
@@ -16,10 +16,11 @@ pub fn reach(safe: f32) -> f32 {
 }
 
 /// Settings on the left, the city in the middle, the map on the right.
-pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
+pub fn bar(s: &State, cx: &Cx<State>) -> El {
+    let t = s.theme();
     let bottom = cx.safe_area()[2];
     let name = s.place().map_or("Choose a city", |p| p.name.as_str());
-    let map = icon_button(Icon::Globe, "Open the map", |s, _| s.open_map()).size(56.0, 56.0);
+    let map = t.icon_button(Icon::Globe, "Open the map", |s, _| s.open_map()).size(56.0, 56.0);
     let city = row()
         .grow(1.0)
         .min_w(0.0)
@@ -30,37 +31,37 @@ pub fn bar(s: &State, cx: &Cx<State>, foot: Rgb) -> El {
         .label(format!("{name}. Choose a city."))
         .press_scale(0.96)
         .tap(|s, _| s.open_cities())
-        .child(print(name, 19.0, 800.0, WHITE).shrink().truncate())
-        .child(Icon::Down.draw(18.0, WHITE));
+        .child(t.print(name, 19.0, 800.0, t.ink).shrink().truncate())
+        .child(Icon::Down.draw(18.0, t.ink));
     row()
         .key("bar")
         .pin(Some(14.0), None, Some(14.0), Some(reach(bottom) - HEIGHT))
         .h(HEIGHT)
-        .radius(28.0)
-        .fill(raised(foot).into())
+        .radius(t.corner(28.0))
+        .fill(t.bar.into())
         .shadow(6.0, 24.0, rgb(0).alpha(0.28))
         .claims_drag_axis(true)
-        .on_drag(|s: &mut State, drag: &mut Drag, tx: &mut Tx| {
-            // Swipe the bar to change city.
-            if drag.phase == Phase::Up && !drag.cancelled() && drag.dx.abs() > 48.0 && drag.dx.abs() > drag.dy.abs() {
-                s.step_place(if drag.dx < 0.0 { 1 } else { -1 }, tx);
-            }
-        })
-        .child(icon_button(Icon::Sliders, "Settings", |s, _| s.open(Page::Settings)).size(56.0, 56.0))
+        .on_drag(State::swipe_bar)
+        .child(t.icon_button(Icon::Sliders, "Settings", |s, _| s.open(Page::Settings)).size(56.0, 56.0))
         .child(city)
         .child(map)
 }
 
-/// Panels are the page's own colour, a little lighter.
-fn raised(foot: Rgb) -> Rgb {
-    foot.mix(WHITE, 0.1)
+impl State {
+    /// Swiping the bar changes the city.
+    pub fn swipe_bar(&mut self, drag: &mut Drag, tx: &mut Tx) {
+        if drag.phase == Phase::Up && !drag.cancelled() && drag.dx.abs() > 48.0 && drag.dx.abs() > drag.dy.abs() {
+            self.step_place(if drag.dx < 0.0 { 1 } else { -1 }, tx);
+        }
+    }
 }
 
 /// The dimmed page and the city list over it.
-pub fn cities(s: &State, cx: &Cx<State>, foot: Rgb) -> Vec<El> {
+pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
     if !s.cities_open {
         return Vec::new();
     }
+    let t = s.theme();
     let [top, _, bottom, _] = cx.safe_area();
     let veil = el()
         .key("veil")
@@ -74,8 +75,8 @@ pub fn cities(s: &State, cx: &Cx<State>, foot: Rgb) -> Vec<El> {
         .key("cities")
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
         .max_h(cx.window_size().1 - top - 24.0)
-        .radius(28.0)
-        .fill(raised(foot).into())
+        .radius(t.corner(28.0))
+        .fill(t.bar.into())
         .px(20.0)
         .pt(20.0)
         .pb(bottom.max(cx.keyboard_inset()) + 14.0)
@@ -84,31 +85,16 @@ pub fn cities(s: &State, cx: &Cx<State>, foot: Rgb) -> Vec<El> {
         // Takes the taps that would otherwise fall through to the veil.
         .on_press(|_: &mut State| {})
         .child(
-            field(&s.search.text, "Find a city", |s| &mut s.search.text)
+            t.field(&s.search.text, "Find a city", |s| &mut s.search.text)
                 .on_submit(|s: &mut State, _: &mut Tx| s.search_now()),
         )
         .child(col().key("list").w_full().shrink().min_h(0.0).scroll(ScrollSpec::default()).child(list));
     vec![veil, sheet]
 }
 
-/// A text box on a dark panel.
-pub fn field(edit: &TextEdit, hint: &str, lens: impl Fn(&mut State) -> &mut TextEdit + 'static) -> El {
-    text_input(edit, super::parts::style(super::parts::family::PRINT, 16.0, 400.0))
-        .key("field")
-        .label(hint)
-        .placeholder(hint, WHITE.alpha(0.7))
-        .color(WHITE.into())
-        .w_full()
-        .h(50.0)
-        .px(16.0)
-        .py(14.0)
-        .radius(16.0)
-        .fill(WHITE.alpha(0.12))
-        .on_edit(lens)
-}
-
 /// A button that asks the phone where it is, with what came of it.
 pub fn locate_button(s: &State) -> El {
+    let t = s.theme();
     let words = match s.locating {
         Locating::Idle => "Use my location",
         Locating::Busy => "Finding you",
@@ -123,11 +109,12 @@ pub fn locate_button(s: &State) -> El {
         .role("button")
         .press_scale(0.98)
         .tap(|s, _| s.locate())
-        .child(Icon::Pin.draw(22.0, WHITE))
-        .child(print(words, 16.0, 600.0, WHITE).wrap().grow(1.0).shrink())
+        .child(Icon::Pin.draw(22.0, t.ink))
+        .child(t.print(words, 16.0, 600.0, t.ink).wrap().grow(1.0).shrink())
 }
 
 fn saved(s: &State) -> El {
+    let t = s.theme();
     let rows = s.settings.places.iter().enumerate().map(|(i, place)| {
         let conditions = s.conditions(place);
         let line = conditions.as_ref().map_or_else(|| place.area.clone(), |_| glance(s, place));
@@ -135,8 +122,8 @@ fn saved(s: &State) -> El {
         let name = row()
             .gap(6.0)
             .items_center()
-            .child(print(&place.name, 18.0, 800.0, WHITE).shrink().truncate())
-            .children(place.here.then(|| Icon::Pin.draw(16.0, WHITE)));
+            .child(t.print(&place.name, 18.0, 800.0, t.ink).shrink().truncate())
+            .children(place.here.then(|| Icon::Pin.draw(16.0, t.ink)));
         let mut item = row()
             .key(format!("place{i}"))
             .w_full()
@@ -152,9 +139,9 @@ fn saved(s: &State) -> El {
                     .shrink()
                     .min_w(0.0)
                     .child(name)
-                    .child(print(line, 14.5, 400.0, WHITE.alpha(0.8)).wrap().w_full()),
+                    .child(t.print(line, 14.5, 400.0, t.soft(0.8)).wrap().w_full()),
             )
-            .child(print(temp, 30.0, 600.0, WHITE));
+            .child(t.print(temp, 30.0, 600.0, t.ink));
         if s.settings.places.len() > 1 {
             item = item.child(
                 el().size(44.0, 44.0)
@@ -162,7 +149,7 @@ fn saved(s: &State) -> El {
                     .role("button")
                     .label(format!("Remove {}", place.name))
                     .tap(move |s, _| s.remove_place(i))
-                    .child(Icon::Close.draw(18.0, WHITE.alpha(0.6))),
+                    .child(Icon::Close.draw(18.0, t.soft(0.6))),
             );
         }
         item
@@ -186,8 +173,9 @@ fn glance(s: &State, place: &Place) -> String {
 
 /// Search results, for the city list and the first-run page.
 pub fn found(s: &State) -> El {
+    let t = s.theme();
     let search = &s.search;
-    let note = |words: &str| el().h(52.0).items_center().child(print(words, 16.0, 400.0, WHITE.alpha(0.8)));
+    let note = |words: &str| el().h(52.0).items_center().child(t.print(words, 16.0, 400.0, t.soft(0.8)));
     if search.is_waiting() && search.results.is_empty() {
         return note("Searching");
     } else if search.failed {
@@ -208,8 +196,8 @@ pub fn found(s: &State) -> El {
                     s.add_place(place);
                 }
             })
-            .child(print(&place.name, 17.0, 700.0, WHITE).w_full().truncate())
-            .child(print(&place.area, 14.0, 400.0, WHITE.alpha(0.75)).w_full().truncate())
+            .child(t.print(&place.name, 17.0, 700.0, t.ink).w_full().truncate())
+            .child(t.print(&place.area, 14.0, 400.0, t.soft(0.75)).w_full().truncate())
     });
     col().w_full().children(rows)
 }

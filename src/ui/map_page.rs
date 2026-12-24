@@ -6,6 +6,7 @@ use super::app::State;
 use super::map::{Map, Panel};
 use super::palette::{Rgb, WHITE, rgb};
 use super::parts::{Icon, Press, Slides, print, storm_mark};
+use super::theme::Theme;
 use super::{map_foot, map_key, tape};
 use crate::map::paint::{self, View, world};
 use crate::map::storms::Fix;
@@ -14,10 +15,6 @@ use rune::{
     Cx, Drag, Edge, El, LineCap, MagnifyEvent, Shape, StrokeStyle, Tx, WheelEvent, canvas, canvas_live, col, el, row,
 };
 
-/// Panels over the map.
-pub const PANEL: Rgb = rgb(0x2B3C55);
-/// Their edge, which sets them apart from dark land.
-pub const EDGE: f32 = 0.14;
 /// Between what is over the map.
 pub const GAP: f32 = 6.0;
 /// How tall small buttons are, and those at the foot, which a thumb presses.
@@ -79,28 +76,28 @@ fn page(s: &State, cx: &Cx<State>) -> El {
 
 /// The tape, and over it the ways back: to now, and to the city.
 fn times(s: &State, tall: f32) -> El {
-    let map = &s.map;
+    let (t, map) = (s.theme(), &s.map);
     let now = map.index.latest(map.kind, s.now);
     let is_away = map.playing.is_none() && map.tape.goal().unwrap_or(map.key(s.now).1) != now;
     let back = is_away.then(|| {
         el().key("Now")
             .size(tape::WIDE, BUTTON)
-            .radius(BUTTON / 2.0)
+            .radius(t.corner(BUTTON / 2.0))
             .center()
-            .fill(PANEL.into())
-            .border(1.0, WHITE.alpha(EDGE))
+            .fill(t.panel.into())
+            .border(1.0, t.edge())
             .role("button")
             .label("Back to now")
             .press_scale(0.9)
             .tap(move |s, tx| s.glide_to(now, tx))
-            .child(print("Now", 13.0, 700.0, WHITE))
+            .child(t.print("Now", 13.0, 700.0, t.ink))
     });
     let is_lost = s.city().filter(|_| map.painted.is_some()).is_some_and(|city| {
         let ([x, y], [width, height]) = (map.camera.place(city), map.camera.size);
         (x - width / 2.0).abs() > width / 4.0 || (y - height / 2.0).abs() > height / 4.0
     });
     let home = is_lost.then(|| {
-        round(Icon::Pin, "Back to your city", |s, tx| {
+        round(&t, Icon::Pin, "Back to your city", |s, tx| {
             if let Some(center) = s.city() {
                 let view = s.map.camera.view;
                 s.map.camera.approach(View { center, ..view }, tx.clock());
@@ -120,18 +117,18 @@ fn times(s: &State, tall: f32) -> El {
 }
 
 /// A round button at the foot of the map.
-pub fn round(icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+pub fn round(t: &Theme, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
     el().key(label.to_owned())
         .size(THUMB, THUMB)
-        .radius(THUMB / 2.0)
+        .radius(t.corner(THUMB / 2.0))
         .center()
-        .fill(PANEL.into())
-        .border(1.0, WHITE.alpha(EDGE))
+        .fill(t.panel.into())
+        .border(1.0, t.edge())
         .role("button")
         .label(label)
         .press_scale(0.9)
         .tap(press)
-        .child(icon.draw(20.0, WHITE))
+        .child(icon.draw(20.0, t.ink))
 }
 
 /// The colour of words and lines on the ground, and the one around them.
@@ -471,6 +468,7 @@ fn tags(s: &State, [width, height]: [f32; 2], top: f32, [from, to]: [f32; 2]) ->
         .filter(|(_, at)| far(*at) > 0.0 && far(*at) < 1.0)
         .collect();
     away.sort_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+    let t = s.theme();
     let tag = |(i, (storm, [x, y])): (usize, (&Storm, [f32; 2]))| {
         let (is_left, is_right) = (x < 0.0, x > width);
         let y = (y - 15.0).clamp(top + map_key::TALL + 8.0, to - 145.0)
@@ -485,16 +483,16 @@ fn tags(s: &State, [width, height]: [f32; 2], top: f32, [from, to]: [f32; 2]) ->
             "↓"
         };
         let id = storm.id.clone();
-        let words = |words: String| print(words, 12.0, 700.0, WHITE);
+        let words = |words: String| print(words, 12.0, 700.0, t.ink);
         let tag = row()
             .key(format!("tag {id}"))
             .h(30.0)
             .px(9.0)
             .gap(5.0)
             .items_center()
-            .radius(15.0)
-            .fill(PANEL.into())
-            .border(1.0, WHITE.alpha(EDGE))
+            .radius(t.corner(15.0))
+            .fill(t.panel.into())
+            .border(1.0, t.edge())
             .role("button")
             .label(format!("Go to {}", storm.name))
             .press_scale(0.94)

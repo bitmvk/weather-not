@@ -1,28 +1,31 @@
-//! Small pieces shared by every screen: text styles, icons, buttons and page frames.
+//! Small pieces shared by every screen: text styles, presses and pictures.
 
 use super::app::State;
 use super::palette::{Rgb, WHITE, rgb};
+use crate::weather::Sky;
 use rune::tok::{Family, TextStyle};
-use rune::{
-    Color, Curve, Cx, Easing, Edge, El, Haptic, ImpactStrength, LineCap, ScrollSpec, Shape, Transition, Tx, canvas,
-    col, el, row, text,
-};
+use rune::{Color, Curve, Easing, Edge, El, Haptic, ImpactStrength, LineCap, Shape, Transition, Tx, canvas, text};
 
 /// Font families, by the names inside the files.
 pub mod family {
     pub const PRINT: &str = "Archivo";
+    /// Letters from televisions, 0.6 of their size wide, and the same at 0.45 and at 0.3.
+    pub const TELETEXT: &str = "Bedstead";
+    pub const TELETEXT_NARROW: &str = "Bedstead Condensed";
+    pub const TELETEXT_TALL: &str = "Bedstead Ultra Condensed";
 }
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
-    // Print is a little narrow, like a caption on television, with some air between the letters.
-    let (variations, tracking) = if font == family::PRINT { ("'wdth' 85", size * 0.012) } else { ("", 0.0) };
+    // Print is a little narrow, like a caption on television, with some air between the letters. How
+    // narrow is up to `tools/fonts.py`.
+    let tracking = if font == family::PRINT { size * 0.012 } else { 0.0 };
     TextStyle {
         size,
         weight,
         family: Family::Named(font),
         line_height: size * 1.3,
         tracking,
-        variations,
+        variations: "",
         features: "",
         optical_size: rune::tok::OpticalSize::Auto,
         italic: false,
@@ -71,9 +74,6 @@ fn felt(el: El, haptic: Haptic, press: impl Fn(&mut State, &mut Tx) + 'static) -
         press(s, tx);
     })
 }
-
-/// The background of settings and other plain pages.
-pub const PAGE: Rgb = rgb(0x1B2738);
 
 /// Line icons, drawn on a 24 by 24 grid.
 #[derive(Clone, Copy)]
@@ -181,96 +181,60 @@ pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
     canvas(shape.view_box(24.0, 24.0)).size(size, size)
 }
 
-/// A square touch target holding an icon.
-pub fn icon_button(icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    el().size(52.0, 52.0).center().role("button").label(label).press_scale(0.9).tap(press).child(icon.draw(24.0, WHITE))
+/// Points where the wind is going.
+pub fn wind_arrow(from: f32, color: Rgb) -> El {
+    let (sin, cos) = (from + 180.0).to_radians().sin_cos();
+    let turn = |[x, y]: [f32; 2]| [6.5 + x * cos - y * sin, 6.5 + x * sin + y * cos];
+    let points = [[0.0, -6.0], [4.0, 5.0], [0.0, 2.5], [-4.0, 5.0]].map(turn).to_vec();
+    canvas(Shape::new().fill(points, color.into())).size(13.0, 13.0)
 }
 
-/// A wide button. The filled kind is the main thing to do on a page.
-pub fn button(words: &str, filled: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    let (fill, ink) = if filled { (WHITE.alpha(1.0), PAGE) } else { (WHITE.alpha(0.13), WHITE) };
-    el().w_full()
-        .h(54.0)
-        .center()
-        .radius(27.0)
-        .fill(fill)
-        .role("button")
-        .press_scale(0.97)
-        .tap(press)
-        .child(print(words, 17.0, 700.0, ink))
-}
-
-/// One choice out of several: a title, what it means, and a ring that fills when picked.
-pub fn choice(title: &str, about: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    let dot = el()
-        .size(22.0, 22.0)
-        .radius(11.0)
-        .border(2.0, WHITE.alpha(if picked { 1.0 } else { 0.45 }))
-        .center()
-        .child(el().size(10.0, 10.0).radius(5.0).fill(WHITE.alpha(if picked { 1.0 } else { 0.0 })));
-    let mut words = col().grow(1.0).shrink().gap(1.0).child(print(title, 17.0, 700.0, WHITE));
-    if !about.is_empty() {
-        words = words.child(print(about, 14.0, 400.0, WHITE.alpha(0.78)).wrap().w_full());
-    }
-    row()
-        .w_full()
-        .px(16.0)
-        .py(13.0)
-        .gap(14.0)
-        .items_center()
-        .radius(18.0)
-        .fill(PAGE.mix(WHITE, if picked { 0.18 } else { 0.07 }).into())
-        .role("radio")
-        .label(title)
-        .checked(picked)
-        .press_scale(0.98)
-        .pick(press)
-        .child(words)
-        .child(dot)
-}
-
-/// A small rounded filter.
-pub fn chip(words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    let (fill, ink) = if picked { (WHITE.alpha(1.0), PAGE) } else { (WHITE.alpha(0.12), WHITE) };
-    el().h(44.0)
-        .px(15.0)
-        .center()
-        .radius(22.0)
-        .fill(fill)
-        .role("radio")
-        .checked(picked)
-        .press_scale(0.95)
-        .pick(press)
-        .child(print(words, 15.0, 600.0, ink))
-}
-
-/// A heading inside a page.
-pub fn heading(words: &str) -> El {
-    print(words, 22.0, 800.0, WHITE)
-}
-
-/// Explains something under a heading.
-pub fn note(words: &str) -> El {
-    print(words, 14.5, 400.0, WHITE.alpha(0.78)).wrap().w_full()
-}
-
-/// A full-screen page with a title, a back button and scrolling content.
-pub fn page(cx: &Cx<State>, title: &str, key: &str, content: El) -> El {
-    let [top, _, bottom, _] = cx.safe_area();
-    let bar = row()
-        .w_full()
-        .pt(top + 4.0)
-        .px(6.0)
-        .items_center()
-        .child(icon_button(Icon::Back, "Back", |s, _| {
-            s.back();
-        }))
-        .child(print(title, 22.0, 800.0, WHITE));
-    let body = content.w_full().px(20.0).pt(10.0).pb(bottom.max(cx.keyboard_inset()) + 32.0);
-    col()
-        .key(key)
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .fill(PAGE.into())
-        .child(bar)
-        .child(col().key("scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body))
+/// A small picture of the weather, on a 20 by 20 grid, with clouds in `ink`. A clear sky has a moon in
+/// it when `dark`.
+pub fn sky_icon(sky: Sky, dark: bool, size: f32, ink: Rgb) -> El {
+    const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
+    const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
+    // Rain that shows on what the ink is for.
+    let blue = if ink == WHITE { rgb(0xBFE2FF) } else { rgb(0x3B7FC0) };
+    let (white, blue, gold) = (ink.into(), blue.into(), rgb(0xFFD27A).into());
+    let dot = |shape: Shape, x: f32, y: f32| shape.line([x, y], [x, y + 0.01], 2.6, LineCap::Round, white);
+    let shape = Shape::new();
+    let shape = match sky {
+        Sky::Clear if dark => {
+            shape.fill_svg("M12.500 2.500A7.600 7.600 0 1 0 17.500 13A6.400 6.400 0 0 1 12.500 2.500Z", gold)
+        }
+        Sky::Partly if dark => {
+            shape.fill_svg("M13 2A5 5 0 1 0 18.300 9.500A4.300 4.300 0 0 1 13 2Z", gold).fill_svg(LOW_CLOUD, white)
+        }
+        Sky::Clear => shape.line([10.0, 10.0], [10.0, 10.01], 9.2, LineCap::Round, gold).stroke_svg(
+            "M10 1.5V3M10 17V18.5M1.5 10H3M17 10H18.5M4 4L5 5M15 15L16 16M4 16L5 15M15 5L16 4",
+            1.7,
+            LineCap::Round,
+            gold,
+        ),
+        Sky::Partly => shape.line([13.0, 7.0], [13.0, 7.01], 7.6, LineCap::Round, gold).fill_svg(LOW_CLOUD, white),
+        Sky::Cloudy => {
+            shape.fill_svg("M5 14.5A3.6 3.6 0 0 1 5.3 7.5A4.6 4.6 0 0 1 14.1 8.5A3.1 3.1 0 0 1 14 14.5Z", white)
+        }
+        Sky::Fog => shape.stroke_svg("M3 6H15M5 10H17M3 14H13", 2.0, LineCap::Round, white),
+        Sky::Drizzle => shape.fill_svg(CLOUD, white).stroke_svg(
+            "M8 13.500L7.300 16.300M12.500 13.500L11.800 16.300",
+            1.7,
+            LineCap::Round,
+            blue,
+        ),
+        Sky::Rain => {
+            shape.fill_svg(CLOUD, white).stroke_svg("M6 13L5 17M10.5 13L9.5 17M15 13L14 17", 1.7, LineCap::Round, blue)
+        }
+        Sky::Ice => dot(
+            shape.fill_svg(CLOUD, white).stroke_svg("M6 13L5 17M14.5 13L13.5 17", 1.7, LineCap::Round, blue),
+            10.0,
+            15.0,
+        ),
+        Sky::Snow => dot(dot(dot(shape.fill_svg(CLOUD, white), 6.0, 14.6), 10.0, 17.0), 14.0, 14.6),
+        Sky::Thunder => {
+            shape.fill_svg(CLOUD, white).fill_svg("M10.5 11.5L6.500 16.500H9.500L8.500 19.800L13 14.500H10Z", gold)
+        }
+    };
+    canvas(shape.view_box(20.0, 20.0)).size(size, size)
 }

@@ -2,6 +2,7 @@
 //! Natural Earth's data.
 
 use super::paint::{Canvas, world};
+use crate::packed::Packed;
 use std::borrow::Cow;
 use std::sync::OnceLock;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Stroke, Transform};
@@ -18,30 +19,22 @@ struct Shapes {
     disputed: Group,
 }
 
-/// Reads the file's numbers one after the other.
-struct Reader(std::slice::ChunksExact<'static, u8>);
+/// Reads the file. Every point is given by how far it is from the one before, in any line.
+struct Reader {
+    file: Packed,
+    /// Longitude and latitude of the last point, where 32767 is 180 degrees.
+    at: [i32; 2],
+}
 
 impl Reader {
-    fn pair(&mut self) -> [u8; 2] {
-        self.0.next().map_or([0; 2], |pair| [pair[0], pair[1]])
-    }
-
-    fn count(&mut self) -> u32 {
-        let ([a, b], [c, d]) = (self.pair(), self.pair());
-        u32::from_le_bytes([a, b, c, d])
-    }
-
-    fn degrees(&mut self) -> f64 {
-        f64::from(i16::from_le_bytes(self.pair())) / 32767.0 * 180.0
+    fn point(&mut self) -> [f32; 2] {
+        self.at = self.at.map(|v| v + self.file.step());
+        let [lon, lat] = self.at.map(|v| f64::from(v) / 32767.0 * 180.0);
+        world(lon, lat).map(|v| v as f32)
     }
 
     fn line(&mut self) -> (Vec<[f32; 2]>, [f32; 4]) {
-        let count = self.count();
-        let point = |_| {
-            let (lon, lat) = (self.degrees(), self.degrees());
-            world(lon, lat).map(|v| v as f32)
-        };
-        let line: Vec<[f32; 2]> = (0..count).map(point).collect();
+        let line: Vec<[f32; 2]> = (0..self.file.count()).map(|_| self.point()).collect();
         let edges = line.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |[x0, y0, x1, y1], [x, y]| {
             [x0.min(*x), y0.min(*y), x1.max(*x), y1.max(*y)]
         });
@@ -49,14 +42,14 @@ impl Reader {
     }
 
     fn group(&mut self) -> Group {
-        (0..self.count()).map(|_| self.line()).collect()
+        (0..self.file.count()).map(|_| self.line()).collect()
     }
 }
 
 fn shapes() -> &'static Shapes {
     static SHAPES: OnceLock<Shapes> = OnceLock::new();
     SHAPES.get_or_init(|| {
-        let mut file = Reader(include_bytes!("../../assets/map/shapes.bin").chunks_exact(2));
+        let mut file = Reader { file: Packed(include_bytes!("../../assets/map/shapes.bin")), at: [0; 2] };
         Shapes { land: file.group(), lakes: file.group(), borders: file.group(), disputed: file.group() }
     })
 }

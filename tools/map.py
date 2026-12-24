@@ -5,17 +5,18 @@ Usage: python3 tools/map.py <folder with the GeoJSON files> assets/map
 The files are ne_10m_{land,minor_islands,lakes,admin_0_boundary_lines_land,populated_places_simple}
 from https://github.com/nvkelso/natural-earth-vector/tree/master/geojson.
 
-shapes.bin holds four groups: land, lakes, borders, disputed borders. A group is a count of lines
-(u32) and then each line: a count of points (u32) and its points, longitude and latitude as i16,
-where 32767 is 180 degrees. Everything is little endian.
+shapes.bin holds four groups: land, lakes, borders, disputed borders. A group is a count of lines and
+then each line: a count of points and its points. A point is how far it is from the one before, east
+and north, where 32767 is 180 degrees. See packed.py for how the numbers are written.
 """
 
 import json
-import struct
 import sys
 
+from packed import count, step
+
 SOURCE, OUT = sys.argv[1:3]
-# About 600 metres, which is as fine as an i16 gets and finer than the map can be zoomed.
+# About 600 metres, which is finer than the map can be zoomed.
 CLOSE = 0.006
 
 
@@ -54,15 +55,20 @@ def thin(points):
     return [points[i] for i in sorted(keep)]
 
 
-def pack(group, least):
-    out = []
-    for line in group:
-        line = thin(line)
-        if len(line) >= least:
-            numbers = [round(v / 180 * 32767) for x, y, *_ in line for v in (x, y)]
-            out.append(struct.pack(f"<I{len(numbers)}h", len(line), *numbers))
-    print(len(out), "lines,", sum(map(len, out)) // 4, "points")
-    return struct.pack("<I", len(out)) + b"".join(out)
+def pack(groups):
+    out, at = bytearray(), (0, 0)
+    for group, least in groups:
+        group = [line for line in map(thin, group) if len(line) >= least]
+        print(len(group), "lines,", sum(map(len, group)), "points")
+        count(len(group), out)
+        for line in group:
+            count(len(line), out)
+            for x, y, *_ in line:
+                point = (round(x / 180 * 32767), round(y / 180 * 32767))
+                step(point[0] - at[0], out)
+                step(point[1] - at[1], out)
+                at = point
+    return out
 
 
 land = [ring for name in ("land", "minor_islands") for f in features(name) for ring in lines(f["geometry"])]
@@ -72,7 +78,7 @@ for f in features("admin_0_boundary_lines_land"):
     agreed = f["properties"]["FEATURECLA"].startswith("International boundary")
     (borders if agreed else disputed).extend(lines(f["geometry"]))
 with open(f"{OUT}/shapes.bin", "wb") as file:
-    file.write(pack(land, 4) + pack(lakes, 4) + pack(borders, 2) + pack(disputed, 2))
+    file.write(pack([(land, 4), (lakes, 4), (borders, 2), (disputed, 2)]))
 
 # Name, longitude, latitude, and how soon it shows (0 is a world city), the most important first.
 towns = [f["properties"] for f in features("populated_places_simple")]

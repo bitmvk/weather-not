@@ -1,6 +1,7 @@
 //! Places and their local time.
 
 use crate::net::{self, Error};
+use crate::packed::Packed;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
@@ -112,30 +113,41 @@ fn towns(found: Found) -> Vec<Place> {
 }
 
 /// Names the town nearest to a location, from a list inside the app so the location is not sent
-/// anywhere to be named.
-///
-/// The first line of the list holds time zones; every other line is
-/// `name, country, latitude × 100, longitude × 100, zone number`, split by tabs.
+/// anywhere to be named. `tools/cities.py` explains the list.
 pub fn nearest(lat: f64, lon: f64) -> Option<Place> {
-    let (zones, towns) = include_str!("../assets/cities.tsv").split_once('\n')?;
+    const LIST: &[u8] = include_bytes!("../assets/cities.bin");
+    let mut lines = LIST.splitn(3, |&byte| byte == b'\n');
+    let (zones, names) = (lines.next()?, lines.next()?);
+    let mut towns = Packed(lines.next()?);
     let squeeze = lat.to_radians().cos();
-    let distance = |line: &str| {
-        let mut fields = line.split('\t').skip(2);
-        let mut next = || fields.next()?.parse::<f64>().ok();
-        let (north, east) = (next()? / 100.0 - lat, next()? / 100.0 - lon);
-        Some(north.powi(2) + ((east + 540.0).rem_euclid(360.0) - 180.0).powi(2) * squeeze.powi(2))
+    let (mut north, mut east, mut number) = (0, 0, 0);
+    let (mut least, mut best) = (f64::MAX, None);
+    while !towns.0.is_empty() {
+        let (zone, country) = (towns.count(), [towns.byte(), towns.byte()]);
+        for _ in 0..towns.count() {
+            north += towns.step();
+            east += towns.step();
+            let (up, aside) = (f64::from(north) / 100.0 - lat, f64::from(east) / 100.0 - lon);
+            let far = up.powi(2) + ((aside + 540.0).rem_euclid(360.0) - 180.0).powi(2) * squeeze.powi(2);
+            if far < least {
+                (least, best) = (far, Some((number, zone, country)));
+            }
+            number += 1;
+        }
+    }
+    let (number, zone, country) = best?;
+    let word = |line: &[u8], at: usize| {
+        let word = line.split(|&byte| byte == b'\t').nth(at)?;
+        Some(String::from_utf8_lossy(word).into_owned())
     };
-    let (_, line) =
-        towns.lines().filter_map(|line| Some((distance(line)?, line))).min_by(|a, b| a.0.total_cmp(&b.0))?;
-    let fields: Vec<&str> = line.split('\t').collect();
     Some(Place {
-        name: fields[0].into(),
+        name: word(names, number)?,
         area: "Where you are".into(),
-        country: fields[1].into(),
+        country: String::from_utf8_lossy(&country).into_owned(),
         // Two decimals is about a kilometre: enough for weather, vague enough to share.
         lat: (lat * 100.0).round() / 100.0,
         lon: (lon * 100.0).round() / 100.0,
-        zone: zones.split('\t').nth(fields[4].parse().ok()?)?.into(),
+        zone: word(zones, zone as usize)?,
         here: true,
     })
 }

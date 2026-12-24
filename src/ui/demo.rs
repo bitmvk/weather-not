@@ -133,6 +133,24 @@ pub const SCENES: &[Sample] = &[
         rain(s, 2);
         s.forget();
     }),
+    ("teletext", |s| teletext(s, |s| rain(s, 2))),
+    ("teletext-hour", |s| {
+        teletext(s, |s| rain(s, 2));
+        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+    }),
+    ("teletext-week", |s| teletext(s, |s| changing(s, 2))),
+    ("teletext-warning", |s| {
+        teletext(s, |s| snow(s, 4));
+        warn(s, true);
+    }),
+    ("teletext-day", |s| {
+        teletext(s, |s| changing(s, 3));
+        open_day(s, 3);
+    }),
+    ("teletext-settings", |s| {
+        teletext(s, |s| rain(s, 2));
+        s.open(Page::Settings);
+    }),
     // Ends after its two seconds, as nothing is being downloaded.
     ("break", |s| {
         rain(s, 2);
@@ -140,6 +158,11 @@ pub const SCENES: &[Sample] = &[
         s.take_break();
     }),
 ];
+
+fn teletext(s: &mut State, weather: fn(&mut State)) {
+    s.settings.design = "teletext".into();
+    weather(s);
+}
 
 /// Opens the page of a day, counted from today.
 fn open_day(s: &mut State, day: i64) {

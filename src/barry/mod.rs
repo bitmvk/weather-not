@@ -39,6 +39,16 @@ impl Level {
             Level::Fired => "Nothing left to lose.",
         }
     }
+
+    /// How it sounds: one line about ordinary rain.
+    pub fn taste(self) -> &'static str {
+        match self {
+            Level::OnAir => "Chucking it down. Grab a brolly.",
+            Level::OffAir => "Strewth, it's wet.",
+            Level::Drunk => "Pissing down, wet wipe!",
+            Level::Fired => "The rain knows your PIN.",
+        }
+    }
 }
 
 /// What Barry thinks is going on right now.

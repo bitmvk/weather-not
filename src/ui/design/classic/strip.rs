@@ -1,18 +1,15 @@
 //! The hours, running down the page. The light of each time of day falls on them from the left; the
 //! temperature is a line between the columns and rain is water rising from the right edge.
 
-use super::app::State;
-use super::forecast::wind_arrow;
-use super::marks::{ARROW, GLIDE, Line, RADIUS, SIZE};
-use super::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
-use super::parts::{Press, print};
+use super::marks::{ARROW, GLIDE, Line, SIZE};
 use super::sheet::{LIP, Sheet};
-use super::sky::{self, Card, Tide};
-use crate::place::{Place, Zone};
-use crate::units::Units;
-use crate::weather::{Forecast, HOUR, Hour, Sky, sun};
+use crate::report::{Fall, Report};
+use crate::ui::app::State;
+use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
+use crate::ui::parts::{Press, print, wind_arrow};
+use crate::ui::sky::{self, Card, RADIUS, Tide};
+use crate::weather::{Day, HOUR, Hour, sun};
 use rune::{Cx, Drag, El, Haptic, ImpactStrength, LineCap, Phase, Shape, Transition, Tx, canvas, col, el, row};
-use std::ops::Range;
 use std::rc::Rc;
 
 pub const ROW: f32 = 25.0;
@@ -74,13 +71,13 @@ impl Grip {
     fn grab(&self, s: &mut State, y: f32, feel: ImpactStrength, tx: &mut Tx) {
         let (y, time, down) = self.find(y);
         tx.haptic(Haptic::Impact(feel));
-        s.marks.grab(&self.line, y, s.hour.is_some());
+        s.classic.marks.grab(&self.line, y, s.hour.is_some());
         s.show_hour(time, down, true, self.sheet, tx);
     }
 
     fn follow(&self, s: &mut State, y: f32, tx: &mut Tx) {
         let (y, time, down) = self.find(y);
-        s.marks.follow(&self.line, y);
+        s.classic.marks.follow(&self.line, y);
         s.slide_hour(time, down, self.sheet, tx);
     }
 }
@@ -114,47 +111,22 @@ pub struct Strip {
 }
 
 /// Draws one `day`'s part of the forecast's hours, or the next 24.
-pub fn view(
-    s: &State,
-    place: &Place,
-    forecast: &Rc<Forecast>,
-    zone: &Zone,
-    day: Option<Range<usize>>,
-    mood: Mood,
-    sheet: Sheet,
-) -> Strip {
-    let units = s.units();
+pub fn view(s: &State, report: &Report, day: Option<&Day>, mood: Mood, sheet: Sheet) -> Strip {
+    let (units, place, zone) = (report.units, report.place, &report.zone);
     let width = sheet.width;
-    let is_day = day.is_some();
-    let range = day.unwrap_or_else(|| forecast.next_day(s.now));
-    let mut hours = forecast.hours[range].to_vec();
-    if !is_day {
-        // The same temperature as in the large number above.
-        let now = forecast.at(s.now);
-        (hours[0].temp, hours[0].feels) = (now.temp, now.feels);
-    }
-    let hours = &hours[..];
+    let hours = day.map_or(&report.ahead[..], |day| report.hours_of(day));
     let count = hours.len();
     let start = hours[0].time;
-    let end = start + count as i64 * HOUR;
 
-    let mut suns = Vec::new();
-    for midnight in [zone.midnight(start), zone.midnight(start) + 24 * HOUR] {
-        if let sun::Sun::Rises { rise, set } = sun::day(place.lat, place.lon, midnight) {
-            for (time, sets) in [(rise, false), (set, true)] {
-                if (start..end).contains(&time) {
-                    suns.push(((time - start) as f32 / HOUR as f32, time, sets));
-                }
-            }
-        }
-    }
+    let suns = report.suns(start, start + count as i64 * HOUR);
+    let suns = suns.into_iter().map(|(time, sets)| ((time - start) as f32 / HOUR as f32, time, sets)).collect();
     if s.hour.is_none() {
-        s.marks.blend.borrow_mut().clear();
+        s.classic.marks.blend.borrow_mut().clear();
     }
-    let open =
-        s.hour.filter(|_| !sheet.covered).and_then(|h| Some((hours.iter().position(|hour| hour.time == h.time)?, h)));
+    let open = s.hour.filter(|_| !sheet.covered).and_then(|time| hours.iter().position(|hour| hour.time == time));
+    let words = report.about_hours().filter(|_| day.is_none());
     // Barry can need three lines; a printed title only one.
-    let top = if is_day || s.is_serious() { 72.0 } else { 124.0 };
+    let top = if words.is_some() { 124.0 } else { 72.0 };
     let rows = Rows { top, count, suns };
     let height = rows.height();
 
@@ -238,14 +210,13 @@ pub fn view(
         shape = shape.line([x(a), y0], [x(b), y1], 3.2, LineCap::Round, heat((a + b) / 2.0).into());
     }
 
-    let has_chance = hours.iter().any(|h| h.chance.is_some());
     let snowy = hours.iter().any(|h| h.snow >= 0.1);
     let mut page = el()
         .key("strip")
         .size(width, height)
         .child(ground)
         .child(canvas(shape).absolute(0.0, 0.0).size(width, height))
-        .child(title(s, is_day, [width - 46.0, top - 46.0]));
+        .child(title(s, day.is_some(), words, [width - 46.0, top - 46.0]));
     let head = |words: &str| print(words, 12.5, 400.0, WHITE.alpha(0.72));
     page = page.child(ends(head("Temp"), 100.0, top - 22.0)).child(ends(head("Feels"), 138.0, top - 22.0)).child(ends(
         head(units.wind_unit()),
@@ -264,15 +235,15 @@ pub fn view(
 
     // The marks have a place of their own, always there, so what follows keeps its own when they come
     // and go.
-    let mut marks = el().key("marks").absolute(0.0, 0.0).live_offset(&s.marks.lead);
-    let mut bubble = el().key("marks").absolute(0.0, 0.0).live_offset(&s.marks.lead);
+    let mut marks = el().key("marks").absolute(0.0, 0.0).live_offset(&s.classic.marks.lead);
+    let mut bubble = el().key("marks").absolute(0.0, 0.0).live_offset(&s.classic.marks.lead);
     let points = temps.iter().map(|&[y, temp]| [y, x(temp), temp]).collect();
     let line = Line { points, width, start: sheet.start };
-    if let Some((i, open)) = open {
-        if open.held.is_none() {
-            s.marks.rest(&line, rows.middle(i as f32));
+    if let Some(i) = open {
+        if s.classic.held.is_none() {
+            s.classic.marks.rest(&line, rows.middle(i as f32));
         }
-        s.marks.turn(open.above);
+        s.classic.marks.turn(s.classic.above);
         marks = marks
             .child(
                 el().key("picked")
@@ -280,7 +251,7 @@ pub fn view(
                     .size(width - 20.0, ROW)
                     .radius(ROW / 2.0)
                     .fill(WHITE.alpha(0.13))
-                    .live_offset(s.marks.band.smooth(GLIDE))
+                    .live_offset(s.classic.marks.band.smooth(GLIDE))
                     .transition(Transition::opacity()),
             )
             .child(
@@ -290,11 +261,11 @@ pub fn view(
                     .radius(6.0)
                     .fill(WHITE.into())
                     .border(2.6, WHITE.into())
-                    .live_border(&s.marks.rim)
-                    .live_offset(s.marks.dot.smooth(GLIDE))
+                    .live_border(&s.classic.marks.rim)
+                    .live_offset(s.classic.marks.dot.smooth(GLIDE))
                     .transition(Transition::scale(0.3).combined(Transition::opacity())),
             );
-        bubble = bubble.child(self::bubble(s, place, forecast));
+        bubble = bubble.child(self::bubble(s));
     }
     page = page.child(marks);
 
@@ -337,19 +308,7 @@ pub fn view(
     };
     for (i, hour) in hours.iter().enumerate() {
         let top = rows.y(i as f32);
-        let name = if (hour.time..hour.time + HOUR).contains(&s.now) {
-            "Now".to_owned()
-        } else {
-            units.clock(zone.hour(hour.time))
-        };
-        let rain = match hour.chance {
-            Some(chance) if chance >= 0.05 && hour.wetness() > 0.0 => format!("{:.0}%", chance * 100.0),
-            // Without percentages the amount has to do.
-            None if !has_chance && hour.water >= 0.05 => units.rain(hour.water).replace(" mm", "").replace(" in", ""),
-            _ => String::new(),
-        };
-        // Too little to show in these units.
-        let rain = if rain.contains(|c: char| matches!(c, '1'..='9')) { rain } else { String::new() };
+        let (name, rain) = (report.name_of(hour), report.rain_of(hour, hours));
         let label = format!("{name}, {}, feels like {}", units.temp(hour.temp), units.temp(hour.feels));
         let (time, down) = (hour.time, sheet.start + top);
         let line = el()
@@ -385,24 +344,24 @@ pub fn view(
                 .child(print(words, 13.0, 600.0, WHITE.alpha(0.8))),
         );
     }
-    Strip { view: page, picked: open.map(|(i, _)| sheet.start + rows.y(i as f32)), bubble }
+    Strip { view: page, picked: open.map(|i| sheet.start + rows.y(i as f32)), bubble }
 }
 
 /// A dark bubble that points at the picked hour's dot. It grows out of its row, which is at the top
 /// of this.
-fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>) -> El {
-    let (place, forecast) = (place.clone(), forecast.clone());
-    let details = s.marks.details.view("details", move |s: &State, cx: &mut Cx<State>| {
+fn bubble(s: &State) -> El {
+    let details = s.classic.marks.details.view("details", move |s: &State, cx: &mut Cx<State>| {
         let moving = !cx.is_reduced_motion();
-        let hour = s.hour.and_then(|picked| forecast.hours.iter().find(|hour| hour.time == picked.time));
-        hour.map_or_else(el, |hour| details(s, &place, hour, moving))
+        let Some(report) = s.report() else { return el() };
+        let hour = s.hour.and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
+        hour.map_or_else(el, |hour| details(s, &report, hour, moving))
     });
     let arrow = el()
         .size(ARROW, ARROW)
         .radius(3.0)
         .rotate(std::f32::consts::FRAC_PI_4)
-        .live_fill(&s.marks.tail)
-        .live_offset(s.marks.arrow.smooth(GLIDE));
+        .live_fill(&s.classic.marks.tail)
+        .live_offset(s.classic.marks.arrow.smooth(GLIDE));
     let bubble = el()
         .key("bubble")
         .size(SIZE[0], SIZE[1])
@@ -413,43 +372,27 @@ fn bubble(s: &State, place: &Place, forecast: &Rc<Forecast>) -> El {
         .role("button")
         .label("Close the details")
         .tap(|s, _| s.hour = None)
-        .live_offset(s.marks.side.smooth(GLIDE))
-        .child(el().absolute(0.0, 0.0).live_offset(s.marks.edge.smooth(GLIDE)).child(arrow))
+        .live_offset(s.classic.marks.side.smooth(GLIDE))
+        .child(el().absolute(0.0, 0.0).live_offset(s.classic.marks.edge.smooth(GLIDE)).child(arrow))
         .child(details.absolute(0.0, 0.0).size(SIZE[0], SIZE[1]));
     el().key("place")
         .absolute(0.0, 0.0)
         .size(SIZE[0], SIZE[1])
         .origin(0.5, 0.0)
-        .live_offset(s.marks.bubble.smooth(GLIDE))
+        .live_offset(s.classic.marks.bubble.smooth(GLIDE))
         .transition(Transition::scale(0.85).combined(Transition::opacity()))
         .child(bubble)
 }
 
 /// What a row has no room for. The row under the bubble already has the time and temperature.
-fn details(s: &State, place: &Place, hour: &Hour, moving: bool) -> El {
-    let units = s.units();
+fn details(s: &State, report: &Report, hour: &Hour, moving: bool) -> El {
     let quiet = |words: String, size: f32| print(words, size, 400.0, WHITE.alpha(0.75));
 
-    let snowy = hour.snow >= 0.05 || hour.sky == Sky::Snow;
-    let amount = if snowy && hour.snow >= 0.05 {
-        units.snow(hour.snow)
-    } else if !snowy && hour.water >= 0.05 {
-        units.rain(hour.water)
-    } else {
-        let unit = match (units == Units::American, snowy) {
-            (true, _) => "in",
-            (false, true) => "cm",
-            (false, false) => "mm",
-        };
-        format!("0 {unit}")
-    };
-    let what = if snowy { "snow" } else { "rain" };
+    let Fall { is_snow, amount, chance } = report.fall_in(hour);
+    let what = if is_snow { "snow" } else { "rain" };
     // Not every source gives a chance. Then the amount takes its place.
-    let (big, small) = match hour.chance {
-        Some(chance) => (
-            format!("{:.0}%", chance * 100.0),
-            col().child(quiet(what.to_owned(), 11.0)).child(print(amount, 11.0, 600.0, WHITE)),
-        ),
+    let (big, small) = match chance {
+        Some(chance) => (chance, col().child(quiet(what.to_owned(), 11.0)).child(print(amount, 11.0, 600.0, WHITE))),
         None => (amount, col().child(quiet(what.to_owned(), 11.0))),
     };
     let head =
@@ -457,20 +400,10 @@ fn details(s: &State, place: &Place, hour: &Hour, moving: bool) -> El {
             col()
                 .items_end()
                 .child(quiet(hour.sky.name().to_owned(), 11.0))
-                .children(hour.margin.map(|m| quiet(units.margin(m), 11.0))),
+                .children(hour.margin.map(|m| quiet(report.units.margin(m), 11.0))),
         );
 
-    // Sources differ in what they publish, so the first five that are known are shown.
-    let facts = [
-        hour.gust.map(|g| ("gusts", units.wind(g))),
-        Some(("humid", format!("{:.0}%", hour.humidity))),
-        hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
-        hour.cloud.map(|c| ("cloud", format!("{:.0}%", c * 100.0))),
-        hour.dew.map(|dew| ("dew", units.temp(dew))),
-        hour.pressure.map(|p| ("hPa", format!("{p:.0}"))),
-        hour.visibility.map(|v| ("sight", units.distance(v))),
-    ];
-    let facts = row().w_full().children(facts.into_iter().flatten().take(5).map(|(name, value)| {
+    let facts = row().w_full().children(report.facts_of(hour).into_iter().map(|(name, value)| {
         col()
             .w((SIZE[0] - 24.0) / 5.0)
             .items_center()
@@ -478,28 +411,26 @@ fn details(s: &State, place: &Place, hour: &Hour, moving: bool) -> El {
             .child(quiet(name.to_owned(), 9.5))
     }));
 
-    let dark = sun::height(place.lat, place.lon, hour.time + HOUR / 2).0 < 0.0;
     let chance = hour.chance.unwrap_or(0.0).clamp(0.0, 1.0);
-    let depth = if snowy { hour.snow } else { hour.water };
+    let depth = if is_snow { hour.snow } else { hour.water };
     {
-        let mut blend = s.marks.blend.borrow_mut();
-        blend.above = s.hour.is_some_and(|picked| picked.above);
-        blend.aim(Card::new(Tide::of(hour, dark), chance, depth), moving);
+        let mut blend = s.classic.marks.blend.borrow_mut();
+        blend.above = s.classic.above;
+        blend.aim(Card::new(Tide::of(hour, report.is_dark(hour)), chance, depth), moving);
     }
-    s.marks.show_card();
-    let card = s.marks.blend.borrow().draw(&s.marks.share, SIZE, moving);
+    s.classic.marks.show_card();
+    let card = s.classic.marks.blend.borrow().draw(&s.classic.marks.share, SIZE, moving);
 
     el().size(SIZE[0], SIZE[1])
         .child(card.absolute(0.0, 0.0))
         .child(col().size(SIZE[0], SIZE[1]).px(12.0).pt(8.0).gap(12.0).child(head).child(facts))
 }
 
-/// Barry's line about the next 24 hours, or a printed title for the page of a day.
-fn title(s: &State, is_day: bool, room: [f32; 2]) -> El {
-    let words = match (is_day, s.is_serious()) {
-        (true, _) => print("Hour by hour", 19.0, 600.0, WHITE),
-        (false, true) => print("The next 24 hours", 19.0, 600.0, WHITE),
-        (false, false) => s.hand().remark(&s.desk.script.hours, room, 1.0, WHITE.into()),
+/// Barry's `words` about the next 24 hours, or a printed title.
+fn title(s: &State, is_day: bool, words: Option<&str>, room: [f32; 2]) -> El {
+    let words = match words {
+        Some(words) => s.hand().remark(words, room, 1.0, WHITE.into()),
+        None => print(if is_day { "Hour by hour" } else { "The next 24 hours" }, 19.0, 600.0, WHITE),
     };
     el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words)
 }

@@ -1,11 +1,10 @@
 //! What the shaders draw: the moving sky behind the headline, the water level for the next two
 //! hours, the ground under the hours, and the card behind an hour's details.
 
-use super::marks::RADIUS;
 use super::palette::{Mood, Rgb, WATER, rgb};
 use crate::barry::Scene;
 use crate::place::Place;
-use crate::weather::{Forecast, Hour, Sky, sun};
+use crate::weather::{Day, Forecast, HOUR, Hour, Sky, sun};
 use rune::{Color, El, ElementShader, Live, ShaderSpec, ShaderUniforms, el};
 use std::sync::OnceLock;
 
@@ -25,6 +24,18 @@ impl Look {
         let scene = Scene::read(&now, &forecast.hours[forecast.next_day(time)], sun.0 < -3.0);
         let look = Look::of(&now, scene, sun);
         (now, look)
+    }
+
+    /// The sky over a day's noon, with the day's main weather in it.
+    pub fn of_day(place: &Place, forecast: &Forecast, day: &Day) -> Look {
+        let hours = &forecast.hours[day.hours.clone()];
+        let noon = day.start + 12 * HOUR;
+        let nearest = hours.iter().min_by_key(|h| (h.time - noon).abs()).expect("a day has hours");
+        let water = if day.sky.is_wet() { hours.iter().map(|h| h.water).fold(0.0, f32::max) } else { 0.0 };
+        let hour =
+            Hour { sky: day.sky, temp: day.high, water, wind: day.wind, wind_from: day.wind_from, ..nearest.clone() };
+        let scene = Scene::read(&hour, std::slice::from_ref(&hour), false);
+        Look::of(&hour, scene, sun::height(place.lat, place.lon, noon))
     }
 
     /// The sky for real conditions, with the sun at `sun` (height in degrees, and whether it is
@@ -114,6 +125,8 @@ impl Look {
     }
 }
 
+/// The corners of the card.
+pub const RADIUS: f32 = 18.0;
 /// How many heights the ground's colours are given at.
 pub const GROUND: usize = 31;
 

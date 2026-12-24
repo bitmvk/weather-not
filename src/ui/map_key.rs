@@ -3,9 +3,8 @@
 
 use super::app::State;
 use super::map::{Map, Panel};
-use super::map_foot::{panel, small};
-use super::palette::WHITE;
-use super::parts::{Icon, Press, Slides, print};
+use super::parts::{Icon, Press, Slides};
+use super::theme::Theme;
 use crate::map::paint;
 use crate::map::{By, Kind, Style};
 use crate::units::Units;
@@ -18,6 +17,7 @@ const WIDE: f32 = 176.0;
 const UNFOLDED: f32 = 252.0;
 
 pub fn view(s: &State) -> El {
+    let t = s.theme();
     let map = &s.map;
     let is_open = map.open == Some(Panel::Key);
     let width = if is_open { UNFOLDED } else { WIDE };
@@ -41,13 +41,13 @@ pub fn view(s: &State) -> El {
         .label("Key and sources")
         .expanded(is_open)
         .tap(|s, _| s.toggle_panel(Panel::Key))
-        .child(scale(kind, map.style, s.units(), what, width - 12.0 - 9.0 - 9.0 - 18.0))
-        .child(if is_open { Icon::Close } else { Icon::Info }.draw(18.0, WHITE.alpha(0.85)));
-    panel().key("key").w(width).child(head).children(is_open.then(|| more(s).slides(Edge::Top)))
+        .child(scale(&t, kind, map.style, s.units(), what, width - 12.0 - 9.0 - 9.0 - 18.0))
+        .child(if is_open { Icon::Close } else { Icon::Info }.draw(18.0, t.soft(0.85)));
+    t.panel().key("key").w(width).child(head).children(is_open.then(|| more(s).slides(Edge::Top)))
 }
 
 /// The colours, with what is at their ends and whether it was seen under them.
-fn scale(kind: Kind, style: Style, units: Units, what: &str, wide: f32) -> El {
+fn scale(t: &Theme, kind: Kind, style: Style, units: Units, what: &str, wide: f32) -> El {
     const PARTS: usize = 48;
     let (range, names) = match kind {
         Kind::Rain => ([0.15, 1.0], ["Light".into(), "Heavy".into()]),
@@ -69,9 +69,9 @@ fn scale(kind: Kind, style: Style, units: Units, what: &str, wide: f32) -> El {
         // A little overlap leaves no gaps.
         shape.line([part(i) * wide, 3.0], [(part(i + 1) * wide + 0.5).min(wide), 3.0], 6.0, LineCap::Butt, color.into())
     });
-    let [least, most] = names.map(|name: String| print(name, 11.0, 650.0, WHITE));
+    let [least, most] = names.map(|name: String| t.print(name, 11.0, 650.0, t.ink));
     let bar = el().size(wide, 6.0).clip_rounded(3.0).child(canvas(bar).size(wide, 6.0));
-    let words = row().w_full().justify_between().items_center().child(least).child(small(what)).child(most);
+    let words = row().w_full().justify_between().items_center().child(least).child(t.small(what)).child(most);
     col().w(wide).gap(3.0).child(bar).child(words)
 }
 
@@ -114,10 +114,11 @@ fn sources(map: &Map, now: i64) -> String {
 
 /// What the marks on the map mean, whose the weather on it is, and every source.
 fn more(s: &State) -> El {
+    let t = s.theme();
     let map = &s.map;
     let night = map.layers.night.then(|| {
         let line = el().size(20.0, 2.0).fill(paint::dusk(map.style).into());
-        row().gap(8.0).items_center().child(line).child(small("Sunrise or sunset. Night is the dark side."))
+        row().gap(8.0).items_center().child(line).child(t.small("Sunrise or sunset. Night is the dark side."))
     });
     let worked_out = match map.kind {
         Kind::FeelsLike => Some("Feels like is worked out from temperature, humidity and wind, in the shade."),
@@ -126,7 +127,7 @@ fn more(s: &State) -> El {
         _ => None,
     };
     let fact = |what: &str, who: &str| {
-        row().w_full().justify_between().gap(8.0).child(small(what)).child(print(who, 11.0, 650.0, WHITE))
+        row().w_full().justify_between().gap(8.0).child(t.small(what)).child(t.print(who, 11.0, 650.0, t.ink))
     };
     col()
         .w_full()
@@ -134,9 +135,9 @@ fn more(s: &State) -> El {
         .pb(12.0)
         .gap(5.0)
         .pt(4.0)
-        .child(print(format!("Now on: {}", sources(map, s.now)), 11.0, 650.0, WHITE).wrap().w_full())
+        .child(t.print(format!("Now on: {}", sources(map, s.now)), 11.0, 650.0, t.ink).wrap().w_full())
         .children(night)
-        .children(worked_out.map(|words| small(words).wrap().w_full()))
+        .children(worked_out.map(|words| t.small(words).wrap().w_full()))
         .child(fact("Rain and clouds until now", "NOAA"))
         .child(fact("Rain and clouds for 3 days", "DWD ICON"))
         .child(fact("After that, and at the poles", "ECMWF"))

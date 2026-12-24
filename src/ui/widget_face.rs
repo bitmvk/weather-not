@@ -1,8 +1,8 @@
 //! What the widgets look like. Each kind has one idea from the app and leaves the rest out: his
 //! words, the hours, the week, or one number.
 
+use super::design::classic::SIDE;
 use super::desk;
-use super::forecast::{SIDE, in_rows, next_hours};
 use super::hand::{Hand, PRINT};
 use super::palette::{Rgb, WATER, WHITE, heat, rgb};
 use super::parts::{family, print, style};
@@ -11,6 +11,7 @@ use super::widget::{Kind, Spot, Tap, Widget};
 use super::{widget_graph, widget_week};
 use crate::barry::{Scene, lines};
 use crate::place::Place;
+use crate::report::{in_rows, soon};
 use crate::units::Units;
 use crate::weather::{Forecast, Hour};
 use rune::text::measure;
@@ -31,7 +32,7 @@ const CLIMB: f32 = 14.0;
 /// What is lower than this has no room for the smaller things.
 pub const LOW: f32 = 155.0;
 /// What is narrower than this has no room for words beside a number.
-const NARROW: f32 = 220.0;
+pub const NARROW: f32 = 220.0;
 /// Ink on a light wallpaper.
 const DARK: Rgb = rgb(0x18232E);
 
@@ -54,11 +55,7 @@ pub struct Words<'a> {
 }
 
 pub fn view(widget: &Widget, size: [f32; 2]) -> El {
-    let (Some(place), Some(forecast)) = (&widget.place, &widget.forecast) else {
-        return empty(widget, size);
-    };
-    let (now, look) = Look::over(place, forecast, widget.now);
-    let face = Face { widget, place, forecast, now, look, size };
+    let Some(face) = Face::new(widget, size) else { return empty(widget, size) };
     match widget.choice.kind {
         Kind::Forecast if size[0] >= NARROW => hours(&face),
         Kind::Forecast | Kind::Small => small(&face),
@@ -74,7 +71,7 @@ pub fn on_tap(part: El, tap: Tap, label: String) -> El {
 }
 
 /// The whole widget, on `under`, or on the wallpaper if that is to show.
-fn sheet(widget: &Widget, [width, height]: [f32; 2], under: impl FnOnce() -> El) -> El {
+pub fn sheet(widget: &Widget, [width, height]: [f32; 2], under: impl FnOnce() -> El) -> El {
     let page = el().size(width, height).clip_rounded(ROUND);
     if widget.choice.see_through { page } else { page.child(under()) }
 }
@@ -102,6 +99,18 @@ fn wallpaper_ink(widget: &Widget) -> Rgb {
 }
 
 impl<'a> Face<'a> {
+    /// Nothing before there is a forecast.
+    pub fn new(widget: &'a Widget, size: [f32; 2]) -> Option<Face<'a>> {
+        let (place, forecast) = (widget.place.as_ref()?, widget.forecast.as_ref()?);
+        let (now, look) = Look::over(place, forecast, widget.now);
+        Some(Face { widget, place, forecast, now, look, size })
+    }
+
+    /// The next 24 hours.
+    pub fn ahead(&self) -> &'a [Hour] {
+        &self.forecast.hours[self.forecast.next_day(self.widget.now)]
+    }
+
     pub fn units(&self) -> Units {
         self.widget.settings.units
     }
@@ -209,7 +218,7 @@ pub fn chance(chance: Option<f32>) -> Option<String> {
 fn hours(face: &Face) -> El {
     let [width, height] = face.size;
     let (units, ink) = (face.units(), face.ink());
-    let ahead = &face.forecast.hours[face.forecast.next_day(face.widget.now)];
+    let ahead = face.ahead();
     let count = (((width - 2.0 * EDGE) / COLUMN) as usize).clamp(1, ahead.len().div_ceil(STEP));
     let shown: Vec<_> = ahead.iter().step_by(STEP).take(count).collect();
     let is_low = face.is_low();
@@ -286,17 +295,17 @@ fn small(face: &Face) -> El {
     let fits = 100.0 * room / measure(&temp, &[], large(100.0), None).0.max(1.0);
     let size = (height * share).clamp(40.0, 84.0).min(fits);
 
-    let ahead = &face.forecast.hours[face.forecast.next_day(face.widget.now)];
+    let ahead = face.ahead();
     let warmest = ahead.iter().map(|h| h.temp).fold(face.now.temp, f32::max);
     let coldest = ahead.iter().map(|h| h.temp).fold(face.now.temp, f32::min);
     let high = print(units.temp(warmest), 15.0, 700.0, ink);
     let low = print(units.temp(coldest), 15.0, 400.0, ink.alpha(0.85));
 
-    let tide = next_hours(face.forecast, &face.now, face.widget.now).filter(|_| !face.widget.choice.see_through);
-    let tide = tide.map(|(_, rates)| {
+    let tide = soon(face.forecast, &face.now, face.widget.now).filter(|_| !face.widget.choice.see_through);
+    let tide = tide.map(|soon| {
         let tall = height * 0.42;
         // The number has to stand out from it.
-        sky::water(&rates, [width, tall], false).opacity(0.5).absolute(0.0, height - tall)
+        sky::water(&soon.rates, [width, tall], false).opacity(0.5).absolute(0.0, height - tall)
     });
     let page = face.sheet(|| face.look.draw(false)).children(tide);
     let number = |top: f32| big(temp, size, ink).absolute(EDGE - 2.0, top);
