@@ -98,7 +98,8 @@ impl Spot {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Choice {
-    pub kind: Kind,
+    /// The one taken from Android's list if not set.
+    pub kind: Option<Kind>,
     pub spot: Spot,
     /// How rude he is there, where others can see him. The same as in the app if not set.
     pub level: Option<Level>,
@@ -106,11 +107,27 @@ pub struct Choice {
     pub see_through: bool,
 }
 
-/// A widget on the home screen: the number Android gave it, and its size in points.
+impl Choice {
+    pub fn kind(&self) -> Kind {
+        self.kind.unwrap_or_default()
+    }
+}
+
+/// A widget on the home screen: the number Android gave it, which one in Android's list it was, and its
+/// size in points.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Placed {
     pub id: i32,
+    #[serde(default)]
+    pub kind: Kind,
     pub size: [f32; 2],
+}
+
+impl Placed {
+    /// What to go by for a widget that nothing is known about yet.
+    pub fn unknown(id: i32) -> Placed {
+        Placed { id, kind: Kind::Forecast, size: [360.0, 180.0] }
+    }
 }
 
 /// The widgets there are, as of the last drawing.
@@ -229,11 +246,11 @@ pub struct Widget {
 impl Widget {
     /// Reads what the app saved. Barry writes something else when the weather or his level has
     /// changed.
-    pub fn load(id: i32) -> Widget {
+    pub fn load(placed: &Placed) -> Widget {
         let settings = Settings::load();
-        let choice = settings.widget(id);
+        let choice = settings.widget(placed);
         let now = jiff::Timestamp::now().as_second();
-        let file = file(id);
+        let file = file(placed.id);
         let Saved { desk, level: wrote_at, shown: before } = store::read(&file).unwrap_or_default();
         let find = |place: &Place, source| store::load_forecast(place, source, now);
         let (place, forecast) = pick(&settings, &choice.spot, before.as_ref(), find);
@@ -324,8 +341,8 @@ fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
 pub fn fetch() {
     let mut asked = Vec::new();
     let mut failures: Vec<Failure> = Vec::new();
-    for Placed { id, .. } in placed() {
-        let widget = Widget::load(id);
+    for placed in placed() {
+        let widget = Widget::load(&placed);
         let Some(place) = widget.wanted().filter(|place| widget.is_due() && !asked.contains(&place.key())) else {
             continue;
         };
@@ -379,6 +396,12 @@ pub fn sample(scene: &str, choice: Choice) -> Option<Widget> {
     let mut state = super::app::State::new(None, Settings::default());
     let (_, set) = super::demo::SCENES.iter().find(|(name, _)| *name == scene)?;
     set(&mut state);
+    let hand = state.desk.hand;
+    if let Some(level) = choice.level {
+        state.desk.write(level, None);
+        // The hand the scene is made for.
+        state.desk.hand = hand;
+    }
     let settings = Settings { onboarded: true, ..state.settings.clone() };
     let (place, forecast) = (state.place().cloned(), state.forecast().map(|f| (**f).clone()));
     Some(Widget { now: state.now, choice, place, forecast, desk: state.desk, settings, on_light: false })
@@ -388,8 +411,11 @@ pub fn sample(scene: &str, choice: Choice) -> Option<Widget> {
 mod tests {
     use super::*;
 
+    /// From the smallest there is.
+    const SIZES: [[u32; 2]; 6] = [[110, 110], [170, 110], [250, 110], [110, 220], [170, 180], [360, 215]];
+
     fn of(kind: Kind) -> Choice {
-        Choice { kind, ..Choice::default() }
+        Choice { kind: Some(kind), ..Choice::default() }
     }
 
     /// Everything that can be tapped, at a scale of one.
@@ -445,7 +471,7 @@ mod tests {
     #[test]
     fn a_warning_opens_the_warnings() {
         for kind in Kind::ALL {
-            for size in [[360, 180], [170, 180], [250, 110]] {
+            for size in SIZES {
                 let zones = tapped("warning", of(kind), size);
                 let warning = zones.iter().find(|zone| zone.link == Tap::Alerts.link()).expect("no warning");
                 assert!(warning.label.starts_with("Winter Storm Warning"), "{kind:?} {size:?}: {}", warning.label);
@@ -485,13 +511,53 @@ mod tests {
     }
 
     #[test]
+    fn a_widget_names_the_place_that_was_chosen_for_it() {
+        for scene in ["rain", "warning", "loading"] {
+            for (kind, size) in Kind::ALL.into_iter().flat_map(|kind| SIZES.map(|size| (kind, size))) {
+                for spot in [Spot::App, Spot::Here, Spot::At("1.00_2.00".into())] {
+                    let (is_chosen, is_here) = (spot != Spot::App, spot == Spot::Here);
+                    let mut widget = sample(scene, Choice { spot, ..of(kind) }).unwrap();
+                    let place = widget.place.as_mut().unwrap();
+                    (place.name, place.here) = ("San Pedro de Atacama".into(), is_here);
+                    let runtime = Rc::new(widget).lay_out(size, 1.0, |_| ());
+                    let name = runtime.elements().into_iter().find(|e| e.key.as_deref() == Some("place"));
+                    assert_eq!(name.is_some(), is_chosen, "{scene} {kind:?} {size:?}");
+                    let Some([left, top, wide, tall]) = name.map(|e| e.rect) else { continue };
+                    let [right, bottom] = [size[0] as f32 - left - wide, size[1] as f32 - top - tall];
+                    assert!(wide >= 70.0, "{scene} {kind:?} {size:?}: cut to {wide}");
+                    assert!(
+                        [left, right].into_iter().all(|v| v >= 15.0) && [top, bottom].into_iter().all(|v| v >= 8.0)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn android_lists_every_kind_by_the_same_name() {
+        let strings = include_str!("../../android/res/values/strings.xml");
+        for kind in Kind::ALL {
+            let id = format!("{kind:?}").to_lowercase();
+            for (name, words) in [(format!("widget_{id}"), kind.name()), (format!("widget_{id}_about"), kind.about())] {
+                assert!(strings.contains(&format!("<string name=\"{name}\">{words}</string>")), "{name}");
+            }
+        }
+        let provider = include_str!("../../android/src/ForecastWidget.kt");
+        let places = Kind::ALL.map(|kind| provider.find(&format!("{kind:?}Widget::class.java")).expect("a provider"));
+        assert!(places.is_sorted(), "Kotlin sends the place in this order");
+    }
+
+    #[test]
     fn choices_are_kept() {
         let mut settings = Settings { widget_level: Some(Level::OnAir), ..Settings::default() };
-        assert_eq!(settings.widget(4).level, Some(Level::OnAir), "from before each had its own");
-        let choice = Choice { kind: Kind::Week, spot: Spot::At("1.00_2.00".into()), level: None, see_through: true };
+        let placed = Placed { kind: Kind::Graph, ..Placed::unknown(4) };
+        assert_eq!(settings.widget(&placed).level, Some(Level::OnAir), "from before each had its own");
+        assert_eq!(settings.widget(&placed).kind(), Kind::Graph, "as in Android's list");
+        let choice =
+            Choice { kind: Some(Kind::Week), spot: Spot::At("1.00_2.00".into()), level: None, see_through: true };
         settings.widgets.insert(4, choice.clone());
         let read: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
-        assert_eq!(read.widget(4), choice);
+        assert_eq!(read.widget(&placed), choice);
     }
 
     #[test]

@@ -17,7 +17,7 @@ He writes the headline by hand, in a different hand every time, and he is as rud
 - **The week.** Tap a day to open its own page, with that day's sky, hours and details.
 - **The map.** Rain, temperature, wind or humidity for the whole world, one at a time. Temperature is the actual one or how it feels, wind the average or the gusts, humidity relative or the dew point. It goes from a week ago to five days ahead: rain as satellites saw it, then the forecast. The tape on the right runs under a fixed marker. Drag it, flick it, tap an hour, or press play. Everything you choose is behind one button at the bottom, where your thumb is. It lies on a dark map, a street map or satellite photos. Double-tap to go closer and again to go back out, or keep the second tap down and drag to zoom with one thumb.
 - **Layers over it.** Town names, their temperatures when you are close enough, the night side of the world, longitudes and latitudes, and every tropical storm there is. Each map also has its own choice of clouds and of the wind as lines, still or moving. Tap a storm for its winds, where it was and where it is expected.
-- **Widgets for the home screen.** Five kinds: the forecast with the next hours, only Barry's words, the week, a graph of the next 24 hours, and a small one that fits two by two. Each has its own city, its own Barry, who can be tamer than in the app, and the sky or your wallpaper behind it. Tap an hour or a day to open it in the app. Change a widget in the app's settings, or hold it and tap the edit button on Android 12 or newer. It updates about once an hour and when you leave the app, as soon as Android lets it.
+- **Widgets for the home screen.** Five kinds: the forecast with the next hours, only Barry's words, the week, a graph of the next 24 hours, and a small one that fits two by two. Android's list has all five. Each has its own city, which it names if it is not simply the one in the app, its own Barry, who can be tamer than there, and the sky or your wallpaper behind it. Tap an hour or a day to open it in the app. Change a widget in the app's settings, or hold it and tap the edit button on Android 12 or newer. It updates about once an hour and when you leave the app, as soon as Android lets it.
 - **Your choice of source:** Open-Meteo, MET Norway or the US National Weather Service. One is used at a time. You can also point it at your own Open-Meteo server.
 - **No jokes when it matters.** A severe official warning is shown in plain print, with what to do. Warnings come from the US National Weather Service only for now.
 
@@ -59,6 +59,7 @@ cargo run -- --scene rain --snap rain.png --size 360x800 --settle
 cargo run --example fetch                  # ask every source for a real forecast
 cargo run --example map -- some-folder     # download the map's weather and paint it
 cargo run --example widget -- some-folder  # draw the widgets with made-up weather
+cargo run --example widget -- previews     # draw their pictures for Android's list
 cargo test
 ```
 

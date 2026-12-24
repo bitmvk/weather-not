@@ -15,6 +15,7 @@ import android.util.SizeF
 import android.widget.RemoteViews
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -45,17 +46,21 @@ internal object Widgets {
 
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
+    /** Somebody wants a drawing that has not been started yet. */
+    private val isAsked = AtomicBoolean()
+
     private val worker = Executors.newSingleThreadExecutor { Thread(null, it, "widgets", STACK) }
 
     /**
      * Fills each of [pixels] with a picture of the widget at the same place in [ids], in the size there
-     * in [sizes], which has a width and a height for each. A dp is as many pixels as [scales] says.
-     * Wants every widget there is. Answers in JSON, or not at all when it failed.
+     * in [sizes], which has a width and a height for each. [kinds] are places in [KINDS]. A dp is as
+     * many pixels as [scales] says. Wants every widget there is. Answers in JSON, or not at all when it failed.
      */
     private external fun draw(
         files: String,
         cache: String,
         ids: IntArray,
+        kinds: IntArray,
         sizes: IntArray,
         scales: FloatArray,
         onLight: Boolean,
@@ -70,8 +75,16 @@ internal object Widgets {
     /** Downloads every forecast that should be newer by now. Blocks. */
     fun fetch(context: Context) = fetch(context.filesDir.path, context.cacheDir.path)
 
+    /** The number of every widget there is, with its place in [KINDS]. */
+    fun placed(context: Context): List<Pair<Int, Int>> {
+        val manager = AppWidgetManager.getInstance(context) ?: return emptyList()
+        return KINDS.flatMapIndexed { kind, provider ->
+            manager.getAppWidgetIds(ComponentName(context, provider)).map { it to kind }
+        }
+    }
+
     /** One size of one widget, drawn with [scale] pixels to a dp. */
-    private class Sheet(val id: Int, val size: SizeF, val scale: Float) {
+    private class Sheet(val id: Int, val kind: Int, val size: SizeF, val scale: Float) {
         val width = (size.width * scale).roundToInt()
         val height = (size.height * scale).roundToInt()
         val pixels: ByteBuffer = ByteBuffer.allocateDirect(width * height * 4)
@@ -80,14 +93,13 @@ internal object Widgets {
     /** Draws every widget there is. True when there should be a newer forecast by now. */
     fun update(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
-        val ids = manager.getAppWidgetIds(ComponentName(context, ForecastWidget::class.java))
         val screen = context.resources.displayMetrics
         val room = SHARE * screen.widthPixels * screen.heightPixels
-        val sheets = ids.flatMap { id ->
+        val sheets = placed(context).flatMap { (id, kind) ->
             val sizes = sizes(manager.getAppWidgetOptions(id))
             val full = sizes.sumOf { (it.width * it.height).toDouble() }.toFloat() * screen.density * screen.density
             val scale = screen.density * min(1f, sqrt(room / full))
-            sizes.map { Sheet(id, it, scale) }
+            sizes.map { Sheet(id, kind, it, scale) }
         }
 
         // Even without any, as the app wants to know that too.
@@ -95,6 +107,7 @@ internal object Widgets {
             context.filesDir.path,
             context.cacheDir.path,
             sheets.map { it.id }.toIntArray(),
+            sheets.map { it.kind }.toIntArray(),
             sheets.flatMap { listOf(it.width, it.height) }.toIntArray(),
             sheets.map { it.scale }.toFloatArray(),
             isWallpaperLight(context),
@@ -121,9 +134,20 @@ internal object Widgets {
         return colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
     }
 
-    /** Draws every widget from what is saved, and has a newer forecast downloaded if it is time. */
-    fun refresh(context: Context) {
-        if (update(context)) RefreshJob.schedule(context)
+    /**
+     * Draws every widget from what is saved, and has a newer forecast downloaded if it is time. In the
+     * background, and only once when several ask at the same time, as every kind of widget does after
+     * the phone starts. Then calls [done].
+     */
+    fun refresh(context: Context, done: () -> Unit = {}) {
+        isAsked.set(true)
+        later {
+            try {
+                if (isAsked.getAndSet(false) && update(context)) RefreshJob.schedule(context)
+            } finally {
+                done()
+            }
+        }
     }
 
     /** The sizes a widget can have, in dp, such as one for each way to hold the phone. */

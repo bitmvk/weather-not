@@ -251,9 +251,14 @@ impl State {
         self.write();
     }
 
+    /// A widget on the home screen, by its number.
+    pub fn placed(&self, id: i32) -> Placed {
+        self.widgets.iter().find(|widget| widget.id == id).copied().unwrap_or(Placed::unknown(id))
+    }
+
     /// Changes what was chosen for a widget. It is drawn again when the app is left.
     pub fn set_widget(&mut self, id: i32, change: impl FnOnce(&mut Choice)) {
-        let mut choice = self.settings.widget(id);
+        let mut choice = self.settings.chosen(id);
         change(&mut choice);
         self.settings.widgets.insert(id, choice);
         // Those that were taken off the home screen since.
@@ -669,7 +674,19 @@ impl State {
 
     /// Runs at the start of every frame.
     pub fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        self.tick(clock, tx) | self.open_wanted(tx)
+        self.tick(clock, tx) | self.open_wanted(tx) | self.find_widget(tx)
+    }
+
+    /// Settings can open so soon after a widget was placed that it has not been drawn and noted yet.
+    fn find_widget(&mut self, tx: &mut Tx) -> bool {
+        let Some(&Page::Widget(id)) = self.pages.last() else { return false };
+        let is_known = |s: &Self| s.widgets.iter().any(|widget| widget.id == id);
+        if self.frozen || is_known(self) {
+            return false;
+        }
+        self.widgets = widget::placed();
+        tx.wake_after(Duration::from_millis(300));
+        is_known(self)
     }
 
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {

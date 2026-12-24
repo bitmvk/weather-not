@@ -4,7 +4,7 @@
 use crate::barry::Level;
 use crate::map::{Layers, Style};
 use crate::place::Place;
-use crate::ui::widget::Choice;
+use crate::ui::widget::{Choice, Placed};
 use crate::units::Units;
 use crate::weather::{Forecast, HOUR, Source, open_meteo};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -72,9 +72,16 @@ impl Settings {
         self.places.get(self.current)
     }
 
-    /// What a widget shows.
-    pub fn widget(&self, id: i32) -> Choice {
-        self.widgets.get(&id).cloned().unwrap_or_else(|| Choice { level: self.widget_level, ..Choice::default() })
+    /// What was chosen for the widget with this number.
+    pub fn chosen(&self, id: i32) -> Choice {
+        let fresh = || Choice { level: self.widget_level, ..Choice::default() };
+        self.widgets.get(&id).cloned().unwrap_or_else(fresh)
+    }
+
+    /// What a widget shows: what was chosen in its settings, or what it was in Android's list.
+    pub fn widget(&self, widget: &Placed) -> Choice {
+        let chosen = self.chosen(widget.id);
+        Choice { kind: chosen.kind.or(Some(widget.kind)), ..chosen }
     }
 }
 

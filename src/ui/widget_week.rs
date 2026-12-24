@@ -7,12 +7,16 @@ use super::palette::Rgb;
 use super::parts::print;
 use super::sky;
 use super::widget::Tap;
-use super::widget_face::{EDGE, Face, across, around, bend, chance, on_tap, water};
+use super::widget_face::{
+    EDGE, Face, GAP, NAME, NARROW, SIGN, WARNING, across, around, bend, chance, on_tap, print_width, warning_row, water,
+};
 use crate::weather::{Day, HOUR, sun};
 use rune::{El, LineCap, Shape, canvas, col, el, row};
 
 /// The least room a day takes, in points.
 const COLUMN: f32 = 44.0;
+/// The least height with room for his comment.
+const ROOMY: f32 = 215.0;
 
 pub fn view(face: &Face) -> El {
     let [width, height] = face.size;
@@ -45,14 +49,22 @@ pub fn view(face: &Face) -> El {
 
     // From the top: his comment if it fits, the names, the skies, the ribbon and the chance of rain.
     let is_low = face.is_low();
-    let title = title(face);
-    let name = face.name(ink).filter(|_| title.is_none());
-    let head = if title.is_some() {
-        48.0
-    } else if name.is_some() {
-        18.0
-    } else {
-        0.0
+    // The name of a chosen place, with his comment under it or a warning beside it.
+    let most = width - 2.0 * EDGE;
+    let is_roomy = height >= ROOMY;
+    let room =
+        face.warning().filter(|_| !is_roomy).map_or(most, |title| most - print_width(title, WARNING, 700.0) - GAP);
+    let name = face.sign(room.max(NAME), ink);
+    let sign = if name.is_some() { SIGN + 3.0 } else { 0.0 };
+    let title = match &name {
+        _ if is_roomy => title(face, [EDGE, 12.0 + sign], [most, 38.0]),
+        Some((_, wide)) => title(face, [EDGE + wide + GAP, 10.0], [most - wide - GAP, SIGN]),
+        None => title(face, [EDGE, 10.0], [most, SIGN]),
+    };
+    let head = match title {
+        Some(_) if is_roomy => sign + 48.0,
+        Some(_) => SIGN + 3.0,
+        None => sign,
     };
     let is_wet = !is_low && days.iter().any(|day| chance(day.chance).is_some());
     let top = head + if is_low { 46.0 } else { 74.0 };
@@ -123,20 +135,19 @@ pub fn view(face: &Face) -> El {
     face.sheet(skies)
         .child(canvas(shape).absolute(0.0, 0.0).size(width, height))
         .children(title)
-        .children(name.map(|name| name.absolute(EDGE, 9.0)))
+        .children(name.map(|(name, _)| name.absolute(EDGE, 10.0)))
         .children(columns)
 }
 
 /// Barry's comment on the week where there is room, or a severe warning, which is always there.
-fn title(face: &Face) -> Option<El> {
-    let [width, height] = face.size;
+fn title(face: &Face, [left, top]: [f32; 2], room: [f32; 2]) -> Option<El> {
     let ink = face.chart_ink();
     let week = &face.widget.desk.script.week;
     let (words, tap, label) = match face.warning() {
-        Some(title) => (print(title, 16.0, 700.0, ink).truncate(), Tap::Alerts, title),
-        None if height < 215.0 || width < 220.0 => return None,
-        None => (face.hand().remark(week, [width - 2.0 * EDGE, 38.0], 0.92, ink.into()), Tap::Open, week.as_str()),
+        Some(title) => (warning_row(title, room[0], ink), Tap::Alerts, title),
+        None if face.size[1] < ROOMY || face.size[0] < NARROW => return None,
+        None => (face.hand().remark(week, room, 0.92, ink.into()), Tap::Open, week.as_str()),
     };
-    let part = col().absolute(EDGE, 12.0).size(width - 2.0 * EDGE, 38.0).child(words);
+    let part = col().absolute(left, top).size(room[0], room[1]).child(words);
     Some(on_tap(part, tap, label.to_owned()))
 }
