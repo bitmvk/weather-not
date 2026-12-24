@@ -62,38 +62,47 @@ impl Kind {
 }
 
 /// Which place a widget is about.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Spot {
     /// The one the app is on.
     #[default]
     App,
     /// Where the phone is.
     Here,
-    /// The one with this key.
+    /// This one for good, whatever happens to the cities in the app.
+    City(Place),
+    /// The one with this key, from before widgets kept a city of their own. Loading the settings makes
+    /// it one.
     At(String),
 }
 
 impl Spot {
-    /// Which of the places it is, or the one the app is on if it is no longer followed.
-    pub fn find<'a>(&self, settings: &'a Settings) -> Option<&'a Place> {
+    /// The place it is now, or the one the app is on if the phone is not followed any more.
+    pub fn find<'a>(&'a self, settings: &'a Settings) -> Option<&'a Place> {
         let known = match self {
-            Spot::App => None,
-            spot => settings.places.iter().find(|place| spot.is(place)),
+            Spot::App | Spot::At(_) => None,
+            Spot::Here => settings.places.iter().find(|place| place.here),
+            Spot::City(city) => Some(city),
         };
         known.or_else(|| settings.place())
+    }
+
+    pub fn city(&self) -> Option<&Place> {
+        if let Spot::City(city) = self { Some(city) } else { None }
     }
 
     pub fn is(&self, place: &Place) -> bool {
         match self {
             Spot::App => false,
             Spot::Here => place.here,
+            Spot::City(city) => !place.here && place.key() == city.key(),
             Spot::At(key) => !place.here && place.key() == *key,
         }
     }
 
     /// The choice of one of the places.
     pub fn of(place: &Place) -> Spot {
-        if place.here { Spot::Here } else { Spot::At(place.key()) }
+        if place.here { Spot::Here } else { Spot::City(place.clone()) }
     }
 }
 
@@ -361,7 +370,7 @@ pub fn fetch() {
 }
 
 /// The place a widget should be about. Nothing before the first questions have been answered.
-fn wanted<'a>(settings: &'a Settings, spot: &Spot) -> Option<&'a Place> {
+fn wanted<'a>(settings: &'a Settings, spot: &'a Spot) -> Option<&'a Place> {
     spot.find(settings).filter(|_| settings.onboarded)
 }
 
@@ -523,7 +532,20 @@ mod tests {
         assert_eq!(name(Spot::of(&here), &settings), "Here");
         settings.places.remove(0);
         settings.current = 0;
-        assert_eq!(name(Spot::of(&town), &settings), "Here", "nothing to show for a city that was removed");
+        assert_eq!(name(Spot::of(&town), &settings), town.name, "it stays when the app forgets the city");
+        settings.places = vec![town.clone()];
+        assert_eq!(name(Spot::Here, &settings), town.name, "the phone is not followed any more");
+    }
+
+    #[test]
+    fn widgets_from_before_get_a_city_of_their_own() {
+        let mut settings = sample("rain", Choice::default()).unwrap().settings;
+        let town = settings.places[0].clone();
+        let old = format!(r#"{{"1": {{"spot": {{"At": "{}"}}}}, "2": {{"spot": {{"At": "1.00_2.00"}}}}}}"#, town.key());
+        settings.widgets = serde_json::from_str(&old).unwrap();
+        settings.pin_widgets();
+        assert_eq!(settings.chosen(1).spot, Spot::City(town));
+        assert_eq!(settings.chosen(2).spot, Spot::App, "a city that was removed");
     }
 
     #[test]
@@ -531,7 +553,8 @@ mod tests {
         let scenes = ["rain", "warning", "loading"];
         for (design, scene) in DESIGNS.iter().flat_map(|design| scenes.map(|scene| (design, scene))) {
             for (kind, size) in Kind::ALL.into_iter().flat_map(|kind| SIZES.map(|size| (kind, size))) {
-                for spot in [Spot::App, Spot::Here, Spot::At("1.00_2.00".into())] {
+                let city = sample("rain", Choice::default()).unwrap().place.unwrap();
+                for spot in [Spot::App, Spot::Here, Spot::City(city)] {
                     let (is_chosen, is_here) = (spot != Spot::App, spot == Spot::Here);
                     let mut widget = in_design(design, scene, Choice { spot, ..of(kind) });
                     let place = widget.place.as_mut().unwrap();
@@ -572,8 +595,8 @@ mod tests {
         let placed = Placed { kind: Kind::Graph, ..Placed::unknown(4) };
         assert_eq!(settings.widget(&placed).level, Some(Level::OnAir), "from before each had its own");
         assert_eq!(settings.widget(&placed).kind(), Kind::Graph, "as in Android's list");
-        let choice =
-            Choice { kind: Some(Kind::Week), spot: Spot::At("1.00_2.00".into()), level: None, see_through: true };
+        let spot = Spot::of(&sample("rain", Choice::default()).unwrap().place.unwrap());
+        let choice = Choice { kind: Some(Kind::Week), spot, level: None, see_through: true };
         settings.widgets.insert(4, choice.clone());
         let read: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
         assert_eq!(read.widget(&placed), choice);

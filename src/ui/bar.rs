@@ -70,7 +70,7 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
         .label("Close the city list")
         .tap(|s, _| s.close_cities());
     let typing = !s.search.text.text.trim().is_empty();
-    let list = if typing { found(s) } else { saved(s) };
+    let list = if typing { found(s, State::add_place) } else { saved(s) };
     let sheet = col()
         .key("cities")
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
@@ -171,8 +171,8 @@ fn glance(s: &State, place: &Place) -> String {
     head.join(" ")
 }
 
-/// Search results, for the city list and the first-run page.
-pub fn found(s: &State) -> El {
+/// Search results. `pick` gets the one that is tapped.
+pub fn found(s: &State, pick: impl Fn(&mut State, Place) + Copy + 'static) -> El {
     let t = s.theme();
     let search = &s.search;
     let note = |words: &str| el().h(52.0).items_center().child(t.print(words, 16.0, 400.0, t.soft(0.8)));
@@ -193,7 +193,7 @@ pub fn found(s: &State) -> El {
             .pick(move |s, _| {
                 if let Some(place) = s.search.results.get(i).cloned() {
                     s.search = Default::default();
-                    s.add_place(place);
+                    pick(s, place);
                 }
             })
             .child(t.print(&place.name, 17.0, 700.0, t.ink).w_full().truncate())

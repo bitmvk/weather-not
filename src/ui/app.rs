@@ -5,7 +5,7 @@ use super::desk::{self, Desk};
 use super::hand::Hand;
 use super::map::Map;
 use super::sky::Look;
-use super::widget::{self, Choice, Placed, Tap};
+use super::widget::{self, Choice, Placed, Spot, Tap};
 use crate::barry::{self, Briefing, Facts, Level, Scene, lines};
 use crate::location;
 use crate::net::Error;
@@ -263,7 +263,33 @@ impl State {
     }
 
     pub fn open_widget(&mut self, id: i32) {
+        self.search = Search::default();
         self.open(Page::Widget(id));
+        self.show_widget_city();
+    }
+
+    /// Which place a widget is about from now on.
+    pub fn set_widget_spot(&mut self, id: i32, spot: Spot) {
+        self.search = Search::default();
+        self.set_widget(id, |choice| choice.spot = spot);
+        self.show_widget_city();
+    }
+
+    /// The city that the widget on the open page has of its own.
+    fn widget_city(&self) -> Option<Place> {
+        let Some(Page::Widget(id)) = self.pages.last() else { return None };
+        self.settings.chosen(*id).spot.city().cloned()
+    }
+
+    /// Gets the forecast for the drawing on the widget's page.
+    fn show_widget_city(&mut self) {
+        let Some(city) = self.widget_city() else { return };
+        if self.forecast_for(&city).is_none()
+            && let Some(forecast) = store::load_forecast(&city, self.settings.source, self.now)
+        {
+            self.forecasts.insert(city.key(), Rc::new(forecast));
+        }
+        self.refresh(false);
     }
 
     pub fn set_print(&mut self, on: bool) {
@@ -343,11 +369,18 @@ impl State {
             return;
         }
         let Some((tap, city)) = widget::read_link(link) else { return };
-        // Only one of the places that are followed already.
-        let city = city.and_then(|key| self.settings.places.iter().position(|place| place.key() == key));
-        if let Some(index) = city.filter(|&index| index != self.settings.current) {
-            self.go_home();
-            self.show_place(index);
+        // Only one of the places that are followed already, or that a widget is about.
+        if let Some(key) = city.filter(|key| self.place().is_none_or(|place| place.key() != *key)) {
+            if let Some(index) = self.settings.places.iter().position(|place| place.key() == key) {
+                self.go_home();
+                self.show_place(index);
+            } else {
+                let city = self.settings.pinned().find(|city| city.key() == key).cloned();
+                if let Some(city) = city {
+                    self.go_home();
+                    self.add_place(city);
+                }
+            }
         }
         match tap {
             Tap::Hour(time) => {
@@ -451,7 +484,7 @@ impl State {
             self.settings.current = self.settings.current.saturating_sub(1);
         }
         self.settings.save();
-        store::tidy(&self.settings.places);
+        store::tidy(&self.settings);
         (self.hour, self.error) = (None, None);
         self.brief();
         self.refresh(false);
@@ -486,6 +519,10 @@ impl State {
             self.search.asked = text;
             self.search.due = Some(clock + 0.35);
             tx.wake_after(Duration::from_millis(360));
+            if matches!(self.pages.last(), Some(Page::Widget(_))) && !self.search.asked.is_empty() {
+                // It is far down that page. This leaves room for the results over the keyboard.
+                tx.scroll_center_in("widget", "field");
+            }
         }
         if self.search.due.is_none_or(|due| clock < due) {
             return false;
@@ -554,7 +591,8 @@ impl State {
         }
     }
 
-    /// Fetches every place whose forecast is out of date, the one on screen first. `force` is for
+    /// Fetches every place whose forecast is out of date, the one on screen first, and the city of the
+    /// widget whose page is open. `force` is for
     /// when someone asks for it; a source's own "not before" time is still respected.
     pub fn refresh(&mut self, force: bool) {
         let Some(handle) = self.handle.clone() else { return };
@@ -565,9 +603,10 @@ impl State {
         let age = if force { 60 } else { STALE };
         let current = self.settings.current;
         let mut due: Vec<Place> = Vec::new();
-        for (i, place) in self.settings.places.iter().enumerate() {
+        for (i, place) in self.settings.places.iter().chain(&self.widget_city()).enumerate() {
             let wanted = self.forecast_for(place).is_none_or(|f| f.is_due(self.now, age))
-                && !self.fetching.contains(&place.key());
+                && !self.fetching.contains(&place.key())
+                && due.iter().all(|other| other.key() != place.key());
             if wanted && i == current {
                 due.insert(0, place.clone());
             } else if wanted {
@@ -603,7 +642,7 @@ impl State {
                 self.forecasts.insert(place.key(), Rc::new(forecast));
                 if place.here {
                     // Only now, as the widget shows where the phone was until there is something newer.
-                    store::tidy(&self.settings.places);
+                    store::tidy(&self.settings);
                 }
                 if on_screen {
                     self.error = None;

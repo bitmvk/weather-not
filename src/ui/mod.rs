@@ -289,9 +289,42 @@ mod tests {
         assert_eq!(rt.state.settings.current, other);
         assert!(!rt.state.cities_open);
 
-        // A city that is not followed any more.
+        // One that only a widget is about joins the others.
+        let far = Place { name: "Far".into(), lat: 10.0, ..rt.state.place().unwrap().clone() };
+        let (link, spot) = (format!("weathernot://open?at={}", far.key()), widget::Spot::of(&far));
+        rt.update(move |s, tx| {
+            s.set_widget_spot(7, spot);
+            s.on_link(&link, tx);
+        });
+        assert_eq!(rt.state.place().unwrap().name, "Far");
+        let other = rt.state.settings.current;
+
+        // A city that nothing is about.
         rt.update(|s, tx| s.on_link("weathernot://open?at=1.00_2.00", tx));
         assert_eq!(rt.state.settings.current, other);
+    }
+
+    #[test]
+    fn a_city_that_is_searched_for_stays_on_the_widget() {
+        let mut rt = open("widget");
+        let Some(&Page::Widget(id)) = rt.state.pages.last() else { panic!("not the widget's page") };
+        let far = Place { name: "Far".into(), lat: 10.0, ..rt.state.place().unwrap().clone() };
+        let (found, places) = (far.clone(), rt.state.settings.places.clone());
+        rt.poll = Some(State::poll);
+        rt.core_mut().set_keyboard_inset(300.0);
+        rt.update(move |s, _| {
+            s.search.text = rune::TextEdit::new("Far");
+            s.search.results = vec![found];
+        });
+        wait(&mut rt, 120);
+        // The settings page underneath has a field too.
+        let (field, y) = (*tops(&rt, "field").last().unwrap(), tops(&rt, "found0")[0]);
+        assert!(field > 60.0 && y + 56.0 < 500.0, "at {field}, with the result at {y} under the keyboard");
+        tap(&mut rt, 180.0, y + 20.0);
+        wait(&mut rt, 30);
+        assert_eq!(rt.state.settings.chosen(id).spot, widget::Spot::City(far));
+        assert!(rt.state.search.text.text.is_empty() && tops(&rt, "found0").is_empty());
+        assert_eq!(rt.state.settings.places, places, "the app's own cities changed");
     }
 
     /// Everything a stray press on the forecast could change.

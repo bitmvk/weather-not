@@ -4,7 +4,7 @@
 use crate::barry::Level;
 use crate::map::{Layers, Style};
 use crate::place::Place;
-use crate::ui::widget::{Choice, Placed};
+use crate::ui::widget::{Choice, Placed, Spot};
 use crate::units::Units;
 use crate::weather::{Forecast, HOUR, Source, open_meteo};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -65,7 +65,20 @@ impl Settings {
         let mut settings: Settings = read("settings.json").unwrap_or_default();
         settings.current = settings.current.min(settings.places.len().saturating_sub(1));
         settings.onboarded &= !settings.places.is_empty();
+        settings.pin_widgets();
         settings
+    }
+
+    /// Gives a city of its own to each widget that only knows the key of one.
+    pub fn pin_widgets(&mut self) {
+        for choice in self.widgets.values_mut().filter(|choice| matches!(choice.spot, Spot::At(_))) {
+            choice.spot = self.places.iter().find(|place| choice.spot.is(place)).map_or(Spot::App, Spot::of);
+        }
+    }
+
+    /// The cities that widgets have of their own.
+    pub fn pinned(&self) -> impl Iterator<Item = &Place> {
+        self.widgets.values().filter_map(|choice| choice.spot.city())
     }
 
     pub fn save(&self) {
@@ -103,12 +116,16 @@ pub fn save_forecast(place: &Place, forecast: &Forecast) {
     write(&forecast_file(place, forecast.source), forecast);
 }
 
-/// Deletes saved forecasts for places that are no longer followed.
-pub fn tidy(places: &[Place]) {
+/// Deletes saved forecasts for places that neither the app nor a widget is about any more.
+pub fn tidy(settings: &Settings) {
     let Ok(files) = std::fs::read_dir(folder()) else { return };
     for file in files.flatten() {
         let name = file.file_name().to_string_lossy().into_owned();
-        let wanted = places.iter().any(|p| name.starts_with(&format!("forecast_{}_", p.key())));
+        let wanted = settings
+            .places
+            .iter()
+            .chain(settings.pinned())
+            .any(|p| name.starts_with(&format!("forecast_{}_", p.key())));
         if name.starts_with("forecast_") && !wanted {
             let _ = std::fs::remove_file(file.path());
         }

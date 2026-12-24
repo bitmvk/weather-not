@@ -98,7 +98,7 @@ fn place(s: &State, room: f32) -> El {
     };
     let typing = !s.search.text.text.trim().is_empty();
     let below = if typing {
-        bar::found(s)
+        bar::found(s, State::add_place)
     } else {
         col().w_full().gap(6.0).child(bar::locate_button(s)).child(t.note(
             "Your rough location stays on this phone. Only the forecast source you pick next is asked about it, \
