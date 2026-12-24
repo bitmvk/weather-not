@@ -54,8 +54,10 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 
+# "z" would save a little more, but then a frame of the map takes twice as long as at 3. This takes a
+# quarter longer.
 [profile.release.package."*"]
-opt-level = "z"
+opt-level = "s"
 
 # What paints the map has to be fast, as the app's own code does.
 [profile.release.package]
