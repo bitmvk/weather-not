@@ -16,9 +16,8 @@ pub const ROW: f32 = 25.0;
 /// Height of a sunrise or sunset row.
 const SUN_ROW: f32 = 20.0;
 const TAIL: f32 = 48.0;
-/// How far beside the temperature line's area a finger still lands in it, for when the line is at
-/// its edge.
-const AROUND: f32 = 24.0;
+/// How far beside the temperature line a finger still lands on it.
+const AROUND: f32 = 36.0;
 
 /// Where things sit down the page. Positions are in hours from the first row and may fall
 /// between rows, so the curve and the water stretch with the rows.
@@ -50,7 +49,7 @@ impl Rows {
     }
 }
 
-/// Takes the bubble along the temperature line with a finger that landed in its area on one of the rows.
+/// Takes the bubble along the temperature line with a finger that landed on one of the rows.
 struct Grip {
     /// When each hour starts, and the top of its row.
     tops: Rc<[(i64, f32)]>,
@@ -273,27 +272,31 @@ pub fn view(s: &State, report: &Report, day: Option<&Day>, mood: Mood, sheet: Sh
 
     let tops: Rc<[(i64, f32)]> = hours.iter().enumerate().map(|(i, h)| (h.time, rows.y(i as f32))).collect();
     let grip = |row: usize| Grip { tops: tops.clone(), line: line.clone(), row, sheet };
-    // Holding anywhere in the temperature line's area and then dragging takes the bubble through the
-    // hours. Once it is open, it goes along without holding first. The page scrolls under any other
-    // drag.
-    let handle = |i: usize| {
-        let (held, (time, top)) = (grip(i), tops[i]);
-        let handle = el()
-            .key("handle")
-            .absolute(left - 10.0 - AROUND, 0.0)
-            .size(right - left + 2.0 * AROUND, ROW)
+    // Holding the temperature line and then dragging takes the bubble through the hours. The page
+    // scrolls under any other drag.
+    let handle = |i: usize, key: &'static str, from: f32, to: f32| {
+        let (grip, (time, top)) = (grip(i), tops[i]);
+        el().key(key)
+            .absolute(from, 0.0)
+            .size(to - from, ROW)
             // It covers its row, so it has to take the row's taps too.
             .pick(move |s, tx| s.pick_hour(time, sheet.start + top, sheet, tx))
             .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
-                Phase::Down => held.grab(s, drag.y, ImpactStrength::Heavy, tx),
-                Phase::Move => held.follow(s, drag.y, tx),
+                Phase::Down => grip.grab(s, drag.y, ImpactStrength::Heavy, tx),
+                Phase::Move => grip.follow(s, drag.y, tx),
                 Phase::Up => s.release_hour(),
-            });
+            })
+    };
+    // With the bubble open, a finger on the line itself takes it along without holding first.
+    let thread = |i: usize| {
+        let across = [0.0, 0.5, 1.0].map(|part| line.at(tops[i].1 + part * ROW)[0]);
+        let (from, to) = across.iter().fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+        let thread = handle(i, "thread", from - AROUND, to + AROUND);
         if open.is_none() {
-            return handle;
+            return thread;
         }
         let grip = grip(i);
-        handle.on_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
+        thread.on_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
             Phase::Move if drag.data == 0.0 => {
                 drag.data = 1.0;
                 grip.grab(s, drag.y, ImpactStrength::Light, tx);
@@ -322,7 +325,8 @@ pub fn view(s: &State, report: &Report, day: Option<&Day>, mood: Mood, sheet: Sh
             .child(ends(print(rain, 14.0, 600.0, WHITE), width - 82.0, 3.0))
             .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
             .child(ends(print(units.wind(hour.wind), 14.0, 400.0, WHITE), width - 32.0, 3.0))
-            .child(handle(i));
+            .child(handle(i, "handle", left - 10.0, right - 10.0))
+            .child(thread(i));
         page = page.child(line);
     }
     for &(at, time, sets) in &rows.suns {

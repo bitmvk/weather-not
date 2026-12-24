@@ -438,24 +438,24 @@ mod tests {
         assert_eq!(during, before);
     }
 
-    /// A place in the temperature line's area in the row at a height, from 0 at its left to 1.
-    fn line_at(rt: &Runtime<State>, y: f32, part: f32) -> f32 {
+    /// How far across the temperature line is in the row at a height.
+    fn line_at(rt: &Runtime<State>, y: f32) -> f32 {
         let elements = rt.elements();
-        let handles = elements.iter().filter(|e| e.key.as_deref() == Some("handle"));
-        let mut rects = handles.map(|e| e.rect).filter(|rect| (rect[1]..rect[1] + rect[3]).contains(&y));
-        rects.next().map(|rect| rect[0] + rect[2] * part).expect("a line in the row")
+        let threads = elements.iter().filter(|e| e.key.as_deref() == Some("thread"));
+        let mut rects = threads.map(|e| e.rect).filter(|rect| (rect[1]..rect[1] + rect[3]).contains(&y));
+        rects.next().map(|rect| rect[0] + rect[2] / 2.0).expect("a line in the row")
     }
 
-    /// Opens an hour's bubble, then drags 200 points up from that hour, at a `part` of the
-    /// temperature line's area, after the finger has rested there for some frames. Returns how far the page scrolled and how many
+    /// Opens an hour's bubble, then drags the temperature line at that hour 200 points up after
+    /// the finger has rested there for some frames. Returns how far the page scrolled and how many
     /// hours the bubble moved.
-    fn drag_line(rt: &mut Runtime<State>, part: f32, open: bool, rest: usize) -> (f32, Option<i64>) {
+    fn drag_line(rt: &mut Runtime<State>, open: bool, rest: usize) -> (f32, Option<i64>) {
         for _ in 0..3 {
             swipe(rt, 180.0, 600.0, 480.0);
             wait(rt, 120);
         }
         let &(time, y) = hours(rt).iter().rfind(|(_, y)| *y < 600.0).expect("an hour on screen");
-        let x = line_at(rt, y, part);
+        let x = line_at(rt, y);
         if open {
             tap(rt, 60.0, y);
             wait(rt, 60);
@@ -499,7 +499,7 @@ mod tests {
     fn holding_the_line_moves_the_bubble_and_not_the_page() {
         // Whether or not a bubble is open yet.
         for is_open in [true, false] {
-            let (scrolled, moved) = drag_line(&mut open("rain"), 0.5, is_open, 45);
+            let (scrolled, moved) = drag_line(&mut open("rain"), is_open, 45);
             assert_eq!(scrolled, 0.0);
             assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
         }
@@ -591,15 +591,13 @@ mod tests {
     }
 
     #[test]
-    fn an_open_bubble_goes_with_a_finger_anywhere_in_the_lines_area_at_once() {
-        for part in [0.02, 0.5, 0.98] {
-            let mut rt = open("rain");
-            let (scrolled, moved) = drag_line(&mut rt, part, true, 1);
-            assert_eq!(scrolled, 0.0);
-            assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
-            assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap())));
-        }
-        // On the columns beside it the page scrolls as ever.
+    fn an_open_bubble_goes_with_a_finger_on_the_line_at_once() {
+        let mut rt = open("rain");
+        let (scrolled, moved) = drag_line(&mut rt, true, 1);
+        assert_eq!(scrolled, 0.0);
+        assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap())));
+        // Beside the line the page scrolls as ever.
         for x in [60.0, 330.0] {
             let mut rt = open("rain");
             swipe(&mut rt, 180.0, 600.0, 300.0);
@@ -617,7 +615,7 @@ mod tests {
 
     #[test]
     fn other_drags_on_the_line_scroll() {
-        let (scrolled, moved) = drag_line(&mut open("rain"), 0.5, false, 1);
+        let (scrolled, moved) = drag_line(&mut open("rain"), false, 1);
         assert!(scrolled > 150.0, "scrolled {scrolled}");
         assert_eq!(moved, None);
     }
