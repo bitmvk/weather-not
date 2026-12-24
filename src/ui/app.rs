@@ -283,13 +283,9 @@ impl State {
 
     /// Gets the forecast for the drawing on the widget's page.
     fn show_widget_city(&mut self) {
-        let Some(city) = self.widget_city() else { return };
-        if self.forecast_for(&city).is_none()
-            && let Some(forecast) = store::load_forecast(&city, self.settings.source, self.now)
-        {
-            self.forecasts.insert(city.key(), Rc::new(forecast));
+        if self.widget_city().is_some() {
+            self.refresh(false);
         }
-        self.refresh(false);
     }
 
     pub fn set_print(&mut self, on: bool) {
@@ -555,13 +551,23 @@ impl State {
 
     // Forecasts
 
-    fn load_saved(&mut self) {
-        let source = self.settings.source;
-        for place in &self.settings.places {
-            if let Some(forecast) = store::load_forecast(place, source, self.now) {
-                self.forecasts.insert(place.key(), Rc::new(forecast));
+    /// Reads the saved forecast of every place that has none here or an old one, as the home screen
+    /// downloads its own. True when that brought a newer one for the place on screen.
+    fn load_saved(&mut self) -> bool {
+        let mut on_screen = false;
+        for place in self.settings.places.iter().chain(&self.widget_city()) {
+            let known = self.forecasts.get(&place.key()).filter(|f| f.source == self.settings.source);
+            if known.is_some_and(|f| !f.is_due(self.now, STALE)) {
+                continue;
+            }
+            if let Some(saved) = store::load_forecast(place, self.settings.source, self.now)
+                && known.is_none_or(|f| f.fetched < saved.fetched)
+            {
+                on_screen |= self.place().is_some_and(|p| p.key() == place.key());
+                self.forecasts.insert(place.key(), Rc::new(saved));
             }
         }
+        on_screen
     }
 
     pub fn set_source(&mut self, source: Source) {
@@ -592,13 +598,17 @@ impl State {
     }
 
     /// Fetches every place whose forecast is out of date, the one on screen first, and the city of the
-    /// widget whose page is open. `force` is for
-    /// when someone asks for it; a source's own "not before" time is still respected.
+    /// widget whose page is open, unless the home screen has already downloaded a newer one. `force` is
+    /// for when someone asks for it; a source's own "not before" time is still respected.
     pub fn refresh(&mut self, force: bool) {
-        let Some(handle) = self.handle.clone() else { return };
         if self.step.is_some_and(|step| step != Step::Source) {
             return;
         }
+        if !self.frozen && self.load_saved() {
+            self.error = None;
+            self.rebrief();
+        }
+        let Some(handle) = self.handle.clone() else { return };
         let source = self.settings.source;
         let age = if force { 60 } else { STALE };
         let current = self.settings.current;
@@ -877,6 +887,44 @@ mod tests {
         arrive(&mut rt);
         wait(&mut rt, 0.1);
         assert!(rt.state.ad.is_none());
+    }
+
+    #[test]
+    fn a_newer_forecast_from_the_home_screen_is_used_instead_of_a_download() {
+        let mut rt = aged(0);
+        rt.update(|s, _| {
+            // A place that no other test saves a forecast for, and the real clock.
+            (s.settings.places[0].lat, s.settings.places[0].lon) = (-48.88, -123.39);
+            let place = s.place().unwrap().clone();
+            let mut forecast = Forecast::clone(s.forecasts.values().next().unwrap());
+            let now = jiff::Timestamp::now().as_second();
+            let later = (now - s.now) / HOUR * HOUR;
+            forecast.hours.iter_mut().chain(&mut forecast.current).for_each(|hour| hour.time += later);
+            (s.frozen, s.now) = (false, now);
+            s.settings.source = forecast.source;
+
+            forecast.fetched = now - 2 * STALE;
+            s.forecasts = HashMap::from([(place.key(), Rc::new(forecast.clone()))]);
+            forecast.fetched = now - 60;
+            store::save_forecast(&place, &forecast);
+        });
+        reopen(&mut rt, false);
+        let age = rt.state.now - rt.state.forecast().unwrap().fetched;
+        assert!(age < STALE, "still the one from {age} seconds ago");
+        assert!(rt.state.ad.is_none());
+
+        // What is saved can also be the older one.
+        rt.update(|s, _| {
+            let place = s.place().unwrap().clone();
+            let mut forecast = Forecast::clone(s.forecast().unwrap());
+            forecast.fetched = s.now - 3 * STALE;
+            store::save_forecast(&place, &forecast);
+            forecast.fetched = s.now - 2 * STALE;
+            s.forecasts.insert(place.key(), Rc::new(forecast));
+        });
+        reopen(&mut rt, false);
+        assert_eq!(rt.state.now - rt.state.forecast().unwrap().fetched, 2 * STALE);
+        store::remove(&format!("forecast_{}_{:?}.json", rt.state.place().unwrap().key(), rt.state.settings.source));
     }
 
     #[test]
