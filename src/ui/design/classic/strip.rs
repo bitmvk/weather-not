@@ -251,7 +251,8 @@ pub fn view(s: &State, report: &Report, day: Option<&Day>, mood: Mood, sheet: Sh
                     .absolute(0.0, 0.0)
                     .size(width - 20.0, ROW)
                     .radius(ROW / 2.0)
-                    .fill(WHITE.alpha(0.13))
+                    // Only a glow, which fades into the hours around it.
+                    .shadow(0.0, 26.0, WHITE.alpha(0.27))
                     .live_offset(s.classic.marks.band.smooth(GLIDE))
                     .transition(Transition::opacity()),
             )

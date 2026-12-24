@@ -1,4 +1,4 @@
-//! What marks the picked hour: a band over its row, a dot on the temperature line, and the bubble.
+//! What marks the picked hour: a glow over its row, a dot on the temperature line, and the bubble.
 //!
 //! A finger can drag them along the line, so where they are is kept apart from the page: moving
 //! them only draws them somewhere else, and the page is not built again.
