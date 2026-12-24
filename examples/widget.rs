@@ -58,7 +58,7 @@ fn main() {
 
 /// Clean ones, for anyone to see.
 fn previews(painter: &mut Painter, folder: &str) {
-    let scenes = ["hot", "rain", "week", "week", "mild"];
+    let scenes = ["hot", "rain", "week", "week", "week", "mild"];
     for (kind, scene) in Kind::ALL.into_iter().zip(scenes) {
         let size = if kind == Kind::Small { [340, 360] } else { [720, 360] };
         let choice = Choice { kind: Some(kind), level: Some(Level::OnAir), ..Choice::default() };

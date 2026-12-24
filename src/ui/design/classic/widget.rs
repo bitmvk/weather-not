@@ -1,7 +1,7 @@
 //! What the widgets look like. Each kind has one idea from the app and leaves the rest out: his
 //! words, the hours, the week, or one number.
 
-use super::{SIDE, widget_graph, widget_week};
+use super::{SIDE, widget_graph, widget_ribbon};
 use crate::barry::{Scene, lines};
 use crate::place::Place;
 use crate::report::{in_rows, soon};
@@ -59,10 +59,11 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let is_clear = face.warning().is_none_or(|title| print_width(title, WARNING_LEAST, 700.0) <= row);
     match widget.choice.kind() {
         Kind::Forecast if is_wide => hours(&face),
-        Kind::Week if is_clear => widget_week::view(&face),
+        Kind::Week if is_clear => widget_ribbon::week(&face),
+        Kind::Hours if is_clear => widget_ribbon::hours(&face),
         Kind::Graph if is_clear && (is_wide || !face.is_low()) => widget_graph::view(&face),
         Kind::Barry => barry(&face),
-        Kind::Forecast | Kind::Week | Kind::Graph | Kind::Small => small(&face),
+        Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face),
     }
 }
 

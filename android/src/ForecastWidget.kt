@@ -33,6 +33,8 @@ class BarryWidget : ForecastWidget()
 
 class WeekWidget : ForecastWidget()
 
+class HoursWidget : ForecastWidget()
+
 class GraphWidget : ForecastWidget()
 
 class SmallWidget : ForecastWidget()
@@ -42,6 +44,7 @@ internal val KINDS = listOf(
     ForecastWidget::class.java,
     BarryWidget::class.java,
     WeekWidget::class.java,
+    HoursWidget::class.java,
     GraphWidget::class.java,
     SmallWidget::class.java,
 )

@@ -76,6 +76,17 @@
                 android:resource="@xml/week_widget" />
         </receiver>
         <receiver
+            android:name=".HoursWidget"
+            android:label="@string/widget_hours"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hours_widget" />
+        </receiver>
+        <receiver
             android:name=".GraphWidget"
             android:label="@string/widget_graph"
             android:exported="false">

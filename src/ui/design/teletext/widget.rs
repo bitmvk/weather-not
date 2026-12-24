@@ -4,10 +4,10 @@
 use super::picture::{SIZE, heat, range, weather};
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::barry::lines;
-use crate::ui::face::{Face, NARROW, chance, on_tap, sheet};
+use crate::ui::face::{Face, NARROW, Part, chance, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Spot, Tap, Widget};
-use crate::weather::{Day, HOUR, Hour, Sky, sun};
+use crate::weather::{HOUR, Hour, Sky, sun};
 use rune::{El, Shape, canvas, col, el, row};
 
 /// Space at the sides, clear of the round corners.
@@ -18,7 +18,7 @@ const HEAD: f32 = 28.0;
 const PLAIN: Grid = Grid { letter: 8.4 };
 /// The narrowest letter anyone can read.
 const LEAST: f32 = 4.6;
-/// The least height of a day in a table.
+/// The least height of a day or an hour in a table.
 const LINE: f32 = 20.0;
 /// The least width of a day or an hour in a row of them.
 const COLUMN: f32 = 46.0;
@@ -32,10 +32,11 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let is_clear = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if is_wide => forecast(&face),
-        Kind::Week if is_clear => week(&face),
+        Kind::Week if is_clear => table(&face, face.week()),
+        Kind::Hours if is_clear => table(&face, face.hours()),
         Kind::Graph if is_clear => graph(&face),
         Kind::Barry => barry(&face),
-        Kind::Forecast | Kind::Week | Kind::Graph | Kind::Small => small(&face),
+        Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face),
     }
 }
 
@@ -282,86 +283,84 @@ fn small(face: &Face) -> El {
     page.child(words(face, [0.0, top], [width, room - foot])).child(number).children(picture)
 }
 
-/// The days: a table where it is tall, side by side where it is wide.
-fn week(face: &Face) -> El {
+/// Days or hours: one under the other where it is tall, side by side where it is wide.
+fn table(face: &Face, mut parts: Vec<Part>) -> El {
     let [width, height] = face.size;
     let warning = face.warning();
     let top = HEAD + if warning.is_some() { ALARM } else { 0.0 };
-    let days = face.forecast.days(&face.place.zone(), face.widget.now);
-    let lines = (((height - top - 6.0) / LINE) as usize).min(days.len());
-    let columns = (((width - 2.0 * SIDE) / COLUMN) as usize).min(days.len());
+    let lines = (((height - top - 6.0) / LINE) as usize).min(parts.len());
+    let columns = (((width - 2.0 * SIDE) / COLUMN) as usize).min(parts.len());
     let is_table = lines >= columns;
-    let shown = &days[..lines.max(columns).max(1)];
-    let ends = [
-        shown.iter().map(|day| day.low).fold(f32::MAX, f32::min),
-        shown.iter().map(|day| day.high).fold(f32::MIN, f32::max),
-    ];
+    parts.truncate(lines.max(columns).max(1));
+    let warmest = parts.iter().map(|part| part.high).fold(f32::MIN, f32::max);
+    let coldest = parts.iter().map(|part| part.low.unwrap_or(part.high)).fold(f32::MAX, f32::min);
+    // The bar of the coldest hour has a block too.
+    let coldest = if parts[0].low.is_some() { coldest } else { coldest - ((warmest - coldest) * 0.2).max(1.0) };
     let page = face
         .sheet(ground)
         .child(header(face))
         .children(warning.map(|title| alarm(title, [width, ALARM]).absolute(0.0, HEAD)));
-    let count = shown.len() as f32;
+    let count = parts.len() as f32;
     let tall = if is_table { (height - top - 6.0) / count } else { height - top - 6.0 };
     let wide = if is_table { width - 2.0 * SIDE } else { (width - 2.0 * SIDE) / count };
-    page.children(shown.iter().enumerate().map(|(i, day)| {
-        let (part, x, y) = if is_table {
-            (line(face, day, i, ends, [wide, tall]), 0.0, tall * i as f32)
+    page.children(parts.into_iter().enumerate().map(|(i, part)| {
+        let (view, x, y) = if is_table {
+            (line(face, &part, [coldest, warmest], [wide, tall]), 0.0, tall * i as f32)
         } else {
-            (column(face, day, i, [wide, tall]), wide * i as f32, 0.0)
+            (column(face, &part, tall), wide * i as f32, 0.0)
         };
-        let units = face.units();
-        let label = format!(
-            "{}, {} to {}",
-            face.place.zone().weekday(day.start + 12 * HOUR),
-            units.temp(day.low),
-            units.temp(day.high)
-        );
-        on_tap(part.absolute(SIDE + x, top + 2.0 + y).size(wide, tall), Tap::Day(day.start), label)
+        on_tap(view.absolute(SIDE + x, top + 2.0 + y).size(wide, tall), part.tap, part.label)
     }))
 }
 
-/// A day in the table: the name, the sky, the chance of rain, and the temperatures as a bar.
-fn line(face: &Face, day: &Day, i: usize, ends: [f32; 2], [width, tall]: [f32; 2]) -> El {
+/// A row of the table: the name, the sky, the chance of rain, and the temperatures as a bar.
+fn line(face: &Face, part: &Part, ends: [f32; 2], [width, tall]: [f32; 2]) -> El {
+    /// The widths of the columns, in letters.
+    const NAME: f32 = 6.0;
+    const RAIN: f32 = 4.0;
+    const TEMP: f32 = 4.0;
     let units = face.units();
     let color = |color| ink(face.widget, color);
     let is_wide = width + 2.0 * SIDE >= NARROW;
-    let name = if is_wide { 6.0 } else { 4.0 };
-    // Where there is little room, the letters fill it.
-    let g = Grid { letter: PLAIN.letter.min((tall - 1.0) * 0.3).min(width / (name + 8.0)) };
     let block = (tall - 4.0).min(24.0) / SIZE[1] as f32;
-    let sky = SIZE[0] as f32 * block + 6.0;
+    let sky = if width >= 130.0 { SIZE[0] as f32 * block + 6.0 } else { 0.0 };
+    // Where there is little room, the letters fill it.
+    let low = if part.low.is_some() { TEMP } else { 0.0 };
+    let g = Grid { letter: PLAIN.letter.min((tall - 1.0) * 0.3).min((width - sky) / (NAME + low + TEMP)) };
     let cell =
         |columns: f32, words: String, ink: Rgb| row().w(g.x(columns)).justify_end().child(g.tall(words, color(ink)));
     let bar = is_wide.then(|| {
-        let room = width - sky - g.x(name + 4.0 + 5.0 + 1.0 + 5.0) - 6.0;
-        boxed(face, range(day.low, day.high, ends, [room, (tall * 0.45).min(14.0)])).ml(g.letter)
+        let room = width - sky - g.x(NAME + RAIN + low + 3.0 + TEMP) - 6.0;
+        let bar = range(part.low.unwrap_or(ends[0]), part.high, ends, [room, (tall * 0.45).min(14.0)]);
+        boxed(face, bar).ml(g.letter)
     });
     row()
         .items_center()
-        .child(el().w(g.x(name)).child(g.tall(day_name(face, day, i, is_wide), color(YELLOW))))
-        .children((width >= 130.0).then(|| el().w(sky).child(picture(face, day.sky, false, block))))
-        .children(is_wide.then(|| cell(4.0, chance(day.chance).unwrap_or_default(), CYAN)))
-        .child(cell(if is_wide { 5.0 } else { 4.0 }, units.temp(day.low), CYAN))
+        .child(el().w(g.x(NAME)).child(g.tall(&part.name, color(YELLOW))))
+        .children((sky > 0.0).then(|| el().w(sky).child(picture(face, part.sky, part.is_dark, block))))
+        .children(is_wide.then(|| cell(RAIN, chance(part.chance).unwrap_or_default(), CYAN)))
+        .children(part.low.map(|low| cell(TEMP + if is_wide { 1.0 } else { 0.0 }, units.temp(low), CYAN)))
         .children(bar)
         .child(el().grow(1.0))
-        .child(cell(4.0, units.temp(day.high), WHITE))
+        .child(cell(TEMP, units.temp(part.high), WHITE))
 }
 
-/// A day beside others: the same from the top down.
-fn column(face: &Face, day: &Day, i: usize, [_, tall]: [f32; 2]) -> El {
+/// One beside others: the same from the top down.
+fn column(face: &Face, part: &Part, tall: f32) -> El {
     let units = face.units();
     let color = |color| ink(face.widget, color);
-    let rain = (tall >= 118.0).then(|| PLAIN.say(chance(day.chance).unwrap_or_default(), color(CYAN)).h(16.0));
-    let sky = (tall >= 78.0).then(|| picture(face, day.sky, false, 2.0));
-    let numbers = if tall >= 100.0 { PLAIN } else { Grid { letter: 6.5 } };
+    let low = if part.low.is_some() { 20.0 } else { 0.0 };
+    let rain = (tall >= 98.0 + low).then(|| PLAIN.say(chance(part.chance).unwrap_or_default(), color(CYAN)).h(16.0));
+    let sky = (tall >= 68.0 + low).then(|| picture(face, part.sky, part.is_dark, 2.0));
+    let numbers = if tall >= 80.0 + low { PLAIN } else { Grid { letter: 6.5 } };
     col()
         .items_center()
         .justify_center()
         .gap(3.0)
-        .child(PLAIN.say(day_name(face, day, i, true), color(YELLOW)).h(16.0))
+        .child(PLAIN.say(&part.name, color(YELLOW)).h(16.0))
         .children(sky)
-        .child(numbers.tall(units.temp(day.high), color(WHITE)))
-        .child(numbers.tall(units.temp(day.low), color(CYAN)))
+        .child(numbers.tall(units.temp(part.high), color(WHITE)))
+        .children(part.low.map(|low| numbers.tall(units.temp(low), color(CYAN))))
         .children(rain)
 }
 
@@ -450,8 +449,4 @@ fn graph(face: &Face) -> El {
         .child(canvas(shape).absolute(SIDE, top).size(width - 2.0 * SIDE, deep + 4.0))
         .children(names)
         .children(taps)
-}
-
-fn day_name(face: &Face, day: &Day, i: usize, has_room: bool) -> String {
-    if i == 0 && has_room { "Today".into() } else { face.place.zone().weekday(day.start + 12 * HOUR)[..3].to_owned() }
 }

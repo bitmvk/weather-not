@@ -7,6 +7,8 @@
     <string name="widget_barry_about">Only his words, as big as they go.</string>
     <string name="widget_week">Week</string>
     <string name="widget_week_about">Seven days, with their highs, lows and rain.</string>
+    <string name="widget_hours">Hours</string>
+    <string name="widget_hours_about">The next hours one by one, with their sky, temperature and rain.</string>
     <string name="widget_graph">Graph</string>
     <string name="widget_graph_about">Temperature, rain and daylight over the next 24 hours.</string>
     <string name="widget_small">Small</string>

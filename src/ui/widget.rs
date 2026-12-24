@@ -30,18 +30,20 @@ pub enum Kind {
     Forecast,
     Barry,
     Week,
+    Hours,
     Graph,
     Small,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Forecast, Kind::Barry, Kind::Week, Kind::Graph, Kind::Small];
+    pub const ALL: [Kind; 6] = [Kind::Forecast, Kind::Barry, Kind::Week, Kind::Hours, Kind::Graph, Kind::Small];
 
     pub fn name(self) -> &'static str {
         match self {
             Kind::Forecast => "Forecast",
             Kind::Barry => "Just Barry",
             Kind::Week => "Week",
+            Kind::Hours => "Hours",
             Kind::Graph => "Graph",
             Kind::Small => "Small",
         }
@@ -52,6 +54,7 @@ impl Kind {
             Kind::Forecast => "His line, the temperature and the next hours.",
             Kind::Barry => "Only his words, as big as they go.",
             Kind::Week => "Seven days, with their highs, lows and rain.",
+            Kind::Hours => "The next hours one by one, with their sky, temperature and rain.",
             Kind::Graph => "Temperature, rain and daylight over the next 24 hours.",
             Kind::Small => "His line and the temperature. Fits two by two.",
         }
@@ -473,6 +476,7 @@ mod tests {
             };
             assert_eq!(count(Kind::Week, [360, 180], "weathernot://day/"), 7);
             assert!(count(Kind::Week, [170, 180], "weathernot://day/") >= 3);
+            assert!(count(Kind::Hours, [360, 180], "weathernot://hour/") >= 7);
             assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
             for kind in [Kind::Barry, Kind::Small] {
                 assert_eq!(count(kind, [360, 180], "weathernot://open"), 2);

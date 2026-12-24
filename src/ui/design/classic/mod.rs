@@ -9,7 +9,7 @@ mod sheet;
 pub mod strip;
 mod widget;
 mod widget_graph;
-mod widget_week;
+mod widget_ribbon;
 
 use super::Design;
 use crate::ui::bar;

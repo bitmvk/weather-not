@@ -4,7 +4,7 @@ use super::sky::Look;
 use super::widget::{Tap, Widget};
 use crate::place::Place;
 use crate::units::Units;
-use crate::weather::{Forecast, Hour};
+use crate::weather::{Day, Forecast, HOUR, Hour, Sky, sun};
 use rune::{El, el};
 
 /// How round the corners are.
@@ -24,6 +24,20 @@ pub struct Face<'a> {
     pub size: [f32; 2],
 }
 
+/// A day or an hour, for the kinds that have them side by side.
+pub struct Part {
+    pub name: String,
+    pub sky: Sky,
+    pub is_dark: bool,
+    pub chance: Option<f32>,
+    pub high: f32,
+    /// Only days have one.
+    pub low: Option<f32>,
+    pub tap: Tap,
+    /// For screen readers.
+    pub label: String,
+}
+
 impl<'a> Face<'a> {
     /// Nothing before there is a forecast.
     pub fn new(widget: &'a Widget, size: [f32; 2]) -> Option<Face<'a>> {
@@ -35,6 +49,45 @@ impl<'a> Face<'a> {
     /// The next 24 hours.
     pub fn ahead(&self) -> &'a [Hour] {
         &self.forecast.hours[self.forecast.next_day(self.widget.now)]
+    }
+
+    pub fn week(&self) -> Vec<Part> {
+        let (zone, units) = (self.place.zone(), self.units());
+        let days = self.forecast.days(&zone, self.widget.now);
+        let part = |(i, day): (usize, &Day)| {
+            let name = zone.weekday(day.start + 12 * HOUR);
+            Part {
+                name: if i == 0 { "Today".into() } else { name[..3].into() },
+                sky: day.sky,
+                is_dark: false,
+                chance: day.chance,
+                high: day.high,
+                low: Some(day.low),
+                tap: Tap::Day(day.start),
+                label: format!("{name}, {} to {}{}", units.temp(day.low), units.temp(day.high), rainy(day.chance)),
+            }
+        };
+        days.iter().enumerate().map(part).collect()
+    }
+
+    /// The next 24 hours, one by one.
+    pub fn hours(&self) -> Vec<Part> {
+        let (zone, units) = (self.place.zone(), self.units());
+        let part = |(i, hour): (usize, &Hour)| {
+            let (name, now) =
+                if i == 0 { ("Now".into(), &self.now) } else { (units.clock(zone.hour(hour.time)), hour) };
+            Part {
+                label: format!("{name}, {}{}", units.temp(now.temp), rainy(hour.chance)),
+                name,
+                sky: now.sky,
+                is_dark: sun::height(self.place.lat, self.place.lon, hour.time + HOUR / 2).0 < 0.0,
+                chance: hour.chance,
+                high: now.temp,
+                low: None,
+                tap: Tap::Hour(hour.time),
+            }
+        };
+        self.ahead().iter().enumerate().map(part).collect()
     }
 
     pub fn units(&self) -> Units {
@@ -71,4 +124,9 @@ pub fn sheet(widget: &Widget, [width, height]: [f32; 2], under: impl FnOnce() ->
 /// How likely rain is, unless it hardly is.
 pub fn chance(chance: Option<f32>) -> Option<String> {
     chance.filter(|&c| c >= 0.05).map(|c| format!("{:.0}%", c * 100.0))
+}
+
+/// The same for a label.
+fn rainy(likely: Option<f32>) -> String {
+    chance(likely).map_or(String::new(), |rain| format!(", {rain} chance of rain"))
 }
