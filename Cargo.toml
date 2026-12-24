@@ -54,13 +54,20 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 
-# "z" would save a little more, but then a frame of the map takes twice as long as at 3. This takes a
-# quarter longer.
 [profile.release.package."*"]
-opt-level = "s"
+opt-level = "z"
 
-# What paints the map has to be fast, as the app's own code does.
+# What runs in every frame. At "z" too, a frame of the map takes twice as long as it could.
 [profile.release.package]
+rune-core = { opt-level = "s" }
+rune-el = { opt-level = "s" }
+rune-layout = { opt-level = "s" }
+rune-motion = { opt-level = "s" }
+rune-render-core = { opt-level = "s" }
+rune-runtime = { opt-level = "s" }
+rune-runtime-paint = { opt-level = "s" }
+rune-text = { opt-level = "s" }
+# What paints the map has to be fast, as the app's own code does.
 tiny-skia = { opt-level = 3 }
 tiny-skia-path = { opt-level = 3 }
 image-webp = { opt-level = 3 }
