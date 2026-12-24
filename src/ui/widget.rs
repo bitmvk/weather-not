@@ -1,40 +1,138 @@
-//! The forecast on the home screen: Barry's line, the temperature and the hours ahead.
+//! The forecast on the home screen. There can be several widgets, each with its own choice of what it
+//! shows and where.
 //!
 //! Android shows a picture there, not a running app. So this draws one, and lists the parts of it
 //! that can be tapped. `crate::home_screen` hands both to Android.
 
 use super::FONTS;
-use super::desk::{self, Desk};
-use super::forecast::{SIDE, in_rows};
-use super::hand::{Hand, PRINT};
-use super::offscreen::Painter;
-use super::palette::Rgb;
-use super::parts::{family, print, style};
-use super::sky::Look;
-use crate::barry::{Briefing, Level, Scene, lines};
+use super::desk::Desk;
+pub use super::offscreen::Painter;
+use super::parts::family;
+use super::widget_face;
+use crate::barry::{Briefing, Level};
+use crate::net::Error;
 use crate::place::Place;
 use crate::store::{self, Settings};
-use crate::weather::{Alert, Forecast, STALE};
-use rune::tok::TextStyle;
-use rune::{Cx, El, Env, Runtime, col, el, text};
+use crate::weather::{Forecast, STALE, Source};
+use rune::{Cx, El, Env, Runtime};
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
 
-/// Remembers Barry's line from one drawing to the next.
-const FILE: &str = "widget.json";
-/// Hours between two columns.
-const STEP: usize = 3;
-/// The least room a column takes, in points.
-const COLUMN: f32 = 46.0;
-/// Space around the edges.
-const EDGE: f32 = 16.0;
-/// Room for the temperature and the name of the place.
-const NOW: f32 = 104.0;
-const ROUND: f32 = 26.0;
-/// Room over Barry's line, as most of his hands climb to the right.
-const CLIMB: f32 = 14.0;
-/// What is lower than this has no room for the name of the place or the chance of rain.
-const LOW: f32 = 155.0;
+/// The widgets on the home screen, for the app to know.
+const PLACED_FILE: &str = "widgets.json";
+/// Remembers how the last downloads failed.
+const FAILURES_FILE: &str = "widget_failures.json";
+
+/// What a widget shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kind {
+    #[default]
+    Forecast,
+    Barry,
+    Week,
+    Graph,
+    Small,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 5] = [Kind::Forecast, Kind::Barry, Kind::Week, Kind::Graph, Kind::Small];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Forecast => "Forecast",
+            Kind::Barry => "Just Barry",
+            Kind::Week => "Week",
+            Kind::Graph => "Graph",
+            Kind::Small => "Small",
+        }
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Kind::Forecast => "His line, the temperature and the next hours.",
+            Kind::Barry => "Only his words, as big as they go.",
+            Kind::Week => "Seven days, with their highs, lows and rain.",
+            Kind::Graph => "Temperature, rain and daylight over the next 24 hours.",
+            Kind::Small => "His line and the temperature. Fits two by two.",
+        }
+    }
+}
+
+/// Which place a widget is about.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Spot {
+    /// The one the app is on.
+    #[default]
+    App,
+    /// Where the phone is.
+    Here,
+    /// The one with this key.
+    At(String),
+}
+
+impl Spot {
+    /// Which of the places it is, or the one the app is on if it is no longer followed.
+    pub fn find<'a>(&self, settings: &'a Settings) -> Option<&'a Place> {
+        let known = match self {
+            Spot::App => None,
+            spot => settings.places.iter().find(|place| spot.is(place)),
+        };
+        known.or_else(|| settings.place())
+    }
+
+    pub fn is(&self, place: &Place) -> bool {
+        match self {
+            Spot::App => false,
+            Spot::Here => place.here,
+            Spot::At(key) => !place.here && place.key() == *key,
+        }
+    }
+
+    /// The choice of one of the places.
+    pub fn of(place: &Place) -> Spot {
+        if place.here { Spot::Here } else { Spot::At(place.key()) }
+    }
+}
+
+/// What was chosen for one widget.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Choice {
+    pub kind: Kind,
+    pub spot: Spot,
+    /// How rude he is there, where others can see him. The same as in the app if not set.
+    pub level: Option<Level>,
+    /// The wallpaper shows instead of the sky.
+    pub see_through: bool,
+}
+
+/// A widget on the home screen: the number Android gave it, and its size in points.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Placed {
+    pub id: i32,
+    pub size: [f32; 2],
+}
+
+/// The widgets there are, as of the last drawing.
+pub fn placed() -> Vec<Placed> {
+    store::read(PLACED_FILE).unwrap_or_default()
+}
+
+/// Notes which widgets there are, and forgets what was written for the others.
+pub fn set_placed(now: &[Placed]) {
+    let before = placed();
+    if before != now {
+        for gone in before.iter().filter(|old| now.iter().all(|new| new.id != old.id)) {
+            store::remove(&file(gone.id));
+        }
+        store::write(PLACED_FILE, &now);
+    }
+}
+
+/// Remembers Barry's line on one widget from one drawing to the next.
+fn file(id: i32) -> String {
+    format!("widget_{id}.json")
+}
 
 /// What a tap does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,8 +141,12 @@ pub enum Tap {
     Open,
     /// Opens the app at the hour that starts then.
     Hour(i64),
+    /// Opens the page of the day that starts then.
+    Day(i64),
     /// Opens the official warnings.
     Alerts,
+    /// Opens the settings of the widget with this number.
+    Setup(i32),
 }
 
 impl Tap {
@@ -53,17 +155,32 @@ impl Tap {
         match self {
             Tap::Open => "weathernot://open".into(),
             Tap::Hour(time) => format!("weathernot://hour/{time}"),
+            Tap::Day(start) => format!("weathernot://day/{start}"),
             Tap::Alerts => "weathernot://alerts".into(),
+            Tap::Setup(id) => format!("weathernot://widget/{id}"),
         }
     }
 
     pub fn read(link: &str) -> Option<Tap> {
-        match link.strip_prefix("weathernot://")? {
-            "open" => Some(Tap::Open),
-            "alerts" => Some(Tap::Alerts),
-            other => other.strip_prefix("hour/")?.parse().ok().map(Tap::Hour),
+        let link = link.strip_prefix("weathernot://")?;
+        match link.split_once('/') {
+            None if link == "open" => Some(Tap::Open),
+            None if link == "alerts" => Some(Tap::Alerts),
+            Some(("hour", time)) => time.parse().ok().map(Tap::Hour),
+            Some(("day", start)) => start.parse().ok().map(Tap::Day),
+            Some(("widget", id)) => id.parse().ok().map(Tap::Setup),
+            _ => None,
         }
     }
+}
+
+/// Comes before the key of the place in a link, when that is not the one the app is on.
+const AT: &str = "?at=";
+
+/// Takes a link apart: what to open, and the key of the place.
+pub fn read_link(link: &str) -> Option<(Tap, Option<&str>)> {
+    let (link, key) = link.split_once(AT).map_or((link, None), |(link, key)| (link, Some(key)));
+    Some((Tap::read(link)?, key))
 }
 
 /// A part that can be tapped.
@@ -83,85 +200,96 @@ pub struct Picture {
     pub zones: Vec<Zone>,
 }
 
-/// What Barry wrote for the home screen, and how rude he was then.
+/// What Barry wrote for a widget, how rude he was then, and whose forecast it was.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
     desk: Desk,
     level: Option<Level>,
+    shown: Option<(Place, Source)>,
 }
 
-/// Everything that is on the widget.
+/// A download that failed: the key of the place, the source, and why.
+type Failure = (String, Source, Error);
+
+/// Everything that is on a widget.
 pub struct Widget {
-    settings: Settings,
-    now: i64,
-    forecast: Option<Forecast>,
-    desk: Desk,
+    pub settings: Settings,
+    pub choice: Choice,
+    pub now: i64,
+    /// Where the forecast is for: the place that is wanted, or the one shown before while there is
+    /// nothing for that yet. Nothing before the first questions have been answered.
+    pub place: Option<Place>,
+    pub forecast: Option<Forecast>,
+    pub desk: Desk,
+    /// The wallpaper is a light one.
+    pub on_light: bool,
 }
 
 impl Widget {
     /// Reads what the app saved. Barry writes something else when the weather or his level has
     /// changed.
-    pub fn load() -> Widget {
+    pub fn load(id: i32) -> Widget {
         let settings = Settings::load();
+        let choice = settings.widget(id);
         let now = jiff::Timestamp::now().as_second();
-        let place = settings.place().filter(|_| settings.onboarded);
-        let forecast = place.and_then(|place| store::load_forecast(place, settings.source, now));
-        let Saved { desk, level: wrote_at } = store::read(FILE).unwrap_or_default();
-        let mut widget = Widget { settings, now, forecast, desk };
-        let level = widget.level();
-        if widget.brief() || wrote_at != Some(level) {
-            widget.desk.write(level, None);
-            store::write(FILE, &Saved { desk: widget.desk.clone(), level: Some(level) });
+        let file = file(id);
+        let Saved { desk, level: wrote_at, shown: before } = store::read(&file).unwrap_or_default();
+        let find = |place: &Place, source| store::load_forecast(place, source, now);
+        let (place, forecast) = pick(&settings, &choice.spot, before.as_ref(), find);
+        let mut widget = Widget { settings, choice, now, place, forecast, desk, on_light: false };
+        let level = widget.choice.level.unwrap_or(widget.settings.level);
+        // Without a forecast there is no story to stick to.
+        let is_news = widget.brief() || wrote_at != Some(level) || widget.forecast.is_none();
+        if is_news {
+            let failures: Vec<Failure> = store::read(FAILURES_FILE).unwrap_or_default();
+            let error = failures.iter().find(|failure| widget.is_about(failure)).map(|(_, _, error)| error);
+            widget.desk.write(level, error);
+        }
+        let shown = widget.place.clone().zip(widget.forecast.as_ref().map(|f| f.source));
+        if is_news || shown != before {
+            store::write(&file, &Saved { desk: widget.desk.clone(), level: Some(level), shown });
         }
         widget
     }
 
     /// Tells Barry about the forecast. True when that is news to him.
     fn brief(&mut self) -> bool {
-        let known = self.place().zip(self.forecast.as_ref());
+        let known = self.place.as_ref().zip(self.forecast.as_ref());
         let fresh = known.map(|(place, f)| Briefing::new(f, place, self.settings.units, self.now));
         let is_news = fresh != self.desk.briefing;
         self.desk.briefing = fresh;
         is_news
     }
 
-    fn level(&self) -> Level {
-        self.settings.widget_level.unwrap_or(self.settings.level)
+    /// The place it should be about.
+    fn wanted(&self) -> Option<&Place> {
+        wanted(&self.settings, &self.choice.spot)
     }
 
-    /// Nothing before the first questions have been answered.
-    fn place(&self) -> Option<&Place> {
-        self.settings.place().filter(|_| self.settings.onboarded)
+    /// Whether a failure was for the place and the source that are wanted now.
+    fn is_about(&self, (key, source, _): &Failure) -> bool {
+        *source == self.settings.source && self.wanted().is_some_and(|place| place.key() == *key)
     }
 
-    fn warning(&self) -> Option<&Alert> {
-        self.forecast.as_ref()?.alerts.iter().find(|alert| alert.severe)
-    }
-
-    /// Whether there should be a newer forecast by now.
+    /// Whether there should be a newer forecast by now, or one for another place or source.
     pub fn is_due(&self) -> bool {
-        self.place().is_some() && self.forecast.as_ref().is_none_or(|f| f.is_due(self.now, STALE))
+        let Some(wanted) = self.wanted() else { return false };
+        let is_here = self.place.as_ref().is_some_and(|place| place.key() == wanted.key());
+        let forecast = self.forecast.as_ref().filter(|f| is_here && f.source == self.settings.source);
+        forecast.is_none_or(|f| f.is_due(self.now, STALE))
     }
 
-    /// Downloads the forecast if it is due. Blocks. When it fails, the old one stays.
-    pub fn fetch(&self) {
-        if let Some(place) = self.place().filter(|_| self.is_due())
-            && let Ok(forecast) = self.settings.source.fetch(place, &self.settings.open_meteo_server)
-        {
-            store::save_forecast(place, &forecast);
-        }
-    }
-
-    /// Draws it once for each size, given in pixels. A point is `scale` pixels.
-    pub fn draw(self, sizes: &[[u32; 2]], scale: f32) -> Result<Vec<Picture>, String> {
-        let mut painter = Painter::new()?;
+    /// Draws it in a size given in pixels. A point is `scale` pixels.
+    pub fn draw(self, painter: &mut Painter, size: [u32; 2], scale: f32) -> Picture {
         let widget = Rc::new(self);
-        let draw = |&size: &[u32; 2]| {
-            let mut runtime = widget.lay_out(size, scale, |runtime| painter.attach(runtime));
-            Picture { zones: zones(&runtime, size, scale), pixels: painter.paint(&mut runtime, size) }
-        };
-        Ok(sizes.iter().map(draw).collect())
+        let mut runtime = widget.lay_out(size, scale, |runtime| painter.attach(runtime));
+        let zones = zones(&runtime, size, scale);
+        let mut pixels = painter.paint(&mut runtime, size);
+        if widget.choice.see_through {
+            super::offscreen::shade(&mut pixels, size, scale, widget.on_light);
+        }
+        Picture { pixels, zones }
     }
 
     /// `prepare` gets the runtime before its first frame.
@@ -188,146 +316,102 @@ impl Widget {
     }
 }
 
-/// The parts that can be tapped, by the links that `on_tap` gave them.
+fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
+    widget_face::view(widget, cx.window_size().into())
+}
+
+/// Downloads every forecast that a widget is due. Blocks. When one fails, the old one stays.
+pub fn fetch() {
+    let mut asked = Vec::new();
+    let mut failures: Vec<Failure> = Vec::new();
+    for Placed { id, .. } in placed() {
+        let widget = Widget::load(id);
+        let Some(place) = widget.wanted().filter(|place| widget.is_due() && !asked.contains(&place.key())) else {
+            continue;
+        };
+        let source = widget.settings.source;
+        asked.push(place.key());
+        match source.fetch(place, &widget.settings.open_meteo_server) {
+            Ok(forecast) => store::save_forecast(place, &forecast),
+            Err(error) => failures.push((place.key(), source, error)),
+        }
+    }
+    store::write(FAILURES_FILE, &failures);
+}
+
+/// The place a widget should be about. Nothing before the first questions have been answered.
+fn wanted<'a>(settings: &'a Settings, spot: &Spot) -> Option<&'a Place> {
+    spot.find(settings).filter(|_| settings.onboarded)
+}
+
+/// What to show: the forecast for the place that is wanted, or what was shown before until there is
+/// one. `find` looks for a saved forecast.
+fn pick(
+    settings: &Settings,
+    spot: &Spot,
+    before: Option<&(Place, Source)>,
+    find: impl Fn(&Place, Source) -> Option<Forecast>,
+) -> (Option<Place>, Option<Forecast>) {
+    let Some(wanted) = wanted(settings, spot) else { return (None, None) };
+    let found = |place: &Place, source| Some((Some(place.clone()), Some(find(place, source)?)));
+    found(wanted, settings.source)
+        .or_else(|| before.and_then(|(place, source)| found(place, *source)))
+        .unwrap_or_else(|| (Some(wanted.clone()), None))
+}
+
+/// The parts that can be tapped, by the links that `widget_face::on_tap` gave them.
 fn zones(runtime: &Runtime<Rc<Widget>>, [width, height]: [u32; 2], scale: f32) -> Vec<Zone> {
+    let widget = &runtime.state;
+    let place = widget.place.as_ref().filter(|_| widget.choice.spot != Spot::App);
+    let at = place.map_or(String::new(), |place| format!("{AT}{}", place.key()));
     let zone = |e: rune::ElementInfo| {
         let tap = Tap::read(e.key.as_deref()?)?;
         let [left, top, w, h] = e.rect.map(|v| (v * scale).round() as i32);
         let inset = [left, top, width as i32 - left - w, height as i32 - top - h].map(|v| v.max(0));
-        Some(Zone { inset, label: e.label.unwrap_or_default(), link: tap.link() })
+        Some(Zone { inset, label: e.label.unwrap_or_default(), link: tap.link() + &at })
     };
     runtime.elements().into_iter().filter_map(zone).collect()
 }
 
-/// Marks a part as one that can be tapped.
-fn on_tap(part: El, tap: Tap, label: String) -> El {
-    part.key(tap.link()).label(label)
-}
-
-fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
-    let (width, height) = cx.window_size();
-    let page = |look: &Look| el().size(width, height).clip_rounded(ROUND).child(look.draw(false));
-    let desk = &widget.desk;
-    let units = widget.settings.units;
-    let (Some(place), Some(forecast)) = (widget.place(), &widget.forecast) else {
-        let look = Look::sample(Scene::Night);
-        let ink = look.ink().into();
-        let room = [width, height - 2.0 * CLIMB];
-        let words = if widget.place().is_some() {
-            hand_of(widget).headline(&desk.script.head, "", room, ink, desk.writing)
-        } else {
-            PRINT.headline(&["Tap to pick".into(), "a place".into()], "", room, ink, 0)
-        };
-        return on_tap(page(&look), Tap::Open, "weather not".into()).child(words.absolute(0.0, CLIMB));
-    };
-
-    let (now, look) = Look::over(place, forecast, widget.now);
-    let ink: Rgb = look.ink();
-    let temp = units.temp(now.temp);
-    let page = on_tap(page(&look), Tap::Open, format!("weather not. {}, {temp}", place.name));
-
-    let ahead = &forecast.hours[forecast.next_day(widget.now)];
-    let count = (((width - 2.0 * EDGE) / COLUMN) as usize).clamp(1, ahead.len().div_ceil(STEP));
-    let shown: Vec<_> = ahead.iter().step_by(STEP).take(count).collect();
-    let chance = |chance: Option<f32>| chance.filter(|&c| c >= 0.05).map(|c| format!("{:.0}%", c * 100.0));
-    let is_low = height < LOW;
-    let foot = if is_low { 10.0 } else { EDGE };
-    // The lowest ones have small letters, which climb less.
-    let climb = ((height - 98.0) / 3.0).clamp(4.0, CLIMB);
-    // Only where it may rain at all does the chance get a line of its own.
-    let is_wet = !is_low && shown.iter().any(|hour| chance(hour.chance).is_some());
-    let tall = if is_wet { 56.0 } else { 41.0 };
-    let zone = place.zone();
-    let wide = (width - 2.0 * EDGE) / count as f32;
-    let hours = shown.iter().enumerate().map(|(i, hour)| {
-        let name = if i == 0 { "Now".to_owned() } else { units.clock(zone.hour(hour.time)) };
-        let temp = units.temp(if i == 0 { now.temp } else { hour.temp });
-        let rain = chance(hour.chance);
-        let label = match &rain {
-            Some(rain) => format!("{name}, {temp}, {rain} chance of rain"),
-            None => format!("{name}, {temp}"),
-        };
-        let mut column = col()
-            .items_center()
-            .absolute(wide * i as f32, 0.0)
-            .size(wide, tall + foot)
-            .child(print(name, 12.0, 400.0, ink.alpha(0.85)))
-            .child(print(temp, 17.0, 700.0, ink));
-        if is_wet {
-            column = column.child(print(rain.unwrap_or_default(), 11.5, 600.0, ink.alpha(0.85)));
-        }
-        on_tap(column, Tap::Hour(hour.time), label)
-    });
-    let hours = el().absolute(EDGE, height - foot - tall).size(width - 2.0 * EDGE, tall + foot).children(hours);
-
-    let size = if is_low { 34.0 } else { 44.0 };
-    // A hyphen here: the minus sign leaves a hole at this size.
-    let temp = text(temp.replace('−', "-")).font(TextStyle { line_height: size, ..style(family::PRINT, size, 600.0) });
-    let name = print(&place.name, 13.0, 400.0, ink.alpha(0.85)).max_w(NOW).truncate();
-    let reading = col()
-        .absolute(width - EDGE - NOW, EDGE)
-        .w(NOW)
-        .items_end()
-        .gap(3.0)
-        .child(temp.color(ink.into()))
-        .children((!is_low).then_some(name));
-
-    // Barry gets the rest: his line, and his remark if there is room under it.
-    let room = [width - EDGE - NOW, height - foot - tall - climb / 2.0];
-    let remark = if room[1] >= 150.0 { 48.0 } else { 0.0 };
-    let (hand, head, tail, tap) = match widget.warning() {
-        // Print, not handwriting: this one matters.
-        Some(alert) => (&PRINT, &in_rows(&alert.title), lines::SERIOUS, Tap::Alerts),
-        None => (hand_of(widget), &desk.script.head, &*desk.script.tail, Tap::Open),
-    };
-    let label = format!("{} {tail}", head.join(" "));
-    let mut words = el().absolute(0.0, 0.0).size(room[0], room[1]).child(
-        hand.headline(head, "", [room[0], room[1] - remark - climb], ink.into(), desk.writing).absolute(0.0, climb),
-    );
-    if remark > 0.0 {
-        words =
-            words.child(hand.remark(tail, [room[0] - SIDE, remark], 0.8, ink.into()).absolute(SIDE, room[1] - remark));
-    }
-    page.child(reading).child(on_tap(words, tap, label)).child(hours)
-}
-
-fn hand_of(widget: &Widget) -> &'static Hand {
-    desk::hand(widget.desk.hand, widget.settings.always_print)
-}
-
-/// Made-up weather for looking at the widget without a phone. Debug builds only.
+/// Made-up weather for looking at a widget without a phone. Debug builds only.
 #[cfg(debug_assertions)]
-pub fn sample(scene: &str) -> Option<Widget> {
+pub fn sample(scene: &str, choice: Choice) -> Option<Widget> {
     let mut state = super::app::State::new(None, Settings::default());
     let (_, set) = super::demo::SCENES.iter().find(|(name, _)| *name == scene)?;
     set(&mut state);
     let settings = Settings { onboarded: true, ..state.settings.clone() };
-    Some(Widget { now: state.now, forecast: state.forecast().map(|f| (**f).clone()), desk: state.desk, settings })
+    let (place, forecast) = (state.place().cloned(), state.forecast().map(|f| (**f).clone()));
+    Some(Widget { now: state.now, choice, place, forecast, desk: state.desk, settings, on_light: false })
 }
 
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
 
+    fn of(kind: Kind) -> Choice {
+        Choice { kind, ..Choice::default() }
+    }
+
     /// Everything that can be tapped, at a scale of one.
-    fn tapped(scene: &str, size: [u32; 2]) -> Vec<Zone> {
-        zones(&Rc::new(sample(scene).unwrap()).lay_out(size, 1.0, |_| ()), size, 1.0)
+    fn tapped(scene: &str, choice: Choice, size: [u32; 2]) -> Vec<Zone> {
+        zones(&Rc::new(sample(scene, choice).unwrap()).lay_out(size, 1.0, |_| ()), size, 1.0)
     }
 
     #[test]
     fn links_say_what_they_do() {
-        for tap in [Tap::Open, Tap::Hour(1_790_000_000), Tap::Alerts] {
-            assert_eq!(Tap::read(&tap.link()), Some(tap));
+        for tap in [Tap::Open, Tap::Hour(1_790_000_000), Tap::Day(1_790_000_000), Tap::Alerts, Tap::Setup(12)] {
+            assert_eq!(read_link(&tap.link()), Some((tap, None)));
+            assert_eq!(read_link(&format!("{}?at=48.85_2.35", tap.link())), Some((tap, Some("48.85_2.35"))));
         }
         for link in ["", "weathernot://", "weathernot://hour/", "weathernot://hour/soon", "https://hour/1"] {
-            assert_eq!(Tap::read(link), None, "{link}");
+            assert_eq!(read_link(link), None, "{link}");
         }
     }
 
     #[test]
     fn every_size_has_its_zones_side_by_side() {
         for (size, count) in [([250, 110], 4), ([360, 180], 7), ([411, 300], 8), ([800, 150], 8)] {
-            let zones = tapped("rain", size);
+            let zones = tapped("rain", of(Kind::Forecast), size);
             assert_eq!(zones[0].inset, [0; 4], "the app opens from anywhere else");
             assert_eq!(zones[0].link, Tap::Open.link());
             assert_eq!(zones[1].link, Tap::Open.link(), "his line opens it too");
@@ -344,16 +428,119 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_opens_what_it_shows() {
+        let count = |kind, size, link: &str| {
+            let zones = tapped("rain", of(kind), size);
+            assert_eq!(zones[0].inset, [0; 4], "{kind:?}");
+            zones.iter().filter(|zone| zone.link.starts_with(link)).count()
+        };
+        assert_eq!(count(Kind::Week, [360, 180], "weathernot://day/"), 7);
+        assert_eq!(count(Kind::Week, [170, 180], "weathernot://day/"), 3);
+        assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
+        for kind in [Kind::Barry, Kind::Small] {
+            assert_eq!(count(kind, [360, 180], "weathernot://open"), 2);
+        }
+    }
+
+    #[test]
     fn a_warning_opens_the_warnings() {
-        let zones = tapped("warning", [360, 180]);
-        assert_eq!(zones[1].link, Tap::Alerts.link());
-        assert!(zones[1].label.starts_with("Winter Storm Warning"));
-        assert_eq!(tapped("loading", [360, 180]).len(), 1);
+        for kind in Kind::ALL {
+            for size in [[360, 180], [170, 180], [250, 110]] {
+                let zones = tapped("warning", of(kind), size);
+                let warning = zones.iter().find(|zone| zone.link == Tap::Alerts.link()).expect("no warning");
+                assert!(warning.label.starts_with("Winter Storm Warning"), "{kind:?} {size:?}: {}", warning.label);
+            }
+            assert_eq!(tapped("loading", of(kind), [360, 180]).len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_widget_of_another_city_opens_that_one() {
+        let widget = sample("rain", Choice::default()).unwrap();
+        let place = widget.place.unwrap();
+        let choice = Choice { spot: Spot::of(&place), ..of(Kind::Week) };
+        for zone in tapped("rain", choice, [360, 180]) {
+            assert_eq!(read_link(&zone.link).unwrap().1, Some(&*place.key()));
+        }
+    }
+
+    #[test]
+    fn a_widget_finds_its_city() {
+        let mut settings = sample("rain", Choice::default()).unwrap().settings;
+        let town = settings.places[0].clone();
+        let here = Place { name: "Here".into(), lat: 1.0, here: true, ..town.clone() };
+        settings.places.push(here.clone());
+        let name = |spot: Spot, settings: &Settings| spot.find(settings).unwrap().name.clone();
+        assert_eq!(name(Spot::App, &settings), town.name);
+        assert_eq!(name(Spot::of(&here), &settings), "Here");
+        settings.current = 1;
+        assert_eq!(name(Spot::App, &settings), "Here");
+        assert_eq!(name(Spot::of(&town), &settings), town.name);
+        // The phone moves, and the widget goes with it.
+        settings.places[1].lat = 2.0;
+        assert_eq!(name(Spot::of(&here), &settings), "Here");
+        settings.places.remove(0);
+        settings.current = 0;
+        assert_eq!(name(Spot::of(&town), &settings), "Here", "nothing to show for a city that was removed");
+    }
+
+    #[test]
+    fn choices_are_kept() {
+        let mut settings = Settings { widget_level: Some(Level::OnAir), ..Settings::default() };
+        assert_eq!(settings.widget(4).level, Some(Level::OnAir), "from before each had its own");
+        let choice = Choice { kind: Kind::Week, spot: Spot::At("1.00_2.00".into()), level: None, see_through: true };
+        settings.widgets.insert(4, choice.clone());
+        let read: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(read.widget(4), choice);
+    }
+
+    #[test]
+    fn the_old_forecast_stays_until_the_new_one_is_there() {
+        let widget = sample("rain", Choice::default()).unwrap();
+        let (mut settings, now, desk) = (widget.settings, widget.now, widget.desk);
+        let (old, mut forecast) = (widget.place.unwrap(), widget.forecast.unwrap());
+        (forecast.fetched, forecast.expires) = (now, None);
+        let source = forecast.source;
+        let new = Place { name: "Elsewhere".into(), lat: old.lat + 1.0, ..old.clone() };
+        (settings.places, settings.current) = (vec![new.clone()], 0);
+        let before = Some((old.clone(), source));
+        let show = |settings: &Settings, before: Option<&(Place, Source)>, saved: &[&Place]| {
+            let find = |place: &Place, from| (from == source && saved.contains(&place)).then(|| forecast.clone());
+            let (settings, choice) = (settings.clone(), Choice::default());
+            let (place, forecast) = pick(&settings, &choice.spot, before, find);
+            let widget = Widget { settings, choice, now, place, forecast, desk: desk.clone(), on_light: false };
+            (widget.place.as_ref().map(|p| p.name.clone()), widget.forecast.is_some(), widget.is_due())
+        };
+
+        let (old_name, new_name) = (Some(old.name.clone()), Some(new.name.clone()));
+        assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name.clone(), true, true));
+        assert_eq!(show(&settings, before.as_ref(), &[&old, &new]), (new_name.clone(), true, false));
+        assert_eq!(show(&settings, before.as_ref(), &[]), (new_name.clone(), false, true));
+        assert_eq!(show(&settings, None, &[&old]), (new_name, false, true));
+
+        settings.places = vec![old.clone()];
+        settings.source = Source::ALL.into_iter().find(|&other| other != source).unwrap();
+        assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name, true, true), "another source");
+        settings.onboarded = false;
+        assert_eq!(show(&settings, before.as_ref(), &[&old]), (None, false, false));
+    }
+
+    #[test]
+    fn a_failure_counts_only_for_what_is_wanted_now() {
+        let widget = sample("rain", Choice::default()).unwrap();
+        let (key, source) = (widget.place.as_ref().unwrap().key(), widget.settings.source);
+        let other = Source::ALL.into_iter().find(|&other| other != source).unwrap();
+        assert!(widget.is_about(&(key.clone(), source, Error::NotCovered)));
+        assert!(!widget.is_about(&(key, other, Error::NotCovered)));
+        assert!(!widget.is_about(&("0.00_0.00".into(), source, Error::NotCovered)));
+        let failures: Vec<Failure> = vec![("1.00_2.00".into(), source, Error::Offline("no route".into()))];
+        let read: Vec<Failure> = serde_json::from_str(&serde_json::to_string(&failures).unwrap()).unwrap();
+        assert_eq!(read, failures, "lost in the file");
     }
 
     #[test]
     fn barry_only_writes_again_when_there_is_news() {
-        let mut widget = sample("rain").unwrap();
+        let mut widget = sample("rain", Choice::default()).unwrap();
         assert!(!widget.brief(), "nothing has changed");
         widget.now += 6 * crate::weather::HOUR;
         assert!(widget.brief());

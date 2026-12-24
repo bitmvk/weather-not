@@ -7,6 +7,7 @@ use super::onboarding::units;
 use super::palette::WHITE;
 use super::parts::{Icon, Press, chip, choice, heading, note, page, print};
 use super::sky::Look;
+use super::widget_page;
 use crate::barry::{DayTale, Facts, Level, Scene, WeekTale, fill_say, lines};
 use crate::weather::Source;
 use rune::{Cx, El, Tx, col, el, row};
@@ -23,10 +24,6 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
                 s.set_level(level);
             },
         )
-    });
-    let same = chip("As in the app", s.settings.widget_level.is_none(), |s, _| s.set_widget_level(None));
-    let widget_levels = Level::ALL.map(|level| {
-        chip(level.name(), s.settings.widget_level == Some(level), move |s, _| s.set_widget_level(Some(level)))
     });
     let print_on = s.settings.always_print;
     let writing = [
@@ -48,11 +45,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
         col()
             .gap(30.0)
             .child(section("How rude is Barry?").children(levels))
-            .child(
-                section("On the home screen")
-                    .child(note("How rude he is on the widget, where other people can see him."))
-                    .child(row().w_full().flex_wrap().gaps(8.0, 8.0).child(same).children(widget_levels)),
-            )
+            .child(widget_page::list(s))
             .child(section("His writing").children(writing))
             .child(section("Units").child(units(s)))
             .child(source)
@@ -67,12 +60,12 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     page(cx, "Settings", "settings", content)
 }
 
-fn section(title: &str) -> El {
+pub fn section(title: &str) -> El {
     col().w_full().gap(8.0).child(heading(title))
 }
 
 /// A row that opens something.
-fn link(words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+pub fn link(words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
     row()
         .w_full()
         .min_h(54.0)

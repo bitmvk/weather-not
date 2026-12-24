@@ -51,6 +51,14 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/forecast_widget" />
         </receiver>
+        <activity
+            android:name=".WidgetSettings"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <service
             android:name=".RefreshJob"
             android:permission="android.permission.BIND_JOB_SERVICE" />

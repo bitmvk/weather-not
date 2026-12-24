@@ -6,7 +6,7 @@ use super::map::Map;
 use super::marks::Marks;
 use super::sheet::Picked;
 use super::sky::Look;
-use super::widget::Tap;
+use super::widget::{self, Choice, Placed, Tap};
 use crate::barry::{self, Briefing, Facts, Level, Scene, lines};
 use crate::location;
 use crate::net::Error;
@@ -49,6 +49,8 @@ pub enum Page {
     Preview(Scene, usize),
     Alerts,
     About,
+    /// The settings of the widget with this number.
+    Widget(i32),
 }
 
 /// The first-run questions, in order.
@@ -124,6 +126,8 @@ pub struct State {
     pub server: TextEdit,
     pub lines_level: Level,
     pub lines_scene: Option<Scene>,
+    /// The widgets on the home screen.
+    pub widgets: Vec<Placed>,
 }
 
 impl State {
@@ -150,6 +154,7 @@ impl State {
             server: TextEdit::new(settings.open_meteo_server.clone()),
             lines_level: settings.level,
             lines_scene: None,
+            widgets: widget::placed(),
             settings,
         };
         state.load_saved();
@@ -246,10 +251,18 @@ impl State {
         self.write();
     }
 
-    /// How rude he is on the home screen, or as rude as in the app.
-    pub fn set_widget_level(&mut self, level: Option<Level>) {
-        self.settings.widget_level = level;
+    /// Changes what was chosen for a widget. It is drawn again when the app is left.
+    pub fn set_widget(&mut self, id: i32, change: impl FnOnce(&mut Choice)) {
+        let mut choice = self.settings.widget(id);
+        change(&mut choice);
+        self.settings.widgets.insert(id, choice);
+        // Those that were taken off the home screen since.
+        self.settings.widgets.retain(|old, _| *old == id || self.widgets.iter().any(|widget| widget.id == *old));
         self.settings.save();
+    }
+
+    pub fn open_widget(&mut self, id: i32) {
+        self.open(Page::Widget(id));
     }
 
     pub fn set_print(&mut self, on: bool) {
@@ -321,12 +334,27 @@ impl State {
         if self.step.is_some() {
             return;
         }
-        match Tap::read(link) {
-            Some(Tap::Hour(time)) => {
+        let Some((tap, city)) = widget::read_link(link) else { return };
+        // Only one of the places that are followed already.
+        let city = city.and_then(|key| self.settings.places.iter().position(|place| place.key() == key));
+        if let Some(index) = city.filter(|&index| index != self.settings.current) {
+            self.go_home();
+            self.show_place(index);
+        }
+        match tap {
+            Tap::Hour(time) => {
                 self.go_home();
                 self.wanted = Some(time);
             }
-            Some(Tap::Alerts) if self.forecast().is_some_and(|f| !f.alerts.is_empty()) => {
+            Tap::Day(start) if self.forecast().is_some() => {
+                self.go_home();
+                self.open_day(start);
+            }
+            Tap::Setup(id) => {
+                self.go_home();
+                self.open_widget(id);
+            }
+            Tap::Alerts if self.forecast().is_some_and(|f| !f.alerts.is_empty()) => {
                 self.go_home();
                 self.open(Page::Alerts);
             }
@@ -564,6 +592,10 @@ impl State {
         match answer {
             Ok(forecast) => {
                 self.forecasts.insert(place.key(), Rc::new(forecast));
+                if place.here {
+                    // Only now, as the widget shows where the phone was until there is something newer.
+                    store::tidy(&self.settings.places);
+                }
                 if on_screen {
                     self.error = None;
                     self.rebrief();
@@ -668,6 +700,7 @@ impl State {
         if !visible {
             return;
         }
+        self.widgets = widget::placed();
         self.tick(tx.clock(), tx);
         self.refresh(false);
         self.take_break();
@@ -691,7 +724,6 @@ impl State {
         if let Some(place) = place::nearest(lat, lon) {
             self.settings.places[index] = place;
             self.settings.save();
-            store::tidy(&self.settings.places);
             self.brief();
             self.refresh(false);
             self.take_break();

@@ -86,16 +86,16 @@ impl Grip {
 }
 
 /// The ground's colours at one height, averaged over the hours around it so that nothing changes in
-/// a hurry, even in the tropics, where the sun drops like a stone. `sun` is where it stands at a
-/// height.
-fn calm(y: f32, mood: Mood, sun: impl Fn(f32) -> (f32, bool)) -> [Rgb; 2] {
-    /// How far up and down the page the average reaches, in points.
-    const SPREAD: f32 = 2.0 * ROW;
+/// a hurry, even in the tropics, where the sun drops like a stone. An hour is `row` high, and `sun`
+/// is where it stands at a height.
+pub fn calm(y: f32, row: f32, mood: Mood, sun: impl Fn(f32) -> (f32, bool)) -> [Rgb; 2] {
+    // How far up and down the page the average reaches, in points.
+    let spread = 2.0 * row;
     let (mut sums, mut total) = ([[0.0; 3]; 2], 0.0);
     for step in -8..=8 {
         let far = step as f32 / 4.0;
         let weight = (-0.5 * far * far).exp();
-        for (sum, color) in sums.iter_mut().zip(mood.ground(sun(y + far * SPREAD))) {
+        for (sum, color) in sums.iter_mut().zip(mood.ground(sun(y + far * spread))) {
             *sum = std::array::from_fn(|i| sum[i] + color.0[i] * weight);
         }
         total += weight;
@@ -168,12 +168,15 @@ pub fn view(
     };
     let tall = LIP + height + LIP;
     let foot = mood.foot();
-    let ground = sky::ground(std::array::from_fn(|i| {
-        let y = i as f32 / (sky::GROUND - 1) as f32 * tall - LIP;
-        // The week below sits on the plain foot.
-        let left = ((height - y) / 90.0).clamp(0.0, 1.0);
-        calm(y, mood, sun_at).map(|color| foot.mix(color, left * left * (3.0 - 2.0 * left)))
-    }));
+    let ground = sky::ground(
+        std::array::from_fn(|i| {
+            let y = i as f32 / (sky::GROUND - 1) as f32 * tall - LIP;
+            // The week below sits on the plain foot.
+            let left = ((height - y) / 90.0).clamp(0.0, 1.0);
+            calm(y, ROW, mood, sun_at).map(|color| foot.mix(color, left * left * (3.0 - 2.0 * left)))
+        }),
+        false,
+    );
     let ground = ground.absolute(0.0, -LIP).size(width, tall);
 
     // Water: comes in from the right with the chance and amount of rain. Drawn as triangles, since
@@ -211,7 +214,7 @@ pub fn view(
     let (left, right) = (146.0, width - if is_wet { 126.0 } else { 88.0 });
     let x = |t: f32| left + (t - coldest) / (warmest - coldest).max(1.0) * (right - left);
     let curve = |value: fn(&Hour) -> f32| {
-        flow(&hours.iter().enumerate().map(|(i, h)| [rows.middle(i as f32), value(h)]).collect::<Vec<_>>())
+        flow(&hours.iter().enumerate().map(|(i, h)| [rows.middle(i as f32), value(h)]).collect::<Vec<_>>(), ROW)
     };
     let (temps, feels, margins) = (curve(|h| h.temp), curve(|h| h.feels), curve(margin));
     let has_margin = hours.iter().any(|h| h.margin.is_some());
@@ -515,11 +518,12 @@ fn sun_icon(ink: Rgb) -> El {
     canvas(shape).size(16.0, 12.0)
 }
 
-/// A flowing curve along hourly values, given and returned as `[y, value]`. It rounds off the small
-/// steps between hours, so it can pass a fraction of a degree beside one.
-fn flow(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
-    /// How far down the page an hour has its say, in points.
-    const REACH: f32 = 1.5 * ROW;
+/// A flowing curve along hourly values, given and returned as `[y, value]`, with `row` from one hour
+/// to the next. It rounds off the small steps between hours, so it can pass a fraction of a degree
+/// beside one.
+pub fn flow(points: &[[f32; 2]], row: f32) -> Vec<[f32; 2]> {
+    // How far down the page an hour has its say, in points.
+    let reach = 1.5 * row;
     const STEP: f32 = 4.0;
     let (first, last) = (points[0][0], points[points.len() - 1][0]);
     let steps = ((last - first) / STEP).ceil();
@@ -530,7 +534,7 @@ fn flow(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
             let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
             for &[at, value] in points {
                 let d = at - y;
-                let weight = (-0.5 * (d / REACH).powi(2)).exp();
+                let weight = (-0.5 * (d / reach).powi(2)).exp();
                 w += weight;
                 wd += weight * d;
                 wdd += weight * d * d;
@@ -558,7 +562,7 @@ mod tests {
     fn curve_stays_close_to_the_hours() {
         let hours: Vec<[f32; 2]> =
             (0..24).map(|i| [i as f32 * ROW, 24.0 + 6.0 * (i as f32 / 24.0 * std::f32::consts::TAU).cos()]).collect();
-        let curve = flow(&hours);
+        let curve = flow(&hours, ROW);
         for [y, value] in hours {
             let near = curve.iter().min_by(|a, b| (a[0] - y).abs().total_cmp(&(b[0] - y).abs())).unwrap();
             assert!((near[1] - value).abs() < 0.7, "{} for {value}", near[1]);

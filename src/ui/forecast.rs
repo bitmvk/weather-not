@@ -5,7 +5,7 @@ use super::app::{Page, State};
 use super::bar;
 use super::hand::Hand;
 use super::hand::PRINT;
-use super::palette::{Mood, Rgb, WHITE, heat, rgb};
+use super::palette::{Rgb, WHITE, heat, rgb};
 use super::parts::{Icon, Press, button, print};
 use super::sheet::{self, LIP, Sheet};
 use super::sky::{self, Look};
@@ -77,12 +77,7 @@ pub fn headline(s: &State, head: &[String], tail: &str, look: &Look, size: [f32;
 /// A headline in a given hand. It is written afresh whenever `writing` changes.
 pub fn written_by(hand: &Hand, writing: u64, head: &[String], tail: &str, look: &Look, [width, top]: [f32; 2]) -> El {
     let ink = look.ink().into();
-    let slip = match look.mood {
-        Mood::Clear | Mood::Hot => "Mild",
-        Mood::Snow => "Fresh",
-        _ => "Sunny",
-    };
-    let words = hand.headline(head, slip, [width, 372.0], ink, writing);
+    let words = hand.headline(head, look.slip(), [width, 372.0], ink, writing);
     let tail = hand.remark(tail, [width - SIDE - 22.0, 104.0], 1.0, ink);
     el().size(width, 500.0 + top)
         .child(words.absolute(0.0, top + 8.0))
@@ -194,7 +189,7 @@ pub fn in_rows(title: &str) -> Vec<String> {
 
 /// A sentence about rain in the next two hours, and the rates to draw, in mm per hour. Nothing
 /// when it stays dry or the source has no such detail.
-fn next_hours(forecast: &Forecast, now: &Hour, time: i64) -> Option<(String, Vec<f32>)> {
+pub fn next_hours(forecast: &Forecast, now: &Hour, time: i64) -> Option<(String, Vec<f32>)> {
     let (start, quarters) = forecast.soon.as_ref()?;
     let passed = usize::try_from((time - start) / 900).ok()?;
     let rates: Vec<f32> = quarters.get(passed..)?.iter().map(|q| q * 4.0).collect();
@@ -278,7 +273,7 @@ fn week(s: &State, zone: &Zone, days: &[Day], width: f32) -> El {
             ))
             .tap(move |s, _| s.open_day(start))
             .child(cell(46.0, print(name, 14.0, 700.0, WHITE)))
-            .child(cell(22.0, sky_icon(day.sky, false, 20.0)))
+            .child(cell(22.0, sky_icon(day.sky, false, 20.0, WHITE)))
             .child(right(42.0, print(wet, 13.0, 400.0, rgb(0xBFE2FF)).pr(4.0)))
             .child(right(38.0, print(units.temp(day.low), 14.0, 400.0, WHITE.alpha(0.8)).pr(8.0)))
             .child(range)
@@ -304,11 +299,14 @@ pub fn wind_arrow(from: f32, color: Rgb) -> El {
     canvas(Shape::new().fill(points, color.into())).size(13.0, 13.0)
 }
 
-/// A small picture of the weather, on a 20 by 20 grid. A clear sky has a moon in it when `dark`.
-pub fn sky_icon(sky: Sky, dark: bool, size: f32) -> El {
+/// A small picture of the weather, on a 20 by 20 grid, with clouds in `ink`. A clear sky has a moon in
+/// it when `dark`.
+pub fn sky_icon(sky: Sky, dark: bool, size: f32, ink: Rgb) -> El {
     const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
     const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
-    let (white, blue, gold) = (WHITE.into(), rgb(0xBFE2FF).into(), rgb(0xFFD27A).into());
+    // Rain that shows on what the ink is for.
+    let blue = if ink == WHITE { rgb(0xBFE2FF) } else { rgb(0x3B7FC0) };
+    let (white, blue, gold) = (ink.into(), blue.into(), rgb(0xFFD27A).into());
     let dot = |shape: Shape, x: f32, y: f32| shape.line([x, y], [x, y + 0.01], 2.6, LineCap::Round, white);
     let shape = Shape::new();
     let shape = match sky {
@@ -377,7 +375,7 @@ pub fn peak_uv(hours: &[Hour]) -> Option<Card> {
     Some((format!("{uv:.0}"), "Peak UV", word.into()))
 }
 
-/// Six details about now. Sources differ in what they publish, so the first six that are known are
+/// Up to six details about now. Sources differ in what they publish, so the first six that are known are
 /// shown.
 fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour) -> El {
     let units = s.units();
@@ -425,7 +423,7 @@ fn cards(s: &State, place: &Place, forecast: &Forecast, zone: &Zone, now: &Hour)
     }
     cards.push(daylight(place, zone, s.now));
     cards.push((units.wind(now.wind), "Wind now", units.wind_unit().into()));
-    grid(&cards[..6])
+    grid(&cards[..cards.len().min(6)])
 }
 
 /// Details in two columns.

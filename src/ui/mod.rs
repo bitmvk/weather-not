@@ -27,6 +27,10 @@ mod sky;
 mod strip;
 mod tape;
 pub mod widget;
+mod widget_face;
+mod widget_graph;
+mod widget_page;
+mod widget_week;
 
 use crate::store::Settings;
 use app::{Page, State};
@@ -88,6 +92,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             Page::Preview(scene, index) => settings::preview(s, cx, *scene, *index),
             Page::Alerts => settings::alerts(s, cx),
             Page::About => settings::about(cx),
+            Page::Widget(id) => widget_page::view(s, cx, *id),
         };
         root = root.child(under(layer, i + 1 < s.pages.len()));
     }
@@ -102,6 +107,7 @@ mod tests {
     use super::map::Panel;
     use super::*;
     use crate::map::{Kind, Layer, Lines, Style};
+    use crate::place::Place;
     use rune::{Env, Haptic, ImpactStrength, Runtime, TouchPhase};
 
     const FRAME: f64 = 1.0 / 60.0;
@@ -200,6 +206,37 @@ mod tests {
         let mut rt = open("rain");
         follow(&mut rt, widget::Tap::Alerts);
         assert!(rt.state.pages.is_empty(), "there are none");
+    }
+
+    #[test]
+    fn a_day_and_a_widgets_settings_open_from_the_home_screen() {
+        for scene in ["week", "settings", "map", "cities"] {
+            let mut rt = open(scene);
+            let (s, zone) = (&rt.state, rt.state.place().unwrap().zone());
+            let start = s.forecast().unwrap().days(&zone, s.now)[2].start;
+            follow(&mut rt, widget::Tap::Day(start));
+            assert_eq!(rt.state.pages, [Page::Day(start)], "{scene}");
+            assert!(!rt.state.cities_open, "{scene}");
+            follow(&mut rt, widget::Tap::Setup(7));
+            assert_eq!(rt.state.pages, [Page::Widget(7)], "{scene}");
+        }
+    }
+
+    #[test]
+    fn a_widget_of_another_city_opens_that_city() {
+        let mut rt = open("cities");
+        let there = Place { lat: 51.51, lon: -0.13, ..rt.state.place().unwrap().clone() };
+        let (link, other) =
+            (format!("{}?at={}", widget::Tap::Open.link(), there.key()), rt.state.settings.places.len());
+        rt.update(|s, _| s.settings.places.push(there));
+        rt.update(move |s, tx| s.on_link(&link, tx));
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.settings.current, other);
+        assert!(!rt.state.cities_open);
+
+        // A city that is not followed any more.
+        rt.update(|s, tx| s.on_link("weathernot://open?at=1.00_2.00", tx));
+        assert_eq!(rt.state.settings.current, other);
     }
 
     /// Everything a stray press on the forecast could change.

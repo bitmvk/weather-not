@@ -1,6 +1,6 @@
 //! Plain HTTPS requests. Every call blocks, so call these from a background task only.
 
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::sync::OnceLock;
 use std::time::Duration;
 use ureq::Body;
@@ -11,7 +11,7 @@ use ureq::http::Response;
 const USER_AGENT: &str = concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (open source Android app)");
 
 /// Why a forecast or search could not be fetched.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Error {
     /// No connection, or the server took too long, with what exactly went wrong.
     Offline(String),

@@ -4,9 +4,11 @@
 use crate::barry::Level;
 use crate::map::{Layers, Style};
 use crate::place::Place;
+use crate::ui::widget::Choice;
 use crate::units::Units;
 use crate::weather::{Forecast, HOUR, Source, open_meteo};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -16,8 +18,10 @@ pub struct Settings {
     /// Whether the first-run questions have been answered.
     pub onboarded: bool,
     pub level: Level,
-    /// How rude he is on the home screen, where others can see him. The same as in the app if not set.
+    /// How rude he is on widgets that nothing was chosen for. From before each had its own settings.
     pub widget_level: Option<Level>,
+    /// What was chosen for each widget, by the number Android gave it.
+    pub widgets: BTreeMap<i32, Choice>,
     /// Set Barry's words in print instead of handwriting.
     pub always_print: bool,
     pub units: Units,
@@ -39,6 +43,7 @@ impl Default for Settings {
             onboarded: false,
             level: Level::default(),
             widget_level: None,
+            widgets: BTreeMap::new(),
             always_print: false,
             units: Units::default(),
             source: Source::default(),
@@ -65,6 +70,11 @@ impl Settings {
 
     pub fn place(&self) -> Option<&Place> {
         self.places.get(self.current)
+    }
+
+    /// What a widget shows.
+    pub fn widget(&self, id: i32) -> Choice {
+        self.widgets.get(&id).cloned().unwrap_or_else(|| Choice { level: self.widget_level, ..Choice::default() })
     }
 }
 
@@ -104,6 +114,10 @@ fn folder() -> PathBuf {
 
 pub fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
     serde_json::from_slice(&std::fs::read(folder().join(name)).ok()?).ok()
+}
+
+pub fn remove(name: &str) {
+    let _ = std::fs::remove_file(folder().join(name));
 }
 
 /// Writes to a side file first, so a crash half-way never leaves a broken one. Each has its own, as

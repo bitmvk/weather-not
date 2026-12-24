@@ -4,6 +4,7 @@
 
 use super::app::{Page, State, Step};
 use super::map::{Map, Panel};
+use super::widget::{self, Choice, Placed};
 use crate::barry::{Level, Scene};
 use crate::map::{Kind, Layers, Lines, Style};
 use crate::place::Place;
@@ -106,6 +107,13 @@ pub const SCENES: &[Sample] = &[
         rain(s, 2);
         s.open(Page::Settings);
     }),
+    ("widget", |s| {
+        changing(s, 2);
+        s.widgets = vec![Placed { id: 4, size: [360.0, 180.0] }, Placed { id: 7, size: [170.0, 180.0] }];
+        s.settings.widgets.insert(4, Choice { kind: widget::Kind::Week, ..Choice::default() });
+        s.open(Page::Settings);
+        s.open_widget(4);
+    }),
     ("lines", |s| {
         rain(s, 2);
         s.lines_level = Level::Fired;
@@ -120,6 +128,7 @@ pub const SCENES: &[Sample] = &[
         s.lines_level = Level::Fired;
         s.open(Page::Preview(Scene::Storm, 2));
     }),
+    ("week", |s| changing(s, 2)),
     ("loading", |s| {
         rain(s, 2);
         s.forget();
@@ -236,6 +245,43 @@ fn hot(s: &mut State, hand: usize) {
         }
     });
     s.show_sample(place("Seville", 37.39, -5.99, "ES", "Europe/Madrid"), forecast, now, hand);
+}
+
+/// A week in spring that has some of everything.
+fn changing(s: &mut State, hand: usize) {
+    /// The high, the low, the sky and the chance of rain of each day.
+    const DAYS: [(f32, f32, Sky, f32); 8] = [
+        (14.0, 7.0, Sky::Partly, 0.1),
+        (18.0, 8.0, Sky::Clear, 0.0),
+        (23.0, 12.0, Sky::Clear, 0.0),
+        (21.0, 14.0, Sky::Thunder, 0.8),
+        (13.0, 8.0, Sky::Rain, 0.95),
+        (10.0, 3.0, Sky::Drizzle, 0.45),
+        (12.0, 1.0, Sky::Partly, 0.05),
+        (15.0, 5.0, Sky::Clear, 0.0),
+    ];
+    let start = time("2026-04-14T00:00:00+02:00");
+    let now = start + 10 * HOUR + 600;
+    let forecast = forecast(start, now, |i| {
+        let (high, low, sky, chance) = DAYS[i as usize / 24];
+        let bump = (((i % 24.0) - 9.0) / 12.0 * PI).sin();
+        let temp = (high + low) / 2.0 + (high - low) / 2.0 * bump;
+        let wet = chance * (0.55 + 0.45 * ((i % 24.0 - 8.0) / 12.0 * PI).sin());
+        Hour {
+            temp,
+            feels: temp - 1.0,
+            sky: if sky.is_wet() && wet < 0.25 { Sky::Cloudy } else { sky },
+            chance: Some(wet),
+            water: (wet * 2.4 - 0.5).max(0.0),
+            wind: 14.0,
+            wind_from: 220.0,
+            humidity: 60.0,
+            cloud: Some(if sky.is_wet() { 0.9 } else { 0.3 }),
+            dew: Some(temp - 7.0),
+            ..Hour::default()
+        }
+    });
+    s.show_sample(place("Paris", 48.85, 2.35, "FR", "Europe/Paris"), forecast, now, hand);
 }
 
 /// A winter day in Mumbai, made up from rounded numbers, with the uneven steps of a forecast.

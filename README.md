@@ -17,7 +17,7 @@ He writes the headline by hand, in a different hand every time, and he is as rud
 - **The week.** Tap a day to open its own page, with that day's sky, hours and details.
 - **The map.** Rain, temperature, wind or humidity for the whole world, one at a time. Temperature is the actual one or how it feels, wind the average or the gusts, humidity relative or the dew point. It goes from a week ago to five days ahead: rain as satellites saw it, then the forecast. The tape on the right runs under a fixed marker. Drag it, flick it, tap an hour, or press play. Everything you choose is behind one button at the bottom, where your thumb is. It lies on a dark map, a street map or satellite photos. Double-tap to go closer and again to go back out, or keep the second tap down and drag to zoom with one thumb.
 - **Layers over it.** Town names, their temperatures when you are close enough, the night side of the world, longitudes and latitudes, and every tropical storm there is. Each map also has its own choice of clouds and of the wind as lines, still or moving. Tap a storm for its winds, where it was and where it is expected.
-- **A widget for the home screen.** Barry's line, the temperature and the next hours, for the place the app is on. Tap an hour to open it in the app. He can be tamer there than in the app. It updates about once an hour, when Android lets it.
+- **Widgets for the home screen.** Five kinds: the forecast with the next hours, only Barry's words, the week, a graph of the next 24 hours, and a small one that fits two by two. Each has its own city, its own Barry, who can be tamer than in the app, and the sky or your wallpaper behind it. Tap an hour or a day to open it in the app. Change a widget in the app's settings, or hold it and tap the edit button on Android 12 or newer. It updates about once an hour and when you leave the app, as soon as Android lets it.
 - **Your choice of source:** Open-Meteo, MET Norway or the US National Weather Service. One is used at a time. You can also point it at your own Open-Meteo server.
 - **No jokes when it matters.** A severe official warning is shown in plain print, with what to do. Warnings come from the US National Weather Service only for now.
 
@@ -27,7 +27,7 @@ There are no ads, accounts, analytics or Google services.
 
 - Location is optional and approximate only. The town's name is looked up on the phone.
 - The forecast source you picked receives your coordinates, rounded to about a kilometre.
-- With the widget on your home screen, the forecast is also downloaded in the background, about once an hour. Your location is only looked up while the app is open.
+- With a widget on your home screen, the forecast is also downloaded in the background, about once an hour, or more often after a failure. Your location is only looked up while the app is open.
 - City searches go to Open-Meteo.
 - The map's weather comes from this project's own GitHub Pages, cut into pieces about 1,000 to 5,000 km wide, so GitHub can tell roughly which part of the world you look at. The street map asks OpenFreeMap and the satellite map asks VersaTiles for the places on screen. The dark map is built in and asks nobody.
 - Your cities and settings stay on the phone, and are left out of Android's cloud backup.
@@ -58,7 +58,7 @@ cargo run -- --list-scenes                 # made-up weather to try
 cargo run -- --scene rain --snap rain.png --size 360x800 --settle
 cargo run --example fetch                  # ask every source for a real forecast
 cargo run --example map -- some-folder     # download the map's weather and paint it
-cargo run --example widget -- some-folder  # draw the widget with made-up weather
+cargo run --example widget -- some-folder  # draw the widgets with made-up weather
 cargo test
 ```
 
@@ -70,8 +70,8 @@ cargo test
 | `src/map/` | The map's weather, what lies under it, and painting both |
 | `tools/weather.py` | The job that prepares the map's weather, see below |
 | `src/barry/` | Deciding what the weather is about, and every line Barry has |
-| `src/ui/` | The screens and the widget |
-| `android/` | The manifest, the icon and the small Kotlin part that finds the phone and puts the widget on the home screen |
+| `src/ui/` | The screens and the widgets |
+| `android/` | The manifest, the icon and the small Kotlin part that finds the phone and puts the widgets on the home screen |
 
 ### The map's weather
 

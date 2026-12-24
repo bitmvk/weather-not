@@ -7007,7 +7007,7 @@ pub const LOADING: ByLevel<Say> = [
 ];
 
 pub const OFFLINE: ByLevel<Say> = [
-    &[("No|connection.", "Tap the button to try again when you are back online.")],
+    &[("No|connection.", "Try again when you are back online.")],
     &[("No damn|signal.", "Can't reach the weather. Try a window. An actual one.")],
     &[("The internet's|fucked.", "Or you didn't pay for it. Either way, look outside.")],
     &[("Nobody's|answering.", "I know the feeling. Check your connection and try again.")],

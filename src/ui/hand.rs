@@ -131,6 +131,11 @@ fn written(element: El, delay: f32) -> El {
 }
 
 impl Hand {
+    /// Whether its lines climb so much that they need more room above than below.
+    pub fn is_steep(&self) -> bool {
+        self.slope < -4.0
+    }
+
     fn at(&self, size: f32, leading: f32) -> rune::tok::TextStyle {
         rune::tok::TextStyle { line_height: size * leading, ..style(self.font, size, self.weight) }
     }

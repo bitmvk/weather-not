@@ -90,6 +90,15 @@ impl Look {
         self.mood.ink(self.sky)
     }
 
+    /// The wrong guess at this weather that Barry crosses out.
+    pub fn slip(&self) -> &'static str {
+        match self.mood {
+            Mood::Clear | Mood::Hot => "Mild",
+            Mood::Snow => "Fresh",
+            _ => "Sunny",
+        }
+    }
+
     /// The moving sky. It holds still when `moving` is false, which saves power off screen.
     pub fn draw(&self, moving: bool) -> El {
         static SPEC: OnceLock<ShaderSpec> = OnceLock::new();
@@ -106,7 +115,7 @@ impl Look {
 }
 
 /// How many heights the ground's colours are given at.
-pub const GROUND: usize = 32;
+pub const GROUND: usize = 31;
 
 /// The weather behind an hour's details, in the order tide.wgsl numbers them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -318,11 +327,12 @@ impl Blend {
 }
 
 /// The ground under the hours. `colors` run evenly down it: the light at the left edge, and the
-/// colour it fades to.
-pub fn ground(colors: [[Rgb; 2]; GROUND]) -> El {
+/// colour it fades to. When `turned`, they run to the right instead, and the light is at the top.
+pub fn ground(colors: [[Rgb; 2]; GROUND], turned: bool) -> El {
     static SPEC: OnceLock<ShaderSpec> = OnceLock::new();
     let packed = [0, 1].map(|part| colors.map(|pair| pair[part].packed()));
     let values = packed.as_flattened().iter().fold(ShaderUniforms::new(), |values, &color| values.f32(color));
+    let values = values.f32(if turned { 1.0 } else { 0.0 });
     let shader = ElementShader::new(SPEC.get_or_init(|| ShaderSpec::new(include_str!("ground.wgsl")))).uniforms(values);
     // The shader rounds the top corners. The fill is only shown until it is ready.
     el().fill(colors[0][1].into()).shader(shader)

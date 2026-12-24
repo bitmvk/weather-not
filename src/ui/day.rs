@@ -65,7 +65,7 @@ pub fn view(s: &State, cx: &Cx<State>, start: i64) -> El {
 }
 
 /// The sky over the day's noon, with the day's main weather in it.
-fn look(place: &Place, forecast: &Forecast, day: &Day) -> Look {
+pub fn look(place: &Place, forecast: &Forecast, day: &Day) -> Look {
     let hours = &forecast.hours[day.hours.clone()];
     let noon = day.start + 12 * HOUR;
     let nearest = hours.iter().min_by_key(|h| (h.time - noon).abs()).expect("a day has hours");
@@ -169,7 +169,7 @@ fn hero(s: &State, place: &Place, zone: &Zone, day: &Day, index: usize, look: &L
                 .radius(20.0)
                 .center()
                 .fill(look.mood.foot().alpha(0.55))
-                .child(sky_icon(day.sky, false, 44.0)),
+                .child(sky_icon(day.sky, false, 44.0, WHITE)),
         )
         .child(range.absolute(SIDE - 1.0, 118.0))
         .child(facts.absolute(SIDE, 176.0));

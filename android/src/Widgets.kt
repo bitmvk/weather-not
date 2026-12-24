@@ -1,6 +1,8 @@
 package io.github.bitmvk.weathernot
 
 import android.app.PendingIntent
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -46,14 +48,17 @@ internal object Widgets {
     private val worker = Executors.newSingleThreadExecutor { Thread(null, it, "widgets", STACK) }
 
     /**
-     * Fills each of [pixels] with a picture of the size at the same place in [sizes], which has a
-     * width and a height for each. Answers in JSON, or not at all when it failed.
+     * Fills each of [pixels] with a picture of the widget at the same place in [ids], in the size there
+     * in [sizes], which has a width and a height for each. A dp is as many pixels as [scales] says.
+     * Wants every widget there is. Answers in JSON, or not at all when it failed.
      */
     private external fun draw(
         files: String,
         cache: String,
+        ids: IntArray,
         sizes: IntArray,
-        scale: Float,
+        scales: FloatArray,
+        onLight: Boolean,
         pixels: Array<ByteBuffer>,
     ): String?
 
@@ -62,45 +67,63 @@ internal object Widgets {
     /** Runs [work] in the background, one after the other. */
     fun later(work: () -> Unit) = worker.execute(work)
 
-    /** Downloads the forecast if there should be a newer one. Blocks. */
+    /** Downloads every forecast that should be newer by now. Blocks. */
     fun fetch(context: Context) = fetch(context.filesDir.path, context.cacheDir.path)
+
+    /** One size of one widget, drawn with [scale] pixels to a dp. */
+    private class Sheet(val id: Int, val size: SizeF, val scale: Float) {
+        val width = (size.width * scale).roundToInt()
+        val height = (size.height * scale).roundToInt()
+        val pixels: ByteBuffer = ByteBuffer.allocateDirect(width * height * 4)
+    }
 
     /** Draws every widget there is. True when there should be a newer forecast by now. */
     fun update(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
         val ids = manager.getAppWidgetIds(ComponentName(context, ForecastWidget::class.java))
-        if (ids.isEmpty()) return false
-        val wanted = ids.associateWith { sizes(manager.getAppWidgetOptions(it)) }
-        val sizes = wanted.values.flatten().distinct()
-
         val screen = context.resources.displayMetrics
         val room = SHARE * screen.widthPixels * screen.heightPixels
-        val full = sizes.sumOf { (it.width * it.height).toDouble() }.toFloat() * screen.density * screen.density
-        val scale = screen.density * min(1f, sqrt(room / full))
-        val pixels = sizes.map { intArrayOf((it.width * scale).roundToInt(), (it.height * scale).roundToInt()) }
-        val buffers = pixels.map { (width, height) -> ByteBuffer.allocateDirect(width * height * 4) }
+        val sheets = ids.flatMap { id ->
+            val sizes = sizes(manager.getAppWidgetOptions(id))
+            val full = sizes.sumOf { (it.width * it.height).toDouble() }.toFloat() * screen.density * screen.density
+            val scale = screen.density * min(1f, sqrt(room / full))
+            sizes.map { Sheet(id, it, scale) }
+        }
 
+        // Even without any, as the app wants to know that too.
         val answer = draw(
             context.filesDir.path,
             context.cacheDir.path,
-            pixels.flatMap { it.asIterable() }.toIntArray(),
-            scale,
-            buffers.toTypedArray(),
+            sheets.map { it.id }.toIntArray(),
+            sheets.flatMap { listOf(it.width, it.height) }.toIntArray(),
+            sheets.map { it.scale }.toFloatArray(),
+            isWallpaperLight(context),
+            sheets.map { it.pixels }.toTypedArray(),
         ) ?: return false
         val json = JSONObject(answer)
         val zones = json.getJSONArray("zones")
-        // Zones are measured in the pixels of the picture, which can be smaller than the screen's.
-        val stretch = screen.density / scale
-        val views = sizes.indices.associate { i ->
-            val (width, height) = pixels[i]
-            val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            picture.copyPixelsFromBuffer(buffers[i])
-            sizes[i] to views(context, picture, zones.getJSONArray(i), stretch)
-        }
-        for ((id, own) in wanted) {
-            manager.updateAppWidget(id, together(own.associateWith { views.getValue(it) }))
+        for ((id, own) in sheets.withIndex().groupBy { it.value.id }) {
+            val views = own.associate { (i, sheet) ->
+                val picture = Bitmap.createBitmap(sheet.width, sheet.height, Bitmap.Config.ARGB_8888)
+                picture.copyPixelsFromBuffer(sheet.pixels)
+                // Zones are measured in the pixels of the picture, which can be smaller than the screen's.
+                sheet.size to views(context, picture, zones.getJSONArray(i), screen.density / sheet.scale)
+            }
+            manager.updateAppWidget(id, together(views))
         }
         return json.getBoolean("due")
+    }
+
+    /** Whether words on the wallpaper should be dark. Older versions of Android do not say. */
+    private fun isWallpaperLight(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val colors = WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+        return colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+    }
+
+    /** Draws every widget from what is saved, and has a newer forecast downloaded if it is time. */
+    fun refresh(context: Context) {
+        if (update(context)) RefreshJob.schedule(context)
     }
 
     /** The sizes a widget can have, in dp, such as one for each way to hold the phone. */
@@ -143,8 +166,11 @@ internal object Widgets {
         return views
     }
 
-    private fun open(context: Context, link: String): PendingIntent {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
-        return PendingIntent.getActivity(context, 0, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)
-    }
+    private fun open(context: Context, link: String): PendingIntent =
+        PendingIntent.getActivity(context, 0, toApp(context, link), FLAGS)
+
+    /** Opens the app at one of its own links. */
+    fun toApp(context: Context, link: String): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
