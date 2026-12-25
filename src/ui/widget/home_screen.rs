@@ -198,7 +198,7 @@ impl HomeScreen {
     }
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests {
     use super::super::{Choice, sample};
     use super::*;

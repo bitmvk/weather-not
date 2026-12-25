@@ -92,7 +92,7 @@ impl Hours<'_> {
             || el().key("marks").absolute(0.0, 0.0).live_offset(&marks.way_left_to_the_finger);
         let glow_and_dot = open.into_iter().flat_map(|_| self.glow_and_dot());
 
-        let rows = self.hours.iter().enumerate().map(|(i, hour)| self.hour_row(i, hour, &grip, open.is_some()));
+        let rows = self.hours.iter().enumerate().map(|(i, hour)| self.hour_row(i, hour, &grip, open));
         let view = el()
             .key("strip")
             .size(width, height)
@@ -225,12 +225,12 @@ impl Hours<'_> {
         [glow, dot]
     }
 
-    fn hour_row(&self, i: usize, hour: &Hour, grip: &Grip<Line>, is_bubble_open: bool) -> El {
+    fn hour_row(&self, i: usize, hour: &Hour, grip: &Grip<Line>, open: Option<usize>) -> El {
         let (report, units) = (self.report, self.report.units);
         let (width, top) = (self.sheet.width, self.rows.y(i as f32));
         let (left, right) = (self.left_of_the_temps, self.right_of_the_temps);
         let (name, temp, feels) = (report.name_of(hour), units.temp(hour.temp), units.temp(hour.feels));
-        grip.row_that_opens_its_hour(i, report.label_of(hour))
+        grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i))
             .absolute(10.0, top)
             .size(width - 20.0, ROW)
             .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
@@ -240,7 +240,7 @@ impl Hours<'_> {
             .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
             .child(ending_at(width - 32.0, 3.0, print(units.wind(hour.wind), 14.0, 400.0, WHITE)))
             .child(grip.handle(i, "handle", [left - 10.0, right - 10.0]))
-            .child(grip.thread(i, is_bubble_open))
+            .child(grip.thread(i, open.is_some()))
     }
 
     fn sun_row(&self, SunRow { hours_from_the_first, event }: &SunRow) -> El {

@@ -1,5 +1,5 @@
 use super::dots::{Dots, is_on_the_chequerboard, threshold};
-use super::hours::{Hours, ROW};
+use super::hours::{Hours, ROW, WORDS_IN_A_ROW};
 use super::lettering::print;
 use super::look::Look;
 use super::sight::Colors;
@@ -16,6 +16,7 @@ use rune::{El, col, el, row};
 pub const WIDE: i32 = 118;
 const BODY: i32 = 51;
 const ARROW: i32 = 5;
+const OUTLINE: i32 = 2;
 const MOST_EXTRA: i32 = 8;
 pub const TALL_WITH_ALL_IT_MAY_NEED: i32 = BODY + MOST_EXTRA + ARROW;
 
@@ -102,7 +103,7 @@ impl Card {
             let threshold_unlike_that_of_the_light = threshold(x * 3 + 1, y * 5);
             let is_new = threshold_unlike_that_of_the_light < self.share_of_the_new_face;
             let face = if is_new { self.face } else { self.last_face };
-            if !has_all_at(2) {
+            if !has_all_at(OUTLINE) {
                 return Some(face.colors.ink());
             }
             Some(face.color(x, y - (bottom - face.depth_of_the_water())))
@@ -114,9 +115,9 @@ pub fn body_that_cuts_no_words(hours: &Hours, row: usize, side: Side) -> i32 {
     let ends_in_words = |body: &i32| {
         let top = hours.rows[row].top;
         let others = hours.rows.iter().enumerate().filter(|&(i, _)| i != row);
-        others.map(|(_, other)| other.top).any(|other| match side {
-            Side::Above => (other + 4..other + 12).contains(&(top - ARROW - body)),
-            Side::Below => (other + 6..other + 14).contains(&(top + ROW + ARROW + body)),
+        others.map(|(_, other)| WORDS_IN_A_ROW.map(|dots| other.top + dots)).any(|[from, to]| match side {
+            Side::Above => (from - OUTLINE + 1..to).contains(&(top - ARROW - body)),
+            Side::Below => (from + 1..to + OUTLINE).contains(&(top + ROW + ARROW + body)),
         })
     };
     (BODY..=BODY + MOST_EXTRA).find(|body| !ends_in_words(body)).unwrap_or(BODY)

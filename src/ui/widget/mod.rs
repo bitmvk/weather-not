@@ -121,7 +121,6 @@ fn zones(runtime: &Runtime<Rc<Widget>>, size: &PictureSize) -> Vec<Zone> {
     runtime.elements().into_iter().filter_map(zone).collect()
 }
 
-#[cfg(debug_assertions)]
 pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
     let mut state = super::app::State::new(None, crate::store::Settings::default());
     let (_, set) = super::demo::SCENES.iter().find(|(name, _)| *name == scene)?;
@@ -144,7 +143,7 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
     })
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui::design::{DESIGNS, Design};

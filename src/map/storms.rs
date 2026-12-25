@@ -102,7 +102,6 @@ impl Storm {
     }
 }
 
-#[cfg(debug_assertions)]
 impl Storm {
     pub fn samples(now: UnixSeconds) -> Vec<Storm> {
         const EVERY: i64 = 6 * HOUR;

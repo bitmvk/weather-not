@@ -10,6 +10,7 @@ use super::widget::Widget;
 use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::Report;
+use crate::units::UnixSeconds;
 use crate::weather::{Hour, Source};
 use rune::{Cx, El, Tx, col, el, row};
 
@@ -71,12 +72,12 @@ pub fn tab_of_a_day(report: &Report, index: usize, is_shown: bool) -> El {
 
 pub fn row_that_opens_an_hour(report: &Report, hour: &Hour, is_open: bool) -> El {
     let time = hour.time;
-    row()
-        .key(format!("hour{time}"))
-        .role("button")
-        .label(report.label_of(hour))
-        .expanded(is_open)
+    row_of_an_hour(time, report.label_of(hour), is_open)
         .pick(move |s, _| s.hour = if s.hour == Some(time) { None } else { Some(time) })
+}
+
+fn row_of_an_hour(time: UnixSeconds, label: String, is_open: bool) -> El {
+    row().key(format!("hour{time}")).role("button").label(label).expanded(is_open)
 }
 
 pub fn button_that_closes_the_details() -> El {

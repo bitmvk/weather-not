@@ -51,7 +51,7 @@ impl Search {
         place
     }
 
-    #[cfg(all(test, debug_assertions))]
+    #[cfg(test)]
     pub fn show_results(&mut self, results: Vec<Place>) {
         self.results = results;
     }

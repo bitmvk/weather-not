@@ -18,6 +18,7 @@ use std::rc::Rc;
 
 pub const ROW: i32 = 17;
 pub const SUN: i32 = 12;
+pub const WORDS_IN_A_ROW: [i32; 2] = [5, 12];
 const COLUMN_NAMES: i32 = ROW;
 
 const TEMP_ENDS: f32 = 108.0;
@@ -116,27 +117,29 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     let height = hours.y_on_the_page(light_and_rain.tall as f32);
     let size = [light_and_rain.wide, light_and_rain.tall];
     let picture = show(&s.pixel.album.upload_if_changed(screen.key, light_and_rain), size, raster);
-    let is_open = grip.open_row(s).is_some();
+    let open = grip.open_row(s);
+    let (is_open, ink) = (open.is_some(), look.colors.ink());
     let layer_that_stays_when_empty_so_nothing_after_it_moves = || el().key("marks").absolute(0.0, 0.0);
     let light_and_picked_row = is_open.then(|| marks.light_and_picked_row(look));
     let rows = (0..hours.rows.len()).map(|i| {
-        let [left, right] = marks.words_of_a_row(i);
+        let words = marks.words_of_a_row(i);
         let tall = raster.points(ROW);
-        grip.row_that_opens_its_hour(i, hours.rows[i].label.clone())
+        grip.row_that_opens_its_hour(i, hours.rows[i].label.clone(), open == Some(i))
             .absolute(0.0, grip.hours[i].y)
             .size(look.width, tall)
-            .child(hours.time_and_temperature(i, look.colors.ink(), Emphasis::None).live_opacity(&left))
+            .child(hours.time_and_temperature(i, ink, Emphasis::None).live_opacity(&words.time_and_temperature))
+            .child(hours.feels(i, ink, Emphasis::None).live_opacity(words.feels.smooth(FADE_OF_THE_NUMBERS)))
             .child(
                 hours
-                    .feels_rain_and_wind(i, look.colors.ink(), Emphasis::None)
-                    .live_opacity(right.smooth(FADE_OF_THE_NUMBERS)),
+                    .rain_and_wind(i, ink, Emphasis::None)
+                    .live_opacity(words.rain_and_wind.smooth(FADE_OF_THE_NUMBERS)),
             )
             .child(grip.handle(i, "handle", [LINE_STARTS, hours.line_ends()]))
             .child(grip.thread(i, is_open))
     });
     let suns = (0..hours.rows.len()).map(|i| {
-        let [left, _] = marks.words_of_a_row(i);
-        hours.suns(i, look.colors.ink()).absolute(0.0, grip.hours[i].y + raster.points(ROW)).live_opacity(&left)
+        let goes_with_the_time = marks.words_of_a_row(i).time_and_temperature;
+        hours.suns(i, ink).absolute(0.0, grip.hours[i].y + raster.points(ROW)).live_opacity(&goes_with_the_time)
     });
     let view = el()
         .key("strip")
@@ -199,6 +202,14 @@ impl Hours {
         let middle_of_a_dot = |y: i32| y as f32 + 0.5;
         let line = (0..rows[rows.len() - 1].end()).map(|y| value_on_a_curve(&curve, middle_of_a_dot(y))).collect();
         Hours { look, is_moving, rows, line, dots_per_degree }
+    }
+
+    pub fn feels_from_to(&self) -> [f32; 2] {
+        [TEMP_ENDS, FEELS_ENDS]
+    }
+
+    pub fn rain_and_wind_from_to(&self) -> [f32; 2] {
+        [self.line_ends(), self.look.width]
     }
 
     fn line_ends(&self) -> f32 {
@@ -285,12 +296,20 @@ impl Hours {
             .child(ending_at(self.look, TEMP_ENDS, print(&words.temp, size, 700.0, ink)))
     }
 
-    fn feels_rain_and_wind(&self, row: usize, ink: Rgb, emphasis: Emphasis) -> El {
+    fn number_ending_at(&self, right: f32, words: &str, ink: Rgb, emphasis: Emphasis) -> El {
+        ending_at(self.look, right, print(words, 15.0, emphasis.weight(400.0), ink))
+    }
+
+    fn feels(&self, row: usize, ink: Rgb, emphasis: Emphasis) -> El {
+        let feels = &self.rows[row].words.feels;
+        self.layer_for_a_row().child(self.number_ending_at(FEELS_ENDS, feels, ink, emphasis))
+    }
+
+    fn rain_and_wind(&self, row: usize, ink: Rgb, emphasis: Emphasis) -> El {
         let (look, words) = (self.look, &self.rows[row].words);
-        let number = |right: f32, words: &str| ending_at(look, right, print(words, 15.0, emphasis.weight(400.0), ink));
+        let number = |right: f32, words: &str| self.number_ending_at(right, words, ink, emphasis);
         let arrow = wind_arrow(words.wind_from, ink);
         self.layer_for_a_row()
-            .child(number(FEELS_ENDS, &words.feels))
             .child(number(look.width - RAIN_ENDS_FROM_THE_RIGHT, &words.rain))
             .child(ending_at(look, look.width - WIND_ARROW_ENDS_FROM_THE_RIGHT, arrow))
             .child(number(look.width - SIDE, &words.wind))
@@ -308,7 +327,8 @@ impl Hours {
     pub fn picked_row(&self, row: usize) -> El {
         const NEARLY_WHITE: Rgb = rgb(0xFFFDF0);
         el().child(self.time_and_temperature(row, NEARLY_WHITE, Emphasis::Picked))
-            .child(self.feels_rain_and_wind(row, NEARLY_WHITE, Emphasis::Picked))
+            .child(self.feels(row, NEARLY_WHITE, Emphasis::Picked))
+            .child(self.rain_and_wind(row, NEARLY_WHITE, Emphasis::Picked))
             .child(self.suns(row, NEARLY_WHITE).absolute(0.0, self.look.raster.points(ROW)))
     }
 }

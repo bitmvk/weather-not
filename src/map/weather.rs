@@ -67,7 +67,6 @@ impl Index {
         self.frames.values().flatten()
     }
 
-    #[cfg(debug_assertions)]
     pub fn paths(&self, element: Element) -> impl Iterator<Item = Arc<str>> {
         self.times(element).frames.iter().map(|frame| frame.path.clone())
     }
@@ -150,7 +149,6 @@ impl<'a> Times<'a> {
     }
 }
 
-#[cfg(debug_assertions)]
 mod sample {
     use super::*;
 
@@ -179,7 +177,7 @@ mod sample {
     }
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

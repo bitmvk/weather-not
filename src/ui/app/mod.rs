@@ -290,7 +290,6 @@ impl State {
         self.follow_the_phone_if_it_is_on_screen();
     }
 
-    #[cfg(debug_assertions)]
     pub fn show_sample(&mut self, place: Place, forecast: Forecast, now: UnixSeconds, hand: usize) {
         self.now = now;
         self.frozen = true;
@@ -304,7 +303,6 @@ impl State {
         self.desk.hand = hand;
     }
 
-    #[cfg(debug_assertions)]
     pub fn forget(&mut self) {
         self.forecasts.clear();
         if let Some(place) = self.place().cloned() {

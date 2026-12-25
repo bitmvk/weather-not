@@ -33,9 +33,14 @@ fn straight_line_fitted_around(points: &[[f32; 2]], here: f32, reach: f32) -> f3
 }
 
 pub fn value_on_a_curve(points: &[[f32; 2]], along: f32) -> f32 {
-    let next = points.partition_point(|point| point[0] < along).clamp(1, points.len() - 1);
-    let ([start, from], [end, to]) = (points[next - 1], points[next]);
-    lerp(from, to, ((along - start) / (end - start)).clamp(0.0, 1.0))
+    let ([_, from], [_, to], part) = neighbours_and_part_between(points, |point| point[0], along);
+    lerp(*from, *to, part)
+}
+
+pub fn neighbours_and_part_between<P>(points: &[P], place: fn(&P) -> f32, at: f32) -> (&P, &P, ZeroToOne) {
+    let next = points.partition_point(|point| place(point) < at).clamp(1, points.len() - 1);
+    let (from, to) = (&points[next - 1], &points[next]);
+    (from, to, ((at - place(from)) / (place(to) - place(from))).clamp(0.0, 1.0))
 }
 
 #[cfg(test)]

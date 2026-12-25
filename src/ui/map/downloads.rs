@@ -30,7 +30,6 @@ pub struct Stock {
 }
 
 impl Stock {
-    #[cfg(debug_assertions)]
     pub fn sample(now: UnixSeconds) -> Stock {
         let index = Index::sample(now);
         Stock { pieces: Pieces::sample(&index), index, listed_at: Some(now), ..Stock::default() }

@@ -1,3 +1,4 @@
+use super::row_of_an_hour;
 use crate::ui::app::State;
 use crate::ui::parts::FeltPress;
 use crate::ui::tide::Side;
@@ -105,12 +106,9 @@ impl<M: Marks> Grip<M> {
         })
     }
 
-    pub fn row_that_opens_its_hour(&self, row: usize, label: String) -> El {
+    pub fn row_that_opens_its_hour(&self, row: usize, label: String, is_open: bool) -> El {
         let grip = self.clone();
-        el().key(format!("hour{}", self.hours[row].time))
-            .role("button")
-            .label(label)
-            .pick(move |s, tx| grip.open_or_close(s, row, tx))
+        row_of_an_hour(self.hours[row].time, label, is_open).pick(move |s, tx| grip.open_or_close(s, row, tx))
     }
 
     pub fn handle(&self, row: usize, key: &'static str, [from, to]: [f32; 2]) -> El {
@@ -184,8 +182,10 @@ impl<M: Marks> Grip<M> {
         let were_shown = s.hour.is_some();
         tx.haptic(Haptic::Impact(feel));
         self.open(s, row, tx);
-        s.bubble.is_held = s.hour.is_some();
-        self.marks.grab(s, y, were_shown);
+        s.bubble.is_held = s.hour == Some(self.hours[row].time);
+        if s.bubble.is_held {
+            self.marks.grab(s, y, were_shown);
+        }
     }
 
     fn follow(&self, s: &mut State, row: usize, y: f32, tx: &mut Tx) {

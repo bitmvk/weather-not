@@ -114,7 +114,7 @@ pub fn list(s: &State) -> El {
     part.children(rows)
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::net::Error;

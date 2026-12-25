@@ -126,7 +126,7 @@ impl Piles<'_> {
     }
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui::widget::{Widget, sample};

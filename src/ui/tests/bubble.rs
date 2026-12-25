@@ -2,7 +2,7 @@ use super::*;
 use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
-const DESIGNS_WITH_A_BUBBLE: [&str; 2] = ["classic", "pixel"];
+pub const DESIGNS_WITH_A_BUBBLE: [&str; 2] = ["classic", "pixel"];
 const X_OF_THE_TIMES: f32 = 60.0;
 
 fn open_with_the_hours_at(design: &str, y: f32) -> Runtime<State> {
@@ -401,6 +401,22 @@ fn the_card_of_pixel_covers_whole_numbers_and_never_the_names_of_the_columns() {
         assert!(rows_of_pixel(&rt).iter().all(|(_, row)| row.opacity_of_its_wind == 1.0), "stays hidden");
     }
     assert!(sides.contains(&Side::Above) && sides.contains(&Side::Below));
+}
+
+#[test]
+fn the_card_of_pixel_hides_only_the_numbers_it_reaches_in_a_wide_window() {
+    let mut rt = open_in_a_window("pixel", "rain", (900.0, 800.0));
+    rt.poll = Some(State::before_every_frame);
+    put_the_hours_at(&mut rt, 100.0);
+    let (_, y) = starts_and_middles_of_visible_hours(&rt)[8];
+    tap(&mut rt, X_OF_THE_TIMES, y);
+    wait(&mut rt, 60);
+    let is_bubble = |e: &rune::ElementInfo| e.key.as_deref() == Some("bubble");
+    let [left, top, wide, tall] = rt.elements().into_iter().find(is_bubble).expect("a card").rect;
+    let rows = rows_of_pixel(&rt);
+    let beside: Vec<_> = rows.iter().filter(|(_, row)| row.top >= top && row.top + 34.0 <= top + tall).collect();
+    assert!(!beside.is_empty() && left + wide < 900.0 - 116.0, "the card reaches the rain and the wind");
+    assert!(beside.iter().all(|(_, row)| row.opacity_of_its_wind == 1.0), "hides a wind it does not reach");
 }
 
 #[test]

@@ -223,7 +223,6 @@ impl State {
         is_page_new
     }
 
-    #[cfg(debug_assertions)]
     pub fn show_map(&mut self, kind: Kind) {
         self.map.kind = kind;
         self.map.stock = Stock::sample(self.now);
@@ -304,5 +303,5 @@ impl State {
     }
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests;

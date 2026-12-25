@@ -1,6 +1,5 @@
 pub mod app;
 mod bar;
-#[cfg(debug_assertions)]
 mod demo;
 mod design;
 mod desk;
@@ -99,5 +98,5 @@ fn day(s: &State, cx: &Cx<State>, start: UnixSeconds) -> El {
     (s.design().day)(s, cx, &report, index)
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests;

@@ -1,5 +1,5 @@
 use super::strip::ROW;
-use crate::interpolation::lerp;
+use crate::interpolation::{lerp, neighbours_and_part_between};
 use crate::ui::app::State;
 use crate::ui::design::slide;
 use crate::ui::palette::{WHITE, heat};
@@ -33,9 +33,7 @@ pub struct Line {
 
 impl Line {
     pub fn at(&self, y: f32) -> PointOnTheLine {
-        let next = self.points.partition_point(|p| p.y < y).clamp(1, self.points.len() - 1);
-        let (from, to) = (self.points[next - 1], self.points[next]);
-        let part = ((y - from.y) / (to.y - from.y)).clamp(0.0, 1.0);
+        let (from, to, part) = neighbours_and_part_between(&self.points, |point| point.y, y);
         PointOnTheLine { y, x: lerp(from.x, to.x, part), temp: lerp(from.temp, to.temp, part) }
     }
 }

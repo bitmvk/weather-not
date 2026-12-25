@@ -20,7 +20,6 @@ pub fn unpack(file: &[u8]) -> Result<Picture, Error> {
     Ok(Picture { width: width as usize, height: height as usize, channels, bytes })
 }
 
-#[cfg(any(test, debug_assertions))]
 pub fn pack_gray(width: usize, height: usize, pixels: &[u8]) -> std::sync::Arc<[u8]> {
     let mut file = Vec::new();
     let encoder = image_webp::WebPEncoder::new(&mut file);

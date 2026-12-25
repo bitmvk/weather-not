@@ -142,7 +142,6 @@ impl Pieces {
         Some(PackedMoment(frames.iter().map(part).collect()))
     }
 
-    #[cfg(debug_assertions)]
     pub fn sample(index: &Index) -> Pieces {
         use super::Element;
         let wave = |column: usize, y: usize, phase: f32| {
