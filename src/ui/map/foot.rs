@@ -129,7 +129,8 @@ fn height_of_a_word(t: &Theme) -> f32 {
 fn bar(t: &Theme, name: &str, height_of_a_word: f32, radius: f32, words: Vec<El>) -> El {
     let bar = row().key(name.to_owned()).w_full().items_center();
     match t.choices_in_a_row {
-        ChoicesInARow::InATrough => {
+        ChoicesInARow::InATrough { corner_of_a_choice } => {
+            let radius = corner_of_a_choice.map_or(radius, |corner| corner + PADDING_OF_A_BAR);
             let height = height_of_a_word + 2.0 * PADDING_OF_A_BAR;
             bar.h(height).px(PADDING_OF_A_BAR).radius(radius).fill(t.track()).children(words)
         }
@@ -160,7 +161,8 @@ impl Word<'_> {
         let (fill, ink) =
             if is_picked { (t.picked.into(), t.ink_on_picked_over_the_map()) } else { (t.ink.alpha(0.0), t.ink) };
         let word = match t.choices_in_a_row {
-            ChoicesInARow::InATrough => word.fill(fill),
+            ChoicesInARow::InATrough { corner_of_a_choice: Some(corner) } => word.radius(corner).fill(fill),
+            ChoicesInARow::InATrough { corner_of_a_choice: None } => word.fill(fill),
             ChoicesInARow::Apart { corner_inside, .. } => {
                 let corner = |is_at_an_end: bool| if is_picked || is_at_an_end { height / 2.0 } else { corner_inside };
                 let (left, right) = (corner(i == 0), corner(i + 1 == count));
@@ -192,7 +194,7 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
         _ if waits_for_a_closer_look => "Zoom in",
         _ => layer.name(),
     };
-    let ink = if is_on && !waits_for_a_closer_look { t.ink.into() } else { t.soft_ink(0.65) };
+    let ink = if is_on && !waits_for_a_closer_look { t.ink_on_a_layer() } else { t.soft_ink(0.65) };
     let dot = |is_lit: bool| {
         let color = if is_lit { t.ink.into() } else { t.soft_ink(0.3) };
         el().size(5.0, 5.0).radius(2.5).fill(color)

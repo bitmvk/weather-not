@@ -51,6 +51,7 @@ pub struct WholeColours {
     pub box_ground: Rgb,
     pub edge: Rgb,
     pub layer_that_is_on: Rgb,
+    pub ink_on_a_layer: Rgb,
     pub control_that_is_on: Rgb,
     pub track: Rgb,
 }
@@ -66,6 +67,7 @@ pub struct Group {
     pub gap: f32,
     pub corner_at_the_ends: f32,
     pub corner_inside: f32,
+    pub corner_when_picked: Option<f32>,
     pub line_between: Option<Rgb>,
     pub padding: f32,
     pub words_around_it_are_further_in: f32,
@@ -73,7 +75,7 @@ pub struct Group {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ChoicesInARow {
-    InATrough,
+    InATrough { corner_of_a_choice: Option<f32> },
     Apart { gap: f32, corner_inside: f32 },
 }
 
@@ -92,6 +94,17 @@ impl Group {
     }
 }
 
+pub struct Choice {
+    view: El,
+    is_picked: bool,
+}
+
+impl From<El> for Choice {
+    fn from(view: El) -> Choice {
+        Choice { view, is_picked: false }
+    }
+}
+
 impl Theme {
     fn padding_of_an_option(&self) -> f32 {
         const WITHOUT_A_GROUP: f32 = 16.0;
@@ -105,12 +118,16 @@ impl Theme {
         }
     }
 
-    pub fn options(&self, options: impl IntoIterator<Item = El>) -> Vec<El> {
-        let options: Vec<El> = options.into_iter().collect();
-        let Some(group) = self.group else { return options };
+    pub fn options(&self, options: impl IntoIterator<Item = impl Into<Choice>>) -> Vec<El> {
+        let options: Vec<Choice> = options.into_iter().map(Into::into).collect();
+        let Some(group) = self.group else { return options.into_iter().map(|option| option.view).collect() };
         let count = options.len();
-        let joined = options.into_iter().enumerate().map(|(i, option)| {
-            option.corners(group.corners([i, count], [0, 1])).children(group.line_above(i, group.padding))
+        let joined = options.into_iter().enumerate().map(|(i, Choice { view, is_picked })| {
+            let corners = match group.corner_when_picked.filter(|_| is_picked) {
+                Some(corner) => [corner; 4],
+                None => group.corners([i, count], [0, 1]),
+            };
+            view.corners(corners).children(group.line_above(i, group.padding))
         });
         vec![col().w_full().gap(group.gap).children(joined)]
     }
@@ -125,6 +142,10 @@ impl Theme {
 
     pub fn layer_that_is_on(&self) -> Color {
         self.colours_instead_of_shades.map_or(self.ink.alpha(0.18), |whole| whole.layer_that_is_on.into())
+    }
+
+    pub fn ink_on_a_layer(&self) -> Color {
+        self.colours_instead_of_shades.map_or(self.ink, |whole| whole.ink_on_a_layer).into()
     }
 
     fn control_that_is_on(&self) -> Rgb {
@@ -190,7 +211,13 @@ impl Theme {
             .child(self.print(words, self.button.letters, self.button.weight, self.ink_on_picked))
     }
 
-    pub fn choice(&self, title: &str, about: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+    pub fn choice(
+        &self,
+        title: &str,
+        about: &str,
+        picked: bool,
+        press: impl Fn(&mut State, &mut Tx) + 'static,
+    ) -> Choice {
         let on = self.control_that_is_on();
         let ring = if picked { on.into() } else { self.soft_ink(0.45) };
         let dot = el()
@@ -204,7 +231,7 @@ impl Theme {
             words = words.child(self.print(about, 14.0, 400.0, self.soft_ink(0.78)).wrap().w_full());
         }
         let solid_even_over_a_sky = self.page.mix(self.ink, if picked { 0.18 } else { 0.07 });
-        row()
+        let view = row()
             .w_full()
             .px(self.padding_of_an_option())
             .py(13.0)
@@ -218,7 +245,8 @@ impl Theme {
             .press_scale(0.98)
             .pick(press)
             .child(words)
-            .child(dot)
+            .child(dot);
+        Choice { view, is_picked: picked }
     }
 
     pub fn chip(&self, words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {

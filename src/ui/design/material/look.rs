@@ -18,7 +18,7 @@ pub const BODY: Size = Size::new(14.0, 20.0, 400.0);
 pub const LABEL_LARGE: Size = Size::new(14.0, 20.0, 700.0);
 pub const LABEL: Size = Size::new(12.0, 16.0, 500.0);
 
-const SIZES: Sizes = Sizes { value: SECTION, title: TITLE, body: BODY, small: LABEL };
+const SIZES: Sizes = Sizes { weight_of_a_name: 500.0, value: SECTION, title: TITLE, body: BODY, small: LABEL };
 
 pub const MARGIN: f32 = 16.0;
 const PADDING: f32 = 16.0;
@@ -27,6 +27,7 @@ pub const SEGMENTED: Group = Group {
     gap: 2.0,
     corner_at_the_ends: 16.0,
     corner_inside: 4.0,
+    corner_when_picked: Some(16.0),
     line_between: None,
     padding: 16.0,
     words_around_it_are_further_in: 0.0,

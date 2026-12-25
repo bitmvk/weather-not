@@ -7,9 +7,17 @@ use crate::ui::parts::{SkyInks, family, sky_icon_in};
 use crate::ui::widget::Widget;
 use rune::{El, col, el};
 
-const HEADLINES_WHEN_HE_IS_ALONE: &[Size] =
-    &[Size::new(57.0, 64.0, 500.0), Size::new(45.0, 52.0, 500.0), Size::new(36.0, 44.0, 500.0)];
-const HEADLINES: &[Size] = &[HEADLINE, Size::new(28.0, 36.0, 500.0), SECTION, TITLE_LARGE, TITLE, BODY.weighing(600.0)];
+const HEADLINES: &[Size] = &[
+    Size::new(57.0, 64.0, 500.0),
+    Size::new(45.0, 52.0, 500.0),
+    Size::new(36.0, 44.0, 500.0),
+    HEADLINE,
+    Size::new(28.0, 36.0, 500.0),
+    SECTION,
+    TITLE_LARGE,
+    TITLE,
+    BODY.weighing(700.0),
+];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let roles = Roles::of(&widget.phone.appearance);
@@ -23,11 +31,11 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         sky: SkyInks { cloud: roles.on_surface_variant, rain: roles.primary.ground, gold: roles.gold },
         warning: words_on(roles.error_container),
         now: Some(words_on(roles.primary_container)),
-        headlines_when_he_is_alone: HEADLINES_WHEN_HE_IS_ALONE,
         headlines_from_the_largest: HEADLINES,
         number: HEADLINE.weighing(700.0),
         body: BODY,
         small: LABEL,
+        weight_of_a_name: 500.0,
         thickness_of_a_line: 5.0,
         emblem: &|look, reading, room| {
             const LEAST_FOR_A_COOKIE: f32 = 64.0;

@@ -103,8 +103,7 @@ fn page_whose_top_shrinks(
         .items_center()
         .justify_center()
         .fill(look.colours.page.into())
-        .live_opacity(&top.title_in_the_bar)
-        .child(title);
+        .child(title.live_opacity(&top.title_in_the_bar));
     let content = col()
         .w_full()
         .child(viewing_area.live_opacity(&top.viewing_area).on_layout_any(move |[_, _, _, tall], tx| {

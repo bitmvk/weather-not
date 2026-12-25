@@ -38,11 +38,11 @@ pub struct Look<'a> {
     pub sky: SkyInks,
     pub warning: Pair,
     pub now: Option<Pair>,
-    pub headlines_when_he_is_alone: &'static [Size],
     pub headlines_from_the_largest: &'static [Size],
     pub number: Size,
     pub body: Size,
     pub small: Size,
+    pub weight_of_a_name: f32,
     pub thickness_of_a_line: f32,
     pub emblem: &'a dyn Fn(&Look, Reading, [f32; 2]) -> El,
 }
@@ -88,7 +88,8 @@ impl<'a> Look<'a> {
         (self.letters.tell(words, size, ink).max_lines(lines as usize), tall)
     }
 
-    fn headline_and_remark(&self, [words, remark]: [&str; 2], inks: Pair, sizes: &[Size], room: [f32; 2]) -> Vec<El> {
+    fn headline_and_remark(&self, [words, remark]: [&str; 2], inks: Pair, room: [f32; 2]) -> Vec<El> {
+        let sizes = self.headlines_from_the_largest;
         let above_the_remark = room[1] - GAP_ABOVE_A_REMARK - self.height_of_words(remark, self.body, room[0]);
         let size_with_a_remark = sizes.iter().find(|size| self.fits(words, **size, [room[0], above_the_remark]));
         match size_with_a_remark {
@@ -153,7 +154,8 @@ fn name(widget: &Widget, look: Look) -> Option<El> {
     const PIN: f32 = 14.0;
     let place = widget.place_to_name()?;
     let pin = place.follows_the_phone.then(|| Icon::Pin.draw(PIN, look.inks.quiet));
-    let words = look.letters.say(&place.name, look.body.weighing(600.0), look.inks.quiet).shrink().truncate();
+    let words =
+        look.letters.say(&place.name, look.body.weighing(look.weight_of_a_name), look.inks.quiet).shrink().truncate();
     let line = row().key("place").max_w_full().h(HEIGHT_OF_A_NAME).gap(4.0).items_center();
     Some(row().w_full().child(line.min_w(0.0).shrink().child(words).children(pin)))
 }
@@ -184,10 +186,7 @@ impl Page<'_> {
     }
 
     fn words(&self, room: [f32; 2]) -> El {
-        self.words_in(self.look.headlines_from_the_largest, room)
-    }
-
-    fn words_in(&self, sizes: &[Size], [width, height]: [f32; 2]) -> El {
+        let [width, height] = room;
         let Page { look, face } = self;
         let (width, height) = (width.max(1.0), height.max(1.0));
         let (words, remark, label, tap) = match face.report.headline() {
@@ -204,7 +203,7 @@ impl Page<'_> {
         let part = col().w(width).h(height).gap(GAP_ABOVE_A_REMARK).px(padding).py(padding);
         let part = if is_a_sign { part.radius(16.0).fill(inks.ground.into()) } else { part };
         let part = if is_a_sign || self.is_mostly_words() { part.justify_center() } else { part };
-        on_tap(part, tap, label).children(look.headline_and_remark([&words, remark], inks, sizes, room))
+        on_tap(part, tap, label).children(look.headline_and_remark([&words, remark], inks, room))
     }
 
     fn is_mostly_words(&self) -> bool {
@@ -230,8 +229,7 @@ impl Page<'_> {
         let [width, height] = self.face.size;
         let (name, above) = self.name();
         let room = [width - 2.0 * SIDE, height - 2.0 * SIDE - above];
-        let sizes = [self.look.headlines_when_he_is_alone, self.look.headlines_from_the_largest].concat();
-        let words = self.words_in(&sizes, room);
+        let words = self.words(room);
         self.sheet().child(whole().px(SIDE).py(SIDE).children(name).child(words))
     }
 

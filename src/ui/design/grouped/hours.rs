@@ -69,7 +69,11 @@ pub fn hours(s: &State, look: Look, report: &Report, hours: &[Hour], screen: Scr
                         .center()
                         .child(sun_on_the_horizon_in(look.hours.icon_of_the_sun, look.icon(16.0))),
                 )
-                .child(look.letters.say(words, look.sizes.small.weighing(600.0), look.hours.sun.quiet)),
+                .child(look.letters.say(
+                    words,
+                    look.sizes.small.weighing(look.sizes.weight_of_a_name),
+                    look.hours.sun.quiet,
+                )),
         )
     });
     let layer_that_stays_when_empty_so_nothing_after_it_moves = |key: &str| el().key(key.to_owned()).absolute(0.0, 0.0);
@@ -198,12 +202,12 @@ struct Columns {
 
 impl Columns {
     fn of(look: Look, report: &Report, hours: &[Hour]) -> Columns {
-        let Look { letters, sizes: Sizes { body, small, .. }, .. } = look;
+        let Look { letters, sizes: Sizes { weight_of_a_name, body, small, .. }, .. } = look;
         let units = report.units;
-        let names = letters.widest(hours.iter().map(|hour| report.name_of(hour)), body.weighing(600.0));
+        let names = letters.widest(hours.iter().map(|hour| report.name_of(hour)), body.weighing(weight_of_a_name));
         let feels = letters.widest(hours.iter().map(|hour| feels_like(report, hour)), small);
         let suns = hours.iter().flat_map(|hour| report.suns(hour.time, hour.time + HOUR));
-        let suns = letters.widest(suns.map(|sun| report.words_of(&sun)), small.weighing(600.0));
+        let suns = letters.widest(suns.map(|sun| report.words_of(&sun)), small.weighing(weight_of_a_name));
         let time = names.max(feels).max(suns);
         let temperature = letters.widest(hours.iter().map(|hour| units.temp(hour.temp)), body.weighing(700.0));
         let rain_and_wind = letters.widest(hours.iter().map(|hour| units.wind_with_unit(hour.wind)), small);
@@ -253,7 +257,7 @@ impl Columns {
         let units = report.units;
         let feels = letters.say(feels_like(report, hour), sizes.small, inks.quiet);
         let icon = sky_icon_in(self.look.sky, hour.sky, report.is_dark(hour), self.look.icon(ICON));
-        let time = letters.say(report.name_of(hour), sizes.body.weighing(600.0), inks.ink);
+        let time = letters.say(report.name_of(hour), sizes.body.weighing(sizes.weight_of_a_name), inks.ink);
         let temperature = letters.say(units.temp(hour.temp), sizes.body.weighing(700.0), inks.ink);
         let rain = self.look.rain(report.rain_of(hour, hours), inks.ink);
         let wind = self.look.wind(units.wind_with_unit(hour.wind), hour.wind_from, inks.quiet);

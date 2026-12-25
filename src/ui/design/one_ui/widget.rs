@@ -6,9 +6,16 @@ use crate::ui::parts::{SkyInks, family};
 use crate::ui::widget::Widget;
 use rune::El;
 
-const HEADLINES_WHEN_HE_IS_ALONE: &[Size] = &[Size::new(52.0, 60.0, 600.0), Size::new(42.0, 50.0, 600.0)];
-const HEADLINES: &[Size] =
-    &[Size::new(34.0, 42.0, 600.0), TITLE_OF_THE_PAGE, VALUE, TITLE_IN_THE_BAR, TITLE, SUB_HEADER];
+const HEADLINES: &[Size] = &[
+    Size::new(52.0, 60.0, 600.0),
+    Size::new(42.0, 50.0, 600.0),
+    Size::new(34.0, 42.0, 600.0),
+    TITLE_OF_THE_PAGE,
+    VALUE,
+    TITLE_IN_THE_BAR,
+    TITLE,
+    SUB_HEADER,
+];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let colours = Colours::of(&widget.phone.appearance);
@@ -23,11 +30,11 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         sky: SkyInks { cloud: quiet, rain: accent, gold: colours.gold },
         warning: Pair { ground: block, ink: colours.warning, quiet },
         now: None,
-        headlines_when_he_is_alone: HEADLINES_WHEN_HE_IS_ALONE,
         headlines_from_the_largest: HEADLINES,
         number: Size::new(52.0, 60.0, 400.0),
         body: BODY,
         small: SMALL,
+        weight_of_a_name: 600.0,
         thickness_of_a_line: 3.0,
         emblem: &number_beside_its_sky,
     };

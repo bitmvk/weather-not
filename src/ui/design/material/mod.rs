@@ -57,6 +57,7 @@ fn theme(s: &State) -> Theme {
             box_ground: roles.item,
             edge: roles.outline_variant,
             layer_that_is_on: roles.secondary_container.ground,
+            ink_on_a_layer: roles.secondary_container.ink,
             control_that_is_on: roles.primary.ground,
             track: roles.outline_variant,
         }),

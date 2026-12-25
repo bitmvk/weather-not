@@ -17,7 +17,7 @@ pub const BODY: Size = Size::new(15.0, 21.0, 400.0);
 pub const SUB_HEADER: Size = Size::new(14.0, 20.0, 600.0);
 pub const SMALL: Size = Size::new(12.0, 16.0, 400.0);
 
-const SIZES: Sizes = Sizes { value: VALUE, title: TITLE, body: BODY, small: SMALL };
+const SIZES: Sizes = Sizes { weight_of_a_name: 600.0, value: VALUE, title: TITLE, body: BODY, small: SMALL };
 
 pub const TEXT_FROM_THE_EDGE: f32 = 24.0;
 pub const MARGIN: f32 = 10.0;
@@ -83,6 +83,7 @@ impl Colours {
             gap: 0.0,
             corner_at_the_ends: CORNER,
             corner_inside: 0.0,
+            corner_when_picked: None,
             line_between: Some(self.line),
             padding: PADDING,
             words_around_it_are_further_in: PADDING,

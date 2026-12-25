@@ -28,6 +28,7 @@ pub fn times_the_letters<S>(cx: &Cx<S>) -> f32 {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
+    pub weight_of_a_name: f32,
     pub value: Size,
     pub title: Size,
     pub body: Size,

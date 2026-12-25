@@ -32,7 +32,7 @@ impl Columns {
         let temperatures = days.iter().flat_map(|day| [day.low, day.high]).map(|temp| units.temp(temp));
         let winds = days.iter().map(|day| units.wind_with_unit(day.wind));
         let columns = Columns {
-            name: letters.widest(names, sizes.body.weighing(600.0)),
+            name: letters.widest(names, sizes.body.weighing(sizes.weight_of_a_name)),
             temperature: letters.widest(temperatures, sizes.body.weighing(700.0)),
             rain_and_wind: letters.widest(winds, sizes.small) + ARROW_OR_DROP,
         };
@@ -45,7 +45,8 @@ impl Columns {
 fn day(look: &Look, report: &Report, index: usize, temps: Extent, columns: Option<&Columns>) -> El {
     let (day, letters) = (&report.days[index], look.letters);
     let [low, high] = [day.low, day.high].map(|temp| report.units.temp(temp));
-    let name = letters.say(report.short_name(index), look.sizes.body.weighing(600.0), look.inks.ink);
+    let name =
+        letters.say(report.short_name(index), look.sizes.body.weighing(look.sizes.weight_of_a_name), look.inks.ink);
     let low = letters.say(low, look.sizes.body, look.inks.quiet);
     let high = letters.say(high, look.sizes.body.weighing(700.0), look.inks.ink);
     let icon = sky_icon_in(look.sky, day.sky, false, look.icon(ICON));

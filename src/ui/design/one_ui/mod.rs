@@ -47,6 +47,8 @@ impl Default for HowFarTheTopHasGone {
     }
 }
 
+const CORNER_OF_A_BUTTON: f32 = 18.0;
+
 fn theme(s: &State) -> Theme {
     let colours = Colours::of(&s.appearance);
     Theme {
@@ -66,8 +68,8 @@ fn theme(s: &State) -> Theme {
         },
         roundness: Roundness::Times(1.0),
         group: Some(colours.group()),
-        choices_in_a_row: ChoicesInARow::InATrough,
-        button: Button { height: 54.0, corner: 18.0, letters: 17.0, weight: 600.0 },
+        choices_in_a_row: ChoicesInARow::InATrough { corner_of_a_choice: Some(CORNER_OF_A_BUTTON) },
+        button: Button { height: 54.0, corner: CORNER_OF_A_BUTTON, letters: 17.0, weight: 600.0 },
         corner_of_a_panel: 26.0,
         least_for_a_finger: LEAST_FOR_A_FINGER,
         least_letters: 11.0,
@@ -77,6 +79,7 @@ fn theme(s: &State) -> Theme {
             box_ground: colours.block,
             edge: colours.line,
             layer_that_is_on: colours.track,
+            ink_on_a_layer: colours.ink,
             control_that_is_on: colours.accent,
             track: colours.line,
         }),
