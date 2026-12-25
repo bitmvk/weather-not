@@ -6,7 +6,8 @@ use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
 use crate::ui::app::{Page, State};
 use crate::ui::design::{
-    Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city, tab_of_a_day,
+    Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
+    tab_of_a_day,
 };
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, wind_arrow};

@@ -20,13 +20,17 @@ impl Rgb {
         Rgb(std::array::from_fn(|i| lerp(self.0[i], other.0[i], t)))
     }
 
+    pub fn bytes(self) -> [u8; 3] {
+        self.0.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+    }
+
     pub fn alpha(self, alpha: f32) -> Color {
-        let [r, g, b] = self.0.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+        let [r, g, b] = self.bytes();
         Color::srgba_u8(r, g, b, (alpha.clamp(0.0, 1.0) * 255.0).round() as u8)
     }
 
     pub fn as_one_number_for_a_shader(self) -> f32 {
-        let [r, g, b] = self.0.map(|v| (v.clamp(0.0, 1.0) * 255.0).round());
+        let [r, g, b] = self.bytes().map(f32::from);
         r * 65536.0 + g * 256.0 + b
     }
 
