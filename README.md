@@ -104,7 +104,7 @@ What is left out looks like Classic. A `theme` changes the colours, letters and 
 
 ## Credits
 
-- Forecasts from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), [MET Norway](https://api.met.no/) (CC BY 4.0) and the [US National Weather Service](https://www.weather.gov/) (public domain).
+- Forecasts from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0; its free server is for non-commercial use), [MET Norway](https://api.met.no/) (CC BY 4.0) and the [US National Weather Service](https://www.weather.gov/) (public domain).
 - The map's forecast is based on data and products of the [European Centre for Medium-Range Weather Forecasts (ECMWF)](https://www.ecmwf.int/), © 2026 ECMWF, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut, rounded, blended in time and matched to what satellites see. It also fills in the past clouds near the poles, where the satellites do not see. ECMWF does not accept any liability for errors or omissions in it.
 - The map's rain and clouds for the next three days are based on ICON, a forecast of the [Deutscher Wetterdienst](https://www.dwd.de/) (German weather service), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut, rounded, laid out on another grid and matched to what satellites see.
 - Tropical storms from the US National Hurricane Center and the Joint Typhoon Warning Center, as listed by [NOAA](https://registry.opendata.aws/noaa-gfs-bdp-pds/). Where they are heading is from ECMWF.
