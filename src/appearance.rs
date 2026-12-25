@@ -1,11 +1,11 @@
 use crate::interpolation::neighbours_and_part_between;
 use crate::ui::palette::{Rgb, rgb};
-use std::sync::{Mutex, PoisonError};
+
+pub use platform::{of_the_phone, on_change};
 
 pub type Tone = f32;
 
 const TONES_ANDROID_GIVES: [Tone; 13] = [100.0, 99.0, 95.0, 90.0, 80.0, 70.0, 60.0, 50.0, 40.0, 30.0, 20.0, 10.0, 0.0];
-const PALETTES: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TonalPalette([Rgb; TONES_ANDROID_GIVES.len()]);
@@ -69,11 +69,13 @@ pub struct Appearance {
 
 const UNTIL_THE_PHONE_SAYS: Appearance = Appearance { is_dark: false, palettes: PALETTES_BEFORE_ANDROID_12 };
 
+#[cfg(any(target_os = "android", test))]
 impl Appearance {
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    const PALETTES: usize = 5;
+
     fn reported(is_dark: bool, argb_of_every_tone_from_android_12_on: &[i32]) -> Appearance {
         let (palettes, _) = argb_of_every_tone_from_android_12_on.as_chunks::<{ TONES_ANDROID_GIVES.len() }>();
-        let palettes = <&[_; PALETTES]>::try_from(palettes).map_or(PALETTES_BEFORE_ANDROID_12, |palettes| {
+        let palettes = <&[_; Self::PALETTES]>::try_from(palettes).map_or(PALETTES_BEFORE_ANDROID_12, |palettes| {
             const WITHOUT_ALPHA: u32 = 0xFFFFFF;
             let [primary, secondary, tertiary, neutral, neutral_variant] =
                 palettes.map(|argb| TonalPalette::new(argb.map(|argb| argb as u32 & WITHOUT_ALPHA)));
@@ -83,36 +85,36 @@ impl Appearance {
     }
 }
 
-struct Phone {
-    appearance: Appearance,
-    listener: Option<Box<dyn Fn(Appearance) + Send>>,
-}
-
-static PHONE: Mutex<Phone> = Mutex::new(Phone { appearance: UNTIL_THE_PHONE_SAYS, listener: None });
-
-pub fn of_the_phone() -> Appearance {
-    PHONE.lock().unwrap_or_else(PoisonError::into_inner).appearance
-}
-
-pub fn on_change(listener: impl Fn(Appearance) + Send + 'static) {
-    PHONE.lock().unwrap_or_else(PoisonError::into_inner).listener = Some(Box::new(listener));
-}
-
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn phone_looks_like(appearance: Appearance) {
-    let mut phone = PHONE.lock().unwrap_or_else(PoisonError::into_inner);
-    let is_news = std::mem::replace(&mut phone.appearance, appearance) != appearance;
-    if let Some(listener) = phone.listener.as_ref().filter(|_| is_news) {
-        listener(appearance);
-    }
-}
-
 #[cfg(target_os = "android")]
 pub mod platform {
-    use super::{Appearance, phone_looks_like};
+    use super::{Appearance, UNTIL_THE_PHONE_SAYS};
     use jni::JNIEnv;
     use jni::objects::{JIntArray, JObject};
     use jni::sys::jboolean;
+    use std::sync::{Mutex, PoisonError};
+
+    struct Phone {
+        appearance: Appearance,
+        listener: Option<Box<dyn Fn(Appearance) + Send>>,
+    }
+
+    static PHONE: Mutex<Phone> = Mutex::new(Phone { appearance: UNTIL_THE_PHONE_SAYS, listener: None });
+
+    pub fn of_the_phone() -> Appearance {
+        PHONE.lock().unwrap_or_else(PoisonError::into_inner).appearance
+    }
+
+    pub fn on_change(listener: impl Fn(Appearance) + Send + 'static) {
+        PHONE.lock().unwrap_or_else(PoisonError::into_inner).listener = Some(Box::new(listener));
+    }
+
+    fn phone_looks_like(appearance: Appearance) {
+        let mut phone = PHONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_news = std::mem::replace(&mut phone.appearance, appearance) != appearance;
+        if let Some(listener) = phone.listener.as_ref().filter(|_| is_news) {
+            listener(appearance);
+        }
+    }
 
     pub fn read(env: &JNIEnv, is_dark: jboolean, tones: &JIntArray) -> jni::errors::Result<Appearance> {
         let mut argb = vec![0; env.get_array_length(tones)? as usize];
@@ -132,6 +134,17 @@ pub mod platform {
             phone_looks_like(appearance);
         }
     }
+}
+
+#[cfg(not(target_os = "android"))]
+mod platform {
+    use super::{Appearance, UNTIL_THE_PHONE_SAYS};
+
+    pub fn of_the_phone() -> Appearance {
+        UNTIL_THE_PHONE_SAYS
+    }
+
+    pub fn on_change(_listener: impl Fn(Appearance) + Send + 'static) {}
 }
 
 #[cfg(test)]
@@ -163,7 +176,7 @@ mod tests {
     fn colours_come_from_the_phone_or_from_google_if_it_has_none() {
         assert_eq!(Appearance::reported(true, &[]).palettes, PALETTES_BEFORE_ANDROID_12);
         let opaque = |i: usize| (0xFF00_0000_u32 | i as u32) as i32;
-        let all: Vec<i32> = (0..PALETTES * TONES_ANDROID_GIVES.len()).map(opaque).collect();
+        let all: Vec<i32> = (0..Appearance::PALETTES * TONES_ANDROID_GIVES.len()).map(opaque).collect();
         let Palettes { primary, neutral_variant, .. } = Appearance::reported(false, &all).palettes;
         assert_eq!((primary.at(100.0), primary.at(0.0)), (rgb(0), rgb(12)));
         assert_eq!((neutral_variant.at(100.0), neutral_variant.at(0.0)), (rgb(52), rgb(64)));
