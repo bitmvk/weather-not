@@ -35,29 +35,6 @@ fn hermite_curve([from, to]: [f32; 2], [climb_at_from, climb_at_to]: [f32; 2], t
         + (t3 - t2) * climb_at_to
 }
 
-pub fn curve_past_hours(points: &[[f32; 2]], length_of_an_hour: f32) -> Vec<[f32; 2]> {
-    const STEP: f32 = 4.0;
-    let reach = 1.5 * length_of_an_hour;
-    let (first, last) = (points[0][0], points[points.len() - 1][0]);
-    let steps = ((last - first) / STEP).ceil();
-    let at = |k: usize| first + (last - first) * k as f32 / steps;
-    (0..=steps as usize).map(|k| [at(k), straight_line_fitted_around(points, at(k), reach)]).collect()
-}
-
-fn straight_line_fitted_around(points: &[[f32; 2]], here: f32, reach: f32) -> f32 {
-    let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
-    for &[along, value] in points {
-        let d = along - here;
-        let weight = (-0.5 * (d / reach).powi(2)).exp();
-        w += weight;
-        wd += weight * d;
-        wdd += weight * d * d;
-        wv += weight * value;
-        wdv += weight * d * value;
-    }
-    (wdd * wv - wd * wdv) / (wdd * w - wd * wd)
-}
-
 pub fn values_under_a_label(line: &[[f32; 2]], x: f32) -> Extent {
     const HALF_A_LABEL: f32 = 15.0;
     Extent::of(line.iter().filter(|point| (point[0] - x).abs() <= HALF_A_LABEL).map(|point| point[1]))
@@ -117,18 +94,6 @@ mod tests {
             }
         }
         assert_eq!((bend(0.0), bend(99.0)), (3.0, 4.0), "level before the first and after the last");
-    }
-
-    #[test]
-    fn a_flowing_curve_stays_close_to_the_hours() {
-        const HOUR: f32 = 25.0;
-        let hours: Vec<[f32; 2]> =
-            (0..24).map(|i| [i as f32 * HOUR, 24.0 + 6.0 * (i as f32 / 24.0 * std::f32::consts::TAU).cos()]).collect();
-        let curve = curve_past_hours(&hours, HOUR);
-        for [y, value] in hours {
-            let near = curve.iter().min_by(|a, b| (a[0] - y).abs().total_cmp(&(b[0] - y).abs())).unwrap();
-            assert!((near[1] - value).abs() < 0.7, "{} for {value}", near[1]);
-        }
     }
 
     #[test]

@@ -1,5 +1,4 @@
 use super::{Locating, Page, Search, State, Step};
-use crate::ui::tide::Side;
 use crate::ui::widget::{self, Tap};
 use crate::units::UnixSeconds;
 use crate::weather::Forecast;
@@ -125,7 +124,7 @@ impl State {
         self.hour_to_open = None;
         if is_ahead {
             self.hour = Some(time);
-            (self.classic.side_of_the_bubble, self.classic.held_at_scroll) = (Side::Above, None);
+            self.bubble.appear_above_the_row();
             tx.scroll_center_in_instant("forecast", format!("hour{time}"));
         }
         true

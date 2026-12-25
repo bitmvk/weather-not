@@ -28,6 +28,10 @@ impl Raster {
     pub fn points(self, dots: i32) -> f32 {
         dots as f32 * self.dot
     }
+
+    pub fn whole_pixels(self, points: f32) -> f32 {
+        (points * self.pixels_per_point).round() / self.pixels_per_point
+    }
 }
 
 pub type Tone = f32;

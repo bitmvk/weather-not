@@ -1,27 +1,24 @@
 use super::bubble;
-use super::chart::{
-    curve_past_hours, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve,
-};
-use super::marks::{DOT, GLIDE, Line, PointOnTheLine};
+use super::chart::{likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve};
+use super::marks::{BUBBLE_AND_GAP, DOT, GLIDE, Line, PointOnTheLine};
 use super::sheet::{LIP, Sheet};
-use crate::interpolation::{lerp, smoothstep};
+use crate::interpolation::{curve_past_hours, lerp, smoothstep};
 use crate::report::{Report, SunEvent};
 use crate::ui::app::State;
+use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble};
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
-use crate::ui::parts::{FeltPress, print, wind_arrow};
+use crate::ui::parts::{print, wind_arrow};
 use crate::ui::sky;
 use crate::units::{Celsius, Extent, UnixSeconds};
 use crate::weather::sun::SunHeight;
 use crate::weather::{HOUR, Hour};
-use rune::{Drag, El, Haptic, ImpactStrength, LineCap, Phase, Shape, Transition, Tx, canvas, el, row};
-use std::rc::Rc;
+use rune::{El, LineCap, Shape, Transition, canvas, el, row};
 
 pub const ROW: f32 = 25.0;
 const SUN_ROW: f32 = 20.0;
 
 pub struct Strip {
     pub view: El,
-    pub open_row: Option<f32>,
     pub bubble_that_reaches_past_the_hours: El,
 }
 
@@ -78,24 +75,23 @@ impl Hours<'_> {
         let points = temps.iter().map(point).collect();
         let line = Line { points, width, start_of_the_hours: sheet.start_of_the_hours };
 
-        let time = s.hour.filter(|_| !sheet.is_covered);
-        let open = time.and_then(|time| self.hours.iter().position(|hour| hour.time == time));
+        let room = RoomForABubble { above: Some(BUBBLE_AND_GAP), below: BUBBLE_AND_GAP };
+        let place = |(i, hour): (usize, &Hour)| PlaceOfAnHour { time: hour.time, y: self.rows.y(i as f32), room };
+        let grip = Grip {
+            hours: self.hours.iter().enumerate().map(place).collect(),
+            row: ROW,
+            marks: line,
+            screen: sheet.screen(),
+        };
+        let open = grip.open_row(s);
         if s.hour.is_none() {
             marks.blend.borrow_mut().forget_the_card();
         }
-        if let Some(i) = open {
-            let follows_a_finger = s.classic.held_at_scroll.is_some();
-            if !follows_a_finger {
-                marks.glide_or_appear_at(&line, self.rows.middle_of_the_numbers(i as f32));
-            }
-            marks.turn(s.classic.side_of_the_bubble);
-        }
+        grip.settle_unless_held(s);
         let layer_that_stays_when_empty_so_nothing_after_it_moves =
             || el().key("marks").absolute(0.0, 0.0).live_offset(&marks.way_left_to_the_finger);
         let glow_and_dot = open.into_iter().flat_map(|_| self.glow_and_dot());
 
-        let top_of = |(i, hour): (usize, &Hour)| TopOfAnHour { time: hour.time, y: self.rows.y(i as f32) };
-        let grip = Grip { hours: self.hours.iter().enumerate().map(top_of).collect(), line, sheet };
         let rows = self.hours.iter().enumerate().map(|(i, hour)| self.hour_row(i, hour, &grip, open.is_some()));
         let view = el()
             .key("strip")
@@ -108,8 +104,7 @@ impl Hours<'_> {
             .children(rows)
             .children(self.rows.suns.iter().map(|sun| self.sun_row(sun)));
         Strip {
-            view,
-            open_row: open.map(|i| self.rows.y(i as f32)),
+            view: grip.watch_where_the_hours_are(view),
             bubble_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves()
                 .children(open.map(|_| bubble::view(s))),
         }
@@ -230,17 +225,14 @@ impl Hours<'_> {
         [glow, dot]
     }
 
-    fn hour_row(&self, i: usize, hour: &Hour, grip: &Grip, is_bubble_open: bool) -> El {
-        let (report, units, sheet) = (self.report, self.report.units, self.sheet);
-        let (width, time, top) = (sheet.width, hour.time, self.rows.y(i as f32));
+    fn hour_row(&self, i: usize, hour: &Hour, grip: &Grip<Line>, is_bubble_open: bool) -> El {
+        let (report, units) = (self.report, self.report.units);
+        let (width, top) = (self.sheet.width, self.rows.y(i as f32));
         let (left, right) = (self.left_of_the_temps, self.right_of_the_temps);
         let (name, temp, feels) = (report.name_of(hour), units.temp(hour.temp), units.temp(hour.feels));
-        el().key(format!("hour{time}"))
+        grip.row_that_opens_its_hour(i, report.label_of(hour))
             .absolute(10.0, top)
             .size(width - 20.0, ROW)
-            .role("button")
-            .label(report.label_of(hour))
-            .pick(move |s, tx| s.pick_hour(time, top, sheet, tx))
             .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
             .child(ending_at(90.0, 2.0, print(temp, 16.0, 700.0, WHITE)))
             .child(ending_at(124.0, 3.0, print(feels, 14.0, 400.0, WHITE.alpha(0.72))))
@@ -302,76 +294,6 @@ impl Rows {
         let y = y.clamp(self.y(0.0), self.y(self.count as f32));
         let row = (0..self.count).rfind(|&i| self.y(i as f32) <= y).unwrap_or(0) as f32;
         row + (y - self.y(row)) / (self.y(row + 1.0) - self.y(row))
-    }
-}
-
-#[derive(Clone, Copy)]
-struct TopOfAnHour {
-    time: UnixSeconds,
-    y: f32,
-}
-
-#[derive(Clone)]
-struct Grip {
-    hours: Rc<[TopOfAnHour]>,
-    line: Line,
-    sheet: Sheet,
-}
-
-impl Grip {
-    fn find(&self, row: usize, y_in_the_row: f32) -> (f32, TopOfAnHour) {
-        let hours = &self.hours;
-        let middle = |hour: TopOfAnHour| hour.y + ROW / 2.0;
-        let y = (hours[row].y + y_in_the_row).clamp(middle(hours[0]), middle(hours[hours.len() - 1]));
-        (y, *hours.iter().rfind(|hour| hour.y <= y).unwrap_or(&hours[0]))
-    }
-
-    fn grab(&self, s: &mut State, row: usize, y: f32, feel: ImpactStrength, tx: &mut Tx) {
-        let (y, hour) = self.find(row, y);
-        tx.haptic(Haptic::Impact(feel));
-        s.classic.marks.grab(&self.line, y, s.hour.is_some());
-        s.show_hour(hour.time, hour.y, true, self.sheet, tx);
-    }
-
-    fn follow(&self, s: &mut State, row: usize, y: f32, tx: &mut Tx) {
-        let (y, hour) = self.find(row, y);
-        s.classic.marks.follow(&self.line, y);
-        s.slide_hour(hour.time, hour.y, self.sheet, tx);
-    }
-
-    fn handle(&self, row: usize, key: &'static str, [from, to]: [f32; 2]) -> El {
-        let (grip, sheet, hour) = (self.clone(), self.sheet, self.hours[row]);
-        el().key(key)
-            .absolute(from, 0.0)
-            .size(to - from, ROW)
-            .pick(move |s, tx| s.pick_hour(hour.time, hour.y, sheet, tx))
-            .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
-                Phase::Down => grip.grab(s, row, drag.y, ImpactStrength::Heavy, tx),
-                Phase::Move => grip.follow(s, row, drag.y, tx),
-                Phase::Up => s.release_hour(),
-            })
-    }
-
-    fn thread(&self, row: usize, needs_no_long_press: bool) -> El {
-        const REACH_OF_A_FINGER: f32 = 36.0;
-        const STILL_MAYBE_A_TAP: f32 = 0.0;
-        const DRAGGING: f32 = 1.0;
-        let across = [0.0, 0.5, 1.0].map(|part| self.line.at(self.hours[row].y + part * ROW).x);
-        let Extent { least, most } = Extent::of(across);
-        let thread = self.handle(row, "thread", [least - REACH_OF_A_FINGER, most + REACH_OF_A_FINGER]);
-        if !needs_no_long_press {
-            return thread;
-        }
-        let grip = self.clone();
-        thread.on_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
-            Phase::Move if drag.data == STILL_MAYBE_A_TAP => {
-                drag.data = DRAGGING;
-                grip.grab(s, row, drag.y, ImpactStrength::Light, tx);
-            }
-            Phase::Move => grip.follow(s, row, drag.y, tx),
-            Phase::Up if drag.data != STILL_MAYBE_A_TAP => s.release_hour(),
-            Phase::Down | Phase::Up => tx.live_only(),
-        })
     }
 }
 

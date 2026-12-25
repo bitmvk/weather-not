@@ -1,14 +1,16 @@
 use super::HeldHour;
 use super::bars::{HEIGHT_OF_THE_BARS_AND_THEIR_NAMES, bars_of_the_hours, rain_soon};
+use super::hours::{self, List};
 use super::lettering::{Letters, Setting, print};
 use super::look::{Look, SIDE};
 use super::sight::{NIGHT, Sight};
 use super::sprite::Sprite;
 use super::stage::{Frame, View};
-use super::tables::{details, hours, week};
+use super::tables::{details, week};
 use crate::barry::{Briefing, Conditions, Scene, SplitMix64, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
+use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
     severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
@@ -19,6 +21,8 @@ use crate::weather::Hour;
 use rune::{Cx, El, ScrollPos, ScrollSpec, Tx, col, el, row};
 
 const BUTTONS: f32 = 54.0;
+const HEIGHT_OF_THE_DAYS: f32 = 52.0;
+const FROM_THE_EDGE: f32 = 4.0;
 const LARGEST_LINE: f32 = 75.0;
 const LANDSCAPE_OVER_WORDS_ALONE: ZeroToOne = 0.52;
 const GAP_OVER_WORDS_ALONE: f32 = 8.0;
@@ -30,7 +34,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         Home::Weather(report) => {
             let moment = Shown::by(s, report);
             let look = Look::new(cx, moment.view.sight.colors());
-            ("forecast", look.colors.ground(), forecast(s, cx, look, report, moment, is_moving))
+            ("forecast", look.colors.ground(), forecast(s, cx, look, report, moment, is_moving, is_covered))
         }
         Home::WaitingForAForecast(error) => {
             let help = error.map(|error| {
@@ -106,7 +110,15 @@ struct Sized {
     height: f32,
 }
 
-fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, shown: Shown, is_moving: bool) -> El {
+fn forecast(
+    s: &State,
+    cx: &Cx<State>,
+    look: Look,
+    report: &Report,
+    shown: Shown,
+    is_moving: bool,
+    is_covered: bool,
+) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let first_screen = cx.window_size().1 - bottom - BUTTONS;
     let ink = look.colors.ink();
@@ -120,18 +132,30 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, shown: Shown
         .soon
         .as_ref()
         .map(|soon| col().w_full().child(look.heading(&soon.sentence)).child(rain_soon(s, look, soon)));
-    col()
+    let screen = Screen {
+        key: "forecast",
+        visible_from_top_to_bottom: [top + FROM_THE_EDGE, first_screen - FROM_THE_EDGE],
+        is_covered,
+    };
+    let hours = hours::list(s, cx, look, report, &report.ahead, screen);
+    let after_the_hours = col()
         .w_full()
-        .child(landscape_and_what_goes_with_it(s, look, report, shown, [top, first_screen], is_moving))
-        .child(always_in_its_place(rain))
-        .child(look.heading(report.about_hours().unwrap_or("Next 24 hours")))
-        .child(hours(s, look, report, &report.ahead, "ahead"))
         .child(look.heading(report.about_week().unwrap_or("The week")))
         .child(week(s, look, report))
         .child(look.heading("Right now"))
         .child(details(look, &report.details()))
         .children(trouble)
-        .child(button.child(print(words, 14.0, 400.0, look.colors.quiet())))
+        .child(button.child(print(words, 14.0, 400.0, look.colors.quiet())));
+    col()
+        .w_full()
+        .child(landscape_and_what_goes_with_it(s, look, report, shown, [top, first_screen], is_moving))
+        .child(always_in_its_place(rain))
+        .child(look.heading(report.about_hours().unwrap_or("Next 24 hours")))
+        .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours))
+}
+
+fn hours_and_what_their_card_may_reach_over(hours: List, after_the_hours: El) -> El {
+    col().w_full().child(hours.view).child(after_the_hours).child(hours.card_that_reaches_past_the_hours)
 }
 
 fn landscape_and_what_goes_with_it(
@@ -304,6 +328,16 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(fact(report.fall_on(day)))
         .child(fact(report.wind(day.wind, day.wind_from)))
         .child(fact(report.sun_on(day)));
+    let screen = Screen {
+        key: "day",
+        visible_from_top_to_bottom: [
+            top + HEIGHT_OF_THE_DAYS + FROM_THE_EDGE,
+            cx.window_size().1 - bottom - FROM_THE_EDGE,
+        ],
+        is_covered: false,
+    };
+    let hours = hours::list(s, cx, look, report, report.forecast.hours_of(day), screen);
+    let after_the_hours = col().w_full().child(look.heading("The day")).child(details(look, &report.details_of(day)));
     let content = col()
         .key(format!("day{}", day.start))
         .w_full()
@@ -311,9 +345,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(landscape_of_a_day(s, look, report, index, sight))
         .child(about)
         .child(el().h(20.0))
-        .child(hours(s, look, report, report.forecast.hours_of(day), "day"))
-        .child(look.heading("The day"))
-        .child(details(look, &report.details_of(day)));
+        .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours));
     col()
         .key("day page")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -346,19 +378,18 @@ fn landscape_of_a_day(s: &State, look: Look, report: &Report, index: usize, sigh
 }
 
 fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> El {
-    const HEIGHT: f32 = 52.0;
     let (ground, ink) = (look.colors.ground(), look.colors.ink());
     let tabs = (0..report.days.len()).map(|i| {
         let date = report.zone.day_of_the_month(report.days[i].noon()).to_string();
         let (fill, letters) = if i == shown { (ink, ground) } else { (ground, ink) };
         tab_of_a_day(report, i, i == shown)
-            .h(HEIGHT)
+            .h(HEIGHT_OF_THE_DAYS)
             .fill(fill.into())
             .child(print(&report.day_name(i)[..3], 12.5, 400.0, letters))
             .child(print(date, 16.0, 700.0, letters))
     });
     let back = el()
-        .size(48.0, HEIGHT)
+        .size(48.0, HEIGHT_OF_THE_DAYS)
         .center()
         .role("button")
         .label("Back to now")

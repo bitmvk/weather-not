@@ -151,9 +151,6 @@ fn barrys_line_is_typed_a_few_letters_at_a_time() {
 #[test]
 fn a_severe_warning_is_in_plain_print_on_every_page() {
     let mut rt = open_in("pixel", "warning");
-    for font in FONTS {
-        rt.add_static_font(font);
-    }
     let family_of_the_title = |rt: &Runtime<State>| {
         let is_title = |e: &rune::ElementInfo| e.text.as_deref() == Some("Winter Storm Warning");
         let mut titles = rt.elements().into_iter().filter(is_title);

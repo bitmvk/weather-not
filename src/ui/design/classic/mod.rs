@@ -16,7 +16,6 @@ use crate::ui::bar;
 use crate::ui::palette::{Mood, WHITE, rgb};
 use crate::ui::parts::family;
 use crate::ui::theme::{Theme, Titles};
-use crate::ui::tide::Side;
 use marks::Marks;
 use rune::Tx;
 use std::time::Duration;
@@ -57,15 +56,13 @@ fn theme(s: &State) -> Theme {
 }
 
 pub struct Own {
-    pub side_of_the_bubble: Side,
-    pub held_at_scroll: Option<f32>,
     pub marks: Marks,
     pub sky_hidden: bool,
 }
 
 impl Own {
     pub fn new() -> Own {
-        Own { side_of_the_bubble: Side::Above, held_at_scroll: None, marks: Marks::new(), sky_hidden: false }
+        Own { marks: Marks::new(), sky_hidden: false }
     }
 }
 

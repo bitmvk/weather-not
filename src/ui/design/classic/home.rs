@@ -34,6 +34,7 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let sheet = |key, start_of_the_hours| Sheet {
         key,
         width,
+        y_on_screen: 0.0,
         start_of_the_hours,
         visible_from_top_to_bottom: room,
         is_covered,
@@ -62,17 +63,17 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 .child(rest)
                 .child(hours.bubble_that_reaches_past_the_hours);
             let has_words_under_the_clock = s.classic.sky_hidden && top > 0.0;
-            sheet::view(s, sheet, &look, is_moving, hours.open_row, content)
+            sheet::view(s, sheet, &look, is_moving, content)
                 .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
         }
         Home::WaitingForAForecast(error) => {
             let content = waiting(s, *error, &night, [width, top]);
-            sheet::view(s, sheet("forecast", HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, None, content)
+            sheet::view(s, sheet("forecast", HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, content)
         }
         Home::AdBreak(ad) => {
             let own_scroll_that_starts_at_the_top = "break";
             let content = ad::view(s, ad, &night, [width, height], [top, bottom]);
-            sheet::view(s, sheet(own_scroll_that_starts_at_the_top, height), &night, is_moving, None, content)
+            sheet::view(s, sheet(own_scroll_that_starts_at_the_top, height), &night, is_moving, content)
         }
     }
 }

@@ -19,11 +19,14 @@ fn open_in(design: &str, scene: &str) -> Runtime<State> {
     open_in_a_window(design, scene, (360.0, 800.0))
 }
 
-fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
+pub fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
     let mut state = State::new(None, Settings { design_id: design.into(), ..Settings::default() });
     let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
     set(&mut state);
     let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
+    for font in FONTS {
+        rt.add_static_font(font);
+    }
     rt.core_mut().enable_motion_needs_cause();
     wait(&mut rt, 90);
     rt

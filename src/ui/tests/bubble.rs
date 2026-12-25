@@ -2,27 +2,49 @@ use super::*;
 use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
+const DESIGNS_WITH_A_BUBBLE: [&str; 2] = ["classic", "pixel"];
+const X_OF_THE_TIMES: f32 = 60.0;
+
+fn open_with_the_hours_at(design: &str, y: f32) -> Runtime<State> {
+    let mut rt = open_in(design, "rain");
+    rt.poll = Some(State::before_every_frame);
+    put_the_hours_at(&mut rt, y);
+    rt
+}
+
+fn put_the_hours_at(rt: &mut Runtime<State>, y: f32) {
+    let up = tops(rt, "strip")[0] - y;
+    rt.update(move |_, tx| tx.scroll_to("forecast", 0.0, up));
+    wait(rt, 60);
+    assert!((tops(rt, "strip")[0] - y).abs() < 1.0, "the hours are at {}", tops(rt, "strip")[0]);
+}
+
+fn height_of_a_row(rt: &Runtime<State>) -> f32 {
+    let is_an_hour = |key: &str| key.strip_prefix("hour").is_some_and(|time| time.parse::<UnixSeconds>().is_ok());
+    let row = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(is_an_hour));
+    row.expect("an hour").rect[3]
+}
+
 fn starts_and_middles_of_visible_hours(rt: &Runtime<State>) -> Vec<(UnixSeconds, f32)> {
     let clear_of_the_bottom_bar = 20.0..710.0;
     let first = rt.state.now / HOUR * HOUR;
     let times = (0..24).map(|ahead| first + ahead * HOUR);
-    let middle = |time| Some(tops(rt, &format!("hour{time}")).first()? + design::classic::strip::ROW / 2.0);
+    let half_a_row = height_of_a_row(rt) / 2.0;
+    let middle = |time| Some(tops(rt, &format!("hour{time}")).first()? + half_a_row);
     let visible = times.filter_map(|time| Some((time, middle(time)?)));
     visible.filter(|(_, y)| clear_of_the_bottom_bar.contains(y)).collect()
 }
 
 #[test]
 fn the_bubble_turns_from_one_hour_to_the_next() {
-    let mut rt = open("rain");
-    rt.poll = Some(State::before_every_frame);
+    let mut rt = open_with_the_hours_at("classic", 100.0);
     rt.check_live_only(false);
-    swipe(&mut rt, 180.0, 600.0, 300.0);
-    wait(&mut rt, 120);
     let (_, y) = starts_and_middles_of_visible_hours(&rt)[0];
-    rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
+    let x = x_of_the_temperature_line(&rt, y);
+    rt.touch(1, TouchPhase::Started, x, y, 0.0);
     wait(&mut rt, 45);
     assert_eq!(rt.state.classic.marks.share.get(), 1.0, "the first card has nothing to turn from");
-    rt.touch(1, TouchPhase::Moved, 190.0, y + 100.0, 46.0 * FRAME);
+    rt.touch(1, TouchPhase::Moved, x, y + 100.0, 46.0 * FRAME);
     wait(&mut rt, 6);
     let share = rt.state.classic.marks.share.get();
     assert!(share > 0.0 && share < 1.0, "jumped to the next hour's card: {share}");
@@ -32,76 +54,72 @@ fn the_bubble_turns_from_one_hour_to_the_next() {
 
 #[test]
 fn a_bubble_follows_its_hour_and_leaves_with_it() {
-    let mut rt = open("rain");
-    for _ in 0..3 {
-        swipe(&mut rt, 180.0, 600.0, 480.0);
-        wait(&mut rt, 120);
-    }
-    let on_screen = starts_and_middles_of_visible_hours(&rt);
-    let &(time, y) = on_screen.last().expect("an hour on screen");
-    tap(&mut rt, 60.0, y);
-    wait(&mut rt, 60);
-    assert_eq!(rt.state.hour, Some(time));
-    assert_eq!(starts_and_middles_of_visible_hours(&rt), on_screen, "the page moved");
-    let (mut sides, mut frames) = (Vec::new(), 0);
-    while let Some(picked) = rt.state.hour {
-        swipe(&mut rt, 20.0, 400.0, 380.0);
-        wait(&mut rt, 40);
-        if rt.state.hour == Some(picked) {
-            let bubble = tops(&rt, "bubble")[0];
-            assert!((0.0..=600.0).contains(&bubble), "cut off at {bubble}, {:?}", rt.state.classic.side_of_the_bubble);
-            sides.push(rt.state.classic.side_of_the_bubble);
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 0.0);
+        let on_screen = starts_and_middles_of_visible_hours(&rt);
+        let &(time, y) = on_screen.last().expect("an hour on screen");
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour, Some(time));
+        assert_eq!(starts_and_middles_of_visible_hours(&rt), on_screen, "the page moved");
+        let (mut sides, mut frames) = (Vec::new(), 0);
+        while let Some(picked) = rt.state.hour {
+            swipe(&mut rt, 20.0, 400.0, 380.0);
+            wait(&mut rt, 40);
+            if rt.state.hour == Some(picked) {
+                let bubble = tops(&rt, "bubble")[0];
+                assert!((0.0..=600.0).contains(&bubble), "cut off at {bubble}, {:?}", rt.state.bubble.side_of_the_row);
+                sides.push(rt.state.bubble.side_of_the_row);
+            }
+            frames += 1;
+            assert!(frames < 100, "never closed");
         }
-        frames += 1;
-        assert!(frames < 100, "never closed");
+        sides.dedup();
+        assert_eq!(sides, [Side::Above, Side::Below]);
+        assert!(tops(&rt, &format!("hour{time}"))[0] < 0.0, "closed while its hour was on screen");
     }
-    sides.dedup();
-    assert_eq!(sides, [Side::Above, Side::Below]);
-    assert!(tops(&rt, &format!("hour{time}"))[0] < 0.0, "closed while its hour was on screen");
 }
 
 #[test]
 fn a_bubble_glides_to_the_other_side() {
-    let mut rt = open("rain");
-    for _ in 0..3 {
-        swipe(&mut rt, 180.0, 600.0, 480.0);
-        wait(&mut rt, 120);
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 0.0);
+        let &(time, y) = starts_and_middles_of_visible_hours(&rt).last().expect("an hour on screen");
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        let start = tops(&open_in(design, "rain"), "strip")[0];
+        let no_room_left_above_the_hour = start - tops(&rt, "strip")[0] + tops(&rt, "bubble")[0] + 20.0;
+        rt.update(move |_, tx| tx.scroll_to("forecast", 0.0, no_room_left_above_the_hour));
+        let below_its_hour = |rt: &Runtime<State>| tops(rt, "bubble")[0] - tops(rt, &format!("hour{time}"))[0];
+        let mut path = vec![below_its_hour(&rt)];
+        for _ in 0..60 {
+            rt.frame(FRAME);
+            path.push(below_its_hour(&rt));
+        }
+        assert!(path[0] < -100.0 && path[path.len() - 1] > height_of_a_row(&rt), "never moved over: {path:?}");
+        let steps: Vec<f32> = path.windows(2).map(|p| (p[1] - p[0]).abs()).collect();
+        assert!(steps.iter().all(|&step| step < 40.0), "jumped: {steps:?}");
     }
-    let &(time, y) = starts_and_middles_of_visible_hours(&rt).last().expect("an hour on screen");
-    tap(&mut rt, 60.0, y);
-    wait(&mut rt, 60);
-    let start = tops(&open("rain"), "strip")[0];
-    let no_room_left_above_the_hour = start - tops(&rt, "strip")[0] + tops(&rt, "bubble")[0] + 20.0;
-    rt.update(move |_, tx| tx.scroll_to("forecast", 0.0, no_room_left_above_the_hour));
-    let below_its_hour = |rt: &Runtime<State>| tops(rt, "bubble")[0] - tops(rt, &format!("hour{time}"))[0];
-    let mut path = vec![below_its_hour(&rt)];
-    for _ in 0..60 {
-        rt.frame(FRAME);
-        path.push(below_its_hour(&rt));
-    }
-    assert!(path[0] < -100.0 && path[path.len() - 1] > design::classic::strip::ROW, "never moved over: {path:?}");
-    let steps: Vec<f32> = path.windows(2).map(|p| (p[1] - p[0]).abs()).collect();
-    assert!(steps.iter().all(|&step| step < 40.0), "jumped: {steps:?}");
 }
 
 #[test]
 fn a_bubble_replaces_nothing_in_the_hours() {
-    let mut rt = open("rain");
-    swipe(&mut rt, 180.0, 600.0, 300.0);
-    wait(&mut rt, 120);
-    let paths = |rt: &Runtime<State>| {
-        let elements = rt.elements().into_iter().map(|e| e.path);
-        elements.filter(|path| path.contains("strip/")).collect::<Vec<_>>()
-    };
-    let before = paths(&rt);
-    assert!(!before.is_empty());
-    let (_, y) = starts_and_middles_of_visible_hours(&rt)[1];
-    tap(&mut rt, 60.0, y);
-    wait(&mut rt, 60);
-    assert!(rt.state.hour.is_some());
-    let mut during = paths(&rt);
-    during.retain(|path| !path.contains("/marks/"));
-    assert_eq!(during, before, "an element with another path is a new one, and fades in");
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 100.0);
+        let paths = |rt: &Runtime<State>| {
+            let elements = rt.elements().into_iter().map(|e| e.path);
+            elements.filter(|path| path.contains("strip/")).collect::<Vec<_>>()
+        };
+        let before = paths(&rt);
+        assert!(!before.is_empty());
+        let (_, y) = starts_and_middles_of_visible_hours(&rt)[1];
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        assert!(rt.state.hour.is_some());
+        let mut during = paths(&rt);
+        during.retain(|path| !path.contains("/marks/"));
+        assert_eq!(during, before, "an element with another path is a new one, and fades in");
+    }
 }
 
 fn x_of_the_temperature_line(rt: &Runtime<State>, y: f32) -> f32 {
@@ -117,21 +135,18 @@ struct DragOnTheLine {
 }
 
 struct Dragged {
+    rows_the_finger_crossed: i64,
     page_scrolled: f32,
     bubble_moved_hours: Option<i64>,
 }
 
 fn drag_the_line_up_200_points(rt: &mut Runtime<State>, drag: DragOnTheLine) -> Dragged {
     let DragOnTheLine { opens_the_bubble_first, rests_for_frames: rest } = drag;
-    for _ in 0..3 {
-        swipe(rt, 180.0, 600.0, 480.0);
-        wait(rt, 120);
-    }
     let &(time, y) =
         starts_and_middles_of_visible_hours(rt).iter().rfind(|(_, y)| *y < 600.0).expect("an hour on screen");
     let x = x_of_the_temperature_line(rt, y);
     if opens_the_bubble_first {
-        tap(rt, 60.0, y);
+        tap(rt, X_OF_THE_TIMES, y);
         wait(rt, 60);
     }
     let page = tops(rt, "strip")[0];
@@ -159,13 +174,14 @@ fn drag_the_line_up_200_points(rt: &mut Runtime<State>, drag: DragOnTheLine) -> 
     let is_held = rest > 30;
     if is_held {
         let keeps_the_fingers_pace = steps.len() == 40 && steps.iter().all(|step| (step - 5.0).abs() < 0.1);
-        assert!(keeps_the_fingers_pace, "stopped or leapt: {steps:?}");
+        assert!(keeps_the_fingers_pace, "{} stopped or leapt: {steps:?}", rt.state.design().id);
     }
     rest_so_that_nothing_coasts(rt);
     rt.touch(1, TouchPhase::Ended, x, y - 200.0, (rest + 71) as f64 * FRAME);
     wait(rt, 60);
-    assert!(rt.state.classic.held_at_scroll.is_none());
+    assert!(!rt.state.bubble.is_held);
     Dragged {
+        rows_the_finger_crossed: (200.0 / height_of_a_row(rt)).round() as i64,
         page_scrolled: page - tops(rt, "strip")[0],
         bubble_moved_hours: rt.state.hour.map(|picked| (picked - time) / HOUR),
     }
@@ -175,131 +191,225 @@ fn rest_so_that_nothing_coasts(rt: &mut Runtime<State>) {
     wait(rt, 30);
 }
 
-fn assert_only_the_bubble_moved(Dragged { page_scrolled, bubble_moved_hours: moved }: Dragged) {
+fn assert_only_the_bubble_moved(dragged: Dragged) {
+    let Dragged { rows_the_finger_crossed: rows, page_scrolled, bubble_moved_hours: moved } = dragged;
     assert_eq!(page_scrolled, 0.0);
-    assert!(moved.is_some_and(|hours| (-8..=-7).contains(&hours)), "moved {moved:?} hours");
+    assert!(moved.is_some_and(|hours| (-rows..=1 - rows).contains(&hours)), "moved {moved:?} hours");
 }
 
 #[test]
 fn holding_the_line_moves_the_bubble_and_not_the_page() {
-    for opens_the_bubble_first in [true, false] {
-        let drag = DragOnTheLine { opens_the_bubble_first, rests_for_frames: 45 };
-        assert_only_the_bubble_moved(drag_the_line_up_200_points(&mut open("rain"), drag));
+    for design in DESIGNS_WITH_A_BUBBLE {
+        for opens_the_bubble_first in [true, false] {
+            let drag = DragOnTheLine { opens_the_bubble_first, rests_for_frames: 45 };
+            assert_only_the_bubble_moved(drag_the_line_up_200_points(&mut open_with_the_hours_at(design, 0.0), drag));
+        }
     }
 }
 
 #[test]
 fn a_held_finger_builds_only_the_bubble_again() {
-    let mut rt = open("rain");
-    let builds_the_page_to_look_for_mistakes = false;
-    rt.check_live_only(builds_the_page_to_look_for_mistakes);
-    swipe(&mut rt, 180.0, 600.0, 300.0);
-    wait(&mut rt, 120);
-    let (time, y) = starts_and_middles_of_visible_hours(&rt)[0];
-    rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
-    wait(&mut rt, 45);
-    let commits = rt.stats.commits;
-    for k in 1..=10 {
-        rt.touch(1, TouchPhase::Moved, 190.0, y + k as f32, (45 + k) as f64 * FRAME);
-        rt.frame(FRAME);
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 100.0);
+        let builds_the_page_to_look_for_mistakes = false;
+        rt.check_live_only(builds_the_page_to_look_for_mistakes);
+        let (time, y) = starts_and_middles_of_visible_hours(&rt)[0];
+        let x = x_of_the_temperature_line(&rt, y);
+        rt.touch(1, TouchPhase::Started, x, y, 0.0);
+        wait(&mut rt, 45);
+        let commits = rt.stats.commits;
+        for k in 1..=10 {
+            rt.touch(1, TouchPhase::Moved, x, y + k as f32, (45 + k) as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        assert_eq!(rt.stats.commits, commits, "built something while the finger stayed within the hour");
+        for k in 1..=4 {
+            rt.touch(1, TouchPhase::Moved, x, y + 25.0 * k as f32, (55 + k) as f64 * FRAME);
+            rt.frame(FRAME);
+            let picked = rt.state.hour.expect("an open bubble");
+            assert!(picked > time);
+            let hour = rt.state.forecast().unwrap().hours.iter().find(|hour| hour.time == picked).unwrap();
+            let gust = rt.state.units().wind(hour.gust.unwrap());
+            let says = |words: &str| {
+                rt.elements().iter().any(|e| e.path.contains("/details/") && e.text.as_deref() == Some(words))
+            };
+            assert!(says(&gust), "the bubble does not say {gust}");
+        }
+        let regions = rt.retained_stats();
+        assert_eq!((regions.fallbacks, regions.splices > 0), (0, true), "{regions:?}");
     }
-    assert_eq!(rt.stats.commits, commits, "built something while the finger stayed within the hour");
-    for k in 1..=4 {
-        rt.touch(1, TouchPhase::Moved, 190.0, y + 25.0 * k as f32, (55 + k) as f64 * FRAME);
-        rt.frame(FRAME);
-        let picked = rt.state.hour.expect("an open bubble");
-        assert!(picked > time);
-        let hour = rt.state.forecast().unwrap().hours.iter().find(|hour| hour.time == picked).unwrap();
-        let gust = rt.state.units().wind(hour.gust.unwrap());
-        let says = |words: &str| {
-            rt.elements().iter().any(|e| e.path.contains("/details/") && e.text.as_deref() == Some(words))
-        };
-        assert!(says(&gust), "the bubble does not say {gust}");
-    }
-    let regions = rt.retained_stats();
-    assert_eq!((regions.fallbacks, regions.splices > 0), (0, true), "{regions:?}");
 }
 
 #[test]
 fn letting_go_in_the_frame_of_the_last_move_settles_on_the_hour() {
-    let mut rt = open("rain");
-    swipe(&mut rt, 180.0, 600.0, 300.0);
-    wait(&mut rt, 120);
-    let (_, y) = starts_and_middles_of_visible_hours(&rt)[1];
-    tap(&mut rt, 60.0, y);
-    wait(&mut rt, 60);
-    rt.take_haptics();
-    rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
-    wait(&mut rt, 45);
-    rt.touch(1, TouchPhase::Moved, 190.0, y + 60.0, 45.5 * FRAME);
-    rt.touch(1, TouchPhase::Ended, 190.0, y + 60.0, 46.0 * FRAME);
-    wait(&mut rt, 60);
-    let picked = rt.state.hour.expect("an open bubble");
-    assert_eq!(rt.state.classic.held_at_scroll, None);
-    assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{picked}")));
-    assert_eq!(rt.take_haptics(), [Haptic::Impact(ImpactStrength::Heavy), Haptic::Selection]);
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 100.0);
+        let (_, y) = starts_and_middles_of_visible_hours(&rt)[1];
+        let x = x_of_the_temperature_line(&rt, y);
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        rt.take_haptics();
+        rt.touch(1, TouchPhase::Started, x, y, 0.0);
+        wait(&mut rt, 45);
+        rt.touch(1, TouchPhase::Moved, x, y + 60.0, 45.5 * FRAME);
+        rt.touch(1, TouchPhase::Ended, x, y + 60.0, 46.0 * FRAME);
+        wait(&mut rt, 60);
+        let picked = rt.state.hour.expect("an open bubble");
+        assert!(!rt.state.bubble.is_held);
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{picked}")));
+        assert_eq!(rt.take_haptics(), [Haptic::Impact(ImpactStrength::Heavy), Haptic::Selection]);
+    }
 }
 
 #[test]
 fn holding_the_line_still_closes_nothing() {
-    let mut rt = open("rain");
-    swipe(&mut rt, 180.0, 600.0, 300.0);
-    wait(&mut rt, 120);
-    let (time, y) = starts_and_middles_of_visible_hours(&rt)[1];
-    tap(&mut rt, 60.0, y);
-    wait(&mut rt, 60);
-    rt.touch(1, TouchPhase::Started, 190.0, y, 0.0);
-    wait(&mut rt, 45);
-    rt.touch(1, TouchPhase::Ended, 190.0, y, 45.0 * FRAME);
-    wait(&mut rt, 60);
-    assert_eq!(rt.state.hour, Some(time));
-    wait(&mut rt, 60);
-    tap(&mut rt, 190.0, y);
-    wait(&mut rt, 2);
-    assert_eq!(rt.state.hour, None, "a tap there still closes it");
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 100.0);
+        let (time, y) = starts_and_middles_of_visible_hours(&rt)[1];
+        let x = x_of_the_temperature_line(&rt, y);
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        rt.touch(1, TouchPhase::Started, x, y, 0.0);
+        wait(&mut rt, 45);
+        rt.touch(1, TouchPhase::Ended, x, y, 45.0 * FRAME);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour, Some(time));
+        wait(&mut rt, 60);
+        tap(&mut rt, x, y);
+        wait(&mut rt, 2);
+        assert_eq!(rt.state.hour, None, "a tap there still closes it");
+    }
 }
 
 #[test]
 fn an_open_bubble_goes_with_a_finger_on_the_line_at_once() {
-    let mut rt = open("rain");
-    let drag = DragOnTheLine { opens_the_bubble_first: true, rests_for_frames: 1 };
-    assert_only_the_bubble_moved(drag_the_line_up_200_points(&mut rt, drag));
-    assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap())));
-    for x_beside_the_line in [60.0, 330.0] {
-        let mut rt = open("rain");
-        swipe(&mut rt, 180.0, 600.0, 300.0);
-        wait(&mut rt, 120);
-        let y = starts_and_middles_of_visible_hours(&rt)[2].1;
-        tap(&mut rt, 60.0, y);
-        wait(&mut rt, 60);
-        let (page, picked) = (tops(&rt, "strip")[0], rt.state.hour.unwrap());
-        swipe(&mut rt, x_beside_the_line, 500.0, 440.0);
-        wait(&mut rt, 60);
-        assert!(tops(&rt, "strip")[0] < page - 30.0, "did not scroll at {x_beside_the_line}");
-        assert!(rt.state.hour.is_none_or(|hour| hour == picked));
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 0.0);
+        let drag = DragOnTheLine { opens_the_bubble_first: true, rests_for_frames: 1 };
+        assert_only_the_bubble_moved(drag_the_line_up_200_points(&mut rt, drag));
+        assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{}", rt.state.hour.unwrap())));
+        for x_beside_the_line in [X_OF_THE_TIMES, 330.0] {
+            let mut rt = open_with_the_hours_at(design, 100.0);
+            let y = starts_and_middles_of_visible_hours(&rt)[2].1;
+            tap(&mut rt, X_OF_THE_TIMES, y);
+            wait(&mut rt, 60);
+            let (page, picked) = (tops(&rt, "strip")[0], rt.state.hour.unwrap());
+            swipe(&mut rt, x_beside_the_line, 500.0, 440.0);
+            wait(&mut rt, 60);
+            assert!(tops(&rt, "strip")[0] < page - 30.0, "did not scroll at {x_beside_the_line}");
+            assert!(rt.state.hour.is_none_or(|hour| hour == picked));
+        }
     }
 }
 
 #[test]
 fn other_drags_on_the_line_scroll() {
-    let drag = DragOnTheLine { opens_the_bubble_first: false, rests_for_frames: 1 };
-    let Dragged { page_scrolled, bubble_moved_hours } = drag_the_line_up_200_points(&mut open("rain"), drag);
-    assert!(page_scrolled > 150.0, "scrolled {page_scrolled}");
-    assert_eq!(bubble_moved_hours, None);
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let drag = DragOnTheLine { opens_the_bubble_first: false, rests_for_frames: 1 };
+        let Dragged { page_scrolled, bubble_moved_hours, .. } =
+            drag_the_line_up_200_points(&mut open_with_the_hours_at(design, 0.0), drag);
+        assert!(page_scrolled > 150.0, "scrolled {page_scrolled}");
+        assert_eq!(bubble_moved_hours, None);
+    }
 }
 
 #[test]
 fn a_bubble_closes_from_the_hour_itself_and_back() {
-    let mut rt = open("rain");
-    swipe(&mut rt, 180.0, 600.0, 400.0);
-    wait(&mut rt, 120);
-    let (time, y) = starts_and_middles_of_visible_hours(&rt)[0];
-    tap(&mut rt, 60.0, y);
-    assert_eq!(rt.state.hour, Some(time));
-    tap(&mut rt, 60.0, y);
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_with_the_hours_at(design, 100.0);
+        let (time, y) = starts_and_middles_of_visible_hours(&rt)[0];
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        assert_eq!(rt.state.hour, Some(time));
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        assert_eq!(rt.state.hour, None);
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        assert!(rt.state.back());
+        assert_eq!(rt.state.hour, None);
+        assert!(!rt.state.back());
+    }
+}
+
+#[test]
+fn a_bubble_opens_and_follows_a_finger_on_the_page_of_a_day() {
+    const INDEX_OF_THE_DAY_IN_THE_SCENE: usize = 2;
+    for design in DESIGNS_WITH_A_BUBBLE {
+        let mut rt = open_in(design, "rain-day");
+        rt.poll = Some(State::before_every_frame);
+        let day = rt.state.report().expect("a report").days[INDEX_OF_THE_DAY_IN_THE_SCENE].start;
+        let middle = |rt: &Runtime<State>, time: UnixSeconds| {
+            let on_the_page_on_top = tops(rt, &format!("hour{time}")).pop();
+            on_the_page_on_top.expect("an hour of the day") + height_of_a_row(rt) / 2.0
+        };
+        let up = middle(&rt, day + 8 * HOUR) - 400.0;
+        rt.update(move |_, tx| tx.scroll_to("day", 0.0, up));
+        wait(&mut rt, 60);
+        let y = middle(&rt, day + 8 * HOUR);
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour, Some(day + 8 * HOUR), "{design}");
+        let two_hours_earlier = middle(&rt, day + 6 * HOUR);
+        let x = x_of_the_temperature_line(&rt, y);
+        swipe(&mut rt, x, y, two_hours_earlier);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour, Some(day + 6 * HOUR), "{design}");
+        assert_eq!(tops(&rt, "bubble").len(), 1, "{design}");
+        assert_eq!(middle(&rt, day + 8 * HOUR), y, "{design} scrolled");
+    }
+}
+
+struct RowOfPixel {
+    top: f32,
+    opacity_of_its_wind: f32,
+}
+
+fn rows_of_pixel(rt: &Runtime<State>) -> Vec<(UnixSeconds, RowOfPixel)> {
+    let elements = rt.elements();
+    let hours = starts_and_middles_of_visible_hours(rt);
+    let row = |(time, _)| {
+        let key = format!("hour{time}");
+        let top = tops(rt, &key)[0];
+        let inside = elements.iter().filter(|e| e.path.contains(&format!("{key}/")) && e.text.is_some());
+        let wind = inside.max_by(|a, b| a.rect[0].total_cmp(&b.rect[0])).expect("words");
+        (time, RowOfPixel { top, opacity_of_its_wind: wind.opacity })
+    };
+    hours.into_iter().map(row).collect()
+}
+
+#[test]
+fn the_card_of_pixel_covers_whole_numbers_and_never_the_names_of_the_columns() {
+    const HEIGHT_OF_THE_NAMES: f32 = 34.0;
+    const NUMBERS_IN_A_ROW: [f32; 2] = [10.0, 24.0];
+    let mut rt = open_with_the_hours_at("pixel", 100.0);
+    let mut sides = Vec::new();
+    for (time, y) in starts_and_middles_of_visible_hours(&rt) {
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.hour, Some(time));
+        sides.push(rt.state.bubble.side_of_the_row);
+        let is_bubble = |e: &rune::ElementInfo| e.key.as_deref() == Some("bubble");
+        let [_, top, _, tall] = rt.elements().into_iter().find(is_bubble).expect("a card").rect;
+        assert!(top >= tops(&rt, "strip")[0] + HEIGHT_OF_THE_NAMES, "covers the names of the columns");
+        for (other, row) in rows_of_pixel(&rt).into_iter().filter(|(other, _)| *other != time) {
+            let [from, to] = NUMBERS_IN_A_ROW.map(|below| row.top + below);
+            let is_whole = to <= top || from >= top + tall;
+            let is_covered = from >= top && to <= top + tall;
+            assert!(is_whole || is_covered, "the card of {time} cuts through the numbers of {other}");
+            assert_eq!(row.opacity_of_its_wind, if is_covered { 0.0 } else { 1.0 }, "{other} beside {time}");
+        }
+        tap(&mut rt, X_OF_THE_TIMES, y);
+        wait(&mut rt, 60);
+        assert!(rows_of_pixel(&rt).iter().all(|(_, row)| row.opacity_of_its_wind == 1.0), "stays hidden");
+    }
+    assert!(sides.contains(&Side::Above) && sides.contains(&Side::Below));
+}
+
+#[test]
+fn a_tap_on_the_card_closes_it_in_pixel() {
+    let mut rt = open_with_the_hours_at("pixel", 100.0);
+    let (_, y) = starts_and_middles_of_visible_hours(&rt)[8];
+    tap(&mut rt, X_OF_THE_TIMES, y);
+    wait(&mut rt, 60);
+    let middle_of_the_card = tops(&rt, "bubble")[0] + 50.0;
+    tap(&mut rt, 230.0, middle_of_the_card);
     assert_eq!(rt.state.hour, None);
-    tap(&mut rt, 60.0, y);
-    assert!(rt.state.back());
-    assert_eq!(rt.state.hour, None);
-    assert!(!rt.state.back());
 }

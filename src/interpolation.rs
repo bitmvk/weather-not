@@ -8,3 +8,49 @@ pub fn lerp<N: Copy + Add<Output = N> + Sub<Output = N> + Mul<Output = N>>(from:
 pub fn smoothstep(part: ZeroToOne) -> ZeroToOne {
     part * part * (3.0 - 2.0 * part)
 }
+
+pub fn curve_past_hours(points: &[[f32; 2]], length_of_an_hour: f32) -> Vec<[f32; 2]> {
+    const STEP: f32 = 4.0;
+    let reach = 1.5 * length_of_an_hour;
+    let (first, last) = (points[0][0], points[points.len() - 1][0]);
+    let steps = ((last - first) / STEP).ceil();
+    let at = |k: usize| first + (last - first) * k as f32 / steps;
+    (0..=steps as usize).map(|k| [at(k), straight_line_fitted_around(points, at(k), reach)]).collect()
+}
+
+fn straight_line_fitted_around(points: &[[f32; 2]], here: f32, reach: f32) -> f32 {
+    let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
+    for &[along, value] in points {
+        let d = along - here;
+        let weight = (-0.5 * (d / reach).powi(2)).exp();
+        w += weight;
+        wd += weight * d;
+        wdd += weight * d * d;
+        wv += weight * value;
+        wdv += weight * d * value;
+    }
+    (wdd * wv - wd * wdv) / (wdd * w - wd * wd)
+}
+
+pub fn value_on_a_curve(points: &[[f32; 2]], along: f32) -> f32 {
+    let next = points.partition_point(|point| point[0] < along).clamp(1, points.len() - 1);
+    let ([start, from], [end, to]) = (points[next - 1], points[next]);
+    lerp(from, to, ((along - start) / (end - start)).clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flowing_curve_stays_close_to_the_hours() {
+        const HOUR: f32 = 25.0;
+        let hours: Vec<[f32; 2]> =
+            (0..24).map(|i| [i as f32 * HOUR, 24.0 + 6.0 * (i as f32 / 24.0 * std::f32::consts::TAU).cos()]).collect();
+        let curve = curve_past_hours(&hours, HOUR);
+        for [y, value] in hours {
+            let near = curve.iter().min_by(|a, b| (a[0] - y).abs().total_cmp(&(b[0] - y).abs())).unwrap();
+            assert!((near[1] - value).abs() < 0.7, "{} for {value}", near[1]);
+        }
+    }
+}

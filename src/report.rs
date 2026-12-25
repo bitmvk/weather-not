@@ -63,6 +63,12 @@ pub struct Report<'a> {
     pub soon: Option<NextTwoHours>,
 }
 
+impl Fall {
+    pub fn name(&self) -> &'static str {
+        if self.is_snow { "snow" } else { "rain" }
+    }
+}
+
 impl<'a> Report<'a> {
     pub fn new(place: &'a Place, forecast: &'a Forecast, script: &'a Script, units: Units, time: UnixSeconds) -> Self {
         let zone = place.zone();
@@ -99,11 +105,10 @@ impl<'a> Report<'a> {
     }
 
     pub fn sky_and_fall_of(&self, hour: &Hour) -> [String; 2] {
-        let Fall { is_snow, amount_with_unit, chance } = self.fall_in(hour);
+        let fall = self.fall_in(hour);
         let margin = hour.margin.map_or(String::new(), |margin| format!(", {}", self.units.margin(margin)));
-        let what = if is_snow { "snow" } else { "rain" };
-        let chance = chance.map_or(String::new(), |chance| format!(", {chance} chance"));
-        [format!("{}{margin}", hour.sky.name()), format!("{amount_with_unit} of {what}{chance}")]
+        let chance = fall.chance.as_ref().map_or(String::new(), |chance| format!(", {chance} chance"));
+        [format!("{}{margin}", hour.sky.name()), format!("{} of {}{chance}", fall.amount_with_unit, fall.name())]
     }
 
     pub fn wind(&self, speed: KilometresPerHour, from: DegreesFromNorth) -> String {

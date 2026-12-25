@@ -13,7 +13,7 @@ const SPACE_AT_THE_SIDES: f32 = 12.0;
 
 pub fn view(s: &State) -> El {
     let marks = &s.classic.marks;
-    let details = marks.details.view("details", move |s: &State, cx: &mut Cx<State>| {
+    let details = s.bubble.details.view("details", move |s: &State, cx: &mut Cx<State>| {
         let is_moving = !cx.is_reduced_motion();
         let Some(report) = s.report() else { return el() };
         let hour = s.hour.and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
@@ -51,7 +51,7 @@ fn details(s: &State, report: &Report, hour: &Hour, is_moving: bool) -> El {
     let marks = &s.classic.marks;
     {
         let mut blend = marks.blend.borrow_mut();
-        blend.side_of_the_row = s.classic.side_of_the_bubble;
+        blend.side_of_the_row = s.bubble.side_of_the_row;
         blend.aim(Card::new(Tide::of(hour, report.is_dark(hour)), chance, depth), is_moving);
     }
     marks.show_card();
@@ -70,8 +70,9 @@ fn quiet(words: impl Into<String>, size: f32) -> El {
     print(words, size, 400.0, WHITE.alpha(0.75))
 }
 
-fn fall_and_sky(report: &Report, hour: &Hour, Fall { is_snow, amount_with_unit, chance }: Fall) -> El {
-    let what = quiet(if is_snow { "snow" } else { "rain" }, 11.0);
+fn fall_and_sky(report: &Report, hour: &Hour, fall: Fall) -> El {
+    let what = quiet(fall.name(), 11.0);
+    let Fall { amount_with_unit, chance, .. } = fall;
     let (big, small) = match chance {
         Some(chance) => (chance, col().child(what).child(print(amount_with_unit, 11.0, 600.0, WHITE))),
         None => (amount_with_unit, col().child(what)),

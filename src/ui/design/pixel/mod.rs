@@ -1,8 +1,12 @@
 mod bars;
+mod card;
 mod dots;
+mod hours;
 mod lettering;
+mod light;
 mod loch;
 mod look;
+mod marks;
 mod number;
 mod pages;
 mod sight;
@@ -21,6 +25,7 @@ use crate::units::UnixSeconds;
 use crate::weather::Hour;
 use dots::Album;
 use lettering::Typist;
+use marks::Marks;
 use rune::Tx;
 use sight::{Colors, NIGHT, Sight};
 use stage::Stage;
@@ -54,10 +59,12 @@ pub struct Own {
     day: RefCell<Stage>,
     typist: RefCell<Typist>,
     album: Album,
+    marks: Marks,
 }
 
 impl Own {
     fn step(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
+        self.marks.step(clock, tx);
         self.home.get_mut().has_a_new_picture(clock, tx) && self.typist.get_mut().types_on()
     }
 

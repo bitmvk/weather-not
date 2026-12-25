@@ -8,6 +8,7 @@ mod widgets;
 pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
+use super::design::slide::Bubble;
 use super::design::{classic, pixel};
 use super::desk::{self, Desk};
 use super::failures::Failures;
@@ -73,6 +74,7 @@ pub struct State {
 
     pub hour: Option<UnixSeconds>,
     hour_to_open: Option<UnixSeconds>,
+    pub bubble: Bubble,
     pub classic: classic::Own,
     pub pixel: pixel::Own,
     pub map: Map,
@@ -101,6 +103,7 @@ impl State {
             desk: Desk::default(),
             hour: None,
             hour_to_open: None,
+            bubble: Bubble::default(),
             classic: classic::Own::new(),
             pixel: pixel::Own::default(),
             map: Map::new(settings.map_style),

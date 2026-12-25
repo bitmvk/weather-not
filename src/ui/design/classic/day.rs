@@ -19,8 +19,14 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let (width, height) = cx.window_size();
     let room = [6.0, height - top - CALENDAR - bottom.max(6.0) - 6.0];
-    let sheet =
-        Sheet { key: "day", width, start_of_the_hours: HERO, visible_from_top_to_bottom: room, is_covered: false };
+    let sheet = Sheet {
+        key: "day",
+        width,
+        y_on_screen: top + CALENDAR,
+        start_of_the_hours: HERO,
+        visible_from_top_to_bottom: room,
+        is_covered: false,
+    };
     let hours = strip::view(s, report, report.forecast.hours_of(day), "Hour by hour", None, look.mood, sheet);
     let details = grid(&report.details_of(day));
     let rest = col().w_full().fill(look.mood.foot().into()).pb(bottom + 32.0).child(details);
@@ -35,7 +41,7 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(hours.view)
         .child(rest)
         .child(hours.bubble_that_reaches_past_the_hours);
-    let below = sheet::view(s, sheet, &look, !cx.is_reduced_motion(), hours.open_row, content);
+    let below = sheet::view(s, sheet, &look, !cx.is_reduced_motion(), content);
     el().key("day page")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .transition(Transition::move_edge(Edge::Trailing).fade_last(0.01))

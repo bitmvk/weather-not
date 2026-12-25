@@ -1,5 +1,6 @@
 pub mod classic;
 pub mod pixel;
+pub mod slide;
 mod teletext;
 
 use super::app::{AdBreak, Page, State};

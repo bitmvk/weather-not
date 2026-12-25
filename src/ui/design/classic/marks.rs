@@ -1,9 +1,11 @@
 use super::strip::ROW;
 use crate::interpolation::lerp;
+use crate::ui::app::State;
+use crate::ui::design::slide;
 use crate::ui::palette::{WHITE, heat};
 use crate::ui::tide::{Blend, Side};
 use crate::units::Celsius;
-use rune::{Color, Live, RetainedRegion, Spring, Tween};
+use rune::{Color, Live, Spring, Tween};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -50,7 +52,6 @@ pub struct Marks {
     pub blend: RefCell<Blend>,
     pub share: Live<f32>,
     pub way_left_to_the_finger: Tween<[f32; 2]>,
-    pub details: RetainedRegion,
 }
 
 impl Marks {
@@ -68,7 +69,6 @@ impl Marks {
             blend: RefCell::default(),
             share: Live::new(1.0),
             way_left_to_the_finger: way_to_a_finger([0.0; 2]),
-            details: RetainedRegion::new(),
         }
     }
 
@@ -78,21 +78,7 @@ impl Marks {
         self.arrow_color.set(arrow.into());
     }
 
-    pub fn glide_or_appear_at(&self, line: &Line, y: f32) {
-        self.put(line, y, Live::set);
-    }
-
-    pub fn follow(&self, line: &Line, y: f32) {
-        self.put(line, y, Live::snap);
-    }
-
-    pub fn grab(&mut self, line: &Line, y: f32, are_shown: bool) {
-        let behind = if are_shown { self.dot.get()[1] + DOT / 2.0 - y } else { 0.0 };
-        self.way_left_to_the_finger = way_to_a_finger([0.0, behind]);
-        self.follow(line, y);
-    }
-
-    fn put(&self, line: &Line, y: f32, move_to: fn(&Live<[f32; 2]>, [f32; 2]) -> bool) {
+    fn put(&self, line: &Line, y: f32, side: Side, move_to: fn(&Live<[f32; 2]>, [f32; 2]) -> bool) {
         const CLEAR_OF_THE_TIMES_AND_TEMPERATURES: f32 = 104.0;
         const FROM_A_CORNER: f32 = 24.0;
         let (PointOnTheLine { x, temp, .. }, top) = (line.at(y), y - ROW / 2.0);
@@ -104,9 +90,10 @@ impl Marks {
         self.rim_of_the_dot.set(heat(temp).into());
         move_to(&self.bubble_with_its_top_at_the_row, [left, line.start_of_the_hours + top]);
         move_to(&self.arrow_along_its_edge, [arrow, 0.0]);
+        self.turn(side);
     }
 
-    pub fn turn(&self, side_of_the_row: Side) {
+    fn turn(&self, side_of_the_row: Side) {
         const INTO_THE_BUBBLE: f32 = 1.0;
         let middle_of_the_arrow = ARROW_SQUARE / 2.0;
         let (from_the_row, edge) = match side_of_the_row {
@@ -115,6 +102,27 @@ impl Marks {
         };
         self.from_there_to_its_side_of_the_row.set([0.0, from_the_row]);
         self.edge_with_the_arrow.set([0.0, edge]);
+    }
+}
+
+impl slide::Marks for Line {
+    fn x_of_the_line(&self, y: f32) -> f32 {
+        self.at(y).x
+    }
+
+    fn settle(&self, s: &State, y: f32) {
+        s.classic.marks.put(self, y, s.bubble.side_of_the_row, Live::set);
+    }
+
+    fn grab(&self, s: &mut State, y: f32, were_shown: bool) {
+        let marks = &mut s.classic.marks;
+        let behind = if were_shown { marks.dot.get()[1] + DOT / 2.0 - y } else { 0.0 };
+        marks.way_left_to_the_finger = way_to_a_finger([0.0, behind]);
+        self.follow(s, y);
+    }
+
+    fn follow(&self, s: &State, y: f32) {
+        s.classic.marks.put(self, y, s.bubble.side_of_the_row, Live::snap);
     }
 }
 
