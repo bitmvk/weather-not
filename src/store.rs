@@ -103,7 +103,7 @@ fn forecast_files_of(place: &Place) -> String {
     format!("{FORECAST_FILE_PREFIX}{}_", place.key())
 }
 
-fn forecast_file(place: &Place, source: Source) -> String {
+pub fn forecast_file(place: &Place, source: Source) -> String {
     format!("{}{source:?}.json", forecast_files_of(place))
 }
 
@@ -158,14 +158,19 @@ fn folder() -> PathBuf {
 }
 
 pub fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
-    let bytes = std::fs::read(folder().join(name)).map(Some);
-    let bytes = bytes.or_else(|error| if error.kind() == ErrorKind::NotFound { Ok(None) } else { Err(error) });
-    let value = log_failure(name, bytes)??;
-    log_failure(name, serde_json::from_slice(&value))
+    let bytes = log_failure(name, none_if_there_is_no_file(std::fs::read(folder().join(name))))??;
+    log_failure(name, serde_json::from_slice(&bytes))
 }
 
 pub fn remove(name: &str) {
-    log_failure(name, std::fs::remove_file(folder().join(name)));
+    log_failure(name, none_if_there_is_no_file(std::fs::remove_file(folder().join(name))));
+}
+
+fn none_if_there_is_no_file<T>(result: std::io::Result<T>) -> std::io::Result<Option<T>> {
+    match result {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        result => result.map(Some),
+    }
 }
 
 pub fn write(name: &str, value: &impl Serialize) {

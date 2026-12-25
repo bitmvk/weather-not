@@ -1,0 +1,136 @@
+use std::f64::consts::PI;
+
+const MERCATOR_ENDS_AT_LATITUDE: f64 = 85.05;
+
+pub const EVERY_COPY_IN_REACH: [f64; 3] = [-1.0, 0.0, 1.0];
+
+pub type Point = [f64; 2];
+
+pub fn world(lon: f64, lat: f64) -> Point {
+    let lat = lat.clamp(-MERCATOR_ENDS_AT_LATITUDE, MERCATOR_ENDS_AT_LATITUDE).to_radians();
+    [lon / 360.0 + 0.5, 0.5 - lat.tan().asinh() / (2.0 * PI)]
+}
+
+pub fn degrees([x, y]: Point) -> [f32; 2] {
+    let lat = ((0.5 - y) * 2.0 * PI).sinh().atan().to_degrees();
+    [((x - 0.5) * 360.0) as f32, lat as f32]
+}
+
+pub fn copy_nearest_to(middle: f64, x: f64) -> f64 {
+    x + (middle - x).round()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View {
+    pub center: Point,
+    pub zoom: f64,
+}
+
+impl View {
+    pub fn width_in_degrees(&self, points: f32) -> f64 {
+        f64::from(points) / self.zoom * 360.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Square {
+    pub corner: Point,
+    pub side: f64,
+}
+
+impl Square {
+    pub fn at(self, part: [f32; 2]) -> Point {
+        std::array::from_fn(|i| self.corner[i] + f64::from(part[i]) * self.side)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Canvas {
+    pub view: View,
+    pub size: [f32; 2],
+    pub scale: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Edges {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct DegreesAround {
+    pub west: f64,
+    pub north: f64,
+    pub east: f64,
+    pub south: f64,
+}
+
+impl Canvas {
+    pub fn pixels(&self) -> [u32; 2] {
+        self.size.map(|v| (v * self.scale).round() as u32)
+    }
+
+    pub fn edges(&self) -> Edges {
+        let [w, h] = self.size.map(|v| f64::from(v) / 2.0 / self.view.zoom);
+        let [x, y] = self.view.center;
+        Edges { left: x - w, top: y - h, right: x + w, bottom: y + h }
+    }
+
+    pub fn degrees_around(&self) -> DegreesAround {
+        let Edges { left, top, right, bottom } = self.edges();
+        let ([west, north], [east, south]) = (degrees([left, top]), degrees([right, bottom]));
+        let [west, north, east, south] = [west, north, east, south].map(f64::from);
+        DegreesAround { west, north, east, south }
+    }
+
+    pub fn degrees_between_pixels(&self) -> f32 {
+        360.0 / (self.view.zoom * f64::from(self.scale)) as f32
+    }
+
+    pub fn pixel(&self, at: Point) -> [f32; 2] {
+        std::array::from_fn(|i| {
+            let points = (at[i] - self.view.center[i]) * self.view.zoom + f64::from(self.size[i]) / 2.0;
+            points as f32 * self.scale
+        })
+    }
+
+    pub fn degrees_at_pixel(&self, x: f32, y: f32) -> [f32; 2] {
+        let from_middle = |i: usize, v: f32| f64::from(v / self.scale - self.size[i] / 2.0) / self.view.zoom;
+        degrees([self.view.center[0] + from_middle(0, x), self.view.center[1] + from_middle(1, y)])
+    }
+
+    pub fn is_row_past_a_pole(&self, y: usize) -> bool {
+        let from_middle = y as f32 / self.scale - self.size[1] / 2.0;
+        !(0.0..1.0).contains(&(self.view.center[1] + f64::from(from_middle) / self.view.zoom))
+    }
+
+    pub fn corner_pixels_of_copies(&self, square: Square) -> [[[f32; 2]; 2]; 3] {
+        let Square { corner: [left, top], side } = square;
+        EVERY_COPY_IN_REACH.map(|turn| [self.pixel([left + turn, top]), self.pixel([left + turn + side, top + side])])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pixels_and_degrees_agree() {
+        let view = View { center: world(-4.25, 55.86), zoom: 9000.0 };
+        let canvas = Canvas { view, size: [540.0, 1040.0], scale: 2.0 };
+        for [lon, lat] in [[-4.25, 55.86], [-12.0, 48.0], [3.5, 63.0]] {
+            let [x, y] = canvas.pixel(world(lon, lat));
+            let [a, b] = canvas.degrees_at_pixel(x, y);
+            assert!((f64::from(a) - lon).abs() < 0.001 && (f64::from(b) - lat).abs() < 0.001, "{lon} {lat}: {a} {b}");
+        }
+        assert_eq!(canvas.pixels(), [1080, 2080]);
+    }
+
+    #[test]
+    fn the_world_goes_on_past_its_edge() {
+        assert_eq!(copy_nearest_to(1.02, 0.1), 1.1);
+        assert_eq!(copy_nearest_to(0.4, 0.1), 0.1);
+    }
+}

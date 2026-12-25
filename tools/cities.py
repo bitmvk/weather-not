@@ -1,39 +1,59 @@
-"""Packs the list of towns, which the app names a location from.
-
-Usage: python3 tools/cities.py tools/cities.tsv assets/cities.bin
-
-The first line of the list, cut down from GeoNames, holds time zones. Every other line is
-`name, country, latitude × 100, longitude × 100, zone number`, split by tabs.
-
-The packed file starts with two lines of text split by tabs: the time zones, and the names of all
-towns. Then come groups of towns that share a zone and a country: the number of the zone, two letters
-for the country, the count of towns, and for each how far it is from the one before, north and east.
-"""
-
-import sys
+import argparse
 from itertools import groupby
+from typing import NamedTuple
 
 from packed import count, step
 
-SOURCE, OUT = sys.argv[1:3]
-with open(SOURCE) as file:
-    zones, *lines = file.read().splitlines()
-towns = [line.split("\t") for line in lines]
-towns = [(int(zone), country, int(lat), int(lon), name) for name, country, lat, lon, zone in towns]
-# Close ones after each other, in bands of a degree, so that the steps are small.
-towns.sort(key=lambda t: (t[0], t[1], t[2] // 100, t[3]))
 
-out = bytearray(f"{zones}\n{chr(9).join(t[4] for t in towns)}\n".encode())
-north = east = 0
-for (zone, country), group in groupby(towns, key=lambda t: t[:2]):
-    group = list(group)
-    count(zone, out)
-    out += country.encode()
-    count(len(group), out)
-    for _, _, lat, lon, _ in group:
-        step(lat - north, out)
-        step(lon - east, out)
-        north, east = lat, lon
-with open(OUT, "wb") as file:
-    file.write(out)
-print(len(towns), "towns,", len(out), "bytes")
+class Town(NamedTuple):
+    zone: int
+    country: str
+    hundredths_north: int
+    hundredths_east: int
+    name: str
+
+    @staticmethod
+    def read(line):
+        name, country, north, east, zone = line.split("\t")
+        return Town(int(zone), country, int(north), int(east), name)
+
+    def zone_and_country(self):
+        return self.zone, self.country
+
+    def place_in_file_with_short_steps(self):
+        one_degree_band = self.hundredths_north // 100
+        return *self.zone_and_country(), one_degree_band, self.hundredths_east
+
+
+def pack(zones, towns):
+    names = "\t".join(town.name for town in towns)
+    out = bytearray(f"{zones}\n{names}\n".encode())
+    north = east = 0
+    for (zone, country), group in groupby(towns, key=Town.zone_and_country):
+        group = list(group)
+        count(zone, out)
+        out += country.encode()
+        count(len(group), out)
+        for town in group:
+            step(town.hundredths_north - north, out)
+            step(town.hundredths_east - east, out)
+            north, east = town.hundredths_north, town.hundredths_east
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Packs the list of towns, which the app names a location from.")
+    parser.add_argument("source", help="tools/cities.tsv, cut down from GeoNames")
+    parser.add_argument("out", help="assets/cities.bin")
+    paths = parser.parse_args()
+    with open(paths.source) as file:
+        zones, *lines = file.read().splitlines()
+    towns = sorted(map(Town.read, lines), key=Town.place_in_file_with_short_steps)
+    out = pack(zones, towns)
+    with open(paths.out, "wb") as file:
+        file.write(out)
+    print(len(towns), "towns,", len(out), "bytes")
+
+
+if __name__ == "__main__":
+    main()

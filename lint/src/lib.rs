@@ -29,8 +29,6 @@ pub const LINTED_PATHS: [&str; 18] = [
     "tools",
 ];
 
-pub const AWAITING_CLEANUP: [&str; 4] = [".github", "examples", "src", "tools"];
-
 const FOLDERS_THAT_TOOLS_WRITE: [&str; 2] = ["__pycache__", "target"];
 const MOST_COMMENTS_SHOWN: usize = 50;
 
@@ -72,7 +70,7 @@ pub struct Findings {
 
 pub fn lint(root: &Path) -> Findings {
     let mut files = Vec::new();
-    for path in LINTED_PATHS.into_iter().filter(|path| !AWAITING_CLEANUP.contains(path)) {
+    for path in LINTED_PATHS {
         collect_files(&root.join(path), &mut files);
     }
     files.sort();

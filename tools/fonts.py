@@ -1,56 +1,77 @@
-"""Cuts the app's fonts down to what it draws with them, which makes them about seven times smaller.
-
-Usage: python3 tools/fonts.py <folder with the full fonts> assets/fonts
-
-Needs fontTools. The full fonts are Archivo, Yellowtail, Nothing You Could Do, Just Me Again Down Here,
-Gloria Hallelujah and Protest Revolution from https://github.com/google/fonts, and Bedstead with its
-Condensed and Ultra Condensed widths from https://bjh21.me.uk/bedstead.
-"""
-
-import sys
+import argparse
 
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-SOURCE, OUT = sys.argv[1:3]
-# What Barry writes: letters, numbers, and a few marks.
-WRITTEN = [*range(0x20, 0x7F), *map(ord, "°−–—‘’“”…é")]
-# Print also has the names of towns: every language that writes in Latin letters.
-PRINTED = [*range(0x20, 0x7F), *range(0xA0, 0x370), *range(0x1E00, 0x1F00), *range(0x2000, 0x2070)]
-PRINTED += [*map(ord, "€−≤≥≈×©®™ʻʼ"), *range(0x2190, 0x2200)]
+GOOGLE_FONTS = "https://github.com/google/fonts"
+BEDSTEAD_FONTS = "https://bjh21.me.uk/bedstead"
+HANDWRITING = ("Yellowtail", "NothingYouCouldDo", "JustMeAgainDownHere", "GloriaHallelujah", "ProtestRevolution")
+BEDSTEAD_WIDTHS = ("", " Condensed", " Ultra Condensed")
+
+LETTERS_BARRY_WRITES = [*range(0x20, 0x7F), *map(ord, "°−–—‘’“”…é")]
+LETTERS_OF_TOWNS_IN_LATIN_SCRIPT = [*range(0xA0, 0x370), *range(0x1E00, 0x1F00)]
+PRINTED_SIGNS = [*range(0x2000, 0x2070), *map(ord, "€−≤≥≈×©®™ʻʼ"), *range(0x2190, 0x2200)]
+PRINTED_LETTERS = [*range(0x20, 0x7F), *LETTERS_OF_TOWNS_IN_LATIN_SCRIPT, *PRINTED_SIGNS]
+
+WIDTH_OF_PRINT = 85
+WEIGHTS_OF_PRINT = (400, 900)
+RULES_THAT_PUT_LETTERS_TOGETHER = ("kern", "liga", "mark", "mkmk", "ccmp", "locl", "calt")
+ACCENTS_ARE_READY_MADE = ()
+
+FAMILY_NAME = 1
+TYPOGRAPHIC_FAMILY_AND_STYLE = (16, 17)
+KEPT_NAMES = [0, FAMILY_NAME, 2, 3, 4, 6, 13, 14, *TYPOGRAPHIC_FAMILY_AND_STYLE]
+WINDOWS_UNICODE_ENGLISH = (3, 1, 0x409)
+MEDIUM_WIDTH_CLASS = 5
 
 
-def cut(name, letters, features=("kern", "liga", "mark", "mkmk", "ccmp", "locl", "calt"), family=None):
-    font = TTFont(f"{SOURCE}/{name}")
-    if "fvar" in font:
-        # The app's print is always this wide, see `parts::style`, and never thinner than 400.
-        font = instantiateVariableFont(font, {"wdth": 85, "wght": (400, 900)})
+def options_without_what_phones_ignore(features):
     options = Options()
     options.layout_features = list(features)
-    # Phones draw text without these.
     options.hinting = False
     options.glyph_names = False
-    options.name_IDs = [0, 1, 2, 3, 4, 6, 13, 14, 16, 17]
+    options.name_IDs = KEPT_NAMES
     options.notdef_outline = True
     options.drop_tables += ["DSIG", "STAT", "MVAR"]
-    subsetter = Subsetter(options)
+    return options
+
+
+def make_a_family_of_its_own(font, family):
+    for record in [record for record in font["name"].names if record.nameID in TYPOGRAPHIC_FAMILY_AND_STYLE]:
+        font["name"].names.remove(record)
+    font["name"].setName(family, FAMILY_NAME, *WINDOWS_UNICODE_ENGLISH)
+    font["OS/2"].usWidthClass = MEDIUM_WIDTH_CLASS
+
+
+def cut(paths, name, letters, features=RULES_THAT_PUT_LETTERS_TOGETHER, family=None):
+    font = TTFont(f"{paths.source}/{name}")
+    if "fvar" in font:
+        font = instantiateVariableFont(font, {"wdth": WIDTH_OF_PRINT, "wght": WEIGHTS_OF_PRINT})
+    subsetter = Subsetter(options_without_what_phones_ignore(features))
     subsetter.populate(unicodes=letters)
     subsetter.subset(font)
     if family:
-        # Widths of one family would be taken for the same letters.
-        for record in [record for record in font["name"].names if record.nameID in (16, 17)]:
-            font["name"].names.remove(record)
-        font["name"].setName(family, 1, 3, 1, 0x409)
-        font["OS/2"].usWidthClass = 5
-    font.save(f"{OUT}/{name}")
+        make_a_family_of_its_own(font, family)
+    font.save(f"{paths.out}/{name}")
     print(name, len(font.getGlyphOrder()), "glyphs")
 
 
-cut("Archivo.ttf", PRINTED)
-for name in ("Yellowtail", "NothingYouCouldDo", "JustMeAgainDownHere", "GloriaHallelujah", "ProtestRevolution"):
-    cut(f"{name}.ttf", WRITTEN)
-# Its accents are ready-made letters, so it needs no rules to put them together.
-for width in ("", " Condensed", " Ultra Condensed"):
-    family = f"Bedstead{width}"
-    cut(f"{family.replace(' ', '')}.otf", PRINTED, features=(), family=family)
+def main():
+    parser = argparse.ArgumentParser(
+        description="Cuts the app's fonts down to what it draws with them, which makes them about seven times smaller."
+    )
+    fonts_and_where_from = f"Archivo and the handwriting from {GOOGLE_FONTS}, Bedstead from {BEDSTEAD_FONTS}"
+    parser.add_argument("source", help=f"folder with the full fonts: {fonts_and_where_from}")
+    parser.add_argument("out", help="assets/fonts")
+    paths = parser.parse_args()
+    cut(paths, "Archivo.ttf", PRINTED_LETTERS)
+    for name in HANDWRITING:
+        cut(paths, f"{name}.ttf", LETTERS_BARRY_WRITES)
+    for width in BEDSTEAD_WIDTHS:
+        family = f"Bedstead{width}"
+        cut(paths, f"{family.replace(' ', '')}.otf", PRINTED_LETTERS, ACCENTS_ARE_READY_MADE, family)
+
+
+if __name__ == "__main__":
+    main()

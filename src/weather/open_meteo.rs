@@ -1,6 +1,6 @@
 use super::{
-    Air, COORDINATE_DECIMALS_TOLD_TO_SOURCES, DAYS_ASKED_FOR, Forecast, Hour, RainByQuarterHour, Sky, Source,
-    apparent_temperature,
+    Air, COORDINATE_DECIMALS_TOLD_TO_SOURCES, DAYS_ASKED_FOR, Forecast, HUMIDITY_WHEN_UNKNOWN, Hour, RainByQuarterHour,
+    Sky, Source, apparent_temperature,
 };
 use crate::net::{self, Error};
 use crate::place::Place;
@@ -8,7 +8,6 @@ use crate::units::UnixSeconds;
 use serde::Deserialize;
 
 pub const PUBLIC_SERVER: &str = "https://api.open-meteo.com";
-const HUMIDITY_WHEN_UNKNOWN: f32 = 60.0;
 const WMO_OVERCAST: i32 = 3;
 const FEWEST_QUARTER_HOURS: usize = 5;
 const STANDARD_DEVIATIONS_THAT_HOLD_EIGHT_IN_TEN: f32 = 1.28;
@@ -163,14 +162,11 @@ fn read(body: Body) -> Result<Forecast, Error> {
             })
         })
         .collect();
-    if hours.len() < 2 {
-        return Err(Error::Bad("The forecast was empty".into()));
-    }
     let soon = body.minutely_15.filter(|q| q.time.len() >= FEWEST_QUARTER_HOURS).map(|q| RainByQuarterHour {
         start: q.time[0],
         amounts: q.precipitation.iter().map(|amount| amount.unwrap_or(0.0)).collect(),
     });
-    let mut forecast = Forecast { soon, ..Forecast::just_fetched(Source::OpenMeteo, hours) };
+    let mut forecast = Forecast { soon, ..Forecast::just_fetched(Source::OpenMeteo, hours)? };
     let now = body.current;
     let hour = forecast.at(now.time);
     forecast.current = Some(Hour {

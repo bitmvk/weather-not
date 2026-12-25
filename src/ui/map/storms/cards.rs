@@ -1,0 +1,164 @@
+use crate::map::{Fix, Layer, Storm};
+use crate::ui::app::State;
+use crate::ui::map::page::round_button;
+use crate::ui::map::{Panel, day_in_short};
+use crate::ui::parts::{FeltPress, Icon, Slides};
+use crate::ui::theme::Theme;
+use crate::units::{Kilometres, compass};
+use rune::{Edge, El, LineCap, ScrollSpec, Shape, canvas, col, el, row};
+use std::sync::Arc;
+
+const ROW: f32 = 46.0;
+
+pub fn has_button(s: &State) -> bool {
+    let map = &s.map;
+    let has_layer = s.settings.map_layers.has(Layer::Tropical, map.kind.topic());
+    has_layer && map.open.is_none() && map.picture.painted.is_some()
+}
+
+pub fn button(s: &State) -> Option<El> {
+    if !has_button(s) {
+        return None;
+    }
+    let t = s.theme();
+    let count = s.map.storms(s.now).len();
+    let has_two_digits = count > 9;
+    let badge = el()
+        .pin(None, Some(-3.0), Some(-3.0), None)
+        .h(18.0)
+        .px(if has_two_digits { 4.0 } else { 6.0 })
+        .center()
+        .radius(t.corner(9.0))
+        .fill(t.picked.into())
+        .child(t.print(count.to_string(), 11.0, 800.0, t.panel_over_the_map));
+    let button = round_button(&t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::AllStorms));
+    Some(button.child(badge).slides(Edge::Leading))
+}
+
+fn head(t: &Theme, title: El) -> El {
+    let close = el()
+        .key("Close")
+        .size(36.0, 36.0)
+        .center()
+        .role("button")
+        .label("Close")
+        .press_scale(0.9)
+        .tap(|s, _| {
+            s.map.close();
+        })
+        .child(Icon::Close.draw(16.0, t.ink));
+    row().w_full().h(36.0).pl(12.0).items_center().justify_between().child(title).child(close)
+}
+
+fn kilometres_from_the_city(s: &State, fix: &Fix) -> Option<Kilometres> {
+    s.place().map(|city| city.kilometres_to(fix.lat, fix.lon) as Kilometres)
+}
+
+fn about_how_far_from_the_city(s: &State, fix: &Fix) -> Option<String> {
+    let km = kilometres_from_the_city(s, fix)?;
+    let to_the_nearest = if km > 1000.0 { 100.0 } else { 10.0 };
+    Some(s.units().distance((km / to_the_nearest).round() * to_the_nearest))
+}
+
+pub fn card(s: &State, width: f32) -> Option<El> {
+    const WIDEST: f32 = 250.0;
+    const LEAST_WIDTH_FOR_BOTH_LINES_IN_A_ROW: f32 = 240.0;
+    let (t, storm) = (s.theme(), s.map.storm_on_card()?);
+    let time = s.map.time_shown(s.now);
+    let here = storm.at(time);
+    let title = here.map_or("Tropical system", |fix| storm.title(fix.metres_per_second));
+    let name = row()
+        .gap(6.0)
+        .items_center()
+        .child(t.print(storm.name.as_str(), 16.0, 800.0, t.ink))
+        .child(t.smallest_print(title));
+    let now = here.map_or("Not there at this hour".into(), |fix| {
+        let wind = s.units().wind_with_unit(fix.kmh());
+        match storm.heading_from_north(time) {
+            Some(heading) => format!("{wind}, moving {}", compass(heading)),
+            None => format!("{wind}, standing still"),
+        }
+    });
+    let away = here.and_then(|fix| Some((about_how_far_from_the_city(s, &fix)?, &s.place()?.name)));
+    let ahead = storm.expected.iter().filter(|fix| fix.time > time);
+    let strongest = ahead.max_by(|a, b| a.metres_per_second.total_cmp(&b.metres_per_second));
+    let strongest = strongest.zip(s.place()).map(|(fix, city)| {
+        let (wind, day) = (s.units().wind_with_unit(fix.kmh()), day_in_short(&city.zone(), fix.time));
+        t.smallest_print(format!("Strongest ahead: {wind}, {day}"))
+    });
+    let lines = if width < LEAST_WIDTH_FOR_BOTH_LINES_IN_A_ROW { col().gap(3.0) } else { row().gap(12.0) };
+    let solid = [[0.0, 21.0]];
+    let dashed = [[0.0, 5.0], [8.0, 13.0], [16.0, 21.0]];
+    let lines = lines
+        .child(sample_of_a_line(&t, &solid, "past, NOAA"))
+        .children((!storm.expected.is_empty()).then(|| sample_of_a_line(&t, &dashed, "expected, ECMWF")));
+    let body = col()
+        .px(12.0)
+        .pb(10.0)
+        .gap(3.0)
+        .child(t.print(now, 13.0, 650.0, t.ink))
+        .children(away.map(|(far, city)| t.smallest_print(format!("{far} from {city}"))))
+        .children(strongest)
+        .child(lines);
+    Some(t.panel().key("storm card").w(width.min(WIDEST)).child(head(&t, name)).child(body))
+}
+
+fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {
+    let dash =
+        |shape: Shape, [from, to]: &[f32; 2]| shape.line([*from, 1.5], [*to, 1.5], 2.0, LineCap::Butt, t.ink.into());
+    let line = canvas(dashes.iter().fold(Shape::new(), dash)).size(21.0, 3.0);
+    row().gap(5.0).items_center().child(line).child(t.smallest_print(words))
+}
+
+pub fn list(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
+    const MOST_ROWS: usize = 4;
+    let t = s.theme();
+    let mut storms = s.map.storms(s.now);
+    storms.retain(|(storm, _)| only.is_none_or(|only| only.contains(&storm.id)));
+    let far = |fix: &Fix| kilometres_from_the_city(s, fix).unwrap_or_default();
+    storms.sort_by(|(_, a), (_, b)| far(a).total_cmp(&far(b)));
+    let title = match storms.len() {
+        _ if only.is_some() => "Which one?".into(),
+        0 => "Tropical systems".into(),
+        1 => "1 tropical system".into(),
+        count => format!("{count} tropical systems"),
+    };
+    let nothing = || el().px(12.0).pb(12.0).child(t.smallest_print("None at this hour. The layer stays on."));
+    let rows = || {
+        let half_a_row_shows_that_more_follow = if storms.len() > MOST_ROWS { ROW / 2.0 } else { 0.0 };
+        let height = storms.len().min(MOST_ROWS) as f32 * ROW - half_a_row_shows_that_more_follow;
+        let has_to_go_there = only.is_none();
+        let rows = storms.iter().map(|(storm, fix)| line(s, &t, storm, fix, has_to_go_there));
+        el().key("storms").w_full().h(height).scroll(ScrollSpec::default()).child(col().w_full().children(rows))
+    };
+    t.panel()
+        .key("storm list")
+        .w(width)
+        .child(head(&t, t.print(title, 14.5, 800.0, t.ink)))
+        .child(if storms.is_empty() { nothing() } else { rows() })
+}
+
+fn line(s: &State, t: &Theme, storm: &Storm, fix: &Fix, has_to_go_there: bool) -> El {
+    let id = storm.id.clone();
+    let names = col()
+        .gap(1.0)
+        .child(t.print(storm.name.as_str(), 14.0, 750.0, t.ink))
+        .child(t.smallest_print(storm.title(fix.metres_per_second)));
+    let facts = col()
+        .items_end()
+        .gap(1.0)
+        .child(t.print(s.units().wind_with_unit(fix.kmh()), 13.0, 700.0, t.ink))
+        .children(about_how_far_from_the_city(s, fix).map(|far| t.smallest_print(far)));
+    row()
+        .key(format!("row {}", storm.id))
+        .w_full()
+        .h(ROW)
+        .px(12.0)
+        .items_center()
+        .justify_between()
+        .role("button")
+        .label(storm.name.clone())
+        .tap(move |s, tx| if has_to_go_there { s.go_to_storm(id.clone(), tx) } else { s.show_storm(id.clone()) })
+        .child(names)
+        .child(facts)
+}

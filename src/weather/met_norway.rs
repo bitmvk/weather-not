@@ -1,12 +1,11 @@
 use super::{
-    COORDINATE_DECIMALS_TOLD_TO_SOURCES, Forecast, HOUR, Hour, KMH_PER_METRE_PER_SECOND, Sky, Source,
-    apparent_temperature, one_for_every_hour,
+    COORDINATE_DECIMALS_TOLD_TO_SOURCES, Forecast, HOUR, HUMIDITY_WHEN_UNKNOWN, Hour, KMH_PER_METRE_PER_SECOND, Sky,
+    Source, apparent_temperature, one_for_every_hour,
 };
 use crate::net::{self, Error};
 use crate::place::Place;
 use serde::Deserialize;
 
-const HUMIDITY_WHEN_UNKNOWN: f32 = 60.0;
 const SNOW_CENTIMETRES_PER_WATER_MILLIMETRE: f32 = 1.0;
 
 #[derive(Deserialize)]
@@ -86,10 +85,7 @@ pub fn fetch(place: &Place) -> Result<Forecast, Error> {
 
 fn read(body: Body) -> Result<Forecast, Error> {
     let hours = one_for_every_hour(&body.properties.timeseries.iter().map(hour).collect::<Vec<_>>());
-    if hours.is_empty() {
-        return Err(Error::Bad("The forecast was empty".into()));
-    }
-    Ok(Forecast::just_fetched(Source::MetNorway, hours))
+    Forecast::just_fetched(Source::MetNorway, hours)
 }
 
 fn hour(step: &Step) -> Hour {

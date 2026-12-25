@@ -101,7 +101,7 @@ impl State {
             hour: None,
             hour_to_open: None,
             classic: classic::Own::new(),
-            map: Map::new(settings.map_style, settings.map_layers),
+            map: Map::new(settings.map_style),
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -124,12 +124,12 @@ impl State {
         &self,
         name: &str,
         work: impl FnOnce() -> T + Send + 'static,
-        then: impl FnOnce(&mut State, T) + Send + 'static,
+        then: impl FnOnce(&mut State, T, &mut Tx) + Send + 'static,
     ) -> bool {
         let Some(handle) = self.handle() else { return false };
         let task = move || {
             let result = work();
-            handle.update(move |s: &mut State, _| then(s, result));
+            handle.update(move |s: &mut State, tx| then(s, result, tx));
         };
         rune::task::spawn(name, task).is_ok()
     }
@@ -254,8 +254,9 @@ impl State {
     }
 
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        let has_moved =
-            self.search_when_typing_stops(clock, tx) | self.move_map(clock, tx) | self.time_the_ad_break(clock, tx);
+        let has_moved = self.search_when_typing_stops(clock, tx)
+            | self.move_map(clock, tx)
+            | self.has_ended_the_ad_break(clock, tx);
         self.blend_the_card_without_building_the_page(clock, tx);
         let has_a_new_minute = !self.frozen && self.start_a_new_minute();
         tx.wake_after(Duration::from_secs((MINUTE - unix_time().rem_euclid(MINUTE)) as u64));
@@ -416,8 +417,7 @@ mod tests {
         reopen(&mut rt, false);
         assert_eq!(rt.state.now - rt.state.forecast().unwrap().fetched, 2 * STALE);
         assert!(update(&rt.state).is_err(), "took an old one for a new one");
-        rt.state.settings.places.clear();
-        store::delete_forecasts_nobody_shows(&rt.state.settings);
+        store::remove(&store::forecast_file(rt.state.place().unwrap(), rt.state.settings.source));
     }
 
     #[test]

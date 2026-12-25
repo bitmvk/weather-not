@@ -42,7 +42,7 @@ impl State {
         }
     }
 
-    pub(super) fn time_the_ad_break(&mut self, clock: f64, tx: &mut Tx) -> bool {
+    pub(super) fn has_ended_the_ad_break(&mut self, clock: f64, tx: &mut Tx) -> bool {
         let Some(ad) = &mut self.ad else { return false };
         let left = *ad.first_seen.get_or_insert(clock) + SECONDS_TO_READ_WHAT_BARRY_SAYS - clock;
         if left > 0.0 {
@@ -51,7 +51,6 @@ impl State {
         }
         ad.was_long_enough = true;
         self.end_the_ad_break_if_nothing_is_on_its_way();
-        let has_just_ended = self.ad.is_none();
-        has_just_ended
+        self.ad.is_none()
     }
 }

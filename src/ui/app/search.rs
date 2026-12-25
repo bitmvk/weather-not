@@ -98,7 +98,7 @@ impl State {
         }
         let answered = {
             let query = query.clone();
-            move |s: &mut State, found: Option<Vec<Place>>| s.search.answer(&query, found)
+            move |s: &mut State, found: Option<Vec<Place>>, _: &mut Tx| s.search.answer(&query, found)
         };
         let has_started = self.in_background("search", move || place::search_blocking(&query).ok(), answered);
         self.search.is_on_its_way = has_started;

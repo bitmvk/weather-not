@@ -51,6 +51,8 @@ rune android build --release --compact --abi arm64-v8a -o dist
 
 Without a signing key the APK gets a debug signature, which is fine for your own phone.
 
+The release settings in `Cargo.toml` make the app small. Linking is `thin`, because `fat` needs over 5 GB of memory. Dependencies are built for size (`z`), except what runs in every frame: Rune at `s`, as a frame of the map takes twice as long at `z`, and what paints the map at `3`.
+
 It also runs on a computer, which is the quickest way to work on it:
 
 ```sh

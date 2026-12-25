@@ -1,15 +1,12 @@
-# Puts the weather of the app's map on GitHub Pages, see tools/weather.py.
 name: Map weather
 
 on:
   schedule:
-    # GitHub may start these late or not at all, so every run also starts the next one, see below.
-    # This gets it going again if that ever stops.
     - cron: "7,27,47 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/weather.py, .github/workflows/weather.yml]
+    paths: [tools/weather.py, tools/map_weather/**, .github/workflows/weather.yml]
 
 permissions:
   contents: read
@@ -32,8 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install numpy==2.5.5 pillow==13.0.0 h5py==3.16.0 eccodes==2.51.0 scipy==1.18.1
-      - name: Start from what the last run made
-        # Without it everything is made again, which only takes longer.
+      - name: Start from what the last run made, or make everything again, which takes longer
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,12 +46,11 @@ jobs:
         uses: actions/deploy-pages@v5
 
   next:
-    # Also after a run that failed, but not after one that someone stopped.
+    name: Wait 20 minutes without a machine, then start the next run, as GitHub's schedule may be late
     if: ${{ !cancelled() }}
     needs: weather
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # This environment makes the job wait for 20 minutes, without a machine that does nothing.
     environment: pause
     permissions:
       actions: write

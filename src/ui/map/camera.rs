@@ -1,42 +1,35 @@
-//! Moving around the map with one finger or two.
-//!
-//! The page is built around one view, and what a finger does only draws it somewhere else and at
-//! another size, so nothing is built again while the map moves.
-
-use crate::map::paint::View;
+use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
+use crate::map::world::{Point, View, copy_nearest_to};
 use rune::Live;
 
-/// How fast a flick slows down, and how fast the map reaches a place it was sent to.
-const DRAG: f64 = 4.2;
 const PULL: f64 = 9.0;
+const LONGEST_STEP: f64 = 0.05;
+const POINTS_A_SECOND_OF_REST: f64 = 8.0;
 
 enum Motion {
-    /// On after a flick, in points a second.
-    Coast([f64; 2]),
-    /// On the way to a view.
+    Coast { points_a_second: [f64; 2] },
     Approach(View),
 }
 
 pub struct Camera {
     pub view: View,
-    /// The view the page was built around.
     pub base: View,
-    /// The size of the screen, once it is known.
     pub size: [f32; 2],
-    /// The deepest zoom, in points for the whole world.
-    pub deepest: f64,
-    /// What makes the page look like `view`.
+    deepest: f64,
     pub offset: Live<[f32; 2]>,
     pub scale: Live<f32>,
     motion: Option<Motion>,
-    clock: f64,
+    stopwatch: Stopwatch,
 }
 
 impl Camera {
-    pub fn new(center: [f64; 2], deepest: f64) -> Camera {
-        let view = View { center, zoom: 9000.0 };
+    pub const HOME_ZOOM: f64 = 9000.0;
+
+    pub fn new(center: Point, deepest: f64) -> Camera {
+        let view = View { center, zoom: Camera::HOME_ZOOM };
         let (offset, scale) = (Live::new([0.0; 2]), Live::new(1.0));
-        Camera { view, base: view, size: [0.0; 2], deepest, offset, scale, motion: None, clock: 0.0 }
+        let stopwatch = Stopwatch::default();
+        Camera { view, base: view, size: [0.0; 2], deepest, offset, scale, motion: None, stopwatch }
     }
 
     pub fn is_moving(&self) -> bool {
@@ -47,7 +40,6 @@ impl Camera {
         self.motion = None;
     }
 
-    /// Goes to a view at once.
     pub fn jump(&mut self, view: View) {
         self.stop();
         self.look(view);
@@ -59,7 +51,6 @@ impl Camera {
         self.look(View { center: [x - f64::from(dx) / zoom, y - f64::from(dy) / zoom], zoom });
     }
 
-    /// Zooms while one point of the screen stays where it is.
     pub fn zoom(&mut self, factor: f32, at: [f32; 2]) {
         self.look(self.zoomed(factor, at));
     }
@@ -73,30 +64,36 @@ impl Camera {
         View { center, zoom }
     }
 
-    /// Carries on at the speed a finger left it with, in points a second.
-    pub fn coast(&mut self, velocity: [f32; 2], clock: f64) {
-        (self.motion, self.clock) = (Some(Motion::Coast(velocity.map(f64::from))), clock);
+    pub fn coast(&mut self, points_a_second: [f32; 2], clock: f64) {
+        self.motion = Some(Motion::Coast { points_a_second: points_a_second.map(f64::from) });
+        self.stopwatch = Stopwatch::started_at(clock);
     }
 
     pub fn approach(&mut self, view: View, clock: f64) {
-        (self.motion, self.clock) = (Some(Motion::Approach(self.held(view))), clock);
+        self.motion = Some(Motion::Approach(self.held(view)));
+        self.stopwatch = Stopwatch::started_at(clock);
     }
 
-    /// Moves on by itself for a frame, if it is moving.
+    pub fn go_to(&mut self, place: Point, zoom: f64, clock: f64) {
+        let the_short_way_around_the_world = copy_nearest_to(self.view.center[0], place[0]);
+        self.approach(View { center: [the_short_way_around_the_world, place[1]], zoom }, clock);
+    }
+
     pub fn advance(&mut self, clock: f64) {
-        let passed = (clock - self.clock).clamp(0.0, 0.05);
-        self.clock = clock;
+        let passed = self.stopwatch.lap(clock, LONGEST_STEP);
         match self.motion {
-            Some(Motion::Coast(velocity)) => {
-                self.pan(velocity.map(|v| (v * passed) as f32));
-                let velocity = velocity.map(|v| v * (-DRAG * passed).exp());
-                self.motion = (velocity[0].hypot(velocity[1]) > 8.0).then_some(Motion::Coast(velocity));
+            Some(Motion::Coast { points_a_second }) => {
+                self.pan(points_a_second.map(|v| (v * passed) as f32));
+                let points_a_second = points_a_second.map(|v| v * left_after(passed, DRAG_AFTER_A_FLICK));
+                let is_moving = points_a_second[0].hypot(points_a_second[1]) > POINTS_A_SECOND_OF_REST;
+                self.motion = is_moving.then_some(Motion::Coast { points_a_second });
             }
             Some(Motion::Approach(to)) => {
-                let part = 1.0 - (-PULL * passed).exp();
+                let part = 1.0 - left_after(passed, PULL);
                 let from = self.view;
-                let left = from.center.iter().zip(to.center).map(|(a, b)| (a - b).abs() * to.zoom).fold(0.0, f64::max);
-                if left < 0.3 && (from.zoom / to.zoom - 1.0).abs() < 0.001 {
+                let points_left =
+                    from.center.iter().zip(to.center).map(|(a, b)| (a - b).abs() * to.zoom).fold(0.0, f64::max);
+                if points_left < 0.3 && (from.zoom / to.zoom - 1.0).abs() < 0.001 {
                     self.jump(to);
                 } else {
                     let center = std::array::from_fn(|i| from.center[i] + (to.center[i] - from.center[i]) * part);
@@ -107,43 +104,58 @@ impl Camera {
         }
     }
 
-    /// Builds the page around another view, with the same part of the world on screen.
     pub fn rebase(&mut self, base: View) {
-        // Someone going round and round the world would otherwise end up far from zero.
-        let turns = self.view.center[0].floor();
-        self.view.center[0] -= turns;
+        let turns_around_the_world = self.view.center[0].floor();
+        self.view.center[0] -= turns_around_the_world;
         if let Some(Motion::Approach(to)) = &mut self.motion {
-            to.center[0] -= turns;
+            to.center[0] -= turns_around_the_world;
         }
-        self.base = View { center: [base.center[0] - turns, base.center[1]], ..base };
+        self.base = View { center: [base.center[0] - turns_around_the_world, base.center[1]], ..base };
         self.look(self.view);
     }
 
-    /// Where a point in the world is on the page, which is where it is on screen until the map
-    /// moves. The world goes on past its edge, so this takes the nearest of its copies.
-    pub fn place(&self, [x, y]: [f64; 2]) -> [f32; 2] {
+    pub fn place_on_page(&self, [x, y]: Point) -> [f32; 2] {
         let View { center, zoom } = self.base;
-        let x = x + (center[0] - x).round();
+        let x = copy_nearest_to(center[0], x);
         [((x - center[0]) * zoom) as f32 + self.size[0] / 2.0, ((y - center[1]) * zoom) as f32 + self.size[1] / 2.0]
     }
 
-    /// Where a point in the world is on screen right now.
-    pub fn drawn(&self, at: [f64; 2]) -> [f32; 2] {
-        let ([x, y], [dx, dy], scale) = (self.place(at), self.offset.get(), self.scale.get());
+    pub fn place_on_screen(&self, at: Point) -> [f32; 2] {
+        let ([x, y], [dx, dy], scale) = (self.place_on_page(at), self.offset.get(), self.scale.get());
         [x * scale + dx, y * scale + dy]
     }
 
-    /// The point in the world at a place on the page.
-    #[cfg(test)]
-    pub fn unplace(&self, at: [f32; 2]) -> [f64; 2] {
-        let View { center, zoom } = self.base;
+    fn point(&self, View { center, zoom }: View, at: [f32; 2]) -> Point {
         std::array::from_fn(|i| center[i] + f64::from(at[i] - self.size[i] / 2.0) / zoom)
     }
 
-    /// Keeps the middle of the screen on the world, which can be made small enough to see all of.
-    /// There is space to see past its top and bottom, so every place can come to the middle.
+    pub fn point_on_screen(&self, at: [f32; 2]) -> Point {
+        self.point(self.view, at)
+    }
+
+    #[cfg(test)]
+    pub fn point_on_page(&self, at: [f32; 2]) -> Point {
+        self.point(self.base, at)
+    }
+
+    pub fn set_size(&mut self, size: [f32; 2]) {
+        self.size = size;
+        self.look(self.view);
+    }
+
+    pub fn set_deepest_zoom(&mut self, deepest: f64) {
+        self.deepest = deepest;
+        self.jump(self.view);
+    }
+
+    pub fn is_at_the_deepest(&self) -> bool {
+        const AS_GOOD_AS: f64 = 0.95;
+        self.view.zoom > self.deepest * AS_GOOD_AS
+    }
+
     fn held(&self, view: View) -> View {
-        let zoom = view.zoom.clamp(f64::from(self.size[0]).max(1.0), self.deepest);
+        let all_of_the_world = f64::from(self.size[0]).max(1.0);
+        let zoom = view.zoom.clamp(all_of_the_world, self.deepest);
         View { center: [view.center[0], view.center[1].clamp(0.0, 1.0)], zoom }
     }
 
@@ -176,23 +188,21 @@ mod tests {
     fn fingers_stay_on_their_spot() {
         let mut camera = camera();
         let town = [0.4882, 0.3134];
-        let before = camera.drawn(town);
+        let before = camera.place_on_screen(town);
         camera.pan([30.0, -12.0]);
-        assert!(close(camera.drawn(town), [before[0] + 30.0, before[1] - 12.0]));
-        let at = camera.drawn(town);
+        assert!(close(camera.place_on_screen(town), [before[0] + 30.0, before[1] - 12.0]));
+        let at = camera.place_on_screen(town);
         camera.zoom(1.7, at);
-        assert!(close(camera.drawn(town), at));
-        // Building the page again moves nothing.
+        assert!(close(camera.place_on_screen(town), at));
         camera.rebase(camera.view);
-        assert!(close(camera.drawn(town), at));
+        assert!(close(camera.place_on_screen(town), at), "building the page again moves nothing");
     }
 
     #[test]
     fn every_place_can_come_to_the_middle() {
         let mut camera = camera();
         camera.zoom(0.0001, [180.0, 400.0]);
-        // All of the world, as wide as the screen.
-        assert_eq!(camera.view.zoom, 360.0);
+        assert_eq!(camera.view.zoom, 360.0, "all of the world is as wide as the screen");
         camera.pan([0.0, 1e9]);
         assert_eq!(camera.view.center[1], 0.0);
         camera.pan([0.0, -1e9]);
@@ -206,13 +216,22 @@ mod tests {
         let mut camera = camera();
         camera.zoom(0.1, [180.0, 400.0]);
         let town = [0.9, 0.31];
-        // Off the left edge, which comes back in on the right.
-        camera.pan([-camera.view.zoom as f32 * 3.0, 0.0]);
+        let three_times_around = camera.view.zoom as f32 * 3.0;
+        camera.pan([-three_times_around, 0.0]);
         let was = camera.view;
         camera.rebase(was);
         assert!((0.0..1.0).contains(&camera.view.center[0]));
         assert!((camera.view.center[0] - 0.49).abs() < 1e-6);
-        assert!((0.0..1.0).contains(&((camera.place(town)[0] - 180.0) / camera.view.zoom as f32 + 0.5)));
+        assert!((0.0..1.0).contains(&((camera.place_on_page(town)[0] - 180.0) / camera.view.zoom as f32 + 0.5)));
+    }
+
+    #[test]
+    fn goes_back_over_the_date_line_the_short_way() {
+        let mut camera = camera();
+        camera.jump(View { center: [0.98, 0.31], zoom: 9000.0 });
+        camera.go_to([0.03, 0.31], 9000.0, 0.0);
+        camera.advance(1.0 / 60.0);
+        assert!(camera.view.center[0] > 0.98);
     }
 
     #[test]
