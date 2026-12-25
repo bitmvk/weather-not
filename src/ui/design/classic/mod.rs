@@ -1,7 +1,5 @@
-//! The design the app began with: Barry's handwriting on a living sky, and a sheet of forecast that
-//! slides up over it.
-
 mod ad;
+mod chart;
 mod day;
 mod home;
 mod marks;
@@ -18,8 +16,7 @@ use crate::ui::parts::family;
 use crate::ui::theme::Theme;
 use marks::Marks;
 
-/// Space on both sides of the page.
-pub const SIDE: f32 = 24.0;
+const SIDE: f32 = 24.0;
 
 pub const DESIGN: Design = Design {
     id: "classic",
@@ -50,15 +47,13 @@ fn theme(mood: Mood) -> Theme {
     }
 }
 
-/// What only this design has to remember.
+pub type BubbleIsAboveItsRow = bool;
+pub type PointsScrolled = f32;
+
 pub struct Own {
-    /// Whether the open hour's bubble is above its row or below it.
-    pub above: bool,
-    /// How far the page is scrolled while a finger holds the temperature line; it stays put then.
-    /// The marks are wherever the finger is, and settle on the hour once it lets go.
-    pub held: Option<f32>,
+    pub above: BubbleIsAboveItsRow,
+    pub held: Option<PointsScrolled>,
     pub marks: Marks,
-    /// Whether the sky of the page on top has been scrolled out of sight.
     pub sky_hidden: bool,
 }
 
@@ -66,4 +61,8 @@ impl Own {
     pub fn new() -> Own {
         Own { above: true, held: None, marks: Marks::new(), sky_hidden: false }
     }
+}
+
+fn large_temperature(with_a_minus_sign_that_leaves_a_hole_when_large: &str) -> String {
+    with_a_minus_sign_that_leaves_a_hole_when_large.replace('−', "-")
 }

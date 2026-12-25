@@ -1,431 +1,387 @@
-//! What the widgets look like. Each kind has one idea from the app and leaves the rest out: his
-//! words, the hours, the week, or one number.
-
-use super::{SIDE, widget_graph, widget_ribbon};
-use crate::barry::{Scene, lines};
-use crate::place::Place;
-use crate::report::{soon, title_in_two_rows};
-use crate::ui::face::{Face, NARROW, chance, on_tap, sheet};
+use super::chart::{Point, mesh_between, steps_across};
+use super::{SIDE, large_temperature, widget_graph, widget_ribbon};
+use crate::barry::Scene;
+use crate::report::{Headline, title_in_two_rows};
+use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
 use crate::ui::parts::{Icon, family, print, style};
 use crate::ui::sky::{self, Look};
 use crate::ui::widget::{Kind, Tap, Widget};
+use crate::units::Celsius;
 use rune::text::measure;
 use rune::tok::TextStyle;
 use rune::{El, Shape, col, el, row, text};
+use std::borrow::Cow;
 
-/// Hours between two columns.
-const STEP: usize = 3;
-/// The least room a column takes, in points.
-const COLUMN: f32 = 46.0;
-/// Space around the edges.
-pub const EDGE: f32 = 16.0;
-/// Room for the temperature and the name of the place.
-const NOW: f32 = 104.0;
-/// How tall the sign with the name of a chosen place is.
-pub const SIGN: f32 = 19.0;
-const PIN: f32 = 14.0;
-/// Between the name of a chosen place and the temperature.
-const BESIDE: f32 = 9.0;
-/// Room over Barry's line, as most of his hands climb to the right.
-const CLIMB: f32 = 14.0;
-/// The least of a long name that is worth showing.
-pub const NAME: f32 = 72.0;
-/// The size of a warning's title over a chart.
-pub const WARNING: f32 = 16.0;
-const WARNING_LEAST: f32 = 12.0;
-/// Between a name and the words beside it.
-pub const GAP: f32 = 14.0;
-/// What his line gets, however long the name is.
-const WORDS: f32 = 130.0;
-/// Ink on a light wallpaper.
-const DARK: Rgb = rgb(0x18232E);
+pub const LEAST_WIDTH_OF_A_NAME: f32 = 72.0;
+pub const HEIGHT_OF_A_NAME: f32 = 19.0;
+pub const WARNING_SIZE: f32 = 16.0;
+pub const GAP_BESIDE_A_NAME: f32 = 14.0;
+const WARNING_SIZE_AT_LEAST: f32 = 12.0;
+const LEAST_WIDTH_OF_BARRYS_LINE: f32 = 130.0;
+const WIDTH_OF_THE_READING: f32 = 104.0;
+const ROOM_FOR_LINES_THAT_CLIMB: f32 = 14.0;
+const REMARK_SCALE: f32 = 0.8;
+const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x18232E);
 
-/// What stands where Barry's line goes, and what a tap on it opens.
-pub struct Words<'a> {
-    pub hand: &'static Hand,
-    pub head: Vec<String>,
-    pub tail: &'a str,
-    pub tap: Tap,
+struct Words<'a> {
+    hand: &'static Hand,
+    rows: Cow<'a, [String]>,
+    remark: &'a str,
+    tap: Tap,
+}
+
+#[derive(Clone, Copy)]
+struct RemarkRoom {
+    bottom: f32,
+    height: f32,
 }
 
 pub fn view(widget: &Widget, size: [f32; 2]) -> El {
-    let Some(face) = Face::new(widget, size) else { return empty(widget, size) };
-    let is_wide = size[0] >= NARROW;
-    // A severe warning has to fit in one row over a chart, beside a name. If not, it gets more room.
-    let row = size[0] - 2.0 * EDGE - NAME - GAP;
-    let is_clear = face.warning().is_none_or(|title| print_width(title, WARNING_LEAST, 700.0) <= row);
+    let Some(face) = Face::once_there_is_a_forecast(widget, size) else { return without_a_forecast(widget, size) };
+    let has_room_for_a_chart = face.warning().is_none_or(|title| fits_in_one_row_beside_a_name(title, size[0]));
     match widget.choice.kind() {
-        Kind::Forecast if is_wide => hours(&face),
-        Kind::Week if is_clear => widget_ribbon::week(&face),
-        Kind::Hours if is_clear => widget_ribbon::hours(&face),
-        Kind::Graph if is_clear && (is_wide || !face.is_low()) => widget_graph::view(&face),
+        Kind::Forecast if face.is_wide() => forecast(&face),
+        Kind::Week if has_room_for_a_chart => widget_ribbon::week(&face),
+        Kind::Hours if has_room_for_a_chart => widget_ribbon::hours(&face),
+        Kind::Graph if has_room_for_a_chart && (face.is_wide() || !face.is_low()) => widget_graph::view(&face),
         Kind::Barry => barry(&face),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face),
     }
 }
 
-/// Before there is a forecast.
-fn empty(widget: &Widget, size: [f32; 2]) -> El {
+fn fits_in_one_row_beside_a_name(warning: &str, width: f32) -> bool {
+    let room = width - 2.0 * EDGE - LEAST_WIDTH_OF_A_NAME - GAP_BESIDE_A_NAME;
+    print_width(warning, WARNING_SIZE_AT_LEAST, 700.0) <= room
+}
+
+fn without_a_forecast(widget: &Widget, size: [f32; 2]) -> El {
     let look = Look::sample(Scene::Night);
-    let ink = if widget.choice.see_through { wallpaper_ink(widget) } else { look.ink() };
+    let ink = if widget.choice.see_through { ink_on_the_wallpaper(widget) } else { look.ink() };
     let page = on_tap(sheet(widget, size, || look.draw(false)), Tap::Open, "weather not".into());
-    let name = widget.place.as_ref().and_then(|place| foot_sign(widget, place, size, size[0] - 2.0 * EDGE, ink));
-    let room = [size[0], size[1] - 2.0 * CLIMB - if name.is_some() { SIGN } else { 0.0 }];
+    let name = name_in_the_bottom_corner(widget, size, size[0] - 2.0 * EDGE, ink);
+    let under = if name.is_some() { HEIGHT_OF_A_NAME } else { 0.0 };
+    let room = [size[0], size[1] - 2.0 * ROOM_FOR_LINES_THAT_CLIMB - under];
     let words = if widget.place.is_some() {
         widget.hand().headline(&widget.desk.script.head, "", room, ink.into(), widget.desk.writing)
     } else {
         PRINT.headline(&["Tap to pick".into(), "a place".into()], "", room, ink.into(), 0)
     };
-    page.child(words.absolute(0.0, CLIMB)).children(name.map(|(name, _)| name))
+    page.child(words.absolute(0.0, ROOM_FOR_LINES_THAT_CLIMB)).children(name.map(|name| name.view))
 }
 
-/// The name of a chosen place, as the list of cities has it: with a pin if it follows the phone. And
-/// how wide that is, which is `room` at most. Nothing for a widget that goes with the app.
-fn sign(widget: &Widget, place: &Place, room: f32, ink: Rgb) -> Option<(El, f32)> {
-    widget.place_to_name()?;
+pub struct Name {
+    pub view: El,
+    pub width: f32,
+}
+
+fn name_of_a_chosen_place(widget: &Widget, room: f32, ink: Rgb) -> Option<Name> {
+    const PIN: f32 = 14.0;
+    const GAP: f32 = 4.0;
+    let place = widget.place_to_name()?;
     let pin = place.follows_the_phone.then(|| Icon::Pin.draw(PIN, ink));
-    let name = print_width(&place.name, 15.0, 800.0);
-    let wide = (name + if pin.is_some() { PIN + 4.0 } else { 0.0 }).min(room);
+    let beside = if pin.is_some() { PIN + GAP } else { 0.0 };
+    let width = (print_width(&place.name, 15.0, 800.0) + beside).min(room);
     let name = print(&place.name, 15.0, 800.0, ink).shrink().truncate();
-    Some((row().key("place").size(wide, SIGN).items_center().gap(4.0).child(name).children(pin), wide))
+    let view = row().key("place").size(width, HEIGHT_OF_A_NAME).items_center().gap(GAP).child(name).children(pin);
+    Some(Name { view, width })
 }
 
-/// The same in the bottom right corner.
-fn foot_sign(widget: &Widget, place: &Place, [width, height]: [f32; 2], room: f32, ink: Rgb) -> Option<(El, f32)> {
-    let (name, wide) = sign(widget, place, room, ink)?;
-    Some((name.absolute(width - EDGE - wide, height - SIGN - 9.0), wide))
+fn name_in_the_bottom_corner(widget: &Widget, [width, height]: [f32; 2], room: f32, ink: Rgb) -> Option<Name> {
+    let Name { view, width: wide } = name_of_a_chosen_place(widget, room, ink)?;
+    let view = view.absolute(width - EDGE - wide, height - HEIGHT_OF_A_NAME - 9.0);
+    Some(Name { view, width: wide })
 }
 
-fn wallpaper_ink(widget: &Widget) -> Rgb {
-    if widget.on_light { DARK } else { WHITE }
+fn ink_on_the_wallpaper(widget: &Widget) -> Rgb {
+    if widget.on_light { INK_ON_A_LIGHT_WALLPAPER } else { WHITE }
 }
 
 impl<'a> Face<'a> {
-    pub fn hand(&self) -> &'static Hand {
-        self.widget.hand()
+    fn ink_on_the_sky(&self) -> Rgb {
+        if self.widget.choice.see_through { ink_on_the_wallpaper(self.widget) } else { self.look.ink() }
     }
 
-    /// The ink on the sky.
-    fn ink(&self) -> Rgb {
-        if self.widget.choice.see_through { wallpaper_ink(self.widget) } else { self.look.ink() }
+    pub fn ink_on_a_chart(&self) -> Rgb {
+        if self.widget.choice.see_through { ink_on_the_wallpaper(self.widget) } else { WHITE }
     }
 
-    /// The ink on the dark ground of a chart.
-    pub fn chart_ink(&self) -> Rgb {
-        if self.widget.choice.see_through { wallpaper_ink(self.widget) } else { WHITE }
-    }
-
-    /// The colour of a temperature. The app's are pale, which a light wallpaper would swallow.
-    pub fn heat(&self, celsius: f32) -> Rgb {
+    pub fn heat(&self, celsius: Celsius) -> Rgb {
+        const DARKER_SO_THAT_A_LIGHT_WALLPAPER_DOES_NOT_SWALLOW_IT: f32 = 0.38;
         let color = heat(celsius);
-        if self.chart_ink() == DARK { color.mix(DARK, 0.38) } else { color }
+        if self.widget.stands_on_a_light_wallpaper() {
+            color.mix(INK_ON_A_LIGHT_WALLPAPER, DARKER_SO_THAT_A_LIGHT_WALLPAPER_DOES_NOT_SWALLOW_IT)
+        } else {
+            color
+        }
     }
 
     fn words(&self) -> Words<'a> {
-        let script = &self.widget.desk.script;
-        match self.warning() {
-            // Print, not handwriting: this one matters.
-            Some(title) => {
-                Words { hand: &PRINT, head: title_in_two_rows(title), tail: lines::SEVERE_WARNING, tap: Tap::Alerts }
+        match self.report.headline() {
+            Headline::Warning { title, remark } => {
+                let serious_print = &PRINT;
+                Words { hand: serious_print, rows: title_in_two_rows(title).into(), remark, tap: Tap::Alerts }
             }
-            None => Words { hand: self.hand(), head: script.head.clone(), tail: &script.tail, tap: Tap::Open },
+            Headline::Barry { rows, remark } => {
+                Words { hand: self.widget.hand(), rows: rows.into(), remark, tap: Tap::Open }
+            }
         }
     }
 
-    /// His line in a box, with his remark under it if `below` leaves room for that.
-    fn headline(&self, words: &Words, slip: &str, [width, height]: [f32; 2], climb: f32, below: f32) -> El {
-        let (ink, writing) = (self.ink().into(), self.widget.desk.writing);
-        let line = words.hand.headline(&words.head, slip, [width, height - below - climb], ink, writing);
-        let part = el().absolute(0.0, 0.0).size(width, height).child(line.absolute(0.0, climb));
-        let remark = || {
-            let room = [width - SIDE - EDGE, below - EDGE / 2.0];
-            words.hand.remark(words.tail, room, 0.8, ink).absolute(SIDE, height - below)
+    fn line(&self, words: &Words, slip: &str, room: [f32; 2], top: f32) -> El {
+        let ink = self.ink_on_the_sky().into();
+        words.hand.headline(&words.rows, slip, room, ink, self.widget.desk.writing).absolute(0.0, top)
+    }
+
+    fn remark(&self, words: &Words, width: f32, RemarkRoom { bottom, height }: RemarkRoom) -> El {
+        let room = [width - SIDE - EDGE, height - EDGE / 2.0];
+        words
+            .hand
+            .remark(words.remark, room, REMARK_SCALE, self.ink_on_the_sky().into())
+            .absolute(SIDE, bottom - height)
+    }
+
+    pub fn name_of_a_chosen_place(&self, room: f32, ink: Rgb) -> Option<Name> {
+        name_of_a_chosen_place(self.widget, room, ink)
+    }
+
+    pub fn reading_in_the_top_corner(&self, size: f32, ink: Rgb, room_left_for_words: f32) -> Name {
+        let number = Name {
+            view: large_print(&self.temperature_now(), size, ink),
+            width: large_print_width(&self.temperature_now(), size),
         };
-        let label = format!("{} {}", words.head.join(" "), words.tail);
-        on_tap(part.children((below > 0.0).then(remark)), words.tap, label)
-    }
-
-    /// The name of a chosen place, in `room` at most, and how wide it is.
-    pub fn sign(&self, room: f32, ink: Rgb) -> Option<(El, f32)> {
-        sign(self.widget, self.place, room, ink)
-    }
-
-    /// The temperature now and the name of the place, in the top right corner, and how wide they are.
-    /// They leave room for `words`. The name of a chosen place goes first, or beside the number where
-    /// it is low. There the number gives way if both do not fit.
-    pub fn reading(&self, size: f32, ink: Rgb, words: f32) -> (El, f32) {
-        let temp = hyphened(self.units().temp(self.now.temp));
-        let number_width = measure(&temp, &[], large(size), None).0;
-        let number = big(temp, size, ink);
         let most = self.size[0] - 2.0 * EDGE;
-        let room = (most - words).max(NAME);
+        let room = (most - room_left_for_words).max(LEAST_WIDTH_OF_A_NAME);
         let corner = |top: f32| col().absolute(EDGE, top).w(most).items_end().gap(3.0);
         if self.is_low() {
-            let beside = room - BESIDE - number_width;
-            return match self.sign(room, ink) {
-                None => (corner(EDGE).child(number), number_width),
-                Some((_, wide)) if beside >= wide.min(NAME) => {
-                    let (name, wide) = self.sign(beside, ink).expect("it was there");
-                    let both = row().items_center().gap(BESIDE).child(name).child(number);
-                    (corner(10.0).child(both), wide + BESIDE + number_width)
-                }
-                Some((name, wide)) => (corner(12.0).child(name), wide),
-            };
+            let (top, Name { view, width }) = self.name_beside_or_instead_of(number, room, ink);
+            return Name { view: corner(top).child(view), width };
         }
-        match self.sign(room.min(150.0), ink) {
-            Some((name, wide)) => (corner(12.0).child(name).child(number), wide.max(number_width)),
+        const MOST_FOR_A_CHOSEN_PLACE: f32 = 150.0;
+        match self.name_of_a_chosen_place(room.min(MOST_FOR_A_CHOSEN_PLACE), ink) {
+            Some(name) => {
+                let width = name.width.max(number.width);
+                Name { view: corner(12.0).child(name.view).child(number.view), width }
+            }
             None => {
-                let wide = print_width(&self.place.name, 13.0, 400.0).min(NOW);
-                let name = print(&self.place.name, 13.0, 400.0, ink.alpha(0.85)).max_w(NOW).truncate();
-                (corner(EDGE).child(number).child(name), wide.max(number_width))
+                let place = &self.report.place.name;
+                let width = print_width(place, 13.0, 400.0).min(WIDTH_OF_THE_READING).max(number.width);
+                let name = print(place, 13.0, 400.0, ink.alpha(0.85)).max_w(WIDTH_OF_THE_READING).truncate();
+                Name { view: corner(EDGE).child(number.view).child(name), width }
             }
         }
+    }
+
+    fn name_beside_or_instead_of(&self, number: Name, room: f32, ink: Rgb) -> (f32, Name) {
+        const GAP: f32 = 9.0;
+        let Some(name) = self.name_of_a_chosen_place(room, ink) else { return (EDGE, number) };
+        let beside = room - GAP - number.width;
+        if beside < name.width.min(LEAST_WIDTH_OF_A_NAME) {
+            return (12.0, name);
+        }
+        let Name { view, width } = self.name_of_a_chosen_place(beside, ink).unwrap_or(name);
+        let both = row().items_center().gap(GAP).child(view).child(number.view);
+        (10.0, Name { view: both, width: width + GAP + number.width })
     }
 }
 
-/// The title of a warning over a chart, in one row. It rather gets smaller than loses its end.
-pub fn warning_row(title: &str, room: f32, ink: Rgb) -> El {
-    let size = (WARNING * room / print_width(title, WARNING, 700.0)).clamp(WARNING_LEAST, WARNING);
+pub fn warning_that_shrinks_before_it_is_cut(title: &str, room: f32, ink: Rgb) -> El {
+    let size =
+        (WARNING_SIZE * room / print_width(title, WARNING_SIZE, 700.0)).clamp(WARNING_SIZE_AT_LEAST, WARNING_SIZE);
     print(title, size, 700.0, ink).max_w(room).truncate()
 }
 
-/// How wide words are in print.
 pub fn print_width(words: &str, size: f32, weight: f32) -> f32 {
     measure(words, &[], style(family::PRINT, size, weight), None).0.ceil() + 1.0
-}
-
-/// A temperature in large print.
-fn big(temp: String, size: f32, ink: Rgb) -> El {
-    text(hyphened(temp)).font(large(size)).color(ink.into())
 }
 
 fn large(size: f32) -> TextStyle {
     TextStyle { line_height: size, ..style(family::PRINT, size, 600.0) }
 }
 
-/// The minus sign leaves a hole at a large size.
-fn hyphened(temp: String) -> String {
-    temp.replace('−', "-")
+fn large_print(temperature: &str, size: f32, ink: Rgb) -> El {
+    text(large_temperature(temperature)).font(large(size)).color(ink.into())
 }
 
-/// Barry's line, the temperature and the hours ahead.
-fn hours(face: &Face) -> El {
+fn large_print_width(temperature: &str, size: f32) -> f32 {
+    measure(&large_temperature(temperature), &[], large(size), None).0
+}
+
+fn forecast(face: &Face) -> El {
     let [width, height] = face.size;
-    let (units, ink) = (face.units(), face.ink());
-    let ahead = face.ahead();
-    let count = (((width - 2.0 * EDGE) / COLUMN) as usize).clamp(1, ahead.len().div_ceil(STEP));
-    let shown: Vec<_> = ahead.iter().step_by(STEP).take(count).collect();
-    let is_low = face.is_low();
-    let foot = if is_low { 10.0 } else { EDGE };
-    // The lowest ones have small letters, which climb less.
-    let climb = ((height - 98.0) / 3.0).clamp(4.0, CLIMB);
-    // Only where it may rain at all does the chance get a line of its own.
-    let is_wet = !is_low && shown.iter().any(|hour| chance(hour.chance).is_some());
-    let tall = if is_wet { 56.0 } else { 41.0 };
-    let zone = face.place.zone();
-    let wide = (width - 2.0 * EDGE) / count as f32;
-    let hours = shown.iter().enumerate().map(|(i, hour)| {
-        let name = if i == 0 { "Now".to_owned() } else { units.clock(zone.hour(hour.time)) };
-        let temp = units.temp(if i == 0 { face.now.temp } else { hour.temp });
-        let rain = chance(hour.chance);
-        let label = match &rain {
-            Some(rain) => format!("{name}, {temp}, {rain} chance of rain"),
-            None => format!("{name}, {temp}"),
-        };
-        let mut column = col()
+    let hours = face.every_third_hour_that_fits();
+    let may_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
+    let foot = if face.is_low() { 10.0 } else { EDGE };
+    let tall = if may_rain { 56.0 } else { 41.0 };
+    let top_of_the_hours = height - foot - tall;
+
+    let size = if face.is_low() { 34.0 } else { 44.0 };
+    let reading = face.reading_in_the_top_corner(size, face.ink_on_the_sky(), LEAST_WIDTH_OF_BARRYS_LINE);
+    let climb = ((height - 98.0) / 3.0).clamp(4.0, ROOM_FOR_LINES_THAT_CLIMB);
+    let room = [width - EDGE - reading.width.max(WIDTH_OF_THE_READING), top_of_the_hours - climb / 2.0];
+    let words = face.words();
+    let remark = RemarkRoom { bottom: room[1], height: if room[1] >= 150.0 { 48.0 } else { 0.0 } };
+    let has_remark = remark.height > 0.0;
+    let line = face.line(&words, "", [room[0], room[1] - remark.height - climb], climb);
+    let headline = el()
+        .absolute(0.0, 0.0)
+        .size(room[0], room[1])
+        .child(line)
+        .children(has_remark.then(|| face.remark(&words, room[0], remark)));
+    face.sheet_that_opens_the_app(|| face.look.draw(false))
+        .child(reading.view)
+        .child(tappable(headline, &words))
+        .child(hours_side_by_side(face, hours, may_rain, tall + foot).absolute(EDGE, top_of_the_hours))
+}
+
+fn tappable(part: El, words: &Words) -> El {
+    on_tap(part, words.tap, format!("{} {}", words.rows.join(" "), words.remark))
+}
+
+fn hours_side_by_side(face: &Face, hours: Vec<Part>, may_rain: bool, tall: f32) -> El {
+    let ink = face.ink_on_the_sky();
+    let room = face.size[0] - 2.0 * EDGE;
+    let wide = room / hours.len() as f32;
+    let columns = hours.into_iter().enumerate().map(|(i, hour)| {
+        let chance = || print(hour.chance_worth_saying().unwrap_or_default(), 11.5, 600.0, ink.alpha(0.85));
+        let column = col()
             .items_center()
             .absolute(wide * i as f32, 0.0)
-            .size(wide, tall + foot)
-            .child(print(name, 12.0, 400.0, ink.alpha(0.85)))
-            .child(print(temp, 17.0, 700.0, ink));
-        if is_wet {
-            column = column.child(print(rain.unwrap_or_default(), 11.5, 600.0, ink.alpha(0.85)));
-        }
-        on_tap(column, Tap::Hour(hour.time), label)
+            .size(wide, tall)
+            .child(print(&hour.name, 12.0, 400.0, ink.alpha(0.85)))
+            .child(print(face.report.units.temp(hour.high), 17.0, 700.0, ink))
+            .children(may_rain.then(chance));
+        on_tap(column, hour.tap, hour.label)
     });
-    let hours = el().absolute(EDGE, height - foot - tall).size(width - 2.0 * EDGE, tall + foot).children(hours);
-
-    // Barry gets the rest: his line, and his remark if there is room under it.
-    let size = if is_low { 34.0 } else { 44.0 };
-    let (reading, wide_reading) = face.reading(size, ink, WORDS);
-    let room = [width - EDGE - wide_reading.max(NOW), height - foot - tall - climb / 2.0];
-    let below = if room[1] >= 150.0 { 48.0 } else { 0.0 };
-    face.sheet(|| face.look.draw(false))
-        .child(reading)
-        .child(face.headline(&face.words(), "", room, climb, below))
-        .child(hours)
+    el().size(room, tall).children(columns)
 }
 
-/// Nothing but his words, as big as they go.
 fn barry(face: &Face) -> El {
     let [width, height] = face.size;
     let words = face.words();
-    let slip = if words.tap == Tap::Alerts { "" } else { face.look.slip() };
-    let ink = face.ink();
-    // The name goes under everything else, or beside it where it is low.
-    let is_beside = face.is_low() && width >= NARROW;
-    let most = if is_beside { width * 0.35 } else { width - 2.0 * EDGE };
-    let (name, wide) = foot_sign(face.widget, face.place, face.size, most, ink).unzip();
-    let bottom = height - if name.is_some() && !is_beside { SIGN } else { 0.0 };
-    let right = if is_beside { wide.unwrap_or(0.0) } else { 0.0 };
-    let below = if height >= 215.0 && width >= NARROW { 54.0 } else { 0.0 };
-    // Room for a line that climbs, or for the tails of the letters.
-    let (climb, tails) = if words.hand.is_steep() { (CLIMB + 10.0, 6.0) } else { (CLIMB, 16.0) };
-    let line = face.headline(&words, slip, [width - right, bottom - below - tails], climb, 0.0);
-    let remark = (below > 0.0).then(|| {
-        let room = [width - SIDE - EDGE, below - EDGE / 2.0];
-        words.hand.remark(words.tail, room, 0.8, ink.into()).absolute(SIDE, bottom - below)
-    });
-    face.sheet(|| face.look.draw(false)).child(line.h(height)).children(remark).children(name)
+    let slip = if words.tap == Tap::Alerts { "" } else { face.look.wrong_guess_that_barry_crosses_out() };
+    let is_name_beside_the_line = face.is_low() && face.is_wide();
+    let most = if is_name_beside_the_line { width * 0.35 } else { width - 2.0 * EDGE };
+    let name = name_in_the_bottom_corner(face.widget, face.size, most, face.ink_on_the_sky());
+    let (right, under) = match &name {
+        Some(name) if is_name_beside_the_line => (name.width, 0.0),
+        Some(_) => (0.0, HEIGHT_OF_A_NAME),
+        None => (0.0, 0.0),
+    };
+    let has_remark = height >= 215.0 && face.is_wide();
+    let remark = RemarkRoom { bottom: height - under, height: if has_remark { 54.0 } else { 0.0 } };
+    let (climb, tails_of_letters) =
+        if words.hand.is_steep() { (ROOM_FOR_LINES_THAT_CLIMB + 10.0, 6.0) } else { (ROOM_FOR_LINES_THAT_CLIMB, 16.0) };
+    let room = [width - right, remark.bottom - remark.height - tails_of_letters];
+    let line = face.line(&words, slip, [room[0], room[1] - climb], climb);
+    face.sheet_that_opens_the_app(|| face.look.draw(false))
+        .child(tappable(el().absolute(0.0, 0.0).size(room[0], height).child(line), &words))
+        .children(has_remark.then(|| face.remark(&words, width, remark)))
+        .children(name.map(|name| name.view))
 }
 
-/// His line and one large number, which stands in the rain of the next two hours.
 fn small(face: &Face) -> El {
-    const FOOT: f32 = 12.0;
-    /// Room for the highest and the lowest.
-    const RANGE: f32 = 42.0;
+    let page = face.sheet_that_opens_the_app(|| face.look.draw(false)).children(rain_behind_the_number(face));
+    if face.is_wide() { small_side_by_side(face, page) } else { small_one_under_the_other(face, page) }
+}
+
+fn rain_behind_the_number(face: &Face) -> Option<El> {
+    const FAINT_ENOUGH_FOR_THE_NUMBER: f32 = 0.5;
     let [width, height] = face.size;
-    let (units, ink) = (face.units(), face.ink());
-    let is_wide = width >= NARROW;
-    let name = face.sign(if is_wide { width * 0.3 } else { width - 2.0 * EDGE }, ink).map(|(name, _)| name);
-    // The title of a warning needs the room more than numbers do.
-    let is_tight = !is_wide && face.is_low() && face.warning().is_some();
-    // The narrowest have no room for both a name and the highest and lowest.
-    let has_range = !is_tight && (width >= 130.0 || name.is_none());
+    let soon = face.report.soon.as_ref().filter(|_| !face.widget.choice.see_through)?;
+    let tall = height * 0.42;
+    let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, tall], false);
+    Some(water.opacity(FAINT_ENOUGH_FOR_THE_NUMBER).absolute(0.0, height - tall))
+}
 
-    // As large as what is beside it allows.
-    let temp = hyphened(units.temp(face.now.temp));
-    let room = if is_wide { width * 0.3 } else { width - 2.0 * EDGE - if has_range { RANGE } else { 0.0 } };
-    let share = if is_wide { 0.46 } else { 0.36 };
-    let fits = 100.0 * room / measure(&temp, &[], large(100.0), None).0.max(1.0);
-    let size = if is_tight { 28.0 } else { (height * share).clamp(40.0, 84.0).min(fits) };
+fn large_number_that_fits(face: &Face, room: f32, share_of_the_height: f32) -> f32 {
+    let fits = 100.0 * room / large_print_width(&face.temperature_now(), 100.0).max(1.0);
+    (face.size[1] * share_of_the_height).clamp(40.0, 84.0).min(fits)
+}
 
-    let ahead = face.ahead();
-    let warmest = ahead.iter().map(|h| h.temp).fold(face.now.temp, f32::max);
-    let coldest = ahead.iter().map(|h| h.temp).fold(face.now.temp, f32::min);
-    let high = print(units.temp(warmest), 15.0, 700.0, ink);
-    let low = print(units.temp(coldest), 15.0, 400.0, ink.alpha(0.85));
+fn high_and_low(face: &Face) -> [El; 2] {
+    let (report, ink) = (&face.report, face.ink_on_the_sky());
+    let high = print(report.units.temp(report.high), 15.0, 700.0, ink);
+    let low = print(report.units.temp(report.low), 15.0, 400.0, ink.alpha(0.85));
+    [high, low]
+}
 
-    let tide = soon(face.forecast, &face.now, face.widget.now).filter(|_| !face.widget.choice.see_through);
-    let tide = tide.map(|soon| {
-        let tall = height * 0.42;
-        // The number has to stand out from it.
-        sky::water(&soon.millimetres_per_hour_by_quarter, [width, tall], false)
-            .opacity(0.5)
-            .absolute(0.0, height - tall)
-    });
-    let page = face.sheet(|| face.look.draw(false)).children(tide);
-    let number = |top: f32| big(temp, size, ink).absolute(EDGE - 2.0, top);
+fn small_side_by_side(face: &Face, page: El) -> El {
+    let [width, height] = face.size;
+    let (ink, room) = (face.ink_on_the_sky(), width * 0.3);
+    let name = face.name_of_a_chosen_place(room, ink);
+    let size = large_number_that_fits(face, room, 0.46);
+    let above = if name.is_some() { HEIGHT_OF_A_NAME } else { 0.0 };
+    let top = (height - size - 22.0 + above) / 2.0;
+    let left = EDGE + room;
+    let words = face.words();
+    let line = face.line(&words, "", [width - left, height - 2.0 * 8.0], 8.0);
+    let line = tappable(el().absolute(0.0, 0.0).size(width - left, height - 8.0).child(line), &words);
+    page.children(name.map(|name| name.view.absolute(EDGE, top - above)))
+        .child(large_print(&face.temperature_now(), size, ink).absolute(EDGE - 2.0, top))
+        .child(row().absolute(EDGE, top + size + 2.0).gap(9.0).children(high_and_low(face)))
+        .child(el().absolute(left, 0.0).size(width - left, height).child(line))
+}
 
-    if is_wide {
-        // The number and his line side by side.
-        let sign = if name.is_some() { SIGN } else { 0.0 };
-        let top = (height - size - 22.0 + sign) / 2.0;
-        let left = EDGE + room;
-        let words = el().absolute(left, 0.0).size(width - left, height).child(face.headline(
-            &face.words(),
-            "",
-            [width - left, height - 8.0],
-            8.0,
-            0.0,
-        ));
-        return page
-            .children(name.map(|name| name.absolute(EDGE, top - sign)))
-            .child(number(top))
-            .child(row().absolute(EDGE, top + size + 2.0).gap(9.0).child(high).child(low))
-            .child(words);
-    }
+fn small_one_under_the_other(face: &Face, page: El) -> El {
+    const FOOT: f32 = 12.0;
+    const WIDTH_OF_HIGH_AND_LOW: f32 = 42.0;
+    let [width, height] = face.size;
+    let ink = face.ink_on_the_sky();
+    let room = width - 2.0 * EDGE;
+    let name = face.name_of_a_chosen_place(room, ink);
+    let a_warning_needs_the_room_more_than_numbers = face.is_low() && face.warning().is_some();
+    let has_room_for_a_name_and_numbers = width >= 130.0;
+    let has_high_and_low =
+        !a_warning_needs_the_room_more_than_numbers && (has_room_for_a_name_and_numbers || name.is_none());
+    let size = if a_warning_needs_the_room_more_than_numbers {
+        28.0
+    } else {
+        large_number_that_fits(face, room - if has_high_and_low { WIDTH_OF_HIGH_AND_LOW } else { 0.0 }, 0.36)
+    };
     let top = height - FOOT - size;
-    let name = name.map(|name| name.absolute(EDGE, top - SIGN));
-    let words_to = top - if name.is_some() { SIGN } else { 2.0 };
-    let range = col().absolute(width - EDGE - RANGE, height - FOOT - 40.0).w(RANGE).items_end().child(high).child(low);
-    page.child(face.headline(&face.words(), "", [width, words_to], 6.0, 0.0))
-        .children(name)
-        .child(number(top))
-        .children(has_range.then_some(range))
-}
-
-/// Steps from the left edge to the right.
-pub fn across(width: f32) -> impl Iterator<Item = f32> {
-    let steps = (width / 3.0).ceil();
-    (0..=steps as usize).map(move |k| width * k as f32 / steps)
-}
-
-/// A smooth line through `[x, value]` points, which goes no higher or lower than they do. Level
-/// before the first and after the last.
-pub fn bend(points: &[[f32; 2]], x: f32) -> f32 {
-    let i = points.partition_point(|p| p[0] <= x);
-    let (Some(from), Some(to)) = (i.checked_sub(1), points.get(i)) else {
-        return if i == 0 { points[0][1] } else { points[points.len() - 1][1] };
+    let words = face.words();
+    let bottom_of_the_words = top - if name.is_some() { HEIGHT_OF_A_NAME } else { 2.0 };
+    let line = face.line(&words, "", [width, bottom_of_the_words - 6.0], 6.0);
+    let high_and_low = || {
+        col()
+            .absolute(width - EDGE - WIDTH_OF_HIGH_AND_LOW, height - FOOT - 40.0)
+            .w(WIDTH_OF_HIGH_AND_LOW)
+            .items_end()
+            .children(self::high_and_low(face))
     };
-    let climb = |i: usize| (points[i + 1][1] - points[i][1]) / (points[i + 1][0] - points[i][0]);
-    let slope = |i: usize| {
-        if i == 0 || i + 1 == points.len() {
-            return 0.0;
-        }
-        let (a, b) = (climb(i - 1), climb(i));
-        if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) }
-    };
-    let ([x0, a], [x1, b]) = (points[from], *to);
-    let (wide, t) = (x1 - x0, (x - x0) / (x1 - x0));
-    let (t2, t3) = (t * t, t * t * t);
-    (2.0 * t3 - 3.0 * t2 + 1.0) * a
-        + (t3 - 2.0 * t2 + t) * wide * slope(from)
-        + (3.0 * t2 - 2.0 * t3) * b
-        + (t3 - t2) * wide * slope(i)
+    page.child(tappable(el().absolute(0.0, 0.0).size(width, bottom_of_the_words).child(line), &words))
+        .children(name.map(|name| name.view.absolute(EDGE, top - HEIGHT_OF_A_NAME)))
+        .child(large_print(&face.temperature_now(), size, ink).absolute(EDGE - 2.0, top))
+        .children(has_high_and_low.then(high_and_low))
 }
 
-/// The highest and the lowest value of a line near `x`, for a label to keep clear of both.
-pub fn around(line: &[[f32; 2]], x: f32) -> (f32, f32) {
-    const REACH: f32 = 15.0;
-    let near = line.iter().filter(|point| (point[0] - x).abs() <= REACH).map(|point| point[1]);
-    near.fold((f32::MIN, f32::MAX), |(high, low), value| (high.max(value), low.min(value)))
+#[derive(Clone, Copy, PartialEq)]
+pub enum Surface {
+    Drawn,
+    LeftOutWhereNumbersStandInTheWater,
 }
 
-/// Rain as water that rises from the bottom edge. `level` says how high it stands, in points. A `line`
-/// along the top would run through numbers that stand in the water.
-pub fn water(shape: Shape, [width, height]: [f32; 2], ink: Rgb, line: bool, level: impl Fn(f32) -> f32) -> Shape {
-    let surface: Vec<[f32; 2]> = across(width).map(|x| [x, height - level(x)]).collect();
-    let is_wet = |pair: &[[f32; 2]]| pair.iter().any(|p| p[1] < height - 0.5);
-    let mut mesh = Vec::new();
-    for pair in surface.windows(2).filter(|pair| is_wet(pair)) {
-        let ([x0, y0], [x1, y1]) = (pair[0], pair[1]);
-        mesh.extend([[x0, y0], [x0, height], [x1, height], [x0, y0], [x1, height], [x1, y1]]);
-    }
+pub fn rain_rising_from_the_bottom(
+    shape: Shape,
+    [width, height]: [f32; 2],
+    ink: Rgb,
+    surface: Surface,
+    level: impl Fn(f32) -> f32,
+) -> Shape {
+    let is_wet = |point: Point| point[1] < height - 0.5;
+    let top: Vec<Point> = steps_across(width).map(|x| [x, height - level(x)]).collect();
+    let bottom: Vec<Point> = steps_across(width).map(|x| [x, height]).collect();
+    let mesh = mesh_between(&top, &bottom, is_wet);
     if mesh.is_empty() {
         return shape;
     }
     let color = if ink == WHITE { WATER } else { ink };
-    let shape = shape.triangles(mesh, [color.alpha(if line { 0.17 } else { 0.2 })]);
-    if !line {
+    let shape = shape.triangles(mesh, [color.alpha(if surface == Surface::Drawn { 0.17 } else { 0.2 })]);
+    if surface != Surface::Drawn {
         return shape;
     }
-    // Where it is dry, the line would run along the bottom.
-    surface
-        .chunk_by(|a, b| is_wet(&[*a]) == is_wet(&[*b]))
-        .filter(|part| part.len() > 1 && is_wet(part))
-        .fold(shape, |shape, part| shape.stroke(part.to_vec(), 1.3, color.alpha(0.3)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_ribbon_meets_every_day_and_stays_between_them() {
-        let points = [[10.0, 3.0], [20.0, 9.0], [30.0, 9.0], [40.0, -2.0], [50.0, 4.0]];
-        for [x, value] in points {
-            assert!((bend(&points, x) - value).abs() < 0.001);
-        }
-        for pair in points.windows(2) {
-            let (low, high) = (pair[0][1].min(pair[1][1]), pair[0][1].max(pair[1][1]));
-            for k in 0..=10 {
-                let value = bend(&points, pair[0][0] + k as f32);
-                assert!((low - 0.001..=high + 0.001).contains(&value), "{value}");
-            }
-        }
-        assert_eq!((bend(&points, 0.0), bend(&points, 99.0)), (3.0, 4.0));
-    }
+    let wet_stretches = top.chunk_by(|&a, &b| is_wet(a) == is_wet(b)).filter(|part| part.len() > 1 && is_wet(part[0]));
+    wet_stretches.fold(shape, |shape, part| shape.stroke(part.to_vec(), 1.3, color.alpha(0.3)))
 }

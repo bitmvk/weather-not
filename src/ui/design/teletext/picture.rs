@@ -1,31 +1,69 @@
-//! Pictures made of blocks, as on old televisions: the weather, and bars.
-
 use super::{BLUE, CYAN, GREEN, RED, WHITE, YELLOW};
 use crate::ui::palette::Rgb;
+use crate::units::Celsius;
 use crate::weather::Sky;
 use rune::{El, Shape, canvas};
 
-/// How many blocks a picture of the weather is wide and tall.
-pub const SIZE: [usize; 2] = [16, 12];
+const BLOCKS_ACROSS: usize = 16;
+const BLOCKS_DOWN: usize = 12;
+const ROWS_OF_THE_CLOUD: usize = 7;
+const EMPTY: &str = "";
 
-/// The weather, with a block for every letter: its first is the colour's.
-pub fn weather(sky: Sky, dark: bool, block: f32) -> El {
-    const NONE: &str = "";
-    const CLOUD: [&str; 7] = [
-        "     WWWW",
-        "   WWWWWWWW",
-        "  WWWWWWWWWWW",
-        " WWWWWWWWWWWWWW",
-        "WWWWWWWWWWWWWWWW",
-        "WWWWWWWWWWWWWWWW",
-        " WWWWWWWWWWWWWW",
-    ];
-    /// What falls out of the cloud.
-    fn under(rows: [&'static str; 5]) -> [&'static str; 12] {
-        std::array::from_fn(|i| if i < 7 { CLOUD[i] } else { rows[i - 7] })
+const CLOUD: [&str; ROWS_OF_THE_CLOUD] = [
+    "     WWWW",
+    "   WWWWWWWW",
+    "  WWWWWWWWWWW",
+    " WWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWW",
+    " WWWWWWWWWWWWWW",
+];
+
+type RowsOfColourLetters = [&'static str; BLOCKS_DOWN];
+
+pub fn size_of_the_weather(block: f32) -> [f32; 2] {
+    [BLOCKS_ACROSS as f32 * block, BLOCKS_DOWN as f32 * block]
+}
+
+pub fn block_for_a_height(height: f32) -> f32 {
+    height / BLOCKS_DOWN as f32
+}
+
+pub fn weather(sky: Sky, is_dark: bool, block: f32) -> El {
+    const HIDES_THE_SEAM_BETWEEN_ROWS: f32 = 0.3;
+    let mut shape = Shape::new();
+    for (y, row) in rows_of(sky, is_dark).into_iter().enumerate() {
+        let mut x = 0;
+        for run in row.as_bytes().chunk_by(|a, b| a == b) {
+            if let Some(color) = color_of(run[0]) {
+                let [left, top, wide] = [x, y, run.len()].map(|blocks| blocks as f32 * block);
+                let run = [left, top, wide, block + HIDES_THE_SEAM_BETWEEN_ROWS];
+                shape = shape.rounded_rect(run, 0.0, color.into());
+            }
+            x += run.len();
+        }
     }
-    let rows = match sky {
-        Sky::Clear if dark => [
+    let [width, height] = size_of_the_weather(block);
+    canvas(shape).size(width, height)
+}
+
+fn color_of(letter: u8) -> Option<Rgb> {
+    match letter {
+        b'W' => Some(WHITE),
+        b'Y' => Some(YELLOW),
+        b'C' => Some(CYAN),
+        b' ' => None,
+        _ => panic!("no colour begins with {:?}", letter as char),
+    }
+}
+
+fn cloud_over(falling: [&'static str; BLOCKS_DOWN - ROWS_OF_THE_CLOUD]) -> RowsOfColourLetters {
+    std::array::from_fn(|i| if i < ROWS_OF_THE_CLOUD { CLOUD[i] } else { falling[i - ROWS_OF_THE_CLOUD] })
+}
+
+fn rows_of(sky: Sky, is_dark: bool) -> RowsOfColourLetters {
+    match sky {
+        Sky::Clear if is_dark => [
             "     YYYYY",
             "   YYYYY",
             "  YYYYY",
@@ -53,7 +91,7 @@ pub fn weather(sky: Sky, dark: bool, block: f32) -> El {
             "  YY   YY   YY",
             "       YY",
         ],
-        Sky::Partly if dark => [
+        Sky::Partly if is_dark => [
             "         YYYY",
             "       YYYY",
             "      YYYY",
@@ -65,7 +103,7 @@ pub fn weather(sky: Sky, dark: bool, block: f32) -> El {
             "WWWWWWWWWWWWWW",
             "WWWWWWWWWWWWWW",
             " WWWWWWWWWWWW",
-            NONE,
+            EMPTY,
         ],
         Sky::Partly => [
             "          Y",
@@ -79,56 +117,33 @@ pub fn weather(sky: Sky, dark: bool, block: f32) -> El {
             "WWWWWWWWWWWWWW",
             "WWWWWWWWWWWWWW",
             " WWWWWWWWWWWW",
-            NONE,
+            EMPTY,
         ],
-        Sky::Cloudy => under([NONE, "  CCCCCCCCCC", " CCCCCCCCCCCCC", NONE, NONE]),
+        Sky::Cloudy => cloud_over([EMPTY, "  CCCCCCCCCC", " CCCCCCCCCCCCC", EMPTY, EMPTY]),
         Sky::Fog => [
-            NONE,
+            EMPTY,
             "  WWWWWWWWWWWW",
-            NONE,
+            EMPTY,
             "CCCCCCCCCCCC",
-            NONE,
+            EMPTY,
             "   WWWWWWWWWWWWW",
-            NONE,
+            EMPTY,
             " CCCCCCCCCCCCC",
-            NONE,
+            EMPTY,
             "  WWWWWWWWWWWW",
-            NONE,
+            EMPTY,
             "CCCCCCCCCC",
         ],
-        Sky::Drizzle => under([NONE, "    C     C", "    C     C", "       C     C", "       C     C"]),
-        Sky::Rain => under(["", "   C   C   C", "  CC  CC  CC", "  C   C   C", " CC  CC  CC"]),
-        Sky::Ice => under(["", "   C   W   C", "  CC  WWW CC", "  C   W   C", " CC      CC"]),
-        Sky::Snow => under(["", "  W    W    W", " WWW  WWW  WWW", "  W    W    W", "    W    W"]),
-        Sky::Thunder => under(["      YYY", "     YYY   C", "  C YYYYY CC", " CC   YY  C", "     YY"]),
-    };
-    let mut shape = Shape::new();
-    for (y, row) in rows.iter().enumerate() {
-        let letters = row.as_bytes();
-        let mut x = 0;
-        // Each run of one colour is one piece, so no seams show in it.
-        while x < letters.len() {
-            let run = letters[x..].iter().take_while(|&&letter| letter == letters[x]).count();
-            let color = match letters[x] {
-                b'W' => Some(WHITE),
-                b'Y' => Some(YELLOW),
-                b'C' => Some(CYAN),
-                _ => None,
-            };
-            if let Some(color) = color {
-                let [left, top, wide] = [x, y, run].map(|blocks| blocks as f32 * block);
-                shape = shape.rounded_rect([left, top, wide, block + 0.3], 0.0, color.into());
-            }
-            x += run;
-        }
+        Sky::Drizzle => cloud_over([EMPTY, "    C     C", "    C     C", "       C     C", "       C     C"]),
+        Sky::Rain => cloud_over([EMPTY, "   C   C   C", "  CC  CC  CC", "  C   C   C", " CC  CC  CC"]),
+        Sky::Ice => cloud_over([EMPTY, "   C   W   C", "  CC  WWW CC", "  C   W   C", " CC      CC"]),
+        Sky::Snow => cloud_over([EMPTY, "  W    W    W", " WWW  WWW  WWW", "  W    W    W", "    W    W"]),
+        Sky::Thunder => cloud_over(["      YYY", "     YYY   C", "  C YYYYY CC", " CC   YY  C", "     YY"]),
     }
-    let [wide, tall] = SIZE.map(|blocks| blocks as f32 * block);
-    canvas(shape).size(wide, tall)
 }
 
-/// The nearest of the few colours to a temperature.
-pub fn heat(celsius: f32) -> Rgb {
-    match celsius {
+pub fn heat(temp: Celsius) -> Rgb {
+    match temp {
         t if t < 0.0 => WHITE,
         t if t < 10.0 => CYAN,
         t if t < 19.0 => GREEN,
@@ -137,34 +152,39 @@ pub fn heat(celsius: f32) -> Rgb {
     }
 }
 
-/// How hard it rains in each step of time, as piles of blocks. The lowest are blue.
-pub fn rain(rates: &[f32], [width, height]: [f32; 2]) -> El {
-    const TALL: usize = 8;
-    let (step, tall) = (width / rates.len().max(1) as f32, height / TALL as f32);
+pub fn rain(millimetres_per_hour: &[f32], [width, height]: [f32; 2]) -> El {
+    const MOST_BLOCKS: usize = 8;
+    const BLUE_BLOCKS: usize = 2;
+    const LEAST_DRIZZLE: f32 = 0.05;
+    const DOWNPOUR: f32 = 10.0;
+    let (step, tall) = (width / millimetres_per_hour.len().max(1) as f32, height / MOST_BLOCKS as f32);
     let mut shape = Shape::new();
-    for (i, &rate) in rates.iter().enumerate() {
-        // From a drizzle to a downpour of 10 mm an hour.
-        let pile = if rate < 0.05 { 0 } else { ((rate / 10.0).sqrt() * TALL as f32).ceil() as usize };
-        for k in 0..pile.min(TALL) {
-            let color = if k < 2 { BLUE } else { CYAN };
-            let spot = [i as f32 * step, height - (k + 1) as f32 * tall, step - 3.0, tall - 1.5];
-            shape = shape.rounded_rect(spot, 0.0, color.into());
+    for (i, &rate) in millimetres_per_hour.iter().enumerate() {
+        let part = if rate < LEAST_DRIZZLE { 0.0 } else { (rate / DOWNPOUR).sqrt().min(1.0) };
+        for k in 0..(part * MOST_BLOCKS as f32).ceil() as usize {
+            let color = if k < BLUE_BLOCKS { BLUE } else { CYAN };
+            let block = [i as f32 * step, height - (k + 1) as f32 * tall, step - 3.0, tall - 1.5];
+            shape = shape.rounded_rect(block, 0.0, color.into());
         }
     }
     canvas(shape).size(width, height)
 }
 
-/// Where a day's temperatures lie among those of the week, a block for each part of the way.
-pub fn range(from: f32, to: f32, [low, high]: [f32; 2], [width, height]: [f32; 2]) -> El {
-    const BLOCKS: usize = 14;
-    let (wide, degrees) = (width / BLOCKS as f32, (high - low).max(1.0) / BLOCKS as f32);
+const BLOCKS_OF_A_BAR: usize = 14;
+const GAP_BETWEEN_BLOCKS_OF_A_BAR: f32 = 1.0;
+const LEAST_WIDTH_OF_A_BLOCK: f32 = 0.25;
+pub const LEAST_WIDTH_OF_A_BAR: f32 = BLOCKS_OF_A_BAR as f32 * (LEAST_WIDTH_OF_A_BLOCK + GAP_BETWEEN_BLOCKS_OF_A_BAR);
+
+pub fn bar_from_to(from: Celsius, to: Celsius, [low, high]: [Celsius; 2], [width, height]: [f32; 2]) -> El {
+    const THIN_LINE: f32 = 2.0;
+    let (wide, degrees) = (width / BLOCKS_OF_A_BAR as f32, (high - low).max(1.0) / BLOCKS_OF_A_BAR as f32);
     let mut shape = Shape::new();
-    for i in 0..BLOCKS {
+    for i in 0..BLOCKS_OF_A_BAR {
         let middle = low + (i as f32 + 0.5) * degrees;
         let is_in = middle + degrees / 2.0 > from && middle - degrees / 2.0 < to;
-        // A thin line where there is nothing.
-        let (top, tall, color) = if is_in { (0.0, height, heat(middle)) } else { (height / 2.0 - 1.0, 2.0, BLUE) };
-        shape = shape.rounded_rect([i as f32 * wide, top, wide - 1.0, tall], 0.0, color.into());
+        let (tall, color) = if is_in { (height, heat(middle)) } else { (THIN_LINE, BLUE) };
+        let block = [i as f32 * wide, (height - tall) / 2.0, wide - GAP_BETWEEN_BLOCKS_OF_A_BAR, tall];
+        shape = shape.rounded_rect(block, 0.0, color.into());
     }
     canvas(shape).size(width, height)
 }
@@ -174,7 +194,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rain_and_heat_have_their_colours() {
+    fn every_heat_has_its_colour() {
         assert_eq!([-5.0, 5.0, 15.0, 22.0, 35.0].map(heat), [WHITE, CYAN, GREEN, YELLOW, RED]);
+    }
+
+    #[test]
+    fn every_weather_fits_its_picture() {
+        use Sky::*;
+        for sky in [Clear, Partly, Cloudy, Fog, Drizzle, Rain, Ice, Snow, Thunder] {
+            for row in [true, false].into_iter().flat_map(|is_dark| rows_of(sky, is_dark)) {
+                assert!(row.len() <= BLOCKS_ACROSS, "{sky:?}: {row:?}");
+                for letter in row.bytes() {
+                    color_of(letter);
+                }
+            }
+        }
     }
 }

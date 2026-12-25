@@ -1,12 +1,9 @@
-//! Barry's handwriting. He has five hands, from smug to furious, and any of them can turn up at
-//! any rudeness level.
-
 use super::parts::{family, style};
 use crate::barry::SplitMix64;
 use rune::text::measure;
+use rune::tok::TextStyle;
 use rune::{Color, Curve, Easing, Edge, El, LineCap, Shape, Transition, canvas, col, el, row, text};
 
-/// The mark a hand leaves under its headline.
 #[derive(Clone, Copy, PartialEq)]
 enum Flourish {
     None,
@@ -14,251 +11,249 @@ enum Flourish {
     Scratch,
 }
 
-/// One way of writing.
+type TimesTheSize = f32;
+type Seconds = f32;
+
 pub struct Hand {
     pub name: &'static str,
     font: &'static str,
     weight: f32,
-    /// The biggest a headline gets, in points.
-    largest: f32,
-    /// Line heights here are multiples of the size.
-    leading: f32,
-    small: f32,
-    small_leading: f32,
-    /// Slope in degrees.
-    slope: f32,
-    /// How badly the letters wobble, 0 to 1.
+    largest_headline: f32,
+    leading: TimesTheSize,
+    size_of_a_remark: f32,
+    leading_of_a_remark: TimesTheSize,
+    slope_in_degrees: f32,
     wobble: f32,
     flourish: Flourish,
-    /// Starts with a wrong guess and crosses it out.
-    slips: bool,
-    /// Each line comes out bigger than the last.
-    grows: bool,
+    crosses_out_a_wrong_guess: bool,
+    grows_with_every_line: bool,
 }
 
 const PLAIN: Hand = Hand {
     name: "Print",
     font: family::PRINT,
     weight: 400.0,
-    largest: 78.0,
+    largest_headline: 78.0,
     leading: 1.0,
-    small: 20.0,
-    small_leading: 1.28,
-    slope: 0.0,
+    size_of_a_remark: 20.0,
+    leading_of_a_remark: 1.28,
+    slope_in_degrees: 0.0,
     wobble: 0.0,
     flourish: Flourish::None,
-    slips: false,
-    grows: false,
+    crosses_out_a_wrong_guess: false,
+    grows_with_every_line: false,
 };
 
-/// Print, for people who turned the handwriting off and for official warnings.
 pub static PRINT: Hand = Hand { weight: 700.0, ..PLAIN };
 
 pub static HANDS: [Hand; 5] = [
     Hand {
         name: "Signing autographs",
         font: "Yellowtail",
-        largest: 104.0,
+        largest_headline: 104.0,
         leading: 0.98,
-        small: 25.0,
-        small_leading: 1.15,
-        slope: -6.0,
+        size_of_a_remark: 25.0,
+        leading_of_a_remark: 1.15,
+        slope_in_degrees: -6.0,
         flourish: Flourish::Line,
         ..PLAIN
     },
     Hand {
         name: "Hungover",
         font: "Nothing You Could Do",
-        largest: 80.0,
+        largest_headline: 80.0,
         leading: 1.2,
-        small: 21.5,
-        small_leading: 1.3,
-        slope: -1.5,
+        size_of_a_remark: 21.5,
+        leading_of_a_remark: 1.3,
+        slope_in_degrees: -1.5,
         ..PLAIN
     },
     Hand {
         name: "Wrong hand",
         font: "Just Me Again Down Here",
-        largest: 118.0,
+        largest_headline: 118.0,
         leading: 0.92,
-        small: 29.0,
-        small_leading: 1.0,
-        slope: 1.0,
+        size_of_a_remark: 29.0,
+        leading_of_a_remark: 1.0,
+        slope_in_degrees: 1.0,
         wobble: 0.45,
-        slips: true,
+        crosses_out_a_wrong_guess: true,
         ..PLAIN
     },
     Hand {
         name: "Several pints in",
         font: "Gloria Hallelujah",
-        largest: 76.0,
+        largest_headline: 76.0,
         leading: 1.3,
-        small: 19.0,
-        small_leading: 1.35,
-        slope: 4.0,
+        size_of_a_remark: 19.0,
+        leading_of_a_remark: 1.35,
+        slope_in_degrees: 4.0,
         wobble: 1.0,
-        grows: true,
+        grows_with_every_line: true,
         ..PLAIN
     },
     Hand {
         name: "Furious",
         font: "Protest Revolution",
-        largest: 94.0,
+        largest_headline: 94.0,
         leading: 1.0,
-        small: 22.0,
-        small_leading: 1.15,
-        slope: -3.0,
+        size_of_a_remark: 22.0,
+        leading_of_a_remark: 1.15,
+        slope_in_degrees: -3.0,
         wobble: 0.2,
         flourish: Flourish::Scratch,
         ..PLAIN
     },
 ];
 
-/// The hand that introduces Barry on first launch, one that is easy to read.
-pub static INTRODUCTION: &Hand = &HANDS[3];
+const AN_EASY_ONE_TO_READ: usize = 3;
+pub static INTRODUCTION: &Hand = &HANDS[AN_EASY_ONE_TO_READ];
 
-/// The size a line is measured at before it is scaled to fit.
-const TRIAL: f32 = 50.0;
-/// Room around a line for tails and flourishes that reach past their letters.
-const BLEED: f32 = 24.0;
+const TRIAL_SIZE: f32 = 50.0;
+const ROOM_FOR_TAILS_AND_FLOURISHES: f32 = 24.0;
+const SECONDS_PER_LINE: Seconds = 0.42;
+const SECONDS_FOR_THE_GUESS: Seconds = 0.5;
 
-/// Appears from left to right, as if being written.
-fn written(element: El, delay: f32) -> El {
+fn appears_as_if_being_written(element: El, delay: Seconds) -> El {
     element
         .transition(Transition::asymmetric(Transition::reveal(Edge::Leading), Transition::none()))
         .transition_motion(Curve::tween(0.55, Easing::cubic(0.45, 0.1, 0.5, 1.0)), Curve::Instant)
         .enter_delay(delay)
 }
 
+struct Fitted {
+    size: f32,
+    width: f32,
+}
+
 impl Hand {
-    /// Whether its lines climb so much that they need more room above than below.
     pub fn is_steep(&self) -> bool {
-        self.slope < -4.0
+        self.slope_in_degrees < -4.0
     }
 
-    fn at(&self, size: f32, leading: f32) -> rune::tok::TextStyle {
-        rune::tok::TextStyle { line_height: size * leading, ..style(self.font, size, self.weight) }
+    fn font(&self, size: f32, leading: TimesTheSize) -> TextStyle {
+        TextStyle { line_height: size * leading, ..style(self.font, size, self.weight) }
     }
 
-    fn width(&self, line: &str, size: f32) -> f32 {
-        measure(line, &[], self.at(size, self.leading), None).0
+    fn width_of(&self, line: &str, size: f32) -> f32 {
+        measure(line, &[], self.font(size, self.leading), None).0
     }
 
-    /// The headline, filling a box of `width` by `height`. `writing` changes each time Barry
-    /// writes, which starts the pen again. `slip` is the wrong guess some hands cross out, where there
-    /// is room for it.
-    pub fn headline(&self, lines: &[String], slip: &str, [width, height]: [f32; 2], ink: Color, writing: u64) -> El {
-        let mut random = SplitMix64(writing.wrapping_mul(977) + 5);
-        let slips = self.slips && height >= 200.0;
+    pub fn headline(&self, lines: &[String], guess: &str, [width, height]: [f32; 2], ink: Color, writing: u64) -> El {
+        let has_guess = self.crosses_out_a_wrong_guess && height >= 200.0;
         let flourish = if height >= 100.0 { self.flourish } else { Flourish::None };
+        let beside_the_lines = match (has_guess, flourish) {
+            (true, _) => 56.0,
+            (false, Flourish::None) => 0.0,
+            (false, Flourish::Line | Flourish::Scratch) => 34.0,
+        };
         let left = if self.flourish == Flourish::Line { 40.0 } else { 24.0 };
         let room = width - left - 28.0;
-        let widths: Vec<f32> = lines.iter().map(|line| self.width(line, TRIAL).max(1.0)).collect();
-        let extras = if slips {
-            56.0
-        } else if flourish != Flourish::None {
-            34.0
-        } else {
-            0.0
-        };
-        let stretch = if self.grows { 1.08 } else { 1.0 };
-        let widest = widths.iter().copied().fold(1.0, f32::max);
-        let size = self
-            .largest
-            .min(TRIAL * room / widest)
-            .min((height - extras - 14.0) / (lines.len() as f32 * self.leading * stretch));
-
-        let sizes: Vec<f32> = (widths.iter().enumerate())
-            .map(|(i, w)| {
-                let growth = if self.grows { [0.88, 1.0, 1.08][i.min(2)] } else { 1.0 };
-                (size * growth).min(TRIAL * room / w)
-            })
-            .collect();
-        let tall: f32 = sizes.iter().map(|s| s * self.leading).sum::<f32>() + extras;
+        let fitted = self.fit(lines, [room, height - beside_the_lines - 14.0]);
+        let tall = fitted.iter().map(|line| line.size * self.leading).sum::<f32>() + beside_the_lines;
         let mut top = (height - tall) / 2.0;
+        let mut start = 0.0;
         let mut page = el().size(width, height);
-
-        if slips {
-            let word = text(slip).font(self.at(46.0, 1.0)).color(ink);
-            let wide = self.width(slip, 46.0);
-            let strike =
-                Shape::new().stroke_svg("M-5 24L104 15L-3 30L103 23", 3.0, LineCap::Round, ink).view_box(100.0, 40.0);
-            let slip = el()
-                .size(wide + 12.0, 50.0)
-                .opacity(0.72)
-                .child(word)
-                .child(canvas(strike).absolute(0.0, 4.0).size(wide, 40.0));
-            page = page.child(written(slip.key(format!("slip{writing}")), 0.0).absolute(left, top));
-            top += extras;
+        if has_guess {
+            page = page.child(self.crossed_out(guess, ink, writing).absolute(left, top));
+            top += beside_the_lines;
+            start = SECONDS_FOR_THE_GUESS;
         }
-        let start = if slips { 0.5 } else { 0.0 };
-        for (i, line) in lines.iter().enumerate() {
-            let size = sizes[i];
-            let wide = widths[i] * size / TRIAL;
-            let drift = if self.slope < 0.0 {
-                0.35
-            } else if self.slope > 0.0 {
-                0.15
-            } else {
-                0.0
-            };
-            let step = (room - wide) * drift * i as f32;
-            let slope = self.slope + self.wobble * random.between_minus_half_and_half() * 4.0;
-            let letters = self.letters(line, size, ink, &mut random);
-            let boxed = el().pl(BLEED).pr(BLEED).pt(BLEED).pb(BLEED).child(letters).key(format!("line{writing}.{i}"));
-            let place = el()
-                .absolute(left + step.clamp(0.0, 46.0) - BLEED, top - BLEED)
+        let mut random = SplitMix64(writing.wrapping_mul(977) + 5);
+        for (i, (words, line)) in lines.iter().zip(&fitted).enumerate() {
+            let step = ((room - line.width) * self.drift() * i as f32).clamp(0.0, 46.0);
+            let slope = self.slope_in_degrees + self.wobble * random.between_minus_half_and_half() * 4.0;
+            let letters = self.letters(words, line.size, ink, &mut random);
+            let bleed = ROOM_FOR_TAILS_AND_FLOURISHES;
+            let letters = el().px(bleed).py(bleed).child(letters).key(format!("line{writing}.{i}"));
+            let line_on_its_slope = el()
+                .absolute(left + step - bleed, top - bleed)
                 .origin(0.0, 0.6)
                 .rotate(slope.to_radians())
-                .child(written(boxed, start + i as f32 * 0.42));
-            page = page.child(place);
-            top += size * self.leading;
+                .child(appears_as_if_being_written(letters, start + i as f32 * SECONDS_PER_LINE));
+            page = page.child(line_on_its_slope);
+            top += line.size * self.leading;
         }
-        if let Some((path, pen, tilt)) = match flourish {
-            Flourish::None => None,
-            Flourish::Line => Some(("M2 20C80 8 170 4 262 3", 3.4, self.slope * 0.5)),
-            Flourish::Scratch => Some(("M4 8L250 3L18 17L240 13L60 26", 5.0, 0.0)),
-        } {
-            let mark = canvas(Shape::new().stroke_svg(path, pen, LineCap::Round, ink).view_box(266.0, 28.0))
-                .size(room * 0.86, 28.0)
-                .key(format!("mark{writing}"));
-            page = page.child(
-                el().absolute(left + room * 0.02, top + 6.0)
-                    .rotate(f32::to_radians(tilt))
-                    .child(written(mark, start + lines.len() as f32 * 0.42)),
-            );
-        }
-        page
+        let end = start + lines.len() as f32 * SECONDS_PER_LINE;
+        let mark = self.mark(flourish, room * 0.86, ink).map(|mark| {
+            let mark = appears_as_if_being_written(mark.key(format!("mark{writing}")), end);
+            let tilt = if flourish == Flourish::Line { self.slope_in_degrees * 0.5 } else { 0.0 };
+            el().absolute(left + room * 0.02, top + 6.0).rotate(tilt.to_radians()).child(mark)
+        });
+        page.children(mark)
     }
 
-    /// One line of a headline: whole for a steady hand, letter by letter for a shaky one.
+    fn fit(&self, lines: &[String], [width, height]: [f32; 2]) -> Vec<Fitted> {
+        let on_trial: Vec<f32> = lines.iter().map(|line| self.width_of(line, TRIAL_SIZE).max(1.0)).collect();
+        let largest_for = |on_trial: f32| TRIAL_SIZE * width / on_trial;
+        let growth: [f32; 3] = if self.grows_with_every_line { [0.88, 1.0, 1.08] } else { [1.0; 3] };
+        let widest = on_trial.iter().copied().fold(1.0, f32::max);
+        let tallest = height / (lines.len() as f32 * self.leading * growth[2]);
+        let size = self.largest_headline.min(largest_for(widest)).min(tallest);
+        let fitted = |(i, &on_trial): (usize, &f32)| {
+            let size = (size * growth[i.min(2)]).min(largest_for(on_trial));
+            Fitted { size, width: on_trial * size / TRIAL_SIZE }
+        };
+        on_trial.iter().enumerate().map(fitted).collect()
+    }
+
+    fn drift(&self) -> f32 {
+        match self.slope_in_degrees {
+            climbs if climbs < 0.0 => 0.35,
+            falls if falls > 0.0 => 0.15,
+            _ => 0.0,
+        }
+    }
+
+    fn crossed_out(&self, guess: &str, ink: Color, writing: u64) -> El {
+        const SIZE: f32 = 46.0;
+        let width = self.width_of(guess, SIZE);
+        let strokes = "M-5 24L104 15L-3 30L103 23";
+        let strokes = Shape::new().stroke_svg(strokes, 3.0, LineCap::Round, ink).view_box(100.0, 40.0);
+        let guess = el()
+            .key(format!("slip{writing}"))
+            .size(width + 12.0, 50.0)
+            .opacity(0.72)
+            .child(text(guess).font(self.font(SIZE, 1.0)).color(ink))
+            .child(canvas(strokes).absolute(0.0, 4.0).size(width, 40.0));
+        appears_as_if_being_written(guess, 0.0)
+    }
+
+    fn mark(&self, flourish: Flourish, width: f32, ink: Color) -> Option<El> {
+        const HEIGHT: f32 = 28.0;
+        let (path, pen) = match flourish {
+            Flourish::None => return None,
+            Flourish::Line => ("M2 20C80 8 170 4 262 3", 3.4),
+            Flourish::Scratch => ("M4 8L250 3L18 17L240 13L60 26", 5.0),
+        };
+        let stroke = Shape::new().stroke_svg(path, pen, LineCap::Round, ink).view_box(266.0, HEIGHT);
+        Some(canvas(stroke).size(width, HEIGHT))
+    }
+
     fn letters(&self, line: &str, size: f32, ink: Color, random: &mut SplitMix64) -> El {
-        let font = self.at(size, self.leading);
+        let font = self.font(size, self.leading);
         if self.wobble == 0.0 {
             return text(line).font(font).color(ink);
         }
-        let space = measure("n n", &[], font, None).0 - measure("nn", &[], font, None).0;
-        let word = |word: &str, random: &mut SplitMix64| {
-            row().children(word.chars().map(|letter| {
-                text(letter.to_string())
-                    .font(font)
-                    .color(ink)
-                    .offset(0.0, random.between_minus_half_and_half() * 0.13 * self.wobble * size)
-                    .rotate((random.between_minus_half_and_half() * 17.0 * self.wobble).to_radians())
-            }))
+        let mut shaky = |letter: char| {
+            text(letter.to_string())
+                .font(font)
+                .color(ink)
+                .offset(0.0, random.between_minus_half_and_half() * 0.13 * self.wobble * size)
+                .rotate((random.between_minus_half_and_half() * 17.0 * self.wobble).to_radians())
         };
-        row().gap(space).children(line.split(' ').map(|w| word(w, random)))
+        let space = self.width_of("n n", size) - self.width_of("nn", size);
+        row().gap(space).children(line.split(' ').map(|word| row().children(word.chars().map(&mut shaky))))
     }
 
-    /// A remark in this hand, shrunk until it fits `width` by `height`. `scale` is for places
-    /// that want it bigger or smaller than usual.
     pub fn remark(&self, words: &str, [width, height]: [f32; 2], scale: f32, ink: Color) -> El {
-        let mut size = self.small * scale;
-        let mut tall = measure(words, &[], self.at(size, self.small_leading), Some(width)).1;
-        while tall > height && size > 11.0 {
+        const LEAST_SIZE: f32 = 11.0;
+        let font = |size: f32| self.font(size, self.leading_of_a_remark);
+        let is_too_tall = |size: f32| measure(words, &[], font(size), Some(width)).1 > height;
+        let mut size = self.size_of_a_remark * scale;
+        while size > LEAST_SIZE && is_too_tall(size) {
             size *= 0.94;
-            tall = measure(words, &[], self.at(size, self.small_leading), Some(width)).1;
         }
-        col().w(width).child(text(words).font(self.at(size, self.small_leading)).color(ink).wrap().w(width))
+        col().w(width).child(text(words).font(font(size)).color(ink).wrap().w(width))
     }
 }

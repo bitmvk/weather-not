@@ -1,132 +1,133 @@
-//! What every design needs to draw a widget: the weather for it, and the parts that can be tapped.
-
 use super::sky::Look;
 use super::widget::{Tap, Widget};
-use crate::place::Place;
-use crate::units::{Units, chance_worth_saying};
-use crate::weather::{Day, Forecast, Hour, Sky};
+use crate::report::Report;
+use crate::units::{Celsius, ZeroToOne, chance_worth_saying};
+use crate::weather::{Day, Hour, Sky};
 use rune::{El, el};
+use std::ops::Range;
 
-/// How round the corners are.
 pub const ROUND: f32 = 26.0;
-/// What is lower than this has no room for the smaller things.
-pub const LOW: f32 = 155.0;
-/// What is narrower than this has no room for words beside a number.
-pub const NARROW: f32 = 220.0;
+pub const WIDE_FROM: f32 = 220.0;
+pub const SPACE_AT_THE_SIDES: f32 = 16.0;
+const NO_LONGER_LOW_FROM: f32 = 155.0;
+const HOURS_TOGETHER: usize = 3;
+const LEAST_WIDTH_OF_AN_HOUR: f32 = 46.0;
 
-/// Everything a drawing is made from.
 pub struct Face<'a> {
     pub widget: &'a Widget,
-    pub place: &'a Place,
-    pub forecast: &'a Forecast,
-    pub now: Hour,
+    pub report: Report<'a>,
     pub look: Look,
     pub size: [f32; 2],
 }
 
-/// A day or an hour, for the kinds that have them side by side.
 pub struct Part {
     pub name: String,
     pub sky: Sky,
     pub is_dark: bool,
-    pub chance: Option<f32>,
-    pub high: f32,
-    /// Only days have one.
-    pub low: Option<f32>,
+    pub chance: Option<ZeroToOne>,
+    pub high: Celsius,
+    pub low: Option<Celsius>,
     pub tap: Tap,
-    /// For screen readers.
     pub label: String,
 }
 
-impl<'a> Face<'a> {
-    /// Nothing before there is a forecast.
-    pub fn new(widget: &'a Widget, size: [f32; 2]) -> Option<Face<'a>> {
-        let (place, forecast) = (widget.place.as_ref()?, widget.forecast.as_ref()?);
-        let (now, look) = Look::over(place, forecast, widget.now);
-        Some(Face { widget, place, forecast, now, look, size })
+impl Part {
+    pub fn chance_worth_saying(&self) -> Option<String> {
+        chance_worth_saying(self.chance)
     }
+}
 
-    /// The next 24 hours.
-    pub fn ahead(&self) -> &'a [Hour] {
-        self.forecast.next_24_hours(self.widget.now)
+impl<'a> Face<'a> {
+    pub fn once_there_is_a_forecast(widget: &'a Widget, size: [f32; 2]) -> Option<Face<'a>> {
+        let (place, forecast) = (widget.place.as_ref()?, widget.forecast.as_deref()?);
+        let report = Report::new(place, forecast, &widget.desk.script, widget.units, widget.now);
+        let look = Look::of_report(&report);
+        Some(Face { widget, report, look, size })
     }
 
     pub fn week(&self) -> Vec<Part> {
-        let (zone, units) = (self.place.zone(), self.units());
-        let days = self.forecast.days(&zone, self.widget.now);
+        let units = self.report.units;
         let part = |(i, day): (usize, &Day)| {
-            let name = zone.weekday(day.noon());
+            let label = format!("{}, {} to {}", self.report.day_name(i), units.temp(day.low), units.temp(day.high));
             Part {
-                name: if i == 0 { "Today".into() } else { name[..3].into() },
+                name: self.report.short_name(i).to_owned(),
                 sky: day.sky,
                 is_dark: false,
+                label: label + &spoken(day.chance),
                 chance: day.chance,
                 high: day.high,
                 low: Some(day.low),
                 tap: Tap::Day(day.start),
-                label: format!("{name}, {} to {}{}", units.temp(day.low), units.temp(day.high), rainy(day.chance)),
             }
         };
-        days.iter().enumerate().map(part).collect()
+        self.report.days.iter().enumerate().map(part).collect()
     }
 
-    /// The next 24 hours, one by one.
     pub fn hours(&self) -> Vec<Part> {
-        let (zone, units) = (self.place.zone(), self.units());
         let part = |(i, hour): (usize, &Hour)| {
-            let (name, now) =
-                if i == 0 { ("Now".into(), &self.now) } else { (units.clock(zone.hour(hour.time)), hour) };
+            let name = self.report.name_of(hour);
             Part {
-                label: format!("{name}, {}{}", units.temp(now.temp), rainy(hour.chance)),
+                label: format!("{name}, {}{}", self.report.units.temp(hour.temp), spoken(hour.chance)),
                 name,
-                sky: now.sky,
-                is_dark: self.place.sun_at(hour.middle()).is_down(),
+                sky: if i == 0 { self.report.now.sky } else { hour.sky },
+                is_dark: self.report.is_dark(hour),
                 chance: hour.chance,
-                high: now.temp,
+                high: hour.temp,
                 low: None,
                 tap: Tap::Hour(hour.time),
             }
         };
-        self.ahead().iter().enumerate().map(part).collect()
+        self.report.ahead.iter().enumerate().map(part).collect()
     }
 
-    pub fn units(&self) -> Units {
-        self.widget.units
+    pub fn every_third_hour_that_fits(&self) -> Vec<Part> {
+        let room = self.size[0] - 2.0 * SPACE_AT_THE_SIDES;
+        let most = self.report.ahead.len().div_ceil(HOURS_TOGETHER);
+        let count = ((room / LEAST_WIDTH_OF_AN_HOUR) as usize).clamp(1, most);
+        self.hours().into_iter().step_by(HOURS_TOGETHER).take(count).collect()
+    }
+
+    pub fn taps_on_three_hours_each(&self, hours: &[Hour], area_of: impl Fn(Range<usize>) -> El) -> Vec<El> {
+        let tap = |(i, together): (usize, &[Hour])| {
+            let from = i * HOURS_TOGETHER;
+            let first = &together[0];
+            let label = format!("{}, {}", self.report.name_of(first), self.report.units.temp(first.temp));
+            on_tap(area_of(from..from + together.len()), Tap::Hour(first.time), label)
+        };
+        hours.chunks(HOURS_TOGETHER).enumerate().map(tap).collect()
     }
 
     pub fn is_low(&self) -> bool {
-        self.size[1] < LOW
+        self.size[1] < NO_LONGER_LOW_FROM
     }
 
-    /// The widget with nothing on it yet. It opens the app wherever nothing else is tapped.
-    pub fn sheet(&self, under: impl FnOnce() -> El) -> El {
-        let label = format!("weather not. {}, {}", self.place.name, self.units().temp(self.now.temp));
-        on_tap(sheet(self.widget, self.size, under), Tap::Open, label)
+    pub fn is_wide(&self) -> bool {
+        self.size[0] >= WIDE_FROM
     }
 
-    /// The title of a severe warning, which goes before any joke.
     pub fn warning(&self) -> Option<&'a str> {
-        self.forecast.severe_warning().map(|alert| alert.title.as_str())
+        self.report.warning().map(|alert| alert.title.as_str())
+    }
+
+    pub fn temperature_now(&self) -> String {
+        self.report.units.temp(self.report.now.temp)
+    }
+
+    pub fn sheet_that_opens_the_app(&self, ground: impl FnOnce() -> El) -> El {
+        let label = format!("weather not. {}, {}", self.report.place.name, self.temperature_now());
+        on_tap(sheet(self.widget, self.size, ground), Tap::Open, label)
     }
 }
 
-/// Marks a part as one that can be tapped.
 pub fn on_tap(part: El, tap: Tap, label: String) -> El {
     part.key(tap.link()).label(label)
 }
 
-/// The whole widget, on `under`, or on the wallpaper if that is to show.
-pub fn sheet(widget: &Widget, [width, height]: [f32; 2], under: impl FnOnce() -> El) -> El {
+pub fn sheet(widget: &Widget, [width, height]: [f32; 2], ground: impl FnOnce() -> El) -> El {
     let page = el().size(width, height).clip_rounded(ROUND);
-    if widget.choice.see_through { page } else { page.child(under()) }
+    if widget.choice.see_through { page } else { page.child(ground()) }
 }
 
-/// How likely rain is, unless it hardly is.
-pub fn chance(chance: Option<f32>) -> Option<String> {
-    chance_worth_saying(chance)
-}
-
-/// The same for a label.
-fn rainy(likely: Option<f32>) -> String {
-    chance(likely).map_or(String::new(), |rain| format!(", {rain} chance of rain"))
+fn spoken(chance: Option<ZeroToOne>) -> String {
+    chance_worth_saying(chance).map_or(String::new(), |chance| format!(", {chance} chance of rain"))
 }

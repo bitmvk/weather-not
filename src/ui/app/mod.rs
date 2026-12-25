@@ -186,7 +186,7 @@ impl State {
 
     pub fn look(&self) -> Option<Look> {
         let place = self.place()?;
-        Some(Look::over(place, self.forecast()?, self.now).1)
+        Some(Look::over(place, self.forecast()?, self.now))
     }
 
     pub fn weather_now(&self, place: &Place) -> Option<Hour> {
