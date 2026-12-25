@@ -9,6 +9,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 const BYTES_PER_PIXEL: usize = 4;
 
+const _: () =
+    assert!(cfg!(panic = "unwind"), "a widget that panics has to unwind up to Kotlin instead of ending the app");
+
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
     mut env: JNIEnv,

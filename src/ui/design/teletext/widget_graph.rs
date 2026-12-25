@@ -132,7 +132,7 @@ impl Piles<'_> {
         let count = (under_the_coldest + (hour.temp - coldest) / degrees).round() as usize;
         let wet = (hour.wetness() * most * Self::PART_FOR_THE_HEAVIEST_RAIN).ceil() as usize;
         let warmth_of = |k: usize| heat(coldest + (k as f32 + 0.5 - under_the_coldest) * degrees);
-        (0..count).map(|k| self.ink(if k < wet { BLUE } else { warmth_of(k) })).collect()
+        (0..count).map(|k| if k < wet { BLUE } else { self.ink(warmth_of(k)) }).collect()
     }
 }
 
@@ -143,7 +143,7 @@ mod tests {
     use crate::widget_choice::Choice;
 
     #[test]
-    fn rain_and_warmth_are_darker_on_a_light_wallpaper() {
+    fn warmth_is_darker_on_a_light_wallpaper_and_rain_stays_blue() {
         let blocks_on = |on_light: bool| {
             let see_through = Choice { see_through: true, ..Choice::default() };
             let widget = Widget { on_light, ..sample("rain", "teletext", see_through).unwrap() };
@@ -155,6 +155,9 @@ mod tests {
         };
         let (on_dark, on_light) = (blocks_on(false), blocks_on(true));
         assert!(on_dark.contains(&BLUE));
-        assert!(on_dark.iter().zip(&on_light).all(|(dark, light)| light.contrast(WHITE) > dark.contrast(WHITE)));
+        assert!(on_dark.iter().zip(&on_light).all(|(dark, light)| match *dark {
+            BLUE => *light == BLUE,
+            warmth => light.contrast(WHITE) > warmth.contrast(WHITE),
+        }));
     }
 }
