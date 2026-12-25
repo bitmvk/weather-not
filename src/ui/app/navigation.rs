@@ -140,7 +140,7 @@ impl State {
         self.hour_to_open = None;
         if is_ahead {
             self.hour = Some(time);
-            (self.classic.side_of_the_bubble, self.classic.held) = (Side::Above, None);
+            (self.classic.side_of_the_bubble, self.classic.held_at_scroll) = (Side::Above, None);
             tx.scroll_center_in_instant("forecast", format!("hour{time}"));
         }
         true

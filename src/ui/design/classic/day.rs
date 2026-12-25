@@ -3,8 +3,9 @@ use super::sheet::{self, LIP, Sheet};
 use super::{SIDE, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::report::Report;
 use crate::ui::app::State;
+use crate::ui::design::tab_of_a_day;
 use crate::ui::palette::{Rgb, WHITE, rgb};
-use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style};
+use crate::ui::parts::{Icon, family, print, sky_icon, style};
 use crate::ui::sky::Look;
 use crate::units::Celsius;
 use rune::{Curve, Cx, Easing, Edge, El, Transition, col, el, row, text};
@@ -18,17 +19,23 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let (width, height) = cx.window_size();
     let room = [6.0, height - top - CALENDAR - bottom.max(6.0) - 6.0];
-    let sheet = Sheet { key: "day", width, start_of_the_hours: HERO, visible_from_top_to_bottom: room, covered: false };
-    let hours = strip::hours_of_a_day(s, report, day, look.mood, sheet);
+    let sheet =
+        Sheet { key: "day", width, start_of_the_hours: HERO, visible_from_top_to_bottom: room, is_covered: false };
+    let hours = strip::view(s, report, report.hours_of(day), "Hour by hour", None, look.mood, sheet);
     let details = grid(&report.details_of(day));
     let rest = col().w_full().fill(look.mood.foot().into()).pb(bottom + 32.0).child(details);
-    let content = is_there_at_once_while_the_old_one_fades(col().key(format!("day{}", day.start)))
+    let at_once_so_the_sky_never_shines_through_two_days = Curve::tween(0.01, Easing::EASE_OUT);
+    let old_day_fades = Curve::tween(0.2, Easing::EASE_OUT);
+    let content = col()
+        .key(format!("day{}", day.start))
+        .transition(Transition::opacity())
+        .transition_motion(at_once_so_the_sky_never_shines_through_two_days, old_day_fades)
         .w_full()
         .child(hero(report, index, &look, width))
         .child(hours.view)
         .child(rest)
         .child(hours.bubble_that_reaches_past_the_hours);
-    let below = sheet::view(s, sheet, &look, !cx.is_reduced_motion(), hours.open_row_down_the_page, content);
+    let below = sheet::view(s, sheet, &look, !cx.is_reduced_motion(), hours.open_row, content);
     el().key("day page")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .transition(Transition::move_edge(Edge::Trailing).fade_last(0.01))
@@ -39,14 +46,6 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
                 .child(calendar(s, report, index, look.mood.foot(), top))
                 .child(el().w_full().grow(1.0).min_h(0.0).child(below)),
         )
-}
-
-fn is_there_at_once_while_the_old_one_fades(content: El) -> El {
-    let so_the_sky_never_shines_through_two_see_through_days = Curve::tween(0.01, Easing::EASE_OUT);
-    let old_one = Curve::tween(0.2, Easing::EASE_OUT);
-    content
-        .transition(Transition::opacity())
-        .transition_motion(so_the_sky_never_shines_through_two_see_through_days, old_one)
 }
 
 fn calendar(s: &State, report: &Report, shown: usize, foot: Rgb, top: f32) -> El {
@@ -65,23 +64,14 @@ fn calendar(s: &State, report: &Report, shown: usize, foot: Rgb, top: f32) -> El
 }
 
 fn day_of_the_calendar(report: &Report, index: usize, is_shown: bool, foot: Rgb) -> El {
-    let (day, name) = (&report.days[index], report.day_name(index));
-    let start = day.start;
     let (fill, ink) = if is_shown { (WHITE.alpha(1.0), foot) } else { (WHITE.alpha(0.0), WHITE) };
-    let number = report.zone.day_of_the_month(day.noon()).to_string();
-    col()
-        .grow(1.0)
-        .flex_basis(0.0)
+    let number = report.zone.day_of_the_month(report.days[index].noon()).to_string();
+    tab_of_a_day(report, index, is_shown)
         .h(52.0)
-        .center()
         .radius(16.0)
         .fill(fill)
-        .role("tab")
-        .checked(is_shown)
-        .label(format!("{name}, {}", report.date_of(index)))
         .press_scale(0.94)
-        .pick(move |s, _| s.open_day(start))
-        .child(print(&name[..3], 12.5, 500.0, ink.alpha(0.8)))
+        .child(print(&report.day_name(index)[..3], 12.5, 500.0, ink.alpha(0.8)))
         .child(print(number, 17.0, 700.0, ink))
 }
 

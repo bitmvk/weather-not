@@ -1,4 +1,5 @@
 mod ad;
+mod bubble;
 mod chart;
 mod day;
 mod home;
@@ -33,11 +34,10 @@ pub const DESIGN: Design = Design {
 };
 
 fn theme(mood: Mood) -> Theme {
-    const A_LITTLE_LIGHTER_THAN_THE_FORECAST: f32 = 0.1;
     let page = rgb(0x1B2738);
     Theme {
         page,
-        bar_and_cities: mood.foot().mix(WHITE, A_LITTLE_LIGHTER_THAN_THE_FORECAST),
+        bar_and_cities: mood.foot().mix(WHITE, 0.1),
         panel_over_the_map: rgb(0x2B3C55),
         ink: WHITE,
         picked: WHITE,
@@ -48,18 +48,16 @@ fn theme(mood: Mood) -> Theme {
     }
 }
 
-pub type PointsScrolled = f32;
-
 pub struct Own {
     pub side_of_the_bubble: Side,
-    pub held: Option<PointsScrolled>,
+    pub held_at_scroll: Option<f32>,
     pub marks: Marks,
     pub sky_hidden: bool,
 }
 
 impl Own {
     pub fn new() -> Own {
-        Own { side_of_the_bubble: Side::Above, held: None, marks: Marks::new(), sky_hidden: false }
+        Own { side_of_the_bubble: Side::Above, held_at_scroll: None, marks: Marks::new(), sky_hidden: false }
     }
 }
 

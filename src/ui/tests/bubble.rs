@@ -164,7 +164,7 @@ fn drag_the_line_up_200_points(rt: &mut Runtime<State>, drag: DragOnTheLine) -> 
     rest_so_that_nothing_coasts(rt);
     rt.touch(1, TouchPhase::Ended, x, y - 200.0, (rest + 71) as f64 * FRAME);
     wait(rt, 60);
-    assert!(rt.state.classic.held.is_none());
+    assert!(rt.state.classic.held_at_scroll.is_none());
     Dragged {
         page_scrolled: page - tops(rt, "strip")[0],
         bubble_moved_hours: rt.state.hour.map(|picked| (picked - time) / HOUR),
@@ -235,7 +235,7 @@ fn letting_go_in_the_frame_of_the_last_move_settles_on_the_hour() {
     rt.touch(1, TouchPhase::Ended, 190.0, y + 60.0, 46.0 * FRAME);
     wait(&mut rt, 60);
     let picked = rt.state.hour.expect("an open bubble");
-    assert_eq!(rt.state.classic.held, None);
+    assert_eq!(rt.state.classic.held_at_scroll, None);
     assert_eq!(tops(&rt, "picked"), tops(&rt, &format!("hour{picked}")));
     assert_eq!(rt.take_haptics(), [Haptic::Impact(ImpactStrength::Heavy), Haptic::Selection]);
 }

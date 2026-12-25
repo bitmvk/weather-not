@@ -1,5 +1,5 @@
 use super::palette::{Mood, Rgb, rgb};
-use super::shader::{Constant, Parameters, Source};
+use super::shader::{Parameters, Source};
 use crate::interpolation::{lerp, smoothstep};
 use crate::units::ZeroToOne;
 use crate::weather::{Hour, Sky};
@@ -58,15 +58,14 @@ impl Tide {
         }
     }
 
-    fn water(self) -> Water {
-        let (color, opacity) = match self {
+    fn color_and_opacity_of_the_water(self) -> (Rgb, ZeroToOne) {
+        match self {
             Tide::Storm => (rgb(0x4C63B8), 0.55),
             Tide::Snow => (rgb(0xE8F2FF), 0.3),
             Tide::Ice => (rgb(0x8ED3F0), 0.32),
             Tide::Cold => (rgb(0x9AC8EE), 0.4),
             _ => (rgb(0x3B8FD6), 0.55),
-        };
-        Water { color, opacity }
+        }
     }
 
     fn waves(self, rough: f32) -> Waves {
@@ -78,11 +77,6 @@ impl Tide {
             _ => calm,
         }
     }
-}
-
-struct Water {
-    color: Rgb,
-    opacity: ZeroToOne,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -119,13 +113,13 @@ pub struct Card {
 impl Card {
     pub fn new(tide: Tide, chance: ZeroToOne, amount: f32) -> Card {
         const DOWNPOUR: f32 = 15.0;
-        let water = tide.water();
+        let (water, opacity) = tide.color_and_opacity_of_the_water();
         let rough = amount.clamp(0.0, DOWNPOUR).sqrt();
         Card {
             color: tide.color().0,
             chance,
-            water: water.color.0,
-            opacity: if chance > 0.0 { water.opacity } else { 0.0 },
+            water: water.0,
+            opacity: if chance > 0.0 { opacity } else { 0.0 },
             waves: tide.waves(rough),
             rough,
             touches: TOUCHES_OF_WEATHER.map(|(touch, _)| if touch == tide { 1.0 } else { 0.0 }),
@@ -144,13 +138,6 @@ impl Card {
             rough: mix(self.rough, other.rough),
             touches: std::array::from_fn(|i| mix(self.touches[i], other.touches[i])),
         }
-    }
-
-    fn color_of_the_edge_at_its_row(self, side_of_the_row: Side) -> Rgb {
-        const LEAST_CHANCE_THAT_WETS_THE_EDGE: ZeroToOne = 0.05;
-        let color = Rgb(self.color);
-        let is_under_water = side_of_the_row == Side::Above && self.chance >= LEAST_CHANCE_THAT_WETS_THE_EDGE;
-        if is_under_water { color.mix(Rgb(self.water), self.opacity) } else { color }
     }
 
     fn add_to(&self, all: Parameters) -> Parameters {
@@ -213,12 +200,16 @@ impl Blend {
     }
 
     pub fn share_and_color_of_the_arrow(&self) -> (ZeroToOne, Rgb) {
+        const LEAST_CHANCE_THAT_WETS_THE_EDGE: ZeroToOne = 0.05;
         let card = self.from.mix(self.to, self.eased());
-        (self.eased(), card.color_of_the_edge_at_its_row(self.side_of_the_row))
+        let color = Rgb(card.color);
+        let is_under_water = self.side_of_the_row == Side::Above && card.chance >= LEAST_CHANCE_THAT_WETS_THE_EDGE;
+        let edge = if is_under_water { color.mix(Rgb(card.water), card.opacity) } else { color };
+        (self.eased(), edge)
     }
 
     pub fn draw(&self, share_that_redraws_only_the_card: &Live<f32>, size: [f32; 2], is_moving: bool) -> El {
-        static SOURCE: Source = Source::new(include_str!("tide.wgsl"), &[Constant("RADIUS", RADIUS)]);
+        static SOURCE: Source = Source::new(include_str!("tide.wgsl"), &[("RADIUS", RADIUS)]);
         let shader = self
             .from
             .add_to(Parameters::default())

@@ -2,16 +2,13 @@ use crate::ui::palette::Rgb;
 use crate::units::{Celsius, Extent};
 use rune::{LineCap, Shape};
 
-pub type Point = [f32; 2];
-pub type AlongAndValue = [f32; 2];
-
 pub fn steps_across(width: f32) -> impl Iterator<Item = f32> {
     const STEP: f32 = 3.0;
     let steps = (width / STEP).ceil();
     (0..=steps as usize).map(move |k| width * k as f32 / steps)
 }
 
-pub fn through_every_point_and_never_beyond(points: &[AlongAndValue], x: f32) -> f32 {
+pub fn curve_without_overshoot(points: &[[f32; 2]], x: f32) -> f32 {
     let i = points.partition_point(|p| p[0] <= x);
     let (Some(from), Some(to)) = (i.checked_sub(1), points.get(i)) else {
         return if i == 0 { points[0][1] } else { points[points.len() - 1][1] };
@@ -38,7 +35,7 @@ fn hermite_curve([from, to]: [f32; 2], [climb_at_from, climb_at_to]: [f32; 2], t
         + (t3 - t2) * climb_at_to
 }
 
-pub fn flowing_past_hourly_values(points: &[AlongAndValue], length_of_an_hour: f32) -> Vec<AlongAndValue> {
+pub fn curve_past_hours(points: &[[f32; 2]], length_of_an_hour: f32) -> Vec<[f32; 2]> {
     const STEP: f32 = 4.0;
     let reach = 1.5 * length_of_an_hour;
     let (first, last) = (points[0][0], points[points.len() - 1][0]);
@@ -47,7 +44,7 @@ pub fn flowing_past_hourly_values(points: &[AlongAndValue], length_of_an_hour: f
     (0..=steps as usize).map(|k| [at(k), straight_line_fitted_around(points, at(k), reach)]).collect()
 }
 
-fn straight_line_fitted_around(points: &[AlongAndValue], here: f32, reach: f32) -> f32 {
+fn straight_line_fitted_around(points: &[[f32; 2]], here: f32, reach: f32) -> f32 {
     let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
     for &[along, value] in points {
         let d = along - here;
@@ -61,41 +58,37 @@ fn straight_line_fitted_around(points: &[AlongAndValue], here: f32, reach: f32) 
     (wdd * wv - wd * wdv) / (wdd * w - wd * wd)
 }
 
-pub fn values_under_a_label(line: &[AlongAndValue], x: f32) -> Extent {
+pub fn values_under_a_label(line: &[[f32; 2]], x: f32) -> Extent {
     const HALF_A_LABEL: f32 = 15.0;
     Extent::of(line.iter().filter(|point| (point[0] - x).abs() <= HALF_A_LABEL).map(|point| point[1]))
 }
 
-pub fn two_triangles([a, b]: [Point; 2], [c, d]: [Point; 2]) -> [Point; 6] {
+pub fn two_triangles([a, b]: [[f32; 2]; 2], [c, d]: [[f32; 2]; 2]) -> [[f32; 2]; 6] {
     [a, b, d, a, d, c]
 }
 
-pub fn mesh_as_a_fill_leaves_notches_in_a_tall_curve(
-    one: &[Point],
-    other: &[Point],
-    has_something_to_show: impl Fn(Point) -> bool,
-) -> Vec<Point> {
-    let sides: Vec<[Point; 2]> = one.iter().zip(other).map(|(&a, &b)| [a, b]).collect();
+pub fn mesh_as_a_fill_leaves_notches(
+    one: &[[f32; 2]],
+    other: &[[f32; 2]],
+    has_something_to_show: impl Fn([f32; 2]) -> bool,
+) -> Vec<[f32; 2]> {
+    let sides: Vec<[[f32; 2]; 2]> = one.iter().zip(other).map(|(&a, &b)| [a, b]).collect();
     let shown = sides.windows(2).filter(|pair| pair.iter().any(|side| has_something_to_show(side[0])));
     shown.flat_map(|pair| two_triangles(pair[0], pair[1])).collect()
 }
 
-pub fn likely_range(
-    temps: &[AlongAndValue],
-    margins: &[AlongAndValue],
-    spot: impl Fn(AlongAndValue) -> Point,
-) -> Vec<Point> {
-    let edge = |sign: f32| -> Vec<Point> {
+pub fn likely_range(temps: &[[f32; 2]], margins: &[[f32; 2]], spot: impl Fn([f32; 2]) -> [f32; 2]) -> Vec<[f32; 2]> {
+    let edge = |sign: f32| -> Vec<[f32; 2]> {
         let ends = temps.iter().zip(margins);
         ends.map(|(&[along, temp], &[_, margin])| spot([along, temp + sign * margin])).collect()
     };
-    mesh_as_a_fill_leaves_notches_in_a_tall_curve(&edge(-1.0), &edge(1.0), |_| true)
+    mesh_as_a_fill_leaves_notches(&edge(-1.0), &edge(1.0), |_| true)
 }
 
 pub fn line_coloured_by_heat(
     shape: Shape,
-    temps: &[AlongAndValue],
-    spot: impl Fn(AlongAndValue) -> Point,
+    temps: &[[f32; 2]],
+    spot: impl Fn([f32; 2]) -> [f32; 2],
     width: f32,
     color: impl Fn(Celsius) -> Rgb,
 ) -> Shape {
@@ -112,7 +105,7 @@ mod tests {
     #[test]
     fn the_ribbon_meets_every_day_and_stays_between_them() {
         let points = [[10.0, 3.0], [20.0, 9.0], [30.0, 9.0], [40.0, -2.0], [50.0, 4.0]];
-        let bend = |x| through_every_point_and_never_beyond(&points, x);
+        let bend = |x| curve_without_overshoot(&points, x);
         for [x, value] in points {
             assert!((bend(x) - value).abs() < 0.001);
         }
@@ -131,7 +124,7 @@ mod tests {
         const HOUR: f32 = 25.0;
         let hours: Vec<[f32; 2]> =
             (0..24).map(|i| [i as f32 * HOUR, 24.0 + 6.0 * (i as f32 / 24.0 * std::f32::consts::TAU).cos()]).collect();
-        let curve = flowing_past_hourly_values(&hours, HOUR);
+        let curve = curve_past_hours(&hours, HOUR);
         for [y, value] in hours {
             let near = curve.iter().min_by(|a, b| (a[0] - y).abs().total_cmp(&(b[0] - y).abs())).unwrap();
             assert!((near[1] - value).abs() < 0.7, "{} for {value}", near[1]);
@@ -140,15 +133,15 @@ mod tests {
 
     #[test]
     fn a_mesh_covers_what_is_between_two_lines_once() {
-        let area = |mesh: &[Point]| -> f32 {
-            let of = |t: &[Point]| {
+        let area = |mesh: &[[f32; 2]]| -> f32 {
+            let of = |t: &[[f32; 2]]| {
                 ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])).abs() / 2.0
             };
             mesh.chunks(3).map(of).sum()
         };
         let (top, bottom) = ([[0.0, 0.0], [10.0, 4.0], [20.0, 0.0]], [[0.0, 10.0], [10.0, 10.0], [20.0, 10.0]]);
-        assert_eq!(area(&mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, |_| true)), 160.0);
-        let first_half_only = |point: Point| point[0] < 10.0;
-        assert_eq!(area(&mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, first_half_only)), 80.0);
+        assert_eq!(area(&mesh_as_a_fill_leaves_notches(&top, &bottom, |_| true)), 160.0);
+        let first_half_only = |point: [f32; 2]| point[0] < 10.0;
+        assert_eq!(area(&mesh_as_a_fill_leaves_notches(&top, &bottom, first_half_only)), 80.0);
     }
 }
