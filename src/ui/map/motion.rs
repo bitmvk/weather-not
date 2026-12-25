@@ -1,4 +1,5 @@
 pub const DRAG_AFTER_A_FLICK: f64 = 4.2;
+pub const POINTS_OF_A_TAP: f32 = 8.0;
 
 #[derive(Clone, Copy, Default)]
 pub struct Stopwatch {

@@ -166,7 +166,8 @@ impl Map {
         let painted = self.picture.painted.as_ref().map(|painted| painted.ground.site.canvas);
         let canvas = painted.filter(|canvas| self.still_fits_the_view(canvas));
         let canvas = canvas.unwrap_or_else(|| self.canvas_for_the_view());
-        self.order_if_new(&self.picture, canvas, choice, self.weather_at_hand(&canvas, choice))
+        let has_outlines = true;
+        self.order_if_new(&self.picture, canvas, has_outlines, choice, self.weather_at_hand(&canvas, choice))
     }
 
     fn next_atlas(&self, choice: Choice) -> Option<Order> {
@@ -178,24 +179,20 @@ impl Map {
         let mut weather = self.weather_at_hand(&ATLAS_CANVAS, choice);
         let shows_from_afar = |element: Element| element == Element::Clouds;
         weather.iter_mut().for_each(|weather| weather.extras.retain(|(element, _)| shows_from_afar(*element)));
-        self.order_if_new(&self.atlas, ATLAS_CANVAS, choice, weather)
+        let has_outlines_though_it_is_enlarged = false;
+        self.order_if_new(&self.atlas, ATLAS_CANVAS, has_outlines_though_it_is_enlarged, choice, weather)
     }
 
     fn order_if_new(
         &self,
         print: &Print,
         canvas: Canvas,
+        has_outlines: bool,
         choice: Choice,
         weather: Option<WeatherAtHand>,
     ) -> Option<Order> {
         let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(choice.style, &canvas));
-        let has_outlines_as_it_is_never_enlarged = canvas != ATLAS_CANVAS;
-        let site = Site {
-            canvas,
-            style: choice.style,
-            tiles: tiles.iter().map(|(id, _)| *id).collect(),
-            has_outlines: has_outlines_as_it_is_never_enlarged,
-        };
+        let site = Site { canvas, style: choice.style, tiles: tiles.iter().map(|(id, _)| *id).collect(), has_outlines };
         let same_ground = print.painted.as_ref().filter(|painted| painted.ground.site == site);
         if same_ground.is_some_and(|painted| painted.weather == weather) {
             return None;

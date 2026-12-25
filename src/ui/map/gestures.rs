@@ -1,10 +1,10 @@
 use super::Panel;
+use super::motion::POINTS_OF_A_TAP;
 use crate::map::Layer;
 use crate::ui::app::State;
 use rune::{Drag, GesturePhase, Haptic, MagnifyEvent, Phase, Tx, WheelEvent};
 use std::sync::Arc;
 
-const POINTS_OF_A_TAP: f32 = 8.0;
 const REACH_OF_A_FINGERTIP: f32 = 26.0;
 const DOUBLE_TAP_ZOOMS_BY: f32 = 3.0;
 const POINTS_OF_DRAG_TO_ZOOM_TWICE: f32 = 90.0;

@@ -39,9 +39,9 @@ fn rain_on_dark_land() -> Vec<Stop> {
 }
 
 fn temperature() -> Vec<Stop> {
-    const COVER: f32 = 0.62;
+    const COVER_OF_EVERY_DEGREE: f32 = 0.62;
     let every_second_degree = (-18..=46).step_by(2).map(|celsius| celsius as f32);
-    every_second_degree.map(|t| Stop { part: heat_part(t), color: heat(t), cover: COVER }).collect()
+    every_second_degree.map(|t| Stop { part: heat_part(t), color: heat(t), cover: COVER_OF_EVERY_DEGREE }).collect()
 }
 
 fn wind() -> Vec<Stop> {

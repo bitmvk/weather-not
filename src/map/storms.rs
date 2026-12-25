@@ -9,6 +9,8 @@ use std::sync::Arc;
 const LONGEST_GAP_BETWEEN_KNOWN_PLACES: i64 = 18 * HOUR;
 const HOLD_AFTER_LAST_HEARD_OF: i64 = 12 * HOUR;
 const HEADING_OVER: i64 = 6 * HOUR;
+const METRES_PER_SECOND_OF_A_STORM_IN_EVERY_OCEAN: f32 = 17.5;
+pub const METRES_PER_SECOND_OF_A_HURRICANE_IN_EVERY_OCEAN: f32 = 33.0;
 const DEGREES_OF_STANDING_STILL: f64 = 0.05;
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -87,8 +89,8 @@ impl Storm {
 
     pub fn title(&self, metres_per_second: f32) -> &'static str {
         match self.called {
-            _ if metres_per_second < 17.5 => "Tropical depression",
-            _ if metres_per_second < 33.0 => "Tropical storm",
+            _ if metres_per_second < METRES_PER_SECOND_OF_A_STORM_IN_EVERY_OCEAN => "Tropical depression",
+            _ if metres_per_second < METRES_PER_SECOND_OF_A_HURRICANE_IN_EVERY_OCEAN => "Tropical storm",
             NameOfItsOcean::Hurricane => "Hurricane",
             NameOfItsOcean::Typhoon => "Typhoon",
             NameOfItsOcean::Cyclone => "Cyclone",

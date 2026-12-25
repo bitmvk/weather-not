@@ -1,3 +1,4 @@
+use super::land::DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
 use crate::ui::palette::{Rgb, rgb};
 use serde::{Deserialize, Serialize};
 
@@ -40,7 +41,7 @@ impl Style {
 
     pub fn deepest_zoom(self) -> f64 {
         match self {
-            Style::Night => 100_000.0,
+            Style::Night => DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR,
             Style::Street => 2_000_000.0,
             Style::Satellite => 1_000_000.0,
         }

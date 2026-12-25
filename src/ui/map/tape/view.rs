@@ -1,5 +1,5 @@
 use super::{POINTS_FOR_AN_HOUR, points_down_the_tape};
-use crate::map::Storm;
+use crate::map::{METRES_PER_SECOND_OF_A_HURRICANE_IN_EVERY_OCEAN, Storm};
 use crate::place::Zone;
 use crate::ui::app::State;
 use crate::ui::map::day_in_short;
@@ -199,10 +199,12 @@ impl Face<'_> {
 
     fn winds(&self, storm: &Storm) -> El {
         const LONGEST_BAR: f32 = 24.0;
-        const HURRICANE: f32 = 33.0;
         let t = &self.t;
         let (mut bars, mut numbers) = (Shape::new(), Vec::new());
-        let strongest = storm.fixes().map(|fix| fix.metres_per_second).fold(HURRICANE, f32::max);
+        let strongest = storm
+            .fixes()
+            .map(|fix| fix.metres_per_second)
+            .fold(METRES_PER_SECOND_OF_A_HURRICANE_IN_EVERY_OCEAN, f32::max);
         let seen = storm.seen.iter().map(|fix| (fix, 0.95));
         let expected = storm.expected.iter().map(|fix| (fix, 0.45));
         for (fix, strength) in seen.chain(expected).filter(|(fix, _)| (self.from..=self.to).contains(&fix.time)) {

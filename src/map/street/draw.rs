@@ -4,7 +4,8 @@ use crate::map::outline::{Ends, Outline};
 use crate::map::tiles::{TileId, street_depth};
 use crate::map::world::{Canvas, Square};
 use crate::ui::palette::{Rgb, rgb};
-use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, Pixmap, Rect, Stroke, Transform};
+use std::collections::BTreeSet;
+use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PixmapMut, Rect, Stroke, Transform};
 
 const EDGES_OF_A_ROAD: f32 = 1.2;
 
@@ -47,14 +48,14 @@ fn paint(color: Rgb) -> Paint<'static> {
     paint
 }
 
-pub fn draw_from_the_coarsest(picture: &mut Pixmap, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+pub fn draw_from_the_coarsest(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
     for tiles_of_one_depth in tiles.chunk_by(|(a, _), (b, _)| a.depth == b.depth) {
         clear(picture, canvas, tiles_of_one_depth);
         draw(picture, canvas, tiles_of_one_depth);
     }
 }
 
-fn clear(picture: &mut Pixmap, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+fn clear(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
     for [[x0, y0], [x1, y1]] in tiles.iter().flat_map(|(id, _)| canvas.corner_pixels_of_copies(id.square())) {
         if let Some(ground) = Rect::from_ltrb(x0.floor(), y0.floor(), x1.ceil(), y1.ceil()) {
             picture.fill_rect(ground, &paint(Style::Street.land()), Transform::identity(), None);
@@ -62,10 +63,12 @@ fn clear(picture: &mut Pixmap, canvas: &Canvas, tiles: &[(TileId, &StreetTile)])
     }
 }
 
-fn draw(picture: &mut Pixmap, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+fn draw(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
     let depth = street_depth(&canvas.view) as f32;
     let mut roads_over_all_edges = Vec::new();
-    for feature in Feature::FROM_THE_BOTTOM_UP {
+    let from_the_bottom_up: BTreeSet<Feature> =
+        tiles.iter().flat_map(|(_, tile)| tile.shapes.keys().copied()).collect();
+    for feature in from_the_bottom_up {
         let paths = |ends: Ends| -> Vec<Path> {
             let shapes = tiles.iter().filter_map(|(id, tile)| Some((id.square(), tile.shapes.get(&feature)?)));
             shapes.filter_map(|(square, shapes)| outline(canvas, square, shapes, ends)).collect()
@@ -91,7 +94,7 @@ fn draw(picture: &mut Pixmap, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) 
     }
 }
 
-fn stroke(picture: &mut Pixmap, canvas: &Canvas, paths: &[Path], width: f32, color: Rgb) {
+fn stroke(picture: &mut PixmapMut, canvas: &Canvas, paths: &[Path], width: f32, color: Rgb) {
     let (line_cap, line_join) = (LineCap::Round, LineJoin::Round);
     let stroke = Stroke { width: width * canvas.scale, line_cap, line_join, ..Stroke::default() };
     for path in paths {

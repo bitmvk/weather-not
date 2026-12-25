@@ -15,7 +15,7 @@ pub enum By {
     #[default]
     Ecmwf,
     Dwd,
-    #[serde(skip)]
+    #[serde(rename = "both")]
     DwdIntoEcmwf,
 }
 
@@ -231,6 +231,24 @@ mod tests {
         assert!(by(Element::Clouds).is_none() && index.storms.len() == 1);
         let from_before_there_were_storms: Index = serde_json::from_str(r#"{"layers": {}}"#).unwrap();
         assert!(from_before_there_were_storms.storms.is_empty());
+    }
+
+    #[test]
+    fn reads_a_list_from_the_real_server() {
+        let index: Index = serde_json::from_str(include_str!("../../tests/data/map.json")).unwrap();
+        assert!(Element::ALL.into_iter().all(|element| index.frames.contains_key(&element)));
+        let by = |by: By| index.all_frames().any(|frame| frame.by == by);
+        assert!([By::Noaa, By::Ecmwf, By::Dwd, By::DwdIntoEcmwf].into_iter().all(by));
+    }
+
+    #[test]
+    fn knows_everyone_the_job_says_a_frame_is_by() {
+        let job = include_str!("../../tools/map_weather/pyramid.py");
+        let names = job.lines().find_map(|line| line.strip_prefix("EVERYONE_A_FRAME_CAN_BE_BY = ")).unwrap();
+        let names = names.replace(['(', ')', '"', ' '], "");
+        for name in names.split(',') {
+            serde_json::from_value::<By>(name.into()).unwrap();
+        }
     }
 
     #[test]

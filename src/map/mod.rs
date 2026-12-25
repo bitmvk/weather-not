@@ -25,7 +25,7 @@ pub use kind::{Element, Kind, Number, Topic, wind_to_the_east_and_north};
 pub use land::{Town, towns_from_the_largest};
 pub use layers::{Layer, Layers, Lines, Over};
 pub use pieces::{Fetched, Fields, PackedMoment, PieceId, Pieces, Unreadable, fetch_pieces};
-pub use storms::{Fix, Storm};
+pub use storms::{Fix, METRES_PER_SECOND_OF_A_HURRICANE_IN_EVERY_OCEAN, Storm};
 pub use style::{DARK_SEA, Style};
 pub use tiles::{Placed, Tile, TileId, Tiles};
 pub use weather::{By, Index, Times};
