@@ -6,7 +6,7 @@ use crate::units::{
     percent,
 };
 use crate::weather::sun::{Daylight, SunHeight};
-use crate::weather::{Alert, DAY, Day, Forecast, Hour, MINUTE, Sky, Source};
+use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
 
 const MOST_DETAILS: usize = 6;
 const MOST_FACTS_OF_AN_HOUR: usize = 5;
@@ -123,7 +123,12 @@ impl<'a> Report<'a> {
     }
 
     pub fn name_of(&self, hour: &Hour) -> String {
-        if hour.time == self.ahead[0].time { "Now".to_owned() } else { self.clock(hour.time) }
+        let first_that_has_not_ended = self.ahead.iter().find(|ahead| ahead.time + HOUR > self.time);
+        if first_that_has_not_ended.is_some_and(|first| first.time == hour.time) {
+            "Now".to_owned()
+        } else {
+            self.clock(hour.time)
+        }
     }
 
     pub fn rain_of(&self, hour: &Hour, hours: &[Hour]) -> String {

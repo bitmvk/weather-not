@@ -5,7 +5,7 @@ use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
 use crate::ui::app::{Page, State};
-use crate::ui::design::{Home, button_that_may_help};
+use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, wind_arrow};
 use crate::weather::Day;
@@ -94,14 +94,8 @@ fn rain_soon(g: Grid, soon: &NextTwoHours) -> El {
 }
 
 fn credit(s: &State, g: Grid, report: &Report) -> El {
-    let line = if s.is_fetching() { "Updating".to_owned() } else { report.credit() };
-    el().w_full()
-        .min_h(48.0)
-        .mt(14.0)
-        .role("button")
-        .label(format!("{line}. Tap to update."))
-        .tap(|s, _| s.refresh(true))
-        .child(g.tell_across_the_page(line, GREEN))
+    let (button, words) = button_that_updates_and_its_words(s, report);
+    button.min_h(48.0).mt(14.0).child(g.tell_across_the_page(words, GREEN))
 }
 
 fn banner(g: Grid, name: &str) -> El {

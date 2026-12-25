@@ -3,13 +3,14 @@ mod teletext;
 
 use super::app::{AdBreak, State};
 use super::palette::Mood;
+use super::parts::FeltPress;
 use super::theme::Theme;
 use super::widget::Widget;
 use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::Report;
 use crate::weather::Source;
-use rune::{Cx, El};
+use rune::{Cx, El, el};
 
 pub struct Design {
     pub id: &'static str,
@@ -42,6 +43,13 @@ pub fn button_that_may_help(s: &State, error: &Error) -> El {
         Error::NotCovered => s.theme().button("Use Open-Meteo instead", |s, _| s.set_source(Source::OpenMeteo)),
         _ => s.theme().button("Try again", |s, _| s.refresh(true)),
     }
+}
+
+pub fn button_that_updates_and_its_words(s: &State, report: &Report) -> (El, String) {
+    let words = if s.is_fetching() { "Updating".to_owned() } else { report.credit() };
+    let button =
+        el().w_full().role("button").label(format!("{words}. Tap to update.")).tap(|s: &mut State, _| s.refresh(true));
+    (button, words)
 }
 
 impl State {

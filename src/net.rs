@@ -6,7 +6,7 @@ use ureq::Body;
 use ureq::http::Response;
 
 const TIMEOUT: Duration = Duration::from_secs(25);
-const PAUSE_BEFORE_ASKING_A_FAILING_SERVER_AGAIN: Duration = Duration::from_secs(1);
+const PAUSE_AFTER_WHICH_NWS_OFTEN_WORKS_AGAIN: Duration = Duration::from_secs(1);
 const USER_AGENT_THAT_MET_NORWAY_AND_NWS_REQUIRE: &str =
     concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (open source Android app)");
 
@@ -43,7 +43,7 @@ fn call(url: &str) -> Result<Response<Body>, Error> {
     let ask = || agent().get(url).call();
     let mut answer = ask();
     if matches!(answer, Err(ureq::Error::StatusCode(500..=599))) {
-        std::thread::sleep(PAUSE_BEFORE_ASKING_A_FAILING_SERVER_AGAIN);
+        std::thread::sleep(PAUSE_AFTER_WHICH_NWS_OFTEN_WORKS_AGAIN);
         answer = ask();
     }
     answer.map_err(|error| match error {

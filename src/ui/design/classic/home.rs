@@ -6,7 +6,7 @@ use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::{Page, State};
 use crate::ui::bar;
-use crate::ui::design::{Home, button_that_may_help};
+use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words};
 use crate::ui::hand::{Hand, PRINT as SERIOUS_PRINT};
 use crate::ui::palette::{Rgb, WHITE, heat, rgb};
 use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style, wind_arrow};
@@ -320,15 +320,9 @@ fn card(Detail { value, name, note }: &Detail) -> El {
 }
 
 fn footer(s: &State, report: &Report) -> El {
-    let line = if s.is_fetching() { "Updating".to_owned() } else { report.credit() };
-    let button = el()
-        .w_full()
-        .min_h(44.0)
-        .items_center()
-        .role("button")
-        .label(format!("{line}. Tap to update."))
-        .tap(|s, _| s.refresh(true))
-        .child(print(line, 14.0, 400.0, WHITE.alpha(0.8)).wrap().w_full());
+    let (button, words) = button_that_updates_and_its_words(s, report);
+    let words = print(words, 14.0, 400.0, WHITE.alpha(0.8)).wrap().w_full();
+    let button = button.min_h(44.0).items_center().child(words);
     let trouble = s.error().map(|error| trouble(error, report.forecast.source));
     col().w_full().px(SIDE).pt(14.0).gap(4.0).children(trouble).child(button)
 }
