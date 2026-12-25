@@ -22,88 +22,63 @@ const TOP_OF_THE_REMARK: f32 = 388.0;
 const HEADLINE_AND_REMARK: f32 = 500.0;
 
 pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let front = Front {
-        s,
-        safe_area: cx.safe_area(),
-        size: cx.window_size().into(),
-        is_moving: !cx.is_reduced_motion(),
-        is_covered,
-    };
+    let [top, _, bottom, _] = cx.safe_area();
+    let (width, height) = cx.window_size();
+    let is_moving = !cx.is_reduced_motion();
+    let room = [top + 6.0, height - bar::reach(bottom) - 6.0];
+    let sheet = |key, start| Sheet { key, width, start, room, covered: is_covered };
+    let night = Look::sample(Scene::Night);
     match home {
-        Home::Weather(report) => front.weather(report),
-        Home::WaitingForAForecast(error) => front.waiting(*error),
+        Home::Weather(report) => {
+            let look = Look::of_report(report);
+            let foot = look.mood.foot();
+            let is_hero_moving = is_moving && !is_covered && !s.classic.sky_hidden;
+            let hero = Hero::new(s, report, &look, [width, top], is_hero_moving);
+            let sheet = sheet("forecast", hero.height);
+            let hours = strip::next_24_hours(s, report, look.mood, sheet);
+            let rest = col()
+                .w_full()
+                .fill(foot.into())
+                .pb(bottom + ROOM_FOR_THE_BOTTOM_BAR)
+                .child(week(s, report, width))
+                .child(grid(&report.details()))
+                .child(footer(s, report));
+            let content = col()
+                .w_full()
+                .child(hero.view)
+                .child(hours.view)
+                .child(rest)
+                .child(hours.bubble_that_reaches_past_the_hours);
+            let has_words_under_the_clock = s.classic.sky_hidden && top > 0.0;
+            sheet::view(s, sheet, &look, is_moving, hours.open_row_down_the_page, content)
+                .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
+        }
+        Home::WaitingForAForecast(error) => {
+            let content = waiting(s, *error, &night, [width, top]);
+            sheet::view(s, sheet("forecast", HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, None, content)
+        }
         Home::AdBreak(ad) => {
-            let [top, _, bottom, _] = front.safe_area;
-            let look = Look::sample(Scene::Night);
             let own_key_that_starts_at_the_top = "break";
-            let sheet = front.sheet(own_key_that_starts_at_the_top, front.size[1]);
-            sheet::view(s, sheet, &look, front.is_moving, None, ad::view(s, ad, &look, front.size, [top, bottom]))
+            let content = ad::view(s, ad, &night, [width, height], [top, bottom]);
+            sheet::view(s, sheet(own_key_that_starts_at_the_top, height), &night, is_moving, None, content)
         }
     }
 }
 
-struct Front<'a> {
-    s: &'a State,
-    safe_area: [f32; 4],
-    size: [f32; 2],
-    is_moving: bool,
-    is_covered: bool,
-}
-
-impl Front<'_> {
-    fn sheet(&self, key: &'static str, start: f32) -> Sheet {
-        let [top, _, bottom, _] = self.safe_area;
-        let [width, height] = self.size;
-        Sheet { key, width, start, room: [top + 6.0, height - bar::reach(bottom) - 6.0], covered: self.is_covered }
-    }
-
-    fn weather(&self, report: &Report) -> El {
-        let Front { s, size: [width, _], safe_area: [top, _, bottom, _], .. } = *self;
-        let look = Look::of_report(report);
-        let is_hero_moving = self.is_moving && !self.is_covered && !s.classic.sky_hidden;
-        let hero = Hero::new(s, report, &look, [width, top], is_hero_moving);
-        let sheet = self.sheet("forecast", hero.height);
-        let hours = strip::next_24_hours(s, report, look.mood, sheet);
-        let foot = look.mood.foot();
-        let rest = col()
-            .w_full()
-            .fill(foot.into())
-            .pb(bottom + ROOM_FOR_THE_BOTTOM_BAR)
-            .child(week(s, report, width))
-            .child(grid(&report.details()))
-            .child(footer(s, report));
-        let content = col()
-            .w_full()
-            .child(hero.view)
-            .child(hours.view)
-            .child(rest)
-            .child(hours.bubble_that_reaches_past_the_hours);
-        let has_words_under_the_clock = s.classic.sky_hidden && top > 0.0;
-        sheet::view(s, sheet, &look, self.is_moving, hours.open_row_down_the_page, content)
-            .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
-    }
-
-    fn waiting(&self, error: Option<&Error>) -> El {
-        let Front { s, size: [width, _], safe_area: [top, ..], .. } = *self;
-        let look = Look::sample(Scene::Night);
-        let script = &s.desk.script;
-        let words = written(s, &script.head, &script.tail, &look, [width, top]).absolute(0.0, 0.0);
-        let help = error.map(|error| {
-            col()
-                .w(width - 2.0 * SIDE)
-                .gap(12.0)
-                .child(trouble(error, s.settings.source))
-                .child(button_that_may_help(s, error))
-                .absolute(SIDE, top + HEADLINE_AND_REMARK + 10.0)
-        });
-        let content = el()
-            .size(width, HEIGHT_WITHOUT_A_FORECAST)
-            .child(words)
-            .label(format!("{} {}", script.head.join(" "), script.tail))
-            .children(help);
-        let sheet = self.sheet("forecast", HEIGHT_WITHOUT_A_FORECAST);
-        sheet::view(s, sheet, &look, self.is_moving, None, content)
-    }
+fn waiting(s: &State, error: Option<&Error>, look: &Look, [width, top]: [f32; 2]) -> El {
+    let script = &s.desk.script;
+    let help = error.map(|error| {
+        col()
+            .w(width - 2.0 * SIDE)
+            .gap(12.0)
+            .child(trouble(error, s.settings.source))
+            .child(button_that_may_help(s, error))
+            .absolute(SIDE, top + HEADLINE_AND_REMARK + 10.0)
+    });
+    el().size(width, HEIGHT_WITHOUT_A_FORECAST)
+        .child(written(s, &script.head, &script.tail, look, [width, top]).absolute(0.0, 0.0))
+        .label(format!("{} {}", script.head.join(" "), script.tail))
+        .children(help)
 }
 
 fn shade_behind_the_clock(top: f32, foot: Rgb) -> El {
@@ -123,18 +98,13 @@ pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
         format!("{}. Tap the words for another hand.", s.hand().name)
     };
     let words = written(s, &spoken.head, &spoken.tail, &look, [cx.window_size().0, top + 60.0]);
-    let name_of_the_hand = row().pin(Some(24.0), None, Some(24.0), Some(bottom + 26.0)).justify_center().child(print(
-        hand,
-        14.5,
-        400.0,
-        look.ink(),
-    ));
+    let hand = print(hand, 14.5, 400.0, look.ink());
     el().w_full()
         .h_full()
         .fill(look.sky.into())
         .child(look.draw(!cx.is_reduced_motion()))
         .child(words.absolute(0.0, 0.0).tap(|s, _| s.desk.change_hand()))
-        .child(name_of_the_hand)
+        .child(row().pin(Some(24.0), None, Some(24.0), Some(bottom + 26.0)).justify_center().child(hand))
 }
 
 fn written(s: &State, head: &[String], tail: &str, look: &Look, size: [f32; 2]) -> El {

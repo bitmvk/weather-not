@@ -2,7 +2,7 @@
 
 use crate::ui::widget::{self, Kind, Picture, PictureSize, ToDraw, Zone};
 use jni::JNIEnv;
-use jni::objects::{JFloatArray, JIntArray, JObject, JObjectArray, JString};
+use jni::objects::{JFloatArray, JIntArray, JObject, JString};
 use jni::sys::{jboolean, jobject};
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};

@@ -31,35 +31,18 @@ pub struct Strip {
 }
 
 pub fn next_24_hours(s: &State, report: &Report, mood: Mood, sheet: Sheet) -> Strip {
-    let title = match report.about_hours() {
-        Some(comment) => Title::Barrys(comment),
-        None => Title::Printed("The next 24 hours"),
-    };
-    Hours::new(s, report, &report.ahead, title, mood, sheet).view()
+    Hours::new(s, report, &report.ahead, report.about_hours(), mood, sheet).view("The next 24 hours")
 }
 
 pub fn hours_of_a_day(s: &State, report: &Report, day: &Day, mood: Mood, sheet: Sheet) -> Strip {
-    Hours::new(s, report, report.hours_of(day), Title::Printed("Hour by hour"), mood, sheet).view()
-}
-
-#[derive(Clone, Copy)]
-enum Title<'a> {
-    Barrys(&'a str),
-    Printed(&'static str),
-}
-
-impl Title<'_> {
-    fn height_with_the_column_names(self) -> f32 {
-        let (three_handwritten_lines, one_printed_line) = (124.0, 72.0);
-        if matches!(self, Title::Barrys(_)) { three_handwritten_lines } else { one_printed_line }
-    }
+    Hours::new(s, report, report.hours_of(day), None, mood, sheet).view("Hour by hour")
 }
 
 struct Hours<'a> {
     s: &'a State,
     report: &'a Report<'a>,
     hours: &'a [Hour],
-    title: Title<'a>,
+    comment: Option<&'a str>,
     mood: Mood,
     sheet: Sheet,
     rows: Rows,
@@ -91,7 +74,7 @@ impl<'a> Hours<'a> {
         s: &'a State,
         report: &'a Report<'a>,
         hours: &'a [Hour],
-        title: Title<'a>,
+        comment: Option<&'a str>,
         mood: Mood,
         sheet: Sheet,
     ) -> Hours<'a> {
@@ -99,21 +82,23 @@ impl<'a> Hours<'a> {
         let suns = report.suns(start, start + count as i64 * HOUR);
         let is_wet = hours.iter().any(|hour| hour.wetness() > 0.0);
         let right = sheet.width - if is_wet { 126.0 } else { 88.0 };
+        let (three_handwritten_lines, one_printed_line) = (124.0, 72.0);
+        let top = if comment.is_some() { three_handwritten_lines } else { one_printed_line };
         Hours {
             s,
             report,
             hours,
-            title,
+            comment,
             mood,
             sheet,
-            rows: Rows::new(title.height_with_the_column_names(), count, start, suns),
+            rows: Rows::new(top, count, start, suns),
             is_wet,
             has_likely_range: hours.iter().any(|h| h.margin.is_some()),
             temperatures: Scale::new(hours, LEFT_END_OF_THE_TEMPERATURES, right),
         }
     }
 
-    fn view(&self) -> Strip {
+    fn view(&self, name: &str) -> Strip {
         if self.s.hour.is_none() {
             self.s.classic.marks.blend.borrow_mut().forget_the_card();
         }
@@ -133,7 +118,7 @@ impl<'a> Hours<'a> {
             .size(width, height)
             .child(self.ground(height))
             .child(canvas(self.curves(&temps)).absolute(0.0, 0.0).size(width, height))
-            .child(self.title([width - 46.0, self.rows.top - 46.0]))
+            .child(self.title(name, [width - 46.0, self.rows.top - 46.0]))
             .children(self.column_names())
             .child(marks.children(open.map(|_| self.glow_and_dot()).into_iter().flatten()))
             .children(self.hour_rows(line, open.is_some()))
@@ -207,10 +192,10 @@ impl<'a> Hours<'a> {
         shape.triangles(mesh, [WATER.alpha(0.16)]).stroke(surface, 1.2, WATER.alpha(0.22))
     }
 
-    fn title(&self, room: [f32; 2]) -> El {
-        let words = match self.title {
-            Title::Barrys(comment) => self.s.hand().remark(comment, room, 1.0, WHITE.into()),
-            Title::Printed(words) => print(words, 19.0, 600.0, WHITE),
+    fn title(&self, name: &str, room: [f32; 2]) -> El {
+        let words = match self.comment {
+            Some(comment) => self.s.hand().remark(comment, room, 1.0, WHITE.into()),
+            None => print(name, 19.0, 600.0, WHITE),
         };
         el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words)
     }
