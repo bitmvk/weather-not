@@ -17,7 +17,8 @@ fn notes_file(id: i32) -> String {
     format!("widget_{id}.json")
 }
 
-static LISTENER: Mutex<Option<Box<dyn Fn(Vec<Placed>) + Send>>> = Mutex::new(None);
+type Listener = Box<dyn Fn(Vec<Placed>) + Send>;
+static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 
 pub fn placed() -> Vec<Placed> {
     store::read(PLACED_FILE).unwrap_or_default()
