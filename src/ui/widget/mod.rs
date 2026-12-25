@@ -233,6 +233,19 @@ mod tests {
     }
 
     #[test]
+    fn rounding_to_whole_pixels_takes_no_hour_away() {
+        let size = PictureSize { pixels: [837, 977], pixels_per_point: 2.326 };
+        for design in DESIGNS.iter().filter(|design| design.follows_the_phone) {
+            for kind in [Kind::Forecast, Kind::Hours, Kind::Week] {
+                let widget = Rc::new(sample("rain", design.id, of(kind)).unwrap());
+                let zones = zones(&widget.lay_out(&size, |_| ()), &size);
+                let parts = zones.iter().filter(|zone| !zone.link.starts_with(&Tap::Open.link())).count();
+                assert_eq!(parts, 7, "{} {kind:?}", design.id);
+            }
+        }
+    }
+
+    #[test]
     fn a_warning_opens_the_warnings() {
         for (design, kind) in DESIGNS.iter().flat_map(|design| Kind::ALL.map(|kind| (design, kind))) {
             for size in SIZES_FROM_THE_SMALLEST {

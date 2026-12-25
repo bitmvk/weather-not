@@ -16,6 +16,7 @@ use rune::{Color, El, LineCap, Shape, canvas, col, el, row};
 const SIDE: f32 = 12.0;
 const ICON: f32 = 24.0;
 const PADDING_OF_A_SIGN: f32 = 8.0;
+const LOST_BY_ROUNDING_TO_WHOLE_PIXELS: f32 = 1.0;
 const HEIGHT_OF_A_NAME: f32 = 20.0;
 const LEAST_FOR_A_NUMBER_AND_ITS_SKY: f32 = 96.0;
 const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x16181C);
@@ -243,7 +244,7 @@ impl Page<'_> {
         const GAP: f32 = 12.0;
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
-        let hours = self.face.every_third_hour_that_fits(room, LEAST_FOR_A_FINGER);
+        let hours = self.face.every_third_hour_that_fits(room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS, LEAST_FOR_A_FINGER);
         let tall = (height * 0.45).clamp(LEAST_FOR_A_FINGER + 4.0, 112.0);
         let (name, above) = self.name();
         let top = (height - tall - SIDE).max(1.0);
@@ -260,7 +261,7 @@ impl Page<'_> {
     fn side_by_side(&self, comment: Option<&str>, parts: Vec<Part>) -> El {
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
-        let count = ((room / LEAST_FOR_A_FINGER) as usize).clamp(1, parts.len());
+        let count = (((room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS) / LEAST_FOR_A_FINGER) as usize).clamp(1, parts.len());
         let parts = parts.into_iter().take(count).collect();
         let (head, above) = self.head(comment, room);
         self.sheet()
