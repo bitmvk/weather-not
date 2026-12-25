@@ -10,6 +10,7 @@ use crate::ui::palette::Rgb;
 use crate::ui::parts::print;
 use crate::ui::sky;
 use crate::units::{Celsius, Extent, chance_worth_saying};
+use crate::weather::forecast::temperatures;
 use crate::weather::{HOUR, Hour};
 use rune::{El, Shape, canvas, el, row};
 
@@ -66,7 +67,7 @@ impl<'a> Graph<'a> {
             head,
             top: head + 20.0,
             bottom: height - foot,
-            extent: Extent::of(hours.iter().map(|h| h.temp)),
+            extent: temperatures(hours),
             temps: curve_past_hours(&hourly(hours, hour_width, |h| h.temp), hour_width),
         }
     }
