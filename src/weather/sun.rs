@@ -5,7 +5,6 @@ use crate::units::UnixSeconds;
 const DEGREES_BELOW_WHICH_IT_IS_DARK: f32 = -3.0;
 const DEGREES_OF_THE_CENTRE_AT_SUNRISE: f64 = -0.833;
 const SECONDS_PER_DEGREE_OF_TURN: f64 = 240.0;
-const MINUTES_PER_DEGREE_OF_TURN: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SunHeight {
@@ -38,11 +37,10 @@ pub struct Sun {
 impl Sun {
     pub fn at(time: UnixSeconds) -> Sun {
         const LON_WHERE_IT_IS_NOON_AT_MIDNIGHT_UTC: f64 = 180.0;
-        let NoaaSolarPosition { declination, equation_of_time_in_minutes } = NoaaSolarPosition::at(time);
-        let minutes_since_midnight = time.rem_euclid(DAY) as f64 / 60.0 + equation_of_time_in_minutes;
-        let turned = minutes_since_midnight / MINUTES_PER_DEGREE_OF_TURN;
+        let (declination, equation_of_time) = declination_and_equation_of_time_by_noaa(time);
+        let turned = time.rem_euclid(DAY) as f64 / SECONDS_PER_DEGREE_OF_TURN + equation_of_time.to_degrees();
         Sun {
-            lat_right_below: declination,
+            lat_right_below: declination.to_degrees(),
             lon_right_below: shortest_turn(LON_WHERE_IT_IS_NOON_AT_MIDNIGHT_UTC - turned),
         }
     }
@@ -55,33 +53,23 @@ impl Sun {
     }
 }
 
-struct NoaaSolarPosition {
-    declination: f64,
-    equation_of_time_in_minutes: f64,
-}
-
-impl NoaaSolarPosition {
-    fn at(time: UnixSeconds) -> NoaaSolarPosition {
-        const JULIAN_DAY_OF_1970: f64 = 2_440_587.5;
-        const JULIAN_DAY_OF_2000: f64 = 2_451_545.0;
-        const DAYS_IN_A_CENTURY: f64 = 36_525.0;
-        let century = (time as f64 / DAY as f64 + JULIAN_DAY_OF_1970 - JULIAN_DAY_OF_2000) / DAYS_IN_A_CENTURY;
-        let mean = (280.46646 + century * 36_000.769_83).to_radians();
-        let anomaly = (357.52911 + century * 35_999.050_29).to_radians();
-        let eccentricity = 0.016_708_634;
-        let centre = (1.914602 * anomaly.sin() + 0.019993 * (2.0 * anomaly).sin()).to_radians();
-        let tilt = 23.439_f64.to_radians();
-        let declination = (tilt.sin() * (mean + centre).sin()).asin();
-        let y = (tilt / 2.0).tan().powi(2);
-        let equation = y * (2.0 * mean).sin() - 2.0 * eccentricity * anomaly.sin()
-            + 4.0 * eccentricity * y * anomaly.sin() * (2.0 * mean).cos()
-            - 0.5 * y * y * (4.0 * mean).sin()
-            - 1.25 * eccentricity * eccentricity * (2.0 * anomaly).sin();
-        NoaaSolarPosition {
-            declination: declination.to_degrees(),
-            equation_of_time_in_minutes: equation.to_degrees() * MINUTES_PER_DEGREE_OF_TURN,
-        }
-    }
+fn declination_and_equation_of_time_by_noaa(time: UnixSeconds) -> (f64, f64) {
+    const JULIAN_DAY_OF_1970: f64 = 2_440_587.5;
+    const JULIAN_DAY_OF_2000: f64 = 2_451_545.0;
+    const DAYS_IN_A_CENTURY: f64 = 36_525.0;
+    let century = (time as f64 / DAY as f64 + JULIAN_DAY_OF_1970 - JULIAN_DAY_OF_2000) / DAYS_IN_A_CENTURY;
+    let mean = (280.46646 + century * 36_000.769_83).to_radians();
+    let anomaly = (357.52911 + century * 35_999.050_29).to_radians();
+    let eccentricity = 0.016_708_634;
+    let centre = (1.914602 * anomaly.sin() + 0.019993 * (2.0 * anomaly).sin()).to_radians();
+    let tilt = 23.439_f64.to_radians();
+    let declination = (tilt.sin() * (mean + centre).sin()).asin();
+    let y = (tilt / 2.0).tan().powi(2);
+    let equation = y * (2.0 * mean).sin() - 2.0 * eccentricity * anomaly.sin()
+        + 4.0 * eccentricity * y * anomaly.sin() * (2.0 * mean).cos()
+        - 0.5 * y * y * (4.0 * mean).sin()
+        - 1.25 * eccentricity * eccentricity * (2.0 * anomaly).sin();
+    (declination, equation)
 }
 
 pub fn daylight(lat: f64, lon: f64, local_midnight: UnixSeconds) -> Daylight {

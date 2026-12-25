@@ -139,11 +139,12 @@ impl State {
     }
 
     pub fn on_network(&mut self, status: NetworkStatus, _: &mut Tx) {
-        if status.online && matches!(self.error(), Some(Error::Offline(_))) {
+        if !status.online {
+            return;
+        }
+        if matches!(self.error(), Some(Error::Offline(_))) {
             self.refresh(true);
         }
-        if status.online {
-            self.retry_map();
-        }
+        self.retry_map();
     }
 }
