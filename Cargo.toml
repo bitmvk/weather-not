@@ -1,3 +1,7 @@
+[workspace]
+members = [".", "lint"]
+default-members = [".", "lint"]
+
 [package]
 name = "weather-not"
 version = "0.1.0-alpha.34"
@@ -39,7 +43,11 @@ jni = "0.21"
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250" }
 
+[build-dependencies]
+weather-not-lint = { path = "lint" }
+
 [profile.dev]
+opt-level = 1
 debug = "line-tables-only"
 split-debuginfo = "unpacked"
 

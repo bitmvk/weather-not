@@ -1853,7 +1853,12 @@ dependencies = [
  "serde_json",
  "tiny-skia",
  "ureq",
+ "weather-not-lint",
 ]
+
+[[package]]
+name = "weather-not-lint"
+version = "0.1.0"
 
 [[package]]
 name = "web-sys"
