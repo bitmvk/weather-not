@@ -102,10 +102,6 @@ impl<'a> Report<'a> {
         format!("{} {} wind", self.units.wind_with_unit(speed), compass(from))
     }
 
-    pub fn hours_of(&self, day: &Day) -> &'a [Hour] {
-        self.forecast.hours_of(day)
-    }
-
     pub fn suns(&self, from: UnixSeconds, to: UnixSeconds) -> Vec<SunEvent> {
         let first = self.zone.midnight(from);
         let mut suns = Vec::new();
@@ -266,7 +262,7 @@ impl<'a> Report<'a> {
     }
 
     pub fn details_of(&self, day: &Day) -> Vec<Detail> {
-        let (units, hours) = (self.units, self.hours_of(day));
+        let (units, hours) = (self.units, self.forecast.hours_of(day));
         let known = |value: fn(&Hour) -> Option<f32>| hours.iter().filter_map(value).collect::<Vec<_>>();
         let mean = |value: fn(&Hour) -> Option<f32>| {
             let values = known(value);

@@ -237,7 +237,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(reading)
         .child(facts)
         .child(g.band("Hour by hour", 211 + index, BLUE, WHITE))
-        .child(hours(s, g, report, report.hours_of(day)))
+        .child(hours(s, g, report, report.forecast.hours_of(day)))
         .child(el().h(20.0))
         .child(g.band("The day", 221 + index, BLUE, WHITE))
         .child(details(g, &report.details_of(day)));
