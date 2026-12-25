@@ -76,8 +76,9 @@ impl State {
             self.search.query = self.search.typed().to_owned();
             self.search.starts_at = Some(clock + SECONDS_FROM_THE_LAST_LETTER);
             tx.wake_after(Duration::from_secs_f64(SECONDS_FROM_THE_LAST_LETTER + 0.01));
-            if matches!(self.pages.last(), Some(Page::Widget(_))) && self.search.is_typing() {
-                make_room_for_results_above_the_keyboard(tx);
+            let keyboard_covers_the_results = matches!(self.pages.last(), Some(Page::Widget(_)));
+            if keyboard_covers_the_results && self.search.is_typing() {
+                tx.scroll_center_in("widget", "field");
             }
         }
         if self.search.starts_at.is_none_or(|start| clock < start) {
@@ -104,10 +105,6 @@ impl State {
         self.search.is_on_its_way = has_started;
         self.search.has_failed = !has_started;
     }
-}
-
-fn make_room_for_results_above_the_keyboard(tx: &mut Tx) {
-    tx.scroll_center_in("widget", "field");
 }
 
 #[cfg(test)]

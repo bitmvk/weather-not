@@ -13,44 +13,29 @@ impl State {
     }
 
     pub fn back(&mut self) -> bool {
-        self.close_cities_if_open()
-            || self.close_what_is_open_over_the_map()
-            || self.close_the_hour()
-            || self.close_the_top_page()
-            || self.go_to_the_step_before()
-    }
-
-    fn close_cities_if_open(&mut self) -> bool {
-        let was_open = self.cities_open;
-        if was_open {
+        if self.cities_open {
             self.close_cities();
+            return true;
         }
-        was_open
-    }
-
-    fn close_what_is_open_over_the_map(&mut self) -> bool {
-        self.pages.last() == Some(&Page::Map) && self.map.close()
-    }
-
-    fn close_the_hour(&mut self) -> bool {
-        matches!(self.pages.last(), None | Some(Page::Day(_))) && self.hour.take().is_some()
-    }
-
-    fn close_the_top_page(&mut self) -> bool {
-        let closed = self.pages.pop();
-        if closed == Some(Page::Settings) {
-            self.save_server();
+        let has_closed_something_on_the_page = match self.pages.last() {
+            Some(Page::Map) => self.map.close(),
+            None | Some(Page::Day(_)) => self.hour.take().is_some(),
+            Some(_) => false,
+        };
+        if has_closed_something_on_the_page {
+            return true;
         }
-        closed.is_some()
-    }
-
-    fn go_to_the_step_before(&mut self) -> bool {
-        let before = match self.step {
-            Some(Step::Place) => Step::Level,
-            Some(Step::Source) => Step::Place,
+        if let Some(closed) = self.pages.pop() {
+            if closed == Page::Settings {
+                self.save_server();
+            }
+            return true;
+        }
+        self.step = match self.step {
+            Some(Step::Source) => Some(Step::Place),
+            Some(Step::Place) => Some(Step::Level),
             Some(Step::Level) | None => return false,
         };
-        self.step = Some(before);
         true
     }
 

@@ -10,7 +10,7 @@ pub use story::{Conditions, DayTale, Scene, WeekTale};
 
 use crate::place::{Place, Zone};
 use crate::units::{Units, UnixSeconds};
-use crate::weather::forecast::lowest;
+use crate::weather::forecast::temperatures;
 use crate::weather::{Day, Forecast, Hour};
 use serde::{Deserialize, Serialize};
 use story::RainSpells;
@@ -115,7 +115,7 @@ fn facts_of_the_next_day(now: &Hour, hours: &[Hour], rain: &RainSpells, zone: &Z
         temp: units.temp(now.temp),
         feels: units.temp(now.feels),
         high: units.temp(hottest.temp),
-        low: units.temp(lowest(hours)),
+        low: units.temp(temperatures(hours).least),
         end: clock_if_known(rain.stops),
         start: clock_if_known(rain.starts),
         back: clock_if_known(rain.returns),
