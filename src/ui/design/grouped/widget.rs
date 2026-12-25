@@ -415,9 +415,13 @@ impl Page<'_> {
             let bar = el().absolute((i as f32 + 0.2) * wide, height - foot - tall).size(wide * 0.6, tall);
             Some(bar.radius(wide * 0.2).fill(look.accent.alpha(STRENGTH)))
         });
-        let label = |words: String, size: Size, ink: Rgb, x: f32, top: f32| {
-            let wide = look.letters.width(&words, size).ceil();
+        let left_and_right_of = |words: &str, size: Size, x: f32| {
+            let wide = look.letters.width(words, size).ceil();
             let left = (x - wide / 2.0).clamp(SIDE / 2.0, (width - SIDE / 2.0 - wide).max(SIDE / 2.0));
+            [left, left + wide]
+        };
+        let label = |words: String, size: Size, ink: Rgb, x: f32, top: f32| {
+            let [left, _] = left_and_right_of(&words, size, x);
             el().absolute(left, top).child(look.letters.say(words, size, ink))
         };
         let ends = [(extent.most, true), (extent.least, false)].map(|(temp, is_above)| {
@@ -427,8 +431,16 @@ impl Page<'_> {
             label(face.report.units.temp(temp), look.body.weighing(700.0), look.inks.ink, x, top)
         });
         let every = if width < 330.0 { 6 } else { 4 };
-        let times = hours.iter().enumerate().filter(|(i, _)| i.is_multiple_of(every)).map(|(i, hour)| {
-            label(face.report.name_of(hour), look.small, look.inks.quiet, middle(i), height - foot + SIDE / 4.0)
+        let mut free_from = 0.0;
+        let times = hours.iter().enumerate().step_by(every).filter_map(|(i, hour)| {
+            const SPACE: f32 = 6.0;
+            let words = face.report.name_of(hour);
+            let [left, right] = left_and_right_of(&words, look.small, middle(i));
+            if left < free_from {
+                return None;
+            }
+            free_from = right + SPACE;
+            Some(label(words, look.small, look.inks.quiet, middle(i), height - foot + SIDE / 4.0))
         });
         let together = (LEAST_FOR_A_FINGER / wide).ceil() as usize;
         let taps = face.taps_on_hours_together(hours, together, |hours| {
