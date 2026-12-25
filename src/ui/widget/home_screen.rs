@@ -69,13 +69,15 @@ pub fn draw_every_widget(
         return Ok(None);
     }
     let (home, mut painter, mut first_due) = (HomeScreen::read(), Painter::new()?, None);
+    let mut all_shown = Ok(());
     for (to_draw, placed) in all.iter().zip(&placed) {
         let (widget, due) = home.widget(placed, on_light);
         first_due = first_due.into_iter().chain(due).min();
         let widget = Rc::new(widget);
-        show(to_draw, to_draw.sizes.iter().map(|size| widget.draw(&mut painter, size)).collect())?;
+        let shown = show(to_draw, to_draw.sizes.iter().map(|size| widget.draw(&mut painter, size)).collect());
+        all_shown = all_shown.and(shown);
     }
-    Ok(first_due)
+    all_shown.map(|()| first_due)
 }
 
 pub fn fetch_what_is_due_blocking() {

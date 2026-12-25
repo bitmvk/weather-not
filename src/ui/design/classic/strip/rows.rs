@@ -1,3 +1,4 @@
+use crate::interpolation::lerp;
 use crate::report::SunEvent;
 use crate::weather::HOUR;
 
@@ -37,7 +38,7 @@ impl Rows {
     pub fn middle_of_the_numbers(&self, at: HoursFromTheFirst) -> f32 {
         let row = at.floor();
         let here = self.y(row) + ROW / 2.0;
-        here + (at - row) * (self.y(row + 1.0) + ROW / 2.0 - here)
+        lerp(here, self.y(row + 1.0) + ROW / 2.0, at - row)
     }
 
     pub fn hours_from_the_first(&self, y: f32) -> HoursFromTheFirst {

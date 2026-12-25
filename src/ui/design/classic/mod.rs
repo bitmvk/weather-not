@@ -14,6 +14,7 @@ use crate::ui::bar;
 use crate::ui::palette::{Mood, WHITE, rgb};
 use crate::ui::parts::family;
 use crate::ui::theme::Theme;
+use crate::ui::tide::Side;
 use marks::Marks;
 
 const SIDE: f32 = 24.0;
@@ -47,11 +48,10 @@ fn theme(mood: Mood) -> Theme {
     }
 }
 
-pub type BubbleIsAboveItsRow = bool;
 pub type PointsScrolled = f32;
 
 pub struct Own {
-    pub above: BubbleIsAboveItsRow,
+    pub side_of_the_bubble: Side,
     pub held: Option<PointsScrolled>,
     pub marks: Marks,
     pub sky_hidden: bool,
@@ -59,10 +59,10 @@ pub struct Own {
 
 impl Own {
     pub fn new() -> Own {
-        Own { above: true, held: None, marks: Marks::new(), sky_hidden: false }
+        Own { side_of_the_bubble: Side::Above, held: None, marks: Marks::new(), sky_hidden: false }
     }
 }
 
-fn large_temperature(with_a_minus_sign_that_leaves_a_hole_when_large: &str) -> String {
-    with_a_minus_sign_that_leaves_a_hole_when_large.replace('−', "-")
+fn with_a_hyphen_as_a_large_minus_leaves_a_hole(temperature: &str) -> String {
+    temperature.replace('−', "-")
 }

@@ -11,21 +11,16 @@ use crate::report::Report;
 use crate::weather::Source;
 use rune::{Cx, El};
 
-pub type SavedId = &'static str;
-pub type IsCovered = bool;
-pub type DayOfTheReport = usize;
-pub type SizeInPoints = [f32; 2];
-
 pub struct Design {
-    pub id: SavedId,
+    pub id: &'static str,
     pub name: &'static str,
     pub about: &'static str,
     pub theme: fn(Mood) -> Theme,
-    pub home: fn(&State, &Cx<State>, &Home, IsCovered) -> El,
+    pub home: fn(&State, &Cx<State>, &Home, bool) -> El,
     pub bar: fn(&State, &Cx<State>) -> El,
-    pub day: fn(&State, &Cx<State>, &Report, DayOfTheReport) -> El,
+    pub day: fn(&State, &Cx<State>, &Report, usize) -> El,
     pub line: fn(&State, &Cx<State>, Scene, &Spoken) -> El,
-    pub widget: fn(&Widget, SizeInPoints) -> El,
+    pub widget: fn(&Widget, [f32; 2]) -> El,
     pub is_handwritten: bool,
 }
 

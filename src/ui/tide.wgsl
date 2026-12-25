@@ -108,8 +108,9 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     c = mix(c, rgb(0xcdefffu), ice * 0.5 * icicle);
 
     let beat = fract(t / 3.2);
-    let flashes_twice = beat < 0.08 || (beat > 0.125 && beat < 0.17);
-    let lit = select(0.12, 0.85, flashes_twice);
+    let is_lit_at_the_start_and_when_nothing_moves = beat < 0.08;
+    let flashes_again = beat > 0.125 && beat < 0.17;
+    let lit = select(0.12, 0.85, is_lit_at_the_start_and_when_nothing_moves || flashes_again);
     c = mix(c, rgb(0xffe27au), storm * lit * bolt(p));
 
     let near = -30.0 + 14.0 * sin(t / 2.0);

@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
 fn starts_and_middles_of_visible_hours(rt: &Runtime<State>) -> Vec<(UnixSeconds, f32)> {
@@ -48,14 +49,14 @@ fn a_bubble_follows_its_hour_and_leaves_with_it() {
         wait(&mut rt, 40);
         if rt.state.hour == Some(picked) {
             let bubble = tops(&rt, "bubble")[0];
-            assert!((0.0..=600.0).contains(&bubble), "cut off at {bubble}, above: {}", rt.state.classic.above);
-            sides.push(rt.state.classic.above);
+            assert!((0.0..=600.0).contains(&bubble), "cut off at {bubble}, {:?}", rt.state.classic.side_of_the_bubble);
+            sides.push(rt.state.classic.side_of_the_bubble);
         }
         frames += 1;
         assert!(frames < 100, "never closed");
     }
     sides.dedup();
-    assert_eq!(sides, [true, false]);
+    assert_eq!(sides, [Side::Above, Side::Below]);
     assert!(tops(&rt, &format!("hour{time}"))[0] < 0.0, "closed while its hour was on screen");
 }
 

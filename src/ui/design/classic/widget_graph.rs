@@ -15,12 +15,14 @@ use crate::weather::{HOUR, Hour};
 use rune::{El, Shape, canvas, el, row};
 
 const HOURS_WHERE_IT_IS_NARROW: usize = 13;
+const NEAR_AN_EDGE: f32 = 24.0;
 
 struct Graph<'a> {
     face: &'a Face<'a>,
     hours: &'a [Hour],
     ink: Rgb,
     hour_width: f32,
+    head: f32,
     top: f32,
     bottom: f32,
     extent: Extent,
@@ -32,7 +34,7 @@ pub fn view(face: &Face) -> El {
     let graph = Graph::new(face);
     let reading =
         face.reading_in_the_top_corner(if face.is_low() { 26.0 } else { 34.0 }, graph.ink, room_for_the_title(face));
-    let title = title(face, [width - 2.0 * EDGE - reading.width - GAP_BESIDE_A_NAME, graph.top - 34.0]);
+    let title = title(face, [width - 2.0 * EDGE - reading.width - GAP_BESIDE_A_NAME, graph.head - 14.0]);
     face.sheet_that_opens_the_app(|| graph.daylight())
         .child(canvas(graph.curves()).absolute(0.0, 0.0).size(width, height))
         .child(reading.view)
@@ -56,6 +58,7 @@ impl<'a> Graph<'a> {
             hours,
             ink: face.ink_on_a_chart(),
             hour_width,
+            head,
             top: head + 20.0,
             bottom: height - foot,
             extent: Extent::of(hours.iter().map(|h| h.temp)),
@@ -103,7 +106,6 @@ impl<'a> Graph<'a> {
 
     fn label(&self, words: El, x: f32, top: f32) -> El {
         const WIDTH: f32 = 60.0;
-        const NEAR_AN_EDGE: f32 = 24.0;
         let width = self.face.size[0];
         let left = (x - WIDTH / 2.0).clamp(EDGE - 6.0, width - EDGE + 6.0 - WIDTH);
         let place = row().absolute(left, top).w(WIDTH);
@@ -116,14 +118,13 @@ impl<'a> Graph<'a> {
     }
 
     fn warmest_and_coldest(&self, width_of_the_reading: f32) -> Vec<El> {
-        const LABELS_AT_AN_EDGE_STAND_BESIDE_THEIR_HOUR: f32 = 24.0;
         let width = self.face.size[0];
         let ends = [(self.extent.most, true), (self.extent.least, false)].into_iter().map(|(temp, would_be_above)| {
             let x = self.x_where_it_is(temp);
-            let beside = LABELS_AT_AN_EDGE_STAND_BESIDE_THEIR_HOUR;
-            let line = values_under_a_label(&self.temps, x.clamp(beside, width - beside));
+            let middle_of_the_label = x.clamp(NEAR_AN_EDGE, width - NEAR_AN_EDGE);
+            let line = values_under_a_label(&self.temps, middle_of_the_label);
             let is_clear_of_the_reading =
-                x < width - EDGE - width_of_the_reading - 20.0 || self.y(line.most) > self.top + 10.0;
+                x < width - EDGE - width_of_the_reading - 20.0 || self.y(line.most) > self.head + 30.0;
             let is_above = would_be_above && is_clear_of_the_reading;
             let top = if is_above { self.y(line.most) - 22.0 } else { self.y(line.least) + 5.0 };
             self.label(print(self.face.report.units.temp(temp), 14.0, 700.0, self.ink), x, top)
@@ -164,12 +165,11 @@ impl<'a> Graph<'a> {
     }
 
     fn taps(&self) -> Vec<El> {
-        let ([width, height], head) = (self.face.size, self.top - 20.0);
+        let [width, height] = self.face.size;
         self.face.taps_on_three_hours_each(self.hours, |hours| {
-            const HOURS_TOGETHER: f32 = 3.0;
             let left = hours.start as f32 * self.hour_width;
-            let wide = (HOURS_TOGETHER * self.hour_width).min(width - left).max(0.0);
-            el().absolute(left, head).size(wide, height - head)
+            let wide = (hours.len() as f32 * self.hour_width).min(width - left).max(0.0);
+            el().absolute(left, self.head).size(wide, height - self.head)
         })
     }
 }

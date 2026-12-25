@@ -1,6 +1,7 @@
 mod angle;
 pub mod barry;
 mod home_screen;
+mod interpolation;
 mod location;
 pub mod map;
 pub mod net;

@@ -1,6 +1,6 @@
-use super::interpolation::{lerp, smoothstep};
 use super::palette::{Mood, Rgb, rgb};
 use super::shader::{Constant, Parameters, Source};
+use crate::interpolation::{lerp, smoothstep};
 use crate::units::ZeroToOne;
 use crate::weather::{Hour, Sky};
 use rune::{El, Live, el};
@@ -146,33 +146,31 @@ impl Card {
         }
     }
 
-    fn color_of_the_edge(self, edge: Edge) -> Rgb {
+    fn color_of_the_edge_at_its_row(self, side_of_the_row: Side) -> Rgb {
         const LEAST_CHANCE_THAT_WETS_THE_EDGE: ZeroToOne = 0.05;
         let color = Rgb(self.color);
-        let is_under_water = edge == Edge::Bottom && self.chance >= LEAST_CHANCE_THAT_WETS_THE_EDGE;
+        let is_under_water = side_of_the_row == Side::Above && self.chance >= LEAST_CHANCE_THAT_WETS_THE_EDGE;
         if is_under_water { color.mix(Rgb(self.water), self.opacity) } else { color }
     }
 
-    fn named_for_the_shader(&self) -> Vec<(&'static str, Vec<f32>)> {
+    fn add_to(&self, all: Parameters) -> Parameters {
         let Waves { across, height, speed, lean } = self.waves;
-        let mut named = vec![
-            ("COLOR", self.color.to_vec()),
-            ("CHANCE", vec![self.chance]),
-            ("WATER", self.water.to_vec()),
-            ("OPACITY", vec![self.opacity]),
-            ("WAVE", vec![across, height, speed, lean]),
-            ("ROUGH", vec![self.rough]),
-        ];
-        named.extend(TOUCHES_OF_WEATHER.iter().zip(self.touches).map(|((_, name), touch)| (*name, vec![touch])));
-        named
+        let all = all
+            .with("COLOR", &self.color)
+            .with("CHANCE", &[self.chance])
+            .with("WATER", &self.water)
+            .with("OPACITY", &[self.opacity])
+            .with("WAVE", &[across, height, speed, lean])
+            .with("ROUGH", &[self.rough]);
+        TOUCHES_OF_WEATHER.iter().zip(self.touches).fold(all, |all, ((_, name), touch)| all.with(name, &[touch]))
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Edge {
+pub enum Side {
     #[default]
-    Top,
-    Bottom,
+    Above,
+    Below,
 }
 
 #[derive(Default)]
@@ -182,7 +180,7 @@ pub struct Blend {
     done: ZeroToOne,
     set_off_at: Option<f64>,
     is_shown: bool,
-    pub edge_the_arrow_points_out_of: Edge,
+    pub side_of_the_row: Side,
 }
 
 impl Blend {
@@ -216,17 +214,15 @@ impl Blend {
 
     pub fn share_and_color_of_the_arrow(&self) -> (ZeroToOne, Rgb) {
         let card = self.from.mix(self.to, self.eased());
-        (self.eased(), card.color_of_the_edge(self.edge_the_arrow_points_out_of))
+        (self.eased(), card.color_of_the_edge_at_its_row(self.side_of_the_row))
     }
 
     pub fn draw(&self, share_that_redraws_only_the_card: &Live<f32>, size: [f32; 2], is_moving: bool) -> El {
         static SOURCE: Source = Source::new(include_str!("tide.wgsl"), &[Constant("RADIUS", RADIUS)]);
-        let from = self.from.named_for_the_shader();
-        let to: Vec<f32> = self.to.named_for_the_shader().into_iter().flat_map(|(_, values)| values).collect();
-        let shader = from
-            .iter()
-            .fold(Parameters::default(), |all, (name, values)| all.with(name, values))
-            .with("NEXT", &to)
+        let shader = self
+            .from
+            .add_to(Parameters::default())
+            .with_the_same_again("NEXT", |all| self.to.add_to(all))
             .with_live("SHARE", share_that_redraws_only_the_card)
             .of(&SOURCE);
         let shader = if is_moving { shader.with_clock() } else { shader };

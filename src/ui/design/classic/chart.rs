@@ -51,8 +51,7 @@ fn straight_line_fitted_around(points: &[AlongAndValue], here: f32, reach: f32) 
     let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
     for &[along, value] in points {
         let d = along - here;
-        let weight_of_the_nearest_is_most = (-0.5 * (d / reach).powi(2)).exp();
-        let weight = weight_of_the_nearest_is_most;
+        let weight = (-0.5 * (d / reach).powi(2)).exp();
         w += weight;
         wd += weight * d;
         wdd += weight * d * d;
@@ -71,7 +70,11 @@ pub fn two_triangles([a, b]: [Point; 2], [c, d]: [Point; 2]) -> [Point; 6] {
     [a, b, d, a, d, c]
 }
 
-pub fn mesh_between(one: &[Point], other: &[Point], has_something_to_show: impl Fn(Point) -> bool) -> Vec<Point> {
+pub fn mesh_as_a_fill_leaves_notches_in_a_tall_curve(
+    one: &[Point],
+    other: &[Point],
+    has_something_to_show: impl Fn(Point) -> bool,
+) -> Vec<Point> {
     let sides: Vec<[Point; 2]> = one.iter().zip(other).map(|(&a, &b)| [a, b]).collect();
     let shown = sides.windows(2).filter(|pair| pair.iter().any(|side| has_something_to_show(side[0])));
     shown.flat_map(|pair| two_triangles(pair[0], pair[1])).collect()
@@ -86,7 +89,7 @@ pub fn likely_range(
         let ends = temps.iter().zip(margins);
         ends.map(|(&[along, temp], &[_, margin])| spot([along, temp + sign * margin])).collect()
     };
-    mesh_between(&edge(-1.0), &edge(1.0), |_| true)
+    mesh_as_a_fill_leaves_notches_in_a_tall_curve(&edge(-1.0), &edge(1.0), |_| true)
 }
 
 pub fn line_coloured_by_heat(
@@ -144,8 +147,8 @@ mod tests {
             mesh.chunks(3).map(of).sum()
         };
         let (top, bottom) = ([[0.0, 0.0], [10.0, 4.0], [20.0, 0.0]], [[0.0, 10.0], [10.0, 10.0], [20.0, 10.0]]);
-        assert_eq!(area(&mesh_between(&top, &bottom, |_| true)), 160.0);
+        assert_eq!(area(&mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, |_| true)), 160.0);
         let first_half_only = |point: Point| point[0] < 10.0;
-        assert_eq!(area(&mesh_between(&top, &bottom, first_half_only)), 80.0);
+        assert_eq!(area(&mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, first_half_only)), 80.0);
     }
 }

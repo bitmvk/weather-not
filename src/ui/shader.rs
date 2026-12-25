@@ -38,6 +38,17 @@ impl Parameters {
         self
     }
 
+    pub fn with_the_same_again(mut self, name: &'static str, add: impl FnOnce(Parameters) -> Parameters) -> Parameters {
+        let start = self.count;
+        let mut first_time = std::mem::take(&mut self.first_index_by_name);
+        let mut all = add(self);
+        let again = all.first_index_by_name.iter().map(|&(name, index)| (name, index - start));
+        assert!(again.eq(first_time.iter().copied()), "{name} is laid out differently");
+        first_time.push((name, start));
+        all.first_index_by_name = first_time;
+        all
+    }
+
     fn add(&mut self, name: &'static str, count: usize) {
         self.first_index_by_name.push((name, self.count));
         self.count += count;
@@ -70,5 +81,13 @@ mod tests {
         let parameters = Parameters::default().with("COLOR", &[0.1, 0.2, 0.3]).with("SUN", &[1.0]).with("WIND", &[0.5]);
         let header = "const COLOR: u32 = 0u;\nconst SUN: u32 = 3u;\nconst WIND: u32 = 4u;\nconst RADIUS: f32 = 18.0;\n";
         assert_eq!(parameters.header(&[Constant("RADIUS", 18.0)]), header);
+    }
+
+    #[test]
+    fn a_second_card_has_the_layout_of_the_first_from_its_own_name_on() {
+        let card = |all: Parameters| all.with("COLOR", &[0.1, 0.2, 0.3]).with("SUN", &[1.0]);
+        let both = card(Parameters::default()).with_the_same_again("NEXT", card).with("SHARE", &[0.5]);
+        let header = "const COLOR: u32 = 0u;\nconst SUN: u32 = 3u;\nconst NEXT: u32 = 4u;\nconst SHARE: u32 = 8u;\n";
+        assert_eq!(both.header(&[]), header);
     }
 }

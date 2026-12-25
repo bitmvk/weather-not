@@ -34,7 +34,7 @@ impl Grip {
         let middle = |hour: TopOfAnHour| hour.y + ROW / 2.0;
         let y = (hours[row].y + y_in_the_row).clamp(middle(hours[0]), middle(hours[hours.len() - 1]));
         let hour = hours.iter().rfind(|hour| hour.y <= y).unwrap_or(&hours[0]);
-        UnderTheFinger { y, time: hour.time, down_the_page: self.sheet.start + hour.y }
+        UnderTheFinger { y, time: hour.time, down_the_page: self.sheet.start_of_the_hours + hour.y }
     }
 
     fn grab(&self, s: &mut State, row: usize, y: f32, feel: ImpactStrength, tx: &mut Tx) {
@@ -55,7 +55,7 @@ impl Grip {
         el().key(key)
             .absolute(from, 0.0)
             .size(to - from, ROW)
-            .pick(move |s, tx| s.pick_hour(hour.time, sheet.start + hour.y, sheet, tx))
+            .pick(move |s, tx| s.pick_hour(hour.time, sheet.start_of_the_hours + hour.y, sheet, tx))
             .on_long_press_drag(move |s: &mut State, drag: &mut Drag, tx: &mut Tx| match drag.phase {
                 Phase::Down => grip.grab(s, row, drag.y, ImpactStrength::Heavy, tx),
                 Phase::Move => grip.follow(s, row, drag.y, tx),

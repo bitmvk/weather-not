@@ -6,7 +6,7 @@ use crate::units::{
     percent,
 };
 use crate::weather::sun::{Daylight, SunHeight};
-use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
+use crate::weather::{Alert, DAY, Day, Forecast, Hour, MINUTE, Sky, Source};
 
 const MOST_DETAILS: usize = 6;
 const MOST_FACTS_OF_AN_HOUR: usize = 5;
@@ -123,7 +123,7 @@ impl<'a> Report<'a> {
     }
 
     pub fn name_of(&self, hour: &Hour) -> String {
-        if (hour.time..hour.time + HOUR).contains(&self.time) { "Now".to_owned() } else { self.clock(hour.time) }
+        if hour.time == self.ahead[0].time { "Now".to_owned() } else { self.clock(hour.time) }
     }
 
     pub fn rain_of(&self, hour: &Hour, hours: &[Hour]) -> String {
@@ -135,6 +135,24 @@ impl<'a> Report<'a> {
             _ => None,
         };
         rain.filter(|rain| is_more_than_nothing(rain)).unwrap_or_default()
+    }
+
+    pub fn what_falls_in(&self, hours: &[Hour]) -> Option<&'static str> {
+        hours.iter().any(|hour| hour.wetness() > 0.0).then(|| name_of_what_falls(hours))
+    }
+
+    pub fn label_of(&self, hour: &Hour) -> String {
+        let [temp, feels] = [hour.temp, hour.feels].map(|celsius| self.units.temp(celsius));
+        format!("{}, {temp}, feels like {feels}", self.name_of(hour))
+    }
+
+    pub fn label_of_day(&self, index: usize) -> String {
+        let [low, high] = [self.days[index].low, self.days[index].high].map(|celsius| self.units.temp(celsius));
+        format!("{}, {low} to {high}", self.day_name(index))
+    }
+
+    pub fn words_of(&self, sun: &SunEvent) -> String {
+        format!("{} {}", if sun.is_sunset { "Sunset" } else { "Sunrise" }, self.clock(sun.time))
     }
 
     pub fn is_dark(&self, hour: &Hour) -> bool {
@@ -318,6 +336,10 @@ impl<'a> Report<'a> {
         let updated = self.clock(self.forecast.fetched);
         format!("Forecast from {}, updated {updated}", self.forecast.source.name())
     }
+}
+
+pub fn name_of_what_falls(hours: &[Hour]) -> &'static str {
+    if hours.iter().any(Hour::is_snowy) { "Snow" } else { "Rain" }
 }
 
 fn is_more_than_nothing(amount: &str) -> bool {

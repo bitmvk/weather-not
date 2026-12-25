@@ -42,7 +42,7 @@ pub struct Zone {
 }
 
 pub struct Picture {
-    pub pixels: Vec<u8>,
+    pub premultiplied_rgba: Vec<u8>,
     pub zones_from_the_lowest_up: Vec<Zone>,
 }
 
@@ -74,11 +74,16 @@ impl Widget {
     pub fn draw(self: &Rc<Self>, painter: &mut Painter, size: &PictureSize) -> Picture {
         let mut runtime = self.lay_out(size, |runtime| painter.tell_text_which_glyph_shaders_exist(runtime));
         let zones_from_the_lowest_up = zones(&runtime, size);
-        let mut pixels = painter.paint(&mut runtime, size.pixels);
+        let mut premultiplied_rgba = painter.paint_premultiplied_rgba(&mut runtime, size.pixels);
         if self.choice.see_through {
-            offscreen::shade_what_has_no_background(&mut pixels, size.pixels, size.pixels_per_point, self.on_light);
+            offscreen::shade_what_has_no_background(
+                &mut premultiplied_rgba,
+                size.pixels,
+                size.pixels_per_point,
+                self.on_light,
+            );
         }
-        Picture { pixels, zones_from_the_lowest_up }
+        Picture { premultiplied_rgba, zones_from_the_lowest_up }
     }
 
     fn lay_out(

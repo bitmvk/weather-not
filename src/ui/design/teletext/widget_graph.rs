@@ -4,6 +4,7 @@ use super::widget::{
     wrapped_to_the_width,
 };
 use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
+use crate::report::name_of_what_falls;
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, on_tap};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::Tap;
@@ -67,7 +68,7 @@ fn facts(face: &Face, hours: &[Hour], temps: Extent) -> El {
         row().gap(PLAIN.letter).children(name).child(PLAIN.say(value, color(ink)))
     };
     let wettest = hours.iter().filter_map(|hour| hour.chance).fold(0.0, f32::max);
-    let what_falls = if hours.iter().any(Hour::is_snowy) { "Snow" } else { "Rain" };
+    let what_falls = name_of_what_falls(hours);
     let rain = chance_worth_saying(Some(wettest)).filter(|_| width >= 130.0);
     row()
         .size(width - 2.0 * SIDE, ROW)

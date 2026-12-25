@@ -1,6 +1,6 @@
 use super::home::written_by;
 use crate::ui::app::{AdBreak, State};
-use crate::ui::palette::{Mood, WHITE, rgb};
+use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::print;
 use crate::ui::sky::Look;
 use rune::{Beat, Color, Easing, El, LineCap, Sequence, Shape, canvas, col, el};
@@ -9,6 +9,7 @@ use std::f32::consts::TAU;
 const SIGN: [f32; 2] = [160.0, 96.0];
 const NAIL_THROUGH_THE_SIGN: [f32; 2] = [14.0, 9.0];
 const NAIL: f32 = 10.0;
+const BRASS: Rgb = rgb(0xFFD98F);
 const TUMBLEWEED: f32 = 42.0;
 
 const LOSES_A_NAIL_AND_SWINGS_TO_REST: &[Beat] = &[
@@ -41,7 +42,7 @@ pub fn view(s: &State, ad: &AdBreak, look: &Look, [width, height]: [f32; 2], [to
     let left = (width - SIGN[0]) / 2.0;
     let ground = top_of_the_sign + 154.0;
     let [nail_x, nail_y] = NAIL_THROUGH_THE_SIGN.map(|along| along - NAIL / 2.0);
-    let nail = el().size(NAIL, NAIL).radius(NAIL / 2.0).fill(Mood::Clear.bar().into());
+    let nail = el().size(NAIL, NAIL).radius(NAIL / 2.0).fill(BRASS.into());
     el().size(width, height)
         .label(format!("{} {}", ad.said.head.join(" "), ad.said.tail))
         .child(words.absolute(0.0, 0.0))

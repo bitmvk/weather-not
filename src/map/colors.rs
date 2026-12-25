@@ -1,5 +1,6 @@
 use super::scale::{heat_part, rain_part, wind_part};
 use super::{Kind, Style};
+use crate::interpolation::lerp;
 use crate::ui::palette::{Rgb, heat, rgb};
 
 struct Stop {
@@ -104,7 +105,7 @@ impl Ramp {
             let (from, to) = (&stops[next - 1], &stops[next]);
             let along = ((part - from.part) / (to.part - from.part)).clamp(0.0, 1.0);
             let [r, g, b] = from.color.mix(to.color, along).0.map(|v| v * 255.0);
-            [r, g, b, from.cover + (to.cover - from.cover) * along]
+            [r, g, b, lerp(from.cover, to.cover, along)]
         };
         Ramp(std::array::from_fn(|step| at(step as f32 / Ramp::LAST_STEP)))
     }
@@ -114,7 +115,7 @@ impl Ramp {
         let step = step.clamp(0.0, Ramp::LAST_STEP);
         let (low, part) = (step as usize, step.fract());
         let (from, to) = (self.0[low], self.0[(low + 1).min(Ramp::STEPS - 1)]);
-        std::array::from_fn(|i| from[i] + (to[i] - from[i]) * part)
+        std::array::from_fn(|i| lerp(from[i], to[i], part))
     }
 }
 

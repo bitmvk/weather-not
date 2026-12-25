@@ -1,6 +1,6 @@
 use super::home::{fact, grid};
 use super::sheet::{self, LIP, Sheet};
-use super::{SIDE, large_temperature, strip};
+use super::{SIDE, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, WHITE, rgb};
@@ -18,7 +18,7 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let (width, height) = cx.window_size();
     let room = [6.0, height - top - CALENDAR - bottom.max(6.0) - 6.0];
-    let sheet = Sheet { key: "day", width, start: HERO, room, covered: false };
+    let sheet = Sheet { key: "day", width, start_of_the_hours: HERO, visible_from_top_to_bottom: room, covered: false };
     let hours = strip::hours_of_a_day(s, report, day, look.mood, sheet);
     let details = grid(&report.details_of(day));
     let rest = col().w_full().fill(look.mood.foot().into()).pb(bottom + 32.0).child(details);
@@ -99,7 +99,7 @@ fn hero(report: &Report, index: usize, look: &Look, width: f32) -> El {
     let mut large = style(family::PRINT, 46.0, 600.0);
     (large.tracking, large.line_height) = (-1.6, 50.0);
     let temperature = |temp: Celsius, alpha: f32| {
-        text(large_temperature(&report.units.temp(temp))).font(large).color(ink.alpha(alpha))
+        text(with_a_hyphen_as_a_large_minus_leaves_a_hole(&report.units.temp(temp))).font(large).color(ink.alpha(alpha))
     };
     let icon = el()
         .size(64.0, 64.0)

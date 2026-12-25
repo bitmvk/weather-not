@@ -7,8 +7,8 @@ use super::widget::{
     rain_rising_from_the_bottom, warning_or_comment,
 };
 use crate::barry::Scene;
+use crate::interpolation::{lerp, smoothstep};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, temperatures_of};
-use crate::ui::interpolation::{lerp, smoothstep};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{print, sky_icon};
 use crate::ui::sky::{self, LightAndGround, Look};

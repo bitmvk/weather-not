@@ -4,6 +4,7 @@ use super::field::Moment;
 use super::ground::Ground;
 use super::world::Canvas;
 use super::{Element, Kind, Style};
+use crate::interpolation::lerp;
 
 const CLOUDS_LEFT_OVER_A_MAP_FULL_OF_COLOR: f32 = 0.7;
 const LATITUDE_THAT_IS_SURELY_OFF_THE_MAP: f32 = 85.6;
@@ -128,10 +129,10 @@ impl Sheet {
         let down = (y % apart) as f32 / apart as f32;
         let (above, below) = self.steps[y / apart * self.across..].split_at(self.across);
         between_rows.clear();
-        between_rows.extend(above.iter().zip(below).map(|(a, b)| a + (b - a) * down));
+        between_rows.extend(above.iter().zip(below).map(|(a, b)| lerp(*a, *b, down)));
         for (colors, ends) in colors.chunks_mut(apart).zip(between_rows.windows(2)) {
             for (i, color) in colors.iter_mut().enumerate() {
-                let step = ends[0] + (ends[1] - ends[0]) * (i as f32 / apart as f32);
+                let step = lerp(ends[0], ends[1], i as f32 / apart as f32);
                 let mut paint = self.ramp.between_steps(step);
                 paint[COVER] *= self.opacity;
                 lay_over(color, paint);

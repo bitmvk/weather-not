@@ -1,4 +1,5 @@
 use super::camera::Camera;
+use crate::interpolation::lerp;
 use crate::map::world::{Canvas, Edges, View};
 use crate::map::{Moment, wind_to_the_east_and_north};
 use crate::ui::palette::Rgb;
@@ -51,8 +52,8 @@ impl Flow {
         let [above, below] = [self.winds.get(i..i + 2)?, self.winds.get(i + self.across..i + self.across + 2)?];
         let (right, down) = (x.fract(), y.fract());
         let wind = std::array::from_fn(|k| {
-            let [a, b] = [above, below].map(|row| row[0][k] + (row[1][k] - row[0][k]) * right);
-            a + (b - a) * down
+            let [a, b] = [above, below].map(|row| lerp(row[0][k], row[1][k], right));
+            lerp(a, b, down)
         });
         wind.iter().all(|v: &f32| v.is_finite()).then_some(wind)
     }
@@ -88,7 +89,7 @@ impl Drop {
             let (Dot { at: from, age: young }, Dot { at: to, age: old }) = (dots[0], dots[1]);
             let end = old.min(LAST);
             let part = if old > young { (end - young) / (old - young) } else { 0.0 };
-            let to = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * part);
+            let to = std::array::from_fn(|i| lerp(from[i], to[i], part));
             TailPiece { from, to, freshness: 1.0 - (young + end) / 2.0 / LAST }
         })
     }

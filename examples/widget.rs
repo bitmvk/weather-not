@@ -100,5 +100,5 @@ fn size(points: [f32; 2]) -> PictureSize {
 
 fn save(path: &str, size: &PictureSize, picture: &Picture) {
     let [width, height] = size.pixels;
-    rune::render::write_png(path.as_ref(), width, height, &picture.pixels).expect("a folder to write to");
+    rune::render::write_png(path.as_ref(), width, height, &picture.premultiplied_rgba).expect("a folder to write to");
 }

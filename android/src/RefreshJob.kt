@@ -26,7 +26,8 @@ class RefreshJob : JobService() {
     }
 
     private fun finish(job: JobParameters, next: NextUpdate) {
-        endOf(job)
+        val noLaterJobHasStarted = running === job
+        if (noLaterJobHasStarted) running = null
         val isStillDue = next == NextUpdate.DueIn(seconds = 0)
         val shouldRunAgain = isStillDue || next == NextUpdate.TryAgainAfterAFailure
         jobFinished(job, shouldRunAgain)
@@ -35,8 +36,8 @@ class RefreshJob : JobService() {
 
     private fun onceTheMainThreadHasEndedThisJob(work: () -> Unit) = Handler(mainLooper).post(work)
 
-    override fun onStopJob(job: JobParameters): Boolean {
-        endOf(job)
+    override fun onStopJob(anotherCopyOfTheJobThatStarted: JobParameters): Boolean {
+        running = null
         val shouldRunAgain = true
         return shouldRunAgain
     }
@@ -47,10 +48,6 @@ class RefreshJob : JobService() {
         private val PAUSE_THAT_GROWS_WITH_EVERY_FAILURE_IN_MS = TimeUnit.MINUTES.toMillis(5)
 
         @Volatile private var running: JobParameters? = null
-
-        private fun endOf(job: JobParameters) {
-            if (running === job) running = null
-        }
 
         fun schedule(context: Context, next: NextUpdate) = when (next) {
             NextUpdate.NotWanted -> Unit

@@ -1,3 +1,4 @@
+use crate::interpolation::lerp;
 use crate::units::Celsius;
 use crate::weather::sun::SunHeight;
 use crate::weather::{Hour, Sky};
@@ -16,7 +17,7 @@ pub const WATER: Rgb = rgb(0xCFEAFF);
 
 impl Rgb {
     pub fn mix(self, other: Rgb, t: f32) -> Rgb {
-        Rgb(std::array::from_fn(|i| self.0[i] + (other.0[i] - self.0[i]) * t))
+        Rgb(std::array::from_fn(|i| lerp(self.0[i], other.0[i], t)))
     }
 
     pub fn alpha(self, alpha: f32) -> Color {

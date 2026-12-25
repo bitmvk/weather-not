@@ -1,5 +1,6 @@
 use super::{Air, Alert, DAY, HOUR, HOURS_IN_A_DAY, Sky, Source};
 use crate::angle::turn_towards;
+use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::place::Zone;
 use crate::units::{
@@ -77,7 +78,7 @@ impl Hour {
     }
 
     pub(super) fn between(&self, next: &Hour, part: ZeroToOne) -> Hour {
-        let mix = |a: f32, b: f32| a + (b - a) * part;
+        let mix = |a: f32, b: f32| lerp(a, b, part);
         let mix_known = |a: Option<f32>, b: Option<f32>| a.map(|a| mix(a, b.unwrap_or(a)));
         Hour {
             time: self.time + ((next.time - self.time) as f32 * part) as i64,

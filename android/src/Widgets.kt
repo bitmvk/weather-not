@@ -200,7 +200,8 @@ internal object Widgets {
         val inset = zone.getJSONArray("inset")
         val (left, top, right, bottom) = List(4) { (inset.getInt(it) * screenPixelsPerPicturePixel).roundToInt() }
         val view = RemoteViews(context.packageName, R.layout.widget_zone)
-        view.setViewPadding(R.id.zone, left, top, right, bottom)
+        val placeInAWayThatAlsoWorksBeforeAndroid12 = view::setViewPadding
+        placeInAWayThatAlsoWorksBeforeAndroid12(R.id.zone, left, top, right, bottom)
         view.setContentDescription(R.id.target, zone.getString("label"))
         view.setOnClickPendingIntent(R.id.target, opensTheApp(context, zone.getString("link")))
         return view

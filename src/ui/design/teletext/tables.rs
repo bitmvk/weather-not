@@ -22,13 +22,11 @@ fn titles(g: Grid, ending_at: impl IntoIterator<Item = (Columns, &'static str)>)
 }
 
 pub fn hours(s: &State, g: Grid, report: &Report, hours: &[Hour]) -> El {
-    let is_wet = hours.iter().any(|hour| hour.wetness() > 0.0);
-    let what_falls = if hours.iter().any(Hour::is_snowy) { "Snow" } else { "Rain" };
     let titles = titles(
         g,
-        [(HoursColumns::TEMP, "Temp"), (HoursColumns::FEELS, "Feels")]
+        [(hours_columns::TEMP, "Temp"), (hours_columns::FEELS, "Feels")]
             .into_iter()
-            .chain(is_wet.then_some((HoursColumns::RAIN, what_falls)))
+            .chain(report.what_falls_in(hours).map(|rain| (hours_columns::RAIN, rain)))
             .chain([(RIGHT_EDGE, report.units.wind_unit())]),
     );
     let mut table = col().key("strip").w_full().pt(4.0).child(titles);
@@ -43,14 +41,14 @@ pub fn hours(s: &State, g: Grid, report: &Report, hours: &[Hour]) -> El {
     table
 }
 
-struct HoursColumns;
+mod hours_columns {
+    use super::Columns;
 
-impl HoursColumns {
-    const SKY: Columns = 8.0;
-    const TEMP: Columns = 17.0;
-    const FEELS: Columns = 23.0;
-    const RAIN: Columns = 30.0;
-    const WIND_ARROW: Columns = 35.0;
+    pub const SKY: Columns = 8.0;
+    pub const TEMP: Columns = 17.0;
+    pub const FEELS: Columns = 23.0;
+    pub const RAIN: Columns = 30.0;
+    pub const WIND_ARROW: Columns = 35.0;
 }
 
 fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, rain: String, is_open: bool) -> El {
@@ -64,22 +62,21 @@ fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, rain: String, is_open: 
         .h(ROW)
         .fill(ground.into())
         .role("button")
-        .label(format!("{name}, {temp}, feels like {feels}"))
+        .label(report.label_of(hour))
         .expanded(is_open)
         .pick(move |s, _| s.hour = if s.hour == Some(time) { None } else { Some(time) })
         .child(g.from(1.0, g.tall(name, ink(YELLOW))))
-        .child(g.from(HoursColumns::SKY, picture_always_on_black))
-        .child(g.up_to(HoursColumns::TEMP, g.tall(temp, ink(WHITE))))
-        .child(g.up_to(HoursColumns::FEELS, g.tall(feels, ink(CYAN))))
-        .child(g.up_to(HoursColumns::RAIN, g.tall(rain, ink(CYAN))))
-        .child(g.up_to(HoursColumns::WIND_ARROW, wind_arrow(hour.wind_from, ink(GREEN))))
+        .child(g.from(hours_columns::SKY, picture_always_on_black))
+        .child(g.up_to(hours_columns::TEMP, g.tall(temp, ink(WHITE))))
+        .child(g.up_to(hours_columns::FEELS, g.tall(feels, ink(CYAN))))
+        .child(g.up_to(hours_columns::RAIN, g.tall(rain, ink(CYAN))))
+        .child(g.up_to(hours_columns::WIND_ARROW, wind_arrow(hour.wind_from, ink(GREEN))))
         .child(g.up_to(RIGHT_EDGE, g.tall(units.wind(hour.wind), ink(WHITE))))
 }
 
-fn row_of_the_sun(g: Grid, report: &Report, SunEvent { time, is_sunset }: SunEvent) -> El {
-    let what = if is_sunset { "Sunset" } else { "Sunrise" };
-    let words = format!("{what} {}", report.units.clock(report.zone.hour(time)));
-    el().key(format!("sun{time}")).w_full().h(26.0).child(g.from(1.0, g.say(words, RED)))
+fn row_of_the_sun(g: Grid, report: &Report, sun: SunEvent) -> El {
+    let words = report.words_of(&sun);
+    el().key(format!("sun{}", sun.time)).w_full().h(26.0).child(g.from(1.0, g.say(words, RED)))
 }
 
 fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
@@ -116,7 +113,7 @@ pub fn week(g: Grid, report: &Report) -> El {
         el().w_full()
             .h(ROW)
             .role("button")
-            .label(format!("{}, {low} to {high}", report.day_name(i)))
+            .label(report.label_of_day(i))
             .tap(move |s, _| s.open_day(start))
             .child(g.from(1.0, g.tall(report.short_name(i), YELLOW)))
             .child(g.from(7.0, weather(day.sky, false, block_of_a_small_picture(g))))

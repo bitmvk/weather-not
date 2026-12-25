@@ -1,6 +1,7 @@
 use super::sheet::{self, LIP, Sheet};
-use super::{SIDE, ad, large_temperature, strip};
+use super::{SIDE, ad, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::{Scene, Spoken};
+use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::{Page, State};
@@ -26,7 +27,13 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let (width, height) = cx.window_size();
     let is_moving = !cx.is_reduced_motion();
     let room = [top + 6.0, height - bar::reach(bottom) - 6.0];
-    let sheet = |key, start| Sheet { key, width, start, room, covered: is_covered };
+    let sheet = |key, start_of_the_hours| Sheet {
+        key,
+        width,
+        start_of_the_hours,
+        visible_from_top_to_bottom: room,
+        covered: is_covered,
+    };
     let night = Look::sample(Scene::Night);
     match home {
         Home::Weather(report) => {
@@ -190,7 +197,8 @@ fn reading(report: &Report, ink: Rgb) -> El {
         .child(fact(report.wind(now.wind, now.wind_from), ink));
     let mut large = style(family::PRINT, 72.0, 600.0);
     (large.tracking, large.line_height) = (-3.6, 72.0);
-    let temperature = text(large_temperature(&units.temp(now.temp))).font(large).color(ink.into());
+    let temperature =
+        text(with_a_hyphen_as_a_large_minus_leaves_a_hole(&units.temp(now.temp))).font(large).color(ink.into());
     row().items_center().gap(16.0).child(temperature).child(facts)
 }
 
@@ -265,7 +273,7 @@ impl Ranges {
             .radius(12.0)
             .press_scale(0.98)
             .role("button")
-            .label(format!("{}, {low} to {high}", report.day_name(index)))
+            .label(report.label_of_day(index))
             .tap(move |s, _| s.open_day(start))
             .child(cell(Self::NAME, print(report.short_name(index), 14.0, 700.0, WHITE)))
             .child(cell(Self::SKY, sky_icon(day.sky, false, 20.0, WHITE)))
@@ -278,7 +286,7 @@ impl Ranges {
 
     fn bar_of(&self, day: &Day) -> El {
         let at = |temp: Celsius| (temp - self.temps.least) / self.temps.length().max(1.0) * self.bar;
-        let colours = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, heat(day.low + (day.high - day.low) * k).into()));
+        let colours = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, heat(lerp(day.low, day.high, k)).into()));
         let from_low_to_high = el()
             .absolute(at(day.low), 0.0)
             .size((at(day.high) - at(day.low)).max(Self::THICK), Self::THICK)

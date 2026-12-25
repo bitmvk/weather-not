@@ -1,4 +1,5 @@
 use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
+use crate::interpolation::lerp;
 use crate::map::world::{Point, View, copy_nearest_to};
 use rune::Live;
 
@@ -96,7 +97,7 @@ impl Camera {
                 if points_left < 0.3 && (from.zoom / to.zoom - 1.0).abs() < 0.001 {
                     self.jump(to);
                 } else {
-                    let center = std::array::from_fn(|i| from.center[i] + (to.center[i] - from.center[i]) * part);
+                    let center = std::array::from_fn(|i| lerp(from.center[i], to.center[i], part));
                     self.look(View { center, zoom: from.zoom * (to.zoom / from.zoom).powf(part) });
                 }
             }

@@ -7,7 +7,6 @@ mod desk;
 mod face;
 mod failures;
 mod hand;
-mod interpolation;
 mod map;
 mod offscreen;
 mod onboarding;

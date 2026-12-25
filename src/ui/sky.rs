@@ -35,16 +35,13 @@ fn one_if(is_so: bool) -> ZeroToOne {
 
 impl Effects {
     fn of(now: &Hour, scene: Scene, mood: Mood, sun: SunHeight) -> Effects {
-        const WIND_FROM_THE_WEST_PUSHES_RAIN_TO_THE_RIGHT: f32 = -1.0;
         let is_bright = matches!(mood, Mood::Clear | Mood::Hot);
         let is_up = ((sun.degrees + 2.0) / 8.0).clamp(0.0, 1.0);
         let is_far_down = ((-sun.degrees - 4.0) / 6.0).clamp(0.0, 1.0);
         let cloud = now.cloud.unwrap_or(if is_bright { 0.3 } else { 0.9 });
         let is_raining = matches!(scene, Scene::Rain | Scene::Storm | Scene::Ice);
-        let push = WIND_FROM_THE_WEST_PUSHES_RAIN_TO_THE_RIGHT
-            * now.wind_from.to_radians().sin()
-            * (now.wind / 45.0).min(1.0)
-            * 0.45;
+        let push_to_the_left_by_wind_from_the_east =
+            now.wind_from.to_radians().sin() * (now.wind / 45.0).min(1.0) * 0.45;
         Effects {
             sun: one_if(is_bright) * is_up,
             stars: one_if(is_bright) * is_far_down,
@@ -58,7 +55,7 @@ impl Effects {
             fog: one_if(mood == Mood::Fog),
             wind: one_if(scene == Scene::Wind).max(((now.wind - 28.0) / 25.0).clamp(0.0, 0.7)),
             lightning: one_if(scene == Scene::Storm),
-            slant_of_the_rain: -push,
+            slant_of_the_rain: push_to_the_left_by_wind_from_the_east,
             heat: one_if(mood == Mood::Hot),
         }
     }
@@ -178,10 +175,10 @@ fn ground(color_at: impl Fn(ZeroToOne) -> LightAndGround, runs_to_the_right: boo
 
 pub fn water(millimetres_per_hour_by_quarter: &[f32], size: [f32; 2], is_moving: bool) -> El {
     static SOURCE: Source = Source::new(include_str!("water.wgsl"), &[]);
-    const QUARTERS_IN_TWO_HOURS: usize = 9;
+    const LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD: usize = 9;
     let rate = |i: usize| millimetres_per_hour_by_quarter.get(i).copied().unwrap_or(0.0);
-    let levels: [f32; QUARTERS_IN_TWO_HOURS] = std::array::from_fn(|i| level_of_the_water(rate(i)));
-    let last = millimetres_per_hour_by_quarter.len().clamp(2, QUARTERS_IN_TWO_HOURS) - 1;
+    let levels: [f32; LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD] = std::array::from_fn(|i| level_of_the_water(rate(i)));
+    let last = millimetres_per_hour_by_quarter.len().clamp(2, LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD) - 1;
     let shader = Parameters::default()
         .with("LEVELS", &levels)
         .with("LAST_LEVEL", &[last as f32])

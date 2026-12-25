@@ -78,7 +78,7 @@ fn show(env: &mut JNIEnv, display: &JObject, widget: &ToDraw, mut pictures: Vec<
         let buffers = env.new_object_array(pictures.len() as i32, "java/nio/ByteBuffer", JObject::null())?;
         for (i, (picture, size)) in pictures.iter_mut().zip(&widget.sizes).enumerate() {
             let [width, height] = size.pixels.map(|edge| edge as usize);
-            let pixels = &mut picture.pixels;
+            let pixels = &mut picture.premultiplied_rgba;
             assert_eq!(pixels.len(), width * height * BYTES_PER_PIXEL, "Kotlin's bitmap has another size");
             let buffer = unsafe { env.new_direct_byte_buffer(pixels.as_mut_ptr(), pixels.len()) }?;
             env.set_object_array_element(&buffers, i as i32, buffer)?;
@@ -93,7 +93,16 @@ fn show(env: &mut JNIEnv, display: &JObject, widget: &ToDraw, mut pictures: Vec<
         )?;
         jni::errors::Result::Ok(())
     })
-    .map_err(text)
+    .map_err(|error| {
+        log_and_forget_what_kotlin_threw_so_that_the_next_widget_can_be_shown(env);
+        text(error)
+    })
+}
+
+fn log_and_forget_what_kotlin_threw_so_that_the_next_widget_can_be_shown(env: &mut JNIEnv) {
+    if env.exception_check().unwrap_or(false) {
+        env.exception_describe().and_then(|()| env.exception_clear()).expect("both work while an exception waits");
+    }
 }
 
 fn boxed<'local>(env: &mut JNIEnv<'local>, number: i64) -> Result<JObject<'local>, String> {

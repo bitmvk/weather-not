@@ -1,8 +1,7 @@
-use super::BubbleIsAboveItsRow;
 use super::strip::ROW;
-use crate::ui::interpolation::lerp;
+use crate::interpolation::lerp;
 use crate::ui::palette::{WHITE, heat};
-use crate::ui::tide::Blend;
+use crate::ui::tide::{Blend, Side};
 use crate::units::Celsius;
 use rune::{Color, Live, RetainedRegion, Spring, Tween};
 use std::cell::RefCell;
@@ -30,7 +29,7 @@ pub struct PointOnTheLine {
 pub struct Line {
     pub points: Rc<[PointOnTheLine]>,
     pub width: f32,
-    pub start: f32,
+    pub start_of_the_hours: f32,
 }
 
 impl Line {
@@ -108,19 +107,18 @@ impl Marks {
         move_to(&self.glow, [10.0, top]);
         move_to(&self.dot, [x - DOT / 2.0, y - DOT / 2.0]);
         self.rim_of_the_dot.set(heat(temp).into());
-        move_to(&self.bubble_with_its_top_at_the_row, [left, line.start + top]);
+        move_to(&self.bubble_with_its_top_at_the_row, [left, line.start_of_the_hours + top]);
         move_to(&self.arrow_along_its_edge, [arrow, 0.0]);
     }
 
-    pub fn turn(&self, is_above: BubbleIsAboveItsRow) {
+    pub fn turn(&self, side_of_the_row: Side) {
         const INTO_THE_BUBBLE: f32 = 1.0;
         let middle_of_the_arrow = SQUARE_WHOSE_CORNER_IS_THE_ARROW / 2.0;
-        let (side, edge) = if is_above {
-            (-BUBBLE_AND_GAP, SIZE[1] - middle_of_the_arrow - INTO_THE_BUBBLE)
-        } else {
-            (ROW + GAP_TO_THE_ROW, INTO_THE_BUBBLE - middle_of_the_arrow)
+        let (from_the_row, edge) = match side_of_the_row {
+            Side::Above => (-BUBBLE_AND_GAP, SIZE[1] - middle_of_the_arrow - INTO_THE_BUBBLE),
+            Side::Below => (ROW + GAP_TO_THE_ROW, INTO_THE_BUBBLE - middle_of_the_arrow),
         };
-        self.from_there_to_its_side_of_the_row.set([0.0, side]);
+        self.from_there_to_its_side_of_the_row.set([0.0, from_the_row]);
         self.edge_with_the_arrow.set([0.0, edge]);
     }
 }

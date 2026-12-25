@@ -1,5 +1,5 @@
-use super::chart::{Point, mesh_between, steps_across};
-use super::{SIDE, large_temperature, widget_graph, widget_ribbon};
+use super::chart::{Point, mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
+use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::Scene;
 use crate::report::{Headline, title_in_two_rows};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
@@ -219,11 +219,11 @@ fn large(size: f32) -> TextStyle {
 }
 
 fn large_print(temperature: &str, size: f32, ink: Rgb) -> El {
-    text(large_temperature(temperature)).font(large(size)).color(ink.into())
+    text(with_a_hyphen_as_a_large_minus_leaves_a_hole(temperature)).font(large(size)).color(ink.into())
 }
 
 fn large_print_width(temperature: &str, size: f32) -> f32 {
-    measure(&large_temperature(temperature), &[], large(size), None).0
+    measure(&with_a_hyphen_as_a_large_minus_leaves_a_hole(temperature), &[], large(size), None).0
 }
 
 fn forecast(face: &Face) -> El {
@@ -391,7 +391,7 @@ pub fn rain_rising_from_the_bottom(
     let is_wet = |point: Point| point[1] < height - 0.5;
     let top: Vec<Point> = steps_across(width).map(|x| [x, height - level(x)]).collect();
     let bottom: Vec<Point> = steps_across(width).map(|x| [x, height]).collect();
-    let mesh = mesh_between(&top, &bottom, is_wet);
+    let mesh = mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, is_wet);
     if mesh.is_empty() {
         return shape;
     }

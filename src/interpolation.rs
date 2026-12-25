@@ -1,6 +1,7 @@
 use crate::units::ZeroToOne;
+use std::ops::{Add, Mul, Sub};
 
-pub fn lerp(from: f32, to: f32, part: ZeroToOne) -> f32 {
+pub fn lerp<N: Copy + Add<Output = N> + Sub<Output = N> + Mul<Output = N>>(from: N, to: N, part: N) -> N {
     from + (to - from) * part
 }
 

@@ -50,19 +50,15 @@ impl<'a> Face<'a> {
     }
 
     pub fn week(&self) -> Vec<Part> {
-        let units = self.report.units;
-        let part = |(i, day): (usize, &Day)| {
-            let label = format!("{}, {} to {}", self.report.day_name(i), units.temp(day.low), units.temp(day.high));
-            Part {
-                name: self.report.short_name(i).to_owned(),
-                sky: day.sky,
-                is_dark: false,
-                label: label + &spoken(day.chance),
-                chance: day.chance,
-                high: day.high,
-                low: Some(day.low),
-                tap: Tap::Day(day.start),
-            }
+        let part = |(i, day): (usize, &Day)| Part {
+            name: self.report.short_name(i).to_owned(),
+            sky: day.sky,
+            is_dark: false,
+            label: self.report.label_of_day(i) + &spoken(day.chance),
+            chance: day.chance,
+            high: day.high,
+            low: Some(day.low),
+            tap: Tap::Day(day.start),
         };
         self.report.days.iter().enumerate().map(part).collect()
     }

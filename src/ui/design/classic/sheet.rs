@@ -1,8 +1,9 @@
+use super::PointsScrolled;
 use super::marks::BUBBLE_AND_GAP;
 use super::strip::ROW;
-use super::{BubbleIsAboveItsRow, PointsScrolled};
 use crate::ui::app::State;
 use crate::ui::sky::{Look, ROUND_TOP_OF_THE_GROUND};
+use crate::ui::tide::Side;
 use crate::units::UnixSeconds;
 use rune::{El, Haptic, ScrollPos, ScrollSpec, Tx, col, el};
 use std::time::Duration;
@@ -17,23 +18,25 @@ pub type DownThePage = f32;
 pub struct Sheet {
     pub key: &'static str,
     pub width: f32,
-    pub start: DownThePage,
-    pub room: [f32; 2],
+    pub start_of_the_hours: DownThePage,
+    pub visible_from_top_to_bottom: [f32; 2],
     pub covered: bool,
 }
 
 impl Sheet {
-    fn side_of_the_bubble(&self, y_of_the_row: f32, is_above: BubbleIsAboveItsRow) -> Option<BubbleIsAboveItsRow> {
-        let ([top, bottom], y) = (self.room, y_of_the_row);
+    fn side_of_the_bubble(&self, y_of_the_row: f32, last: Side) -> Option<Side> {
+        let ([top, bottom], y) = (self.visible_from_top_to_bottom, y_of_the_row);
         let is_out_of_sight = y + ROW <= top || y >= bottom;
         if is_out_of_sight {
             return None;
         }
-        let fits = |is_above: bool| {
-            if is_above { y - BUBBLE_AND_GAP >= top } else { y + ROW + BUBBLE_AND_GAP <= bottom }
-        };
-        let must_change_sides = !fits(is_above) && fits(!is_above);
-        Some(is_above != must_change_sides)
+        let fits_above = y - BUBBLE_AND_GAP >= top;
+        let fits_below = y + ROW + BUBBLE_AND_GAP <= bottom;
+        Some(match last {
+            Side::Above if !fits_above && fits_below => Side::Below,
+            Side::Below if !fits_below && fits_above => Side::Above,
+            last => last,
+        })
     }
 }
 
@@ -50,22 +53,21 @@ impl State {
         start_moving_the_card(tx);
         tx.read_scroll_offset(sheet.key, move |s: &mut State, at, _| {
             let scrolled: PointsScrolled = at.map_or(0.0, |at| at.offset[1]);
-            if let Some(is_above) = sheet.side_of_the_bubble(y - scrolled, true) {
+            if let Some(side) = sheet.side_of_the_bubble(y - scrolled, Side::Above) {
                 s.hour = Some(time);
-                (s.classic.above, s.classic.held) = (is_above, is_held.then_some(scrolled));
+                (s.classic.side_of_the_bubble, s.classic.held) = (side, is_held.then_some(scrolled));
             }
         });
     }
 
     pub fn slide_hour(&mut self, time: UnixSeconds, y: DownThePage, sheet: Sheet, tx: &mut Tx) {
-        let only_the_marks_move = Tx::live_only;
-        only_the_marks_move(tx);
+        tx.live_only();
         let (Some(old), Some(scrolled)) = (self.hour, self.classic.held) else { return };
-        if let Some(is_above) = sheet.side_of_the_bubble(y - scrolled, true)
+        if let Some(side) = sheet.side_of_the_bubble(y - scrolled, Side::Above)
             && time != old
         {
-            (self.hour, self.classic.above) = (Some(time), is_above);
-            self.classic.marks.turn(is_above);
+            (self.hour, self.classic.side_of_the_bubble) = (Some(time), side);
+            self.classic.marks.turn(side);
             start_moving_the_card(tx);
             tx.haptic(Haptic::Selection);
             let all_that_shows_which_hour_it_is = self.classic.marks.details.token();
@@ -78,15 +80,15 @@ impl State {
     }
 
     fn follow_the_scrolling(&mut self, scrolled: PointsScrolled, sheet: Sheet, open_row: Option<DownThePage>) -> bool {
-        let before = (self.classic.sky_hidden, self.classic.above, self.hour);
-        self.classic.sky_hidden = scrolled > sheet.start - sheet.room[0];
+        let before = (self.classic.sky_hidden, self.classic.side_of_the_bubble, self.hour);
+        self.classic.sky_hidden = scrolled > sheet.start_of_the_hours - sheet.visible_from_top_to_bottom[0];
         if let (Some(_), Some(y)) = (self.hour, open_row) {
-            match sheet.side_of_the_bubble(y - scrolled, self.classic.above) {
-                Some(is_above) => self.classic.above = is_above,
+            match sheet.side_of_the_bubble(y - scrolled, self.classic.side_of_the_bubble) {
+                Some(side) => self.classic.side_of_the_bubble = side,
                 None => self.hour = None,
             }
         }
-        before != (self.classic.sky_hidden, self.classic.above, self.hour)
+        before != (self.classic.sky_hidden, self.classic.side_of_the_bubble, self.hour)
     }
 }
 
@@ -129,26 +131,34 @@ pub fn view(
 mod tests {
     use super::*;
 
-    const SHEET: Sheet = Sheet { key: "", width: 360.0, start: 700.0, room: [30.0, 730.0], covered: false };
+    const SHEET: Sheet = Sheet {
+        key: "",
+        width: 360.0,
+        start_of_the_hours: 700.0,
+        visible_from_top_to_bottom: [30.0, 730.0],
+        covered: false,
+    };
 
     #[test]
     fn a_bubble_stays_on_screen_while_its_hour_does() {
-        let side = |y, is_above| SHEET.side_of_the_bubble(y, is_above);
-        assert_eq!(side(400.0, true), Some(true));
-        assert_eq!(side(400.0, false), Some(false));
-        assert_eq!(side(100.0, true), Some(false));
-        assert_eq!(side(650.0, false), Some(true));
-        assert_eq!(side(4.0, false), None);
-        assert_eq!(side(731.0, true), None);
+        let side = |y, last| SHEET.side_of_the_bubble(y, last);
+        assert_eq!(side(400.0, Side::Above), Some(Side::Above));
+        assert_eq!(side(400.0, Side::Below), Some(Side::Below));
+        assert_eq!(side(100.0, Side::Above), Some(Side::Below));
+        assert_eq!(side(650.0, Side::Below), Some(Side::Above));
+        assert_eq!(side(4.0, Side::Below), None);
+        assert_eq!(side(731.0, Side::Above), None);
     }
 
     #[test]
     fn a_bubble_fits_wherever_its_row_can_be() {
         for y in (6..730).map(|y| y as f32) {
-            for before in [true, false] {
-                let is_above = SHEET.side_of_the_bubble(y, before).unwrap();
-                let fits = if is_above { y - BUBBLE_AND_GAP >= 30.0 } else { y + ROW + BUBBLE_AND_GAP <= 730.0 };
-                assert!(fits, "{y} {before}");
+            for before in [Side::Above, Side::Below] {
+                let fits = match SHEET.side_of_the_bubble(y, before).unwrap() {
+                    Side::Above => y - BUBBLE_AND_GAP >= 30.0,
+                    Side::Below => y + ROW + BUBBLE_AND_GAP <= 730.0,
+                };
+                assert!(fits, "{y} {before:?}");
             }
         }
     }

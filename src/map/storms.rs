@@ -1,6 +1,7 @@
 use super::scale::kmh;
 use super::world::{Point, world};
 use crate::angle::shortest_turn;
+use crate::interpolation::lerp;
 use crate::units::UnixSeconds;
 use crate::weather::HOUR;
 use serde::Deserialize;
@@ -70,9 +71,8 @@ impl Storm {
         Some(Fix {
             time,
             lon: before.lon + shortest_turn(after.lon - before.lon) * part,
-            lat: before.lat + (after.lat - before.lat) * part,
-            metres_per_second: before.metres_per_second
-                + (after.metres_per_second - before.metres_per_second) * part as f32,
+            lat: lerp(before.lat, after.lat, part),
+            metres_per_second: lerp(before.metres_per_second, after.metres_per_second, part as f32),
         })
     }
 

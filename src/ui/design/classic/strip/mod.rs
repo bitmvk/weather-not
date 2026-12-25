@@ -5,13 +5,14 @@ mod rows;
 pub use rows::ROW;
 
 use super::chart::{
-    AlongAndValue, Point, flowing_past_hourly_values, likely_range, line_coloured_by_heat, mesh_between,
+    AlongAndValue, Point, flowing_past_hourly_values, likely_range, line_coloured_by_heat,
+    mesh_as_a_fill_leaves_notches_in_a_tall_curve,
 };
 use super::marks::{DOT, GLIDE, Line, PointOnTheLine};
 use super::sheet::{LIP, Sheet};
+use crate::interpolation::{lerp, smoothstep};
 use crate::report::Report;
 use crate::ui::app::State;
-use crate::ui::interpolation::{lerp, smoothstep};
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
 use crate::ui::parts::{FeltPress, print, wind_arrow};
 use crate::ui::sky::{self, LightAndGround};
@@ -46,7 +47,7 @@ struct Hours<'a> {
     mood: Mood,
     sheet: Sheet,
     rows: Rows,
-    is_wet: bool,
+    what_falls: Option<&'static str>,
     has_likely_range: bool,
     temperatures: Scale,
 }
@@ -80,8 +81,8 @@ impl<'a> Hours<'a> {
     ) -> Hours<'a> {
         let (start, count) = (hours[0].time, hours.len());
         let suns = report.suns(start, start + count as i64 * HOUR);
-        let is_wet = hours.iter().any(|hour| hour.wetness() > 0.0);
-        let right = sheet.width - if is_wet { 126.0 } else { 88.0 };
+        let what_falls = report.what_falls_in(hours);
+        let right = sheet.width - if what_falls.is_some() { 126.0 } else { 88.0 };
         let (three_handwritten_lines, one_printed_line) = (124.0, 72.0);
         let top = if comment.is_some() { three_handwritten_lines } else { one_printed_line };
         Hours {
@@ -92,7 +93,7 @@ impl<'a> Hours<'a> {
             mood,
             sheet,
             rows: Rows::new(top, count, start, suns),
-            is_wet,
+            what_falls,
             has_likely_range: hours.iter().any(|h| h.margin.is_some()),
             temperatures: Scale::new(hours, LEFT_END_OF_THE_TEMPERATURES, right),
         }
@@ -125,7 +126,7 @@ impl<'a> Hours<'a> {
             .children(self.rows.suns.iter().map(|sun| self.sun_row(sun)));
         Strip {
             view,
-            open_row_down_the_page: open.map(|row| self.sheet.start + self.rows.y(row as f32)),
+            open_row_down_the_page: open.map(|row| self.sheet.start_of_the_hours + self.rows.y(row as f32)),
             bubble_that_reaches_past_the_hours: bubble.children(open.map(|_| bubble::view(self.s))),
         }
     }
@@ -185,7 +186,7 @@ impl<'a> Hours<'a> {
         bends.push([dry, self.rows.y(self.rows.count as f32)]);
         let surface = rounded(&bends);
         let edge_of_the_page: Vec<Point> = surface.iter().map(|&[_, y]| [dry, y]).collect();
-        let mesh = mesh_between(&surface, &edge_of_the_page, |[x, _]| x < dry);
+        let mesh = mesh_as_a_fill_leaves_notches_in_a_tall_curve(&surface, &edge_of_the_page, |[x, _]| x < dry);
         if mesh.is_empty() {
             return shape;
         }
@@ -205,13 +206,12 @@ impl<'a> Hours<'a> {
         let (width, top) = (self.sheet.width, self.rows.top - 22.0);
         let Scale { left, right, .. } = self.temperatures;
         let name = |words: &str| print(words, 12.5, 400.0, WHITE.alpha(0.72));
-        let rain = if self.hours.iter().any(Hour::is_snowy) { "Snow" } else { "Rain" };
         let mut names = vec![
             ending_at(100.0, top, name("Temp")),
             ending_at(138.0, top, name("Feels")),
             ending_at(width - 22.0, top, name(self.report.units.wind_unit())),
         ];
-        names.extend(self.is_wet.then(|| ending_at(width - 72.0, top, name(rain))));
+        names.extend(self.what_falls.map(|rain| ending_at(width - 72.0, top, name(rain))));
         if self.has_likely_range && right - left > LEAST_ROOM_FOR_ITS_NAME {
             names.push(row().absolute(left, top).w(right - left).justify_center().child(name("Likely range")));
         }
@@ -220,7 +220,11 @@ impl<'a> Hours<'a> {
 
     fn line_for_a_finger(&self, temps: &[AlongAndValue]) -> Line {
         let point = |&[y, temp]: &AlongAndValue| PointOnTheLine { y, x: self.temperatures.x(temp), temp };
-        Line { points: temps.iter().map(point).collect(), width: self.sheet.width, start: self.sheet.start }
+        Line {
+            points: temps.iter().map(point).collect(),
+            width: self.sheet.width,
+            start_of_the_hours: self.sheet.start_of_the_hours,
+        }
     }
 
     fn move_the_marks_to(&self, row: usize, line: &Line) {
@@ -229,7 +233,7 @@ impl<'a> Hours<'a> {
         if !follows_a_finger {
             own.marks.glide_or_appear_at(line, self.rows.middle_of_the_numbers(row as f32));
         }
-        own.marks.turn(own.above);
+        own.marks.turn(own.side_of_the_bubble);
     }
 
     fn glow_and_dot(&self) -> [El; 2] {
@@ -270,8 +274,8 @@ impl<'a> Hours<'a> {
             .absolute(10.0, top)
             .size(width - 20.0, ROW)
             .role("button")
-            .label(format!("{name}, {temp}, feels like {feels}"))
-            .pick(move |s, tx| s.pick_hour(time, sheet.start + top, sheet, tx))
+            .label(report.label_of(hour))
+            .pick(move |s, tx| s.pick_hour(time, sheet.start_of_the_hours + top, sheet, tx))
             .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
             .child(ending_at(90.0, 2.0, print(temp, 16.0, 700.0, WHITE)))
             .child(ending_at(124.0, 3.0, print(feels, 14.0, 400.0, WHITE.alpha(0.72))))
@@ -283,8 +287,6 @@ impl<'a> Hours<'a> {
     }
 
     fn sun_row(&self, SunRow { at, event }: &SunRow) -> El {
-        let what = if event.is_sunset { "Sunset" } else { "Sunrise" };
-        let clock = self.report.units.clock(self.report.zone.hour(event.time));
         let stays_the_same_row_when_the_marks_come_or_go = format!("sun{}", event.time);
         row()
             .key(stays_the_same_row_when_the_marks_come_or_go)
@@ -293,7 +295,7 @@ impl<'a> Hours<'a> {
             .gap(7.0)
             .items_center()
             .child(sun_icon(self.mood.bar()))
-            .child(print(format!("{what} {clock}"), 13.0, 600.0, WHITE.alpha(0.8)))
+            .child(print(self.report.words_of(event), 13.0, 600.0, WHITE.alpha(0.8)))
     }
 }
 

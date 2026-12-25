@@ -3,7 +3,7 @@ use crate::ui::app::State;
 use crate::ui::design::classic::marks::{GLIDE, SIZE, SQUARE_WHOSE_CORNER_IS_THE_ARROW as ARROW};
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{FeltPress, print};
-use crate::ui::tide::{Card, Edge, RADIUS, Tide};
+use crate::ui::tide::{Card, RADIUS, Tide};
 use crate::weather::Hour;
 use rune::{Cx, El, Transition, col, el, row};
 use std::f32::consts::FRAC_PI_4;
@@ -95,7 +95,7 @@ fn card(s: &State, tide: Tide, hour: &Hour, depth: f32, is_moving: bool) -> El {
     let chance = hour.chance.unwrap_or(0.0).clamp(0.0, 1.0);
     {
         let mut blend = marks.blend.borrow_mut();
-        blend.edge_the_arrow_points_out_of = if s.classic.above { Edge::Bottom } else { Edge::Top };
+        blend.side_of_the_row = s.classic.side_of_the_bubble;
         blend.aim(Card::new(tide, chance, depth), is_moving);
     }
     marks.show_card();
