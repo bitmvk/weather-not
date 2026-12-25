@@ -13,13 +13,6 @@ pub struct Site {
     pub has_outlines: bool,
 }
 
-impl Site {
-    fn has_finer_coasts_than_ours(&self) -> bool {
-        let is_deep = self.canvas.view.zoom > DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
-        is_deep && (self.style == Style::Satellite || !self.tiles.is_empty())
-    }
-}
-
 pub struct Ground {
     pub site: Site,
     pub towns_of_tiles: Option<Vec<Town>>,
@@ -31,7 +24,12 @@ impl Ground {
     pub fn new(site: Site, tiles: &[Placed]) -> Ground {
         assert!(tiles.iter().map(|(id, _)| id).eq(&site.tiles), "a ground is drawn with the tiles of its site");
         let land = Land::on(&site.canvas);
-        let mut base = land_and_water(&land.cover(), site.style);
+        let (water_color, land_color) = (site.style.water(), site.style.land());
+        let colors: [[u8; 4]; 256] = std::array::from_fn(|cover| {
+            let [r, g, b] = water_color.mix(land_color, cover as f32 / 255.0).0.map(|v| (v * 255.0) as u8);
+            [r, g, b, 255]
+        });
+        let mut base = land.cover().iter().map(|&cover| colors[usize::from(cover)]).collect::<Vec<_>>();
         let mut towns_of_tiles = None;
         match site.style {
             Style::Night => {}
@@ -44,18 +42,11 @@ impl Ground {
                 }
             }
         }
-        let outlines = (site.has_outlines && !site.has_finer_coasts_than_ours()).then(|| land.coasts_and_borders());
+        let is_too_deep_for_our_coasts = site.canvas.view.zoom > DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
+        let has_finer_coasts = is_too_deep_for_our_coasts && (site.style == Style::Satellite || !site.tiles.is_empty());
+        let outlines = (site.has_outlines && !has_finer_coasts).then(|| land.coasts_and_borders());
         Ground { site, towns_of_tiles, base, outlines }
     }
-}
-
-fn land_and_water(land_cover: &[u8], style: Style) -> Vec<[u8; 4]> {
-    let (water, land) = (style.water(), style.land());
-    let colors: [[u8; 4]; 256] = std::array::from_fn(|cover| {
-        let [r, g, b] = water.mix(land, cover as f32 / 255.0).0.map(|v| (v * 255.0) as u8);
-        [r, g, b, 255]
-    });
-    land_cover.iter().map(|&cover| colors[usize::from(cover)]).collect()
 }
 
 fn draw_streets(base: &mut [[u8; 4]], canvas: &Canvas, tiles: &[Placed]) -> Option<Vec<Town>> {

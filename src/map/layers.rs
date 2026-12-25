@@ -1,5 +1,6 @@
 use super::{Kind, Topic};
 use serde::{Deserialize, Serialize};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     Clouds,
@@ -27,6 +28,7 @@ impl Layer {
         }
     }
 }
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Lines {
     #[default]
@@ -44,12 +46,14 @@ impl Lines {
         }
     }
 }
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Over {
     pub clouds: bool,
     pub lines: Lines,
 }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layers {
@@ -117,6 +121,7 @@ impl Layers {
             Layer::Grid => self.grid,
         }
     }
+
     pub fn switch(&mut self, layer: Layer, topic: Topic) {
         let switch = match layer {
             Layer::Wind => {
@@ -133,6 +138,7 @@ impl Layers {
         };
         *switch = !*switch;
     }
+
     pub fn last_type_of(self, topic: Topic) -> Kind {
         match topic {
             Topic::Rain => Kind::Rain,

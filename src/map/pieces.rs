@@ -1,5 +1,5 @@
 use super::field::{Field, Moment};
-use super::weather::{Frame, Index, SERVER, Weighted};
+use super::weather::{Frame, Index, SERVER};
 use super::webp;
 use super::world::{Canvas, DegreesAround};
 use crate::net::{self, Error};
@@ -129,16 +129,16 @@ impl Pieces {
         (is_whole || self.find(WHOLE_WORLD, &frame.path).all(|piece| piece.is_some())).then_some(count)
     }
 
-    pub fn count_if_all_covered(&self, frames: &[Weighted], canvas: &Canvas) -> Option<usize> {
+    pub fn count_if_all_covered(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<usize> {
         let counts = frames.iter().map(|(frame, _)| self.count_if_covered(frame, canvas));
         counts.sum::<Option<usize>>().filter(|_| !frames.is_empty())
     }
 
-    pub fn gather(&self, frames: &[Weighted], canvas: &Canvas) -> Option<PackedMoment> {
+    pub fn gather(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<PackedMoment> {
         self.count_if_all_covered(frames, canvas)?;
-        let part = |&(frame, weight): &Weighted| {
+        let part = |&(frame, weight): &(&Frame, f32)| {
             let window = Window::of_frame(frame, canvas);
-            let find = |window| self.find(window, &frame.path).map(Option::<&Packed>::cloned).collect();
+            let find = |window| self.find(window, &frame.path).map(|piece| piece.cloned()).collect();
             (Part { path: frame.path.clone(), window, pieces: find(window), world: find(WHOLE_WORLD) }, weight)
         };
         Some(PackedMoment(frames.iter().map(part).collect()))

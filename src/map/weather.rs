@@ -1,4 +1,4 @@
-use super::{Element, Kind, Storm};
+use super::{Element, Storm};
 use crate::net::{self, Error};
 use crate::units::UnixSeconds;
 use crate::weather::HOUR;
@@ -30,8 +30,6 @@ pub struct Frame {
     #[serde(default)]
     pub by: By,
 }
-
-pub type Weighted<'a> = (&'a Frame, f32);
 
 #[derive(Deserialize)]
 struct Listed {
@@ -78,10 +76,6 @@ impl Index {
         let frames = self.frames.get(&element).map_or(&[][..], Vec::as_slice);
         let last_seen = frames.iter().rfind(|frame| frame.is_seen).map(|frame| frame.time);
         Times { element, frames, last_seen }
-    }
-
-    pub fn frames_around(&self, kind: Kind, time: UnixSeconds) -> Vec<Weighted<'_>> {
-        kind.made_of().iter().flat_map(|&element| self.times(element).around(time)).collect()
     }
 }
 
@@ -142,7 +136,7 @@ impl<'a> Times<'a> {
         })
     }
 
-    pub fn around(self, time: UnixSeconds) -> Vec<Weighted<'a>> {
+    pub fn around(self, time: UnixSeconds) -> Vec<(&'a Frame, f32)> {
         let before = self.without_forecasts_of_what_was_seen().rfind(|frame| frame.time <= time);
         let after = self.without_forecasts_of_what_was_seen().find(|frame| frame.time > time);
         match (before, after) {

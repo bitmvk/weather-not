@@ -10,11 +10,6 @@ pub enum Style {
     Satellite,
 }
 
-pub struct Outlines {
-    pub color: Rgb,
-    pub strength: f32,
-}
-
 const DARK_LAND: Rgb = rgb(0x2C4058);
 pub const DARK_SEA: Rgb = rgb(0x17263A);
 const PAPER_LAND: Rgb = rgb(0xF4F1EA);
@@ -67,13 +62,12 @@ impl Style {
         }
     }
 
-    pub fn coasts_and_borders(self) -> Outlines {
-        let (color, strength) = match self {
-            Style::Night => (0xBED7F0, 0.42),
-            Style::Street => (0x5D6B80, 0.6),
-            Style::Satellite => (0xFFFFFF, 0.5),
-        };
-        Outlines { color: rgb(color), strength }
+    pub fn coasts_and_borders(self) -> (Rgb, f32) {
+        match self {
+            Style::Night => (rgb(0xBED7F0), 0.42),
+            Style::Street => (rgb(0x5D6B80), 0.6),
+            Style::Satellite => (rgb(0xFFFFFF), 0.5),
+        }
     }
 
     pub fn dusk(self) -> Rgb {

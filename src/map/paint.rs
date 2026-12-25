@@ -1,20 +1,35 @@
-use super::bands::in_parallel_bands;
-use super::colors::{COVER, Paint, Ramp};
+use super::colors::{COVER, Ramp};
 use super::field::Moment;
-use super::ground::Ground;
+use super::ground::{Ground, Site};
 use super::world::Canvas;
-use super::{Element, Kind, Style};
+use super::{Element, Kind};
 use crate::interpolation::lerp;
 
 const CLOUDS_LEFT_OVER_A_MAP_FULL_OF_COLOR: f32 = 0.7;
 const LATITUDE_THAT_IS_SURELY_OFF_THE_MAP: f32 = 85.6;
 const MOST_PIXELS_BETWEEN_VALUES: f32 = 4.0;
+const MOST_THREADS: usize = 4;
+
+pub fn in_parallel_bands<T: Send>(cells: &mut [T], width: usize, work: impl Fn(usize, &mut [T]) + Sync) {
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(MOST_THREADS));
+    let rows_each = (cells.len() / width).div_ceil(threads).max(1);
+    std::thread::scope(|scope| {
+        for (i, band) in cells.chunks_mut(rows_each * width).enumerate() {
+            let work = &work;
+            scope.spawn(move || work(i * rows_each, band));
+        }
+    });
+}
 
 impl Ground {
     pub fn paint(&self, map: Option<(Kind, &[&Moment])>, clouds: Option<&Moment>) -> Vec<u8> {
-        let canvas = &self.site.canvas;
-        let map = map.map(|(kind, moments)| (kind, Sheet::of_map(canvas, kind, self.site.style, moments)));
-        let clouds = clouds.map(|moment| Sheet::of_clouds(canvas, self.site.style, moment));
+        let Site { canvas, style, .. } = &self.site;
+        let map = map.map(|(kind, moments)| {
+            let reading = |parts: &[f32]| kind.reading(parts);
+            (kind, Sheet::new(canvas, Ramp::of_map(kind, *style), kind.made_of(), moments, reading))
+        });
+        let clouds = clouds
+            .map(|moment| Sheet::new(canvas, Ramp::of_clouds(*style), &[Element::Clouds], &[moment], |parts| parts[0]));
         let sheets_from_the_lowest: Vec<Sheet> = match map {
             Some((kind, map)) if kind != Kind::Rain => {
                 let thin = clouds.map(|sheet| Sheet { opacity: CLOUDS_LEFT_OVER_A_MAP_FULL_OF_COLOR, ..sheet });
@@ -26,34 +41,32 @@ impl Ground {
     }
 
     fn paint_sheets(&self, sheets_from_the_lowest: &[Sheet]) -> Vec<u8> {
-        let width = self.site.canvas.pixels()[0] as usize;
+        let Site { canvas, style, .. } = &self.site;
+        let width = canvas.pixels()[0] as usize;
+        let (ink, strength) = style.coasts_and_borders();
+        let [ink_r, ink_g, ink_b] = ink.0.map(|v| v * 255.0);
         let mut picture = vec![[0; 4]; self.base.len()];
         in_parallel_bands(&mut picture, width, |first_row, band| {
             let (mut colors, mut values) = (vec![[0.0; 3]; width], Vec::new());
             for (i, line) in band.chunks_exact_mut(width).enumerate() {
                 let y = first_row + i;
-                if self.site.canvas.is_row_past_a_pole(y) {
-                    line.fill(opaque(self.site.style.space_past_the_poles().0.map(|v| v * 255.0)));
+                if canvas.is_row_past_a_pole(y) {
+                    line.fill(opaque(style.space_past_the_poles().0.map(|v| v * 255.0)));
                     continue;
                 }
                 let base = &self.base[y * width..][..width];
                 colors.iter_mut().zip(base).for_each(|(color, &[r, g, b, _])| *color = [r, g, b].map(f32::from));
                 sheets_from_the_lowest.iter().for_each(|sheet| sheet.lay_over_row(y, &mut colors, &mut values));
-                self.lay_outlines_over_row(y, &mut colors);
+                if let Some(outlines) = &self.outlines {
+                    let on_row = &outlines[y * width..][..width];
+                    for (color, &cover) in colors.iter_mut().zip(on_row).filter(|(_, cover)| **cover > 0) {
+                        lay_over(color, [ink_r, ink_g, ink_b, f32::from(cover) / 255.0 * strength]);
+                    }
+                }
                 line.iter_mut().zip(&colors).for_each(|(pixel, &color)| *pixel = opaque(color));
             }
         });
         picture.into_flattened()
-    }
-
-    fn lay_outlines_over_row(&self, y: usize, colors: &mut [[f32; 3]]) {
-        let Some(outlines) = &self.outlines else { return };
-        let ink = self.site.style.coasts_and_borders();
-        let [r, g, b] = ink.color.0.map(|v| v * 255.0);
-        let on_row = &outlines[y * colors.len()..][..colors.len()];
-        for (color, &cover) in colors.iter_mut().zip(on_row).filter(|(_, cover)| **cover > 0) {
-            lay_over(color, [r, g, b, f32::from(cover) / 255.0 * ink.strength]);
-        }
     }
 }
 
@@ -62,7 +75,7 @@ fn opaque([r, g, b]: [f32; 3]) -> [u8; 4] {
 }
 
 #[inline(always)]
-fn lay_over(color: &mut [f32; 3], paint: Paint) {
+fn lay_over(color: &mut [f32; 3], paint: [f32; 4]) {
     for (value, above) in color.iter_mut().zip(paint) {
         *value += (above - *value) * paint[COVER];
     }
@@ -77,14 +90,6 @@ struct Sheet {
 }
 
 impl Sheet {
-    fn of_map(canvas: &Canvas, kind: Kind, style: Style, moments: &[&Moment]) -> Sheet {
-        Sheet::new(canvas, Ramp::of_map(kind, style), kind.made_of(), moments, |parts| kind.reading(parts))
-    }
-
-    fn of_clouds(canvas: &Canvas, style: Style, clouds: &Moment) -> Sheet {
-        Sheet::new(canvas, Ramp::of_clouds(style), &[Element::Clouds], &[clouds], |parts| parts[0])
-    }
-
     fn new(
         canvas: &Canvas,
         ramp: Ramp,
@@ -94,7 +99,8 @@ impl Sheet {
     ) -> Sheet {
         let [width, height] = canvas.pixels().map(|v| v as usize);
         let finest_step = moments.iter().map(|moment| moment.finest_step()).fold(f32::MAX, f32::min);
-        let pixels_apart = (finest_step / canvas.degrees_between_pixels()).round();
+        let degrees_between_pixels = 360.0 / (canvas.view.zoom * f64::from(canvas.scale)) as f32;
+        let pixels_apart = (finest_step / degrees_between_pixels).round();
         let pixels_apart = pixels_apart.clamp(1.0, MOST_PIXELS_BETWEEN_VALUES) as usize;
         let (across, down) = (width / pixels_apart + 2, height / pixels_apart + 2);
         let lons: Vec<f32> = (0..across).map(|x| canvas.degrees_at_pixel((x * pixels_apart) as f32, 0.0)[0]).collect();
@@ -156,9 +162,9 @@ fn read_plane((moment, plane): (&Moment, usize), lons: &[f32], lats: &[f32], ban
 #[cfg(test)]
 mod tests {
     use super::super::field::Field;
-    use super::super::ground::Site;
     use super::super::world::{Point, View, world};
     use super::*;
+    use crate::map::Style;
     use crate::ui::palette::{Rgb, rgb};
     use std::sync::Arc;
 
@@ -212,6 +218,20 @@ mod tests {
             let picture = ground(north_pole_in_the_middle, 360.0, style).paint(None, None);
             let is_space = |y: usize| is_near(&picture, [180, y], style.space_past_the_poles());
             assert!(is_space(20) && is_space(195) && !is_space(205), "{style:?}");
+        }
+    }
+
+    #[test]
+    fn every_row_is_worked_on_once() {
+        for height in [0, 1, 3, 9, 10] {
+            let mut cells = vec![0; 5 * height];
+            in_parallel_bands(&mut cells, 5, |first_row, band| {
+                for (i, row) in band.as_chunks_mut::<5>().0.iter_mut().enumerate() {
+                    row.iter_mut().for_each(|cell| *cell += first_row + i + 1);
+                }
+            });
+            let rows: Vec<usize> = cells.as_chunks::<5>().0.iter().map(|row| row[4]).collect();
+            assert_eq!(rows, (1..=height).collect::<Vec<_>>());
         }
     }
 }
