@@ -7,9 +7,10 @@ mod widget_graph;
 mod widget_table;
 
 use super::Design;
-use crate::ui::palette::{Mood, Rgb, rgb};
+use crate::ui::app::State;
+use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{family, style};
-use crate::ui::theme::{Theme, WholeColours};
+use crate::ui::theme::{Theme, Titles, WholeColours};
 use rune::tok::TextStyle;
 use rune::{El, col, el, row, text};
 
@@ -30,11 +31,12 @@ pub const DESIGN: Design = Design {
     bar: pages::bar,
     day: pages::day,
     line: pages::line,
-    widget: widget::view,
+    widget: |widget, size, _| widget::view(widget, size),
+    step: |_, _, _| false,
     is_handwritten: false,
 };
 
-fn theme(_: Mood) -> Theme {
+fn theme(_: &State) -> Theme {
     Theme {
         page: BLACK,
         bar_and_cities: BLACK,
@@ -43,6 +45,7 @@ fn theme(_: Mood) -> Theme {
         picked: YELLOW,
         ink_on_picked: BLACK,
         font: family::TELETEXT_NARROW,
+        titles: Titles { font: family::TELETEXT_NARROW, times_the_size: 1.0 },
         roundness: 0.0,
         colours_instead_of_shades: Some(WholeColours { quiet_words: CYAN, box_ground: BLUE }),
     }

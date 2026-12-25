@@ -12,8 +12,15 @@ pub struct Theme {
     pub picked: Rgb,
     pub ink_on_picked: Rgb,
     pub font: &'static str,
+    pub titles: Titles,
     pub roundness: f32,
     pub colours_instead_of_shades: Option<WholeColours>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Titles {
+    pub font: &'static str,
+    pub times_the_size: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,6 +28,8 @@ pub struct WholeColours {
     pub quiet_words: Rgb,
     pub box_ground: Rgb,
 }
+
+const LEAST_WEIGHT_OF_A_TITLE: f32 = 800.0;
 
 impl Theme {
     pub fn soft_ink(&self, alpha: f32) -> Color {
@@ -40,7 +49,12 @@ impl Theme {
     }
 
     pub fn print(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
-        text(words.into()).font(style(self.font, size, weight)).color(color.into())
+        let letters = if weight >= LEAST_WEIGHT_OF_A_TITLE {
+            style(self.titles.font, size * self.titles.times_the_size, weight)
+        } else {
+            style(self.font, size, weight)
+        };
+        text(words.into()).font(letters).color(color.into())
     }
 
     pub fn icon_button(&self, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {

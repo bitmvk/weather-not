@@ -74,7 +74,7 @@ fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
         stand = stand.linear_gradient(PI * 0.75, [(0.0, from.into()), (1.0, to.into())]);
     }
     let widget = widget_as_it_will_look(s, id, choice);
-    stand.child((widget.design.widget)(&widget, size).inert())
+    stand.child((widget.design.widget)(&widget, size, cx.env().scale).inert())
 }
 
 fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {

@@ -106,7 +106,7 @@ impl Widget {
 }
 
 fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
-    (widget.design.widget)(widget, cx.window_size().into())
+    (widget.design.widget)(widget, cx.window_size().into(), cx.env().scale)
 }
 
 fn zones(runtime: &Runtime<Rc<Widget>>, size: &PictureSize) -> Vec<Zone> {

@@ -256,18 +256,11 @@ impl State {
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
         let has_moved = self.search_when_typing_stops(clock, tx)
             | self.move_map(clock, tx)
-            | self.has_ended_the_ad_break(clock, tx);
-        self.blend_the_card_without_building_the_page(clock, tx);
+            | self.has_ended_the_ad_break(clock, tx)
+            | (self.design().step)(self, clock, tx);
         let has_a_new_minute = !self.frozen && self.start_a_new_minute();
         tx.wake_after(Duration::from_secs((MINUTE - unix_time().rem_euclid(MINUTE)) as u64));
         has_moved | has_a_new_minute
-    }
-
-    fn blend_the_card_without_building_the_page(&mut self, clock: f64, tx: &mut Tx) {
-        if self.classic.marks.blend.get_mut().step(clock) {
-            self.classic.marks.show_card();
-            tx.wake_after(Duration::ZERO);
-        }
     }
 
     fn start_a_new_minute(&mut self) -> bool {

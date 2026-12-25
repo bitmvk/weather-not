@@ -2,7 +2,6 @@ pub mod classic;
 mod teletext;
 
 use super::app::{AdBreak, State};
-use super::palette::Mood;
 use super::parts::FeltPress;
 use super::theme::Theme;
 use super::widget::Widget;
@@ -10,20 +9,24 @@ use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::Report;
 use crate::weather::Source;
-use rune::{Cx, El, col, el};
+use rune::{Cx, El, Tx, col, el};
 
 pub struct Design {
     pub id: &'static str,
     pub name: &'static str,
     pub about: &'static str,
-    pub theme: fn(Mood) -> Theme,
+    pub theme: fn(&State) -> Theme,
     pub home: fn(&State, &Cx<State>, &Home, bool) -> El,
     pub bar: fn(&State, &Cx<State>) -> El,
     pub day: fn(&State, &Cx<State>, &Report, usize) -> El,
     pub line: fn(&State, &Cx<State>, Scene, &Spoken) -> El,
-    pub widget: fn(&Widget, [f32; 2]) -> El,
+    pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
+    pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
     pub is_handwritten: bool,
 }
+
+pub type PixelsPerPoint = f32;
+pub type Seconds = f64;
 
 pub enum Home<'a> {
     Weather(Box<Report<'a>>),
@@ -70,9 +73,7 @@ impl State {
     }
 
     pub fn theme(&self) -> Theme {
-        let mood_of_an_ad_break = Mood::Clear;
-        let look = if self.ad.is_none() { self.look() } else { None };
-        (self.design().theme)(look.map_or(mood_of_an_ad_break, |look| look.mood))
+        (self.design().theme)(self)
     }
 
     pub fn report(&self) -> Option<Report<'_>> {
