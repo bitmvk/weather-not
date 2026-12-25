@@ -117,7 +117,7 @@ fn a_bubble_replaces_nothing_in_the_hours() {
         wait(&mut rt, 60);
         assert!(rt.state.hour.is_some());
         let mut during = paths(&rt);
-        during.retain(|path| !path.contains("/marks/"));
+        during.retain(|path| !["/marks/", "/picked layer/"].iter().any(|layer| path.contains(layer)));
         assert_eq!(during, before, "an element with another path is a new one, and fades in");
     }
 }

@@ -1,11 +1,11 @@
-use super::look::{
-    BODY, BODY_LARGE, DISPLAY, HEADLINE, LABEL, LABEL_LARGE, Look, MARGIN, OnIts, SECTION, TITLE, TITLE_LARGE,
-};
+use super::look::{BODY, BODY_LARGE, DISPLAY, HEADLINE, LABEL, LABEL_LARGE, Look, MARGIN, SECTION, TITLE, TITLE_LARGE};
 use super::shapes::cookie;
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
-use crate::ui::design::grouped::{LEAST_FOR_A_FINGER, Size, hours, hours_and_what_their_card_may_reach_over, week};
+use crate::ui::design::grouped::{
+    LEAST_FOR_A_FINGER, OnIts, Size, hours, hours_and_what_their_card_may_reach_over, week,
+};
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
@@ -18,7 +18,8 @@ use rune::{Cx, El, ScrollSpec, col, el, row};
 
 const TOOLBAR: f32 = 64.0;
 const FROM_THE_EDGES: f32 = 16.0;
-const TABS: f32 = 64.0;
+const TAB: f32 = 48.0;
+const AROUND_THE_TABS: f32 = 16.0;
 const EXTRA_LARGE_CORNER: f32 = 28.0;
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
@@ -62,8 +63,19 @@ impl Look {
         self.grouped.letters.tell(words, size, ink)
     }
 
+    fn tell_large(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
+        const PADDING_OF_A_CARD: f32 = 20.0;
+        let width = self.grouped.width_of_a_group() - 2.0 * PADDING_OF_A_CARD;
+        self.grouped.letters.tell_within(width, words, size, ink)
+    }
+
+    fn height_of_the_tabs(&self) -> f32 {
+        const SPACE: f32 = 8.0;
+        (self.grouped.letters.height(LABEL) + self.grouped.letters.height(TITLE) + SPACE).max(TAB)
+    }
+
     fn heading(&self, words: &str) -> El {
-        el().w_full().px(MARGIN).pt(32.0).pb(12.0).child(self.tell(words, SECTION, self.roles.on_surface))
+        el().w_full().px(MARGIN).pt(32.0).pb(12.0).child(self.tell_large(words, SECTION, self.roles.on_surface))
     }
 
     fn card(&self, colors: OnIts) -> El {
@@ -77,7 +89,7 @@ fn barrys_line(look: Look, head: &[String], tail: &str) -> El {
         .px(MARGIN)
         .gap(12.0)
         .label(read_aloud(head, tail))
-        .child(look.tell(head.join(" "), HEADLINE, look.roles.on_surface))
+        .child(look.tell_large(head.join(" "), HEADLINE, look.roles.on_surface))
         .child(look.tell(tail, BODY_LARGE, look.roles.on_surface_variant));
     col().w_full().gap(24.0).child(words)
 }
@@ -90,14 +102,14 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
             let ink = roles.error_container.ink;
             let sign = severe_sign_that_opens_the_warnings(look.card(roles.error_container), title, advice)
                 .gap(8.0)
-                .child(look.tell(title, HEADLINE, ink))
+                .child(look.tell_large(title, HEADLINE, ink))
                 .child(look.tell(advice, BODY_LARGE, ink));
             col().w_full().px(MARGIN).child(sign)
         }
         Headline::Barry { rows, remark } => barrys_line(look, rows, remark),
     };
     let advisory = report.advisory().map(|alert| {
-        let ink = roles.error_container.ink;
+        let ink = roles.tertiary_container.ink;
         let sign = sign_that_opens_the_warnings(row(), alert.title.clone())
             .w_full()
             .min_h(56.0)
@@ -106,7 +118,8 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
             .gap(12.0)
             .items_center()
             .radius(EXTRA_LARGE_CORNER)
-            .fill(roles.error_container.ground.into())
+            .fill(roles.tertiary_container.ground.into())
+            .child(Icon::Warning.draw(24.0, ink))
             .child(look.say(&alert.title, TITLE, ink).wrap().grow(1.0).shrink())
             .child(Icon::Right.draw(18.0, ink));
         el().w_full().px(MARGIN).pt(16.0).child(sign)
@@ -159,9 +172,11 @@ fn reading_now(look: Look, report: &Report) -> El {
 fn hero(look: Look, temperature: String, (sky, is_dark): (Sky, bool), title: &str, facts: &[String]) -> El {
     const COOKIE: f32 = 156.0;
     const PETAL: f32 = 56.0;
+    const PART_FOR_THE_NUMBER: f32 = 0.8;
     const LEAST_FOR_THE_FACTS: f32 = 130.0;
     let (roles, times) = (look.roles, look.grouped.letters.times.max(1.0));
     let size = COOKIE * times.min(1.5);
+    let number = look.grouped.letters.so_that_words_fit(&temperature, DISPLAY, size * PART_FOR_THE_NUMBER);
     let petal = roles.tertiary_container;
     let inks = SkyInks { cloud: petal.ink, rain: petal.ink, gold: petal.ink };
     let temperature = el()
@@ -169,7 +184,7 @@ fn hero(look: Look, temperature: String, (sky, is_dark): (Sky, bool), title: &st
         .child(cookie(size, roles.primary.ground).absolute(0.0, 0.0))
         .child(col().absolute(0.0, 0.0).size(size, size).center().child(look.say(
             temperature,
-            DISPLAY.weighing(700.0),
+            number,
             roles.primary.ink,
         )))
         .child(
@@ -187,7 +202,7 @@ fn hero(look: Look, temperature: String, (sky, is_dark): (Sky, bool), title: &st
         .flex_basis(LEAST_FOR_THE_FACTS * times)
         .min_w(0.0)
         .gap(4.0)
-        .child(look.tell(title, TITLE_LARGE, roles.on_surface))
+        .child(look.tell_large(title, TITLE_LARGE, roles.on_surface))
         .children(facts);
     row().w_full().px(MARGIN).pt(24.0).gaps(20.0, 16.0).items_center().flex_wrap().child(temperature).child(words)
 }
@@ -203,18 +218,23 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let (day, units, roles) = (&report.days[index], report.units, look.roles);
     let facts = [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)];
-    let title =
-        col().w_full().px(MARGIN).pt(16.0).child(look.tell(report.day_name(index), HEADLINE, roles.on_surface)).child(
-            look.tell(
-                format!("{}, {}", report.date_of(index), report.away(index)),
-                BODY_LARGE,
-                roles.on_surface_variant,
-            ),
-        );
+    let title = col()
+        .w_full()
+        .px(MARGIN)
+        .pt(16.0)
+        .child(look.tell_large(report.day_name(index), HEADLINE, roles.on_surface))
+        .child(look.tell(
+            format!("{}, {}", report.date_of(index), report.away(index)),
+            BODY_LARGE,
+            roles.on_surface_variant,
+        ));
     let low = format!("{}, low {}", day.sky.name(), units.temp(day.low));
     let screen = Screen {
         key: "day",
-        visible_from_top_to_bottom: [top + TABS + 8.0, cx.window_size().1 - bottom - 8.0],
+        visible_from_top_to_bottom: [
+            top + look.height_of_the_tabs() + AROUND_THE_TABS + 8.0,
+            cx.window_size().1 - bottom - 8.0,
+        ],
         is_covered: false,
     };
     let hours = hours(s, look.grouped, report, report.forecast.hours_of(day), screen);
@@ -238,27 +258,27 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
 }
 
 fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> El {
-    const TALL: f32 = 48.0;
+    let tall = look.height_of_the_tabs();
     const INNER_CORNER: f32 = 8.0;
     let (roles, count) = (look.roles, report.days.len());
     let tabs = (0..count).map(|i| {
         let is_shown = i == shown;
         let OnIts { ground, ink } = if is_shown { roles.primary } else { roles.secondary_container };
-        let corner = |is_at_an_end: bool| if is_shown || is_at_an_end { TALL / 2.0 } else { INNER_CORNER };
+        let corner = |is_at_an_end: bool| if is_shown || is_at_an_end { tall / 2.0 } else { INNER_CORNER };
         let (left, right) = (corner(i == 0), corner(i + 1 == count));
         let date = report.zone.day_of_the_month(report.days[i].noon()).to_string();
         tab_of_a_day(report, i, is_shown)
-            .min_w(TALL * look.grouped.letters.times.max(1.0))
-            .min_h(TALL)
+            .min_w(TAB * look.grouped.letters.times.max(1.0))
+            .min_h(tall)
             .corners([left, right, right, left])
             .fill(ground.into())
             .child(look.say(&report.day_name(i)[..3], LABEL, ink))
             .child(look.say(date, TITLE, ink))
     });
     let back = el()
-        .size(TALL, TALL)
+        .size(TAB, TAB)
         .center()
-        .radius(TALL / 2.0)
+        .radius(TAB / 2.0)
         .role("button")
         .label("Back to now")
         .press_scale(0.94)
@@ -266,9 +286,9 @@ fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> E
             s.leave_the_day();
         })
         .child(Icon::Back.draw(24.0, roles.on_surface));
-    let days = row().min_w(look.grouped.width - TALL - 24.0).gap(2.0).pr(MARGIN).children(tabs);
+    let days = row().min_w(look.grouped.width - TAB - 24.0).gap(2.0).pr(MARGIN).children(tabs);
     let tabs = row().key("tabs").grow(1.0).min_w(0.0).scroll_x().child(days);
-    row().w_full().min_h(TABS).pl(4.0).gap(4.0).items_center().child(back).child(tabs)
+    row().w_full().min_h(tall + AROUND_THE_TABS).pl(4.0).gap(4.0).items_center().child(back).child(tabs)
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {

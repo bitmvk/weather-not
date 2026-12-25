@@ -141,7 +141,7 @@ pub fn pill(t: &Theme, content: El, height: f32) -> El {
     content
         .h(height)
         .items_center()
-        .radius(t.corner(height / 2.0))
+        .radius(t.half_of_its_height(height / 2.0))
         .fill(t.panel_over_the_map.into())
         .border(1.0, t.panel_edge())
         .role("button")

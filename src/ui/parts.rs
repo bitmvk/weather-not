@@ -103,6 +103,7 @@ pub enum Icon {
     Dark,
     Map,
     Satellite,
+    Warning,
 }
 
 impl Icon {
@@ -116,6 +117,7 @@ impl Icon {
             }
             Icon::Down => "M5 9.5L12 15.5L19 9.5",
             Icon::Back => "M14.5 5L8 12L14.5 19",
+            Icon::Warning => "M12 3.5L21.5 20H2.5L12 3.5M12 10V14.5M12 17.2V17.3",
             Icon::Close => "M6 6L18 18M18 6L6 18",
             Icon::Pin => {
                 "M12 21C7 15.5 5 12.5 5 9.5A7 7 0 0 1 19 9.5C19 12.5 17 15.5 12 21M9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5"

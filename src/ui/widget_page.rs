@@ -7,7 +7,6 @@ use crate::barry::{Briefing, Level, SplitMix64};
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
 
-const MARGIN_OF_A_PAGE: f32 = 20.0;
 const COLOURS_THAT_STAND_IN_FOR_THE_WALLPAPER: [Rgb; 2] = [rgb(0x2F6C73), rgb(0x6B3F63)];
 
 pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
@@ -31,7 +30,7 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
     let content = col()
         .gap(30.0)
         .child(preview(s, cx, id, chosen.clone()))
-        .child(t.section("What it shows").children(kinds))
+        .child(t.section("What it shows").children(t.options(kinds)))
         .child(cities(s, id, &chosen.spot))
         .child(
             t.section("How rude is Barry?")
@@ -61,11 +60,11 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
         let spot = Spot::of(place);
         t.choice(&place.name, about, chosen.is(place), move |s, _| s.set_widget_spot(id, spot.clone()))
     });
-    part.child(col().key("cities").w_full().gap(8.0).child(app).children(cities))
+    part.child(col().key("cities").w_full().gap(8.0).children(t.options(std::iter::once(app).chain(cities))))
 }
 
 fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
-    let room = cx.window_size().0 - 2.0 * MARGIN_OF_A_PAGE;
+    let room = cx.window_size().0 - 2.0 * s.theme().margin;
     let [width, height] = s.placed(id).size_in_points;
     let size = [width.min(room), height];
     let mut stand = el().w_full().center().py(18.0).radius(24.0);
@@ -95,7 +94,10 @@ fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {
         place,
         forecast,
         desk,
-        phone: Phone { has_a_light_wallpaper: false, appearance: s.appearance },
+        phone: Phone {
+            has_a_light_wallpaper: false,
+            appearance: s.appearance,
+        },
     }
 }
 
@@ -111,7 +113,7 @@ pub fn list(s: &State) -> El {
         let city = s.settings.place_of(&chosen.spot).map_or("", |place| &place.name);
         t.link(&format!("{}, {city}", chosen.kind().name()), move |s, _| s.open_widget(id))
     });
-    part.children(rows)
+    part.children(t.options(rows))
 }
 
 #[cfg(test)]

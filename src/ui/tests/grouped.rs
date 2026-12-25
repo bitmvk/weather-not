@@ -22,6 +22,7 @@ fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
 
 #[test]
 fn large_letters_are_neither_cut_nor_on_top_of_each_other() {
+    const LEAST_MARGIN: f32 = 15.5;
     for design in DESIGNS_THAT_FOLLOW_THE_PHONE {
         for (scene, width) in ["rain", "snow", "warning", "advisory", "rain-day"]
             .into_iter()
@@ -35,7 +36,7 @@ fn large_letters_are_neither_cut_nor_on_top_of_each_other() {
                 let what = format!("{design} {scene} at {width} with letters {times} times as large");
                 assert!(words.len() > 60, "{what}: {} words", words.len());
                 for (text, [left, _, wide, _]) in &words {
-                    let is_in = *left >= -0.5 && left + wide <= width + 0.5;
+                    let is_in = *left >= LEAST_MARGIN && left + wide <= width - LEAST_MARGIN;
                     assert!(is_in, "{what}: {text} goes from {left} to {}", left + wide);
                 }
                 for (i, (text, rect)) in words.iter().enumerate() {

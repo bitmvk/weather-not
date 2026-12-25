@@ -4,10 +4,11 @@ mod shapes;
 mod widget;
 
 use super::Design;
+use super::grouped::LEAST_FOR_A_FINGER;
 use crate::ui::app::State;
 use crate::ui::parts::family;
-use crate::ui::theme::{Roundness, Theme, Titles, WholeColours};
-use look::Roles;
+use crate::ui::theme::{Button, Roundness, Theme, Titles, WholeColours};
+use look::{Roles, SECTION, TITLE, TITLE_LARGE};
 
 pub const DESIGN: Design = Design {
     id: "material",
@@ -35,13 +36,26 @@ fn theme(s: &State) -> Theme {
         picked: roles.primary.ground,
         ink_on_picked: roles.primary.ink,
         font: family::MATERIAL,
-        titles: Titles { font: family::MATERIAL, times_the_size: 1.0 },
+        titles: Titles {
+            font: family::MATERIAL,
+            times_the_size: 1.0,
+            of_a_page: (TITLE_LARGE.letters, TITLE_LARGE.weight),
+            of_a_section: (SECTION.letters, SECTION.weight),
+            are_quiet_over_a_section: false,
+        },
         roundness: Roundness::NearestOf(SCALE_OF_CORNERS),
+        group: Some(look::SEGMENTED),
+        button: Button { height: 56.0, corner: 28.0, letters: TITLE.letters, weight: TITLE.weight },
+        corner_of_a_panel: 16.0,
+        least_for_a_finger: LEAST_FOR_A_FINGER,
+        margin: look::MARGIN,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: roles.on_surface_variant,
             box_ground: roles.item,
             edge: roles.outline_variant,
             layer_that_is_on: roles.secondary_container.ground,
+            control_that_is_on: roles.primary.ground,
+            track: roles.outline_variant,
         }),
     }
 }

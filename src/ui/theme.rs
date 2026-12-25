@@ -1,5 +1,5 @@
 use super::app::State;
-use super::palette::Rgb;
+use super::palette::{Rgb, rgb};
 use super::parts::{FeltPress, Icon, style};
 use rune::{Color, Cx, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
@@ -14,6 +14,11 @@ pub struct Theme {
     pub font: &'static str,
     pub titles: Titles,
     pub roundness: Roundness,
+    pub group: Option<Group>,
+    pub button: Button,
+    pub corner_of_a_panel: f32,
+    pub least_for_a_finger: f32,
+    pub margin: f32,
     pub colours_instead_of_shades: Option<WholeColours>,
 }
 
@@ -21,6 +26,21 @@ pub struct Theme {
 pub struct Titles {
     pub font: &'static str,
     pub times_the_size: f32,
+    pub of_a_page: SizeAndWeight,
+    pub of_a_section: SizeAndWeight,
+    pub are_quiet_over_a_section: bool,
+}
+
+pub type SizeAndWeight = (f32, f32);
+
+pub const LARGE_AND_HEAVY: SizeAndWeight = (22.0, 800.0);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Button {
+    pub height: f32,
+    pub corner: f32,
+    pub letters: f32,
+    pub weight: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,6 +49,8 @@ pub struct WholeColours {
     pub box_ground: Rgb,
     pub edge: Rgb,
     pub layer_that_is_on: Rgb,
+    pub control_that_is_on: Rgb,
+    pub track: Rgb,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,7 +59,42 @@ pub enum Roundness {
     NearestOf(&'static [f32]),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Group {
+    pub gap: f32,
+    pub corner_at_the_ends: f32,
+    pub corner_inside: f32,
+    pub line_between: Option<Rgb>,
+}
+
+impl Group {
+    pub fn corners(&self, [row, rows]: [usize; 2], [column, columns]: [usize; 2]) -> [f32; 4] {
+        let (top, bottom) = (row == 0, row + 1 == rows);
+        let (left, right) = (column == 0, column + 1 == columns);
+        [top && left, top && right, bottom && right, bottom && left].map(|is_a_corner_of_the_group| {
+            if is_a_corner_of_the_group { self.corner_at_the_ends } else { self.corner_inside }
+        })
+    }
+
+    pub fn line_above(&self, row: usize, from_the_sides: f32) -> Option<El> {
+        let line = self.line_between.filter(|_| row > 0)?;
+        Some(el().pin(Some(from_the_sides), Some(0.0), Some(from_the_sides), None).h(1.0).fill(line.into()))
+    }
+}
+
+const PADDING_OF_AN_OPTION: f32 = 16.0;
+
 impl Theme {
+    pub fn options(&self, options: impl IntoIterator<Item = El>) -> Vec<El> {
+        let options: Vec<El> = options.into_iter().collect();
+        let Some(group) = self.group else { return options };
+        let count = options.len();
+        let joined = options.into_iter().enumerate().map(|(i, option)| {
+            option.corners(group.corners([i, count], [0, 1])).children(group.line_above(i, PADDING_OF_AN_OPTION))
+        });
+        vec![col().w_full().gap(group.gap).children(joined)]
+    }
+
     pub fn soft_ink(&self, alpha: f32) -> Color {
         self.colours_instead_of_shades.map_or(self.ink.alpha(alpha), |whole| whole.quiet_words.into())
     }
@@ -48,6 +105,18 @@ impl Theme {
 
     pub fn layer_that_is_on(&self) -> Color {
         self.colours_instead_of_shades.map_or(self.ink.alpha(0.18), |whole| whole.layer_that_is_on.into())
+    }
+
+    fn control_that_is_on(&self) -> Rgb {
+        self.colours_instead_of_shades.map_or(self.ink, |whole| whole.control_that_is_on)
+    }
+
+    pub fn track(&self) -> Color {
+        self.colours_instead_of_shades.map_or(rgb(0).alpha(0.18), |whole| whole.track.into())
+    }
+
+    pub fn ink_on_picked_over_the_map(&self) -> Rgb {
+        self.colours_instead_of_shades.map_or(self.panel_over_the_map, |_| self.ink_on_picked)
     }
 
     pub fn panel_edge(&self) -> Color {
@@ -64,12 +133,23 @@ impl Theme {
         }
     }
 
+    pub fn tall_enough(&self, height: f32) -> f32 {
+        height.max(self.least_for_a_finger)
+    }
+
+    pub fn half_of_its_height(&self, half: f32) -> f32 {
+        match self.roundness {
+            Roundness::Times(times) => half * times,
+            Roundness::NearestOf(_) => half,
+        }
+    }
+
     pub fn print(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
         text(words.into()).font(style(self.font, size, weight)).color(color.into())
     }
 
     pub fn title(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
-        let Titles { font, times_the_size } = self.titles;
+        let Titles { font, times_the_size, .. } = self.titles;
         text(words.into()).font(style(font, size * times_the_size, weight)).color(color.into())
     }
 
@@ -80,24 +160,25 @@ impl Theme {
 
     pub fn button(&self, words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         el().w_full()
-            .h(54.0)
+            .h(self.button.height)
             .center()
-            .radius(self.corner(27.0))
+            .radius(self.button.corner)
             .fill(self.picked.into())
             .role("button")
             .press_scale(0.97)
             .tap(press)
-            .child(self.print(words, 17.0, 700.0, self.ink_on_picked))
+            .child(self.print(words, self.button.letters, self.button.weight, self.ink_on_picked))
     }
 
     pub fn choice(&self, title: &str, about: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-        let ring = if picked { self.ink.into() } else { self.soft_ink(0.45) };
+        let on = self.control_that_is_on();
+        let ring = if picked { on.into() } else { self.soft_ink(0.45) };
         let dot = el()
             .size(22.0, 22.0)
-            .radius(self.corner(11.0))
+            .radius(self.half_of_its_height(11.0))
             .border(2.0, ring)
             .center()
-            .children(picked.then(|| el().size(10.0, 10.0).radius(self.corner(5.0)).fill(self.ink.into())));
+            .children(picked.then(|| el().size(10.0, 10.0).radius(self.half_of_its_height(5.0)).fill(on.into())));
         let mut words = col().grow(1.0).shrink().gap(1.0).child(self.print(title, 17.0, 700.0, self.ink));
         if !about.is_empty() {
             words = words.child(self.print(about, 14.0, 400.0, self.soft_ink(0.78)).wrap().w_full());
@@ -105,7 +186,7 @@ impl Theme {
         let solid_even_over_a_sky = self.page.mix(self.ink, if picked { 0.18 } else { 0.07 });
         row()
             .w_full()
-            .px(16.0)
+            .px(PADDING_OF_AN_OPTION)
             .py(13.0)
             .gap(14.0)
             .items_center()
@@ -122,10 +203,11 @@ impl Theme {
 
     pub fn chip(&self, words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         let (fill, ink) = if picked { (self.picked.into(), self.ink_on_picked) } else { (self.tint(0.12), self.ink) };
-        el().h(44.0)
+        let height = self.tall_enough(44.0);
+        el().h(height)
             .px(15.0)
             .center()
-            .radius(self.corner(22.0))
+            .radius(self.half_of_its_height(height / 2.0))
             .fill(fill)
             .role("radio")
             .checked(picked)
@@ -135,7 +217,9 @@ impl Theme {
     }
 
     pub fn heading(&self, words: &str) -> El {
-        self.title(words, 22.0, 800.0, self.ink)
+        let (size, weight) = self.titles.of_a_section;
+        let words = |ink: Color| self.title(words, size, weight, ink);
+        if self.titles.are_quiet_over_a_section { words(self.soft_ink(0.78)) } else { words(self.ink.into()) }
     }
 
     pub fn section(&self, title: &str) -> El {
@@ -150,7 +234,7 @@ impl Theme {
         row()
             .w_full()
             .min_h(54.0)
-            .px(16.0)
+            .px(PADDING_OF_AN_OPTION)
             .items_center()
             .justify_between()
             .radius(self.corner(18.0))
@@ -182,14 +266,15 @@ impl Theme {
         let back = self.icon_button(Icon::Back, "Back", |s, _| {
             s.back();
         });
+        let (size, weight) = self.titles.of_a_page;
         let bar = row()
             .w_full()
             .pt(top + 4.0)
             .px(6.0)
             .items_center()
             .child(back)
-            .child(self.title(title, 22.0, 800.0, self.ink));
-        let body = content.w_full().px(20.0).pt(10.0).pb(bottom.max(cx.keyboard_inset()) + 32.0);
+            .child(self.title(title, size, weight, self.ink));
+        let body = content.w_full().px(self.margin).pt(10.0).pb(bottom.max(cx.keyboard_inset()) + 32.0);
         col()
             .key(key)
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -199,7 +284,7 @@ impl Theme {
     }
 
     pub fn panel(&self) -> El {
-        col().radius(self.corner(14.0)).fill(self.panel_over_the_map.into()).border(1.0, self.panel_edge())
+        col().radius(self.corner_of_a_panel).fill(self.panel_over_the_map.into()).border(1.0, self.panel_edge())
     }
 
     pub fn smallest_print(&self, words: impl Into<String>) -> El {

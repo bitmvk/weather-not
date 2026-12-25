@@ -178,7 +178,7 @@ impl Face<'_> {
         let storm = self.s.map.storm_on_card();
         let wind = storm
             .and_then(|storm| storm.at(self.time_on_the_label()))
-            .map(|fix| t.title(self.s.units().wind(fix.kmh()), 13.0, 850.0, t.panel_over_the_map));
+            .map(|fix| t.title(self.s.units().wind(fix.kmh()), 13.0, 850.0, t.ink_on_picked_over_the_map()));
         let label = row()
             .key("time")
             .pin(None, Some(self.height / 2.0 - 12.0), Some(FROM_THE_NEEDLE_TO_THE_LABEL), None)
@@ -188,7 +188,7 @@ impl Face<'_> {
             .radius(t.corner(12.0))
             .fill(self.paper_of_the_label())
             .shadow(2.0, 8.0, rgb(0).alpha(0.3))
-            .child(t.print(says, 13.0, 750.0, t.panel_over_the_map))
+            .child(t.print(says, 13.0, 750.0, t.ink_on_picked_over_the_map()))
             .children(wind);
         let reaches_over_the_winds = storm.is_some();
         if !reaches_over_the_winds {
@@ -216,7 +216,7 @@ impl Face<'_> {
         el().key("winds")
             .absolute(-WIDTH_OF_STORM_WINDS - 3.0, 0.0)
             .size(WIDTH_OF_STORM_WINDS, self.height)
-            .clip_rounded(t.corner(14.0))
+            .clip_rounded(t.corner_of_a_panel)
             .fill(t.panel_over_the_map.into())
             .border(1.0, t.panel_edge())
             .child(self.rolling(WIDTH_OF_STORM_WINDS).child(drawing).children(numbers))

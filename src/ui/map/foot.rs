@@ -10,7 +10,7 @@ use rune::{Edge, El, col, el, row};
 
 const PADDING: f32 = 6.0;
 const HEIGHT_OF_A_TILE: f32 = 44.0;
-const HEIGHT_OF_A_BAR: f32 = 36.0;
+const HEIGHT_OF_A_WORD: f32 = 30.0;
 const PADDING_OF_A_BAR: f32 = 3.0;
 
 pub fn view(s: &State, width: f32) -> El {
@@ -103,21 +103,29 @@ fn sheet(s: &State, t: &Theme, width: f32) -> El {
         let word = Word { icon: topic_icon(topic), name: topic.name(), is_picked: topic == kind.topic() };
         word.under_its_icon(t).pick(move |s, tx| s.pick_topic(topic, tx))
     });
-    let bar_of_types = bar(t, "Type", HEIGHT_OF_A_BAR, HEIGHT_OF_A_BAR / 2.0).children(types);
+    let bar_of_words = |name: &str| {
+        let height = height_of_a_word(t) + 2.0 * PADDING_OF_A_BAR;
+        bar(t, name, height, t.half_of_its_height(height / 2.0))
+    };
+    let bar_of_types = bar_of_words("Type").children(types);
     col()
         .w_full()
         .px(PADDING)
         .py(PADDING)
         .gap(GAP)
         .child(col().gap(BETWEEN_TILES).child(tiles(&Layer::WEATHER)).child(tiles(&Layer::MARKS)))
-        .child(bar(t, "Ground", HEIGHT_OF_A_BAR, HEIGHT_OF_A_BAR / 2.0).children(grounds))
+        .child(bar_of_words("Ground").children(grounds))
         .children((!kind.topic().types().is_empty()).then_some(bar_of_types))
-        .child(bar(t, "Map", HEIGHT_OF_A_TILE + 2.0 * PADDING_OF_A_BAR, 15.0).children(topics))
+        .child(bar(t, "Map", t.tall_enough(HEIGHT_OF_A_TILE) + 2.0 * PADDING_OF_A_BAR, t.corner(15.0)).children(topics))
+}
+
+fn height_of_a_word(t: &Theme) -> f32 {
+    t.tall_enough(HEIGHT_OF_A_WORD)
 }
 
 fn bar(t: &Theme, name: &str, height: f32, radius: f32) -> El {
     let bar = row().key(name.to_owned()).w_full().h(height).px(PADDING_OF_A_BAR).items_center();
-    bar.radius(t.corner(radius)).fill(rgb(0).alpha(0.18))
+    bar.radius(radius).fill(t.track())
 }
 
 struct Word<'a> {
@@ -128,17 +136,18 @@ struct Word<'a> {
 
 impl Word<'_> {
     fn beside_its_icon(self, t: &Theme) -> El {
-        let height = HEIGHT_OF_A_BAR - 2.0 * PADDING_OF_A_BAR;
-        self.fill(t, row().h(height).gap(5.0).radius(t.corner(height / 2.0)), 15.0)
+        let height = height_of_a_word(t);
+        self.fill(t, row().h(height).gap(5.0).radius(t.half_of_its_height(height / 2.0)), 15.0)
     }
 
     fn under_its_icon(self, t: &Theme) -> El {
-        self.fill(t, col().h(HEIGHT_OF_A_TILE).gap(1.0).radius(t.corner(12.0)), 19.0)
+        self.fill(t, col().h(t.tall_enough(HEIGHT_OF_A_TILE)).gap(1.0).radius(t.corner(12.0)), 19.0)
     }
 
     fn fill(self, t: &Theme, word: El, size_of_the_icon: f32) -> El {
         let Word { icon, name, is_picked } = self;
-        let (fill, ink) = if is_picked { (t.picked.into(), t.panel_over_the_map) } else { (t.ink.alpha(0.0), t.ink) };
+        let (fill, ink) =
+            if is_picked { (t.picked.into(), t.ink_on_picked_over_the_map()) } else { (t.ink.alpha(0.0), t.ink) };
         word.key(name.to_owned())
             .grow(1.0)
             .items_center()
@@ -176,7 +185,7 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
     };
     col()
         .key(format!("switch {}", layer.name()))
-        .size(width, HEIGHT_OF_A_TILE)
+        .size(width, t.tall_enough(HEIGHT_OF_A_TILE))
         .items_center()
         .justify_center()
         .gap(2.0)

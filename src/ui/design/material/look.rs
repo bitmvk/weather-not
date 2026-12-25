@@ -1,30 +1,29 @@
 use crate::appearance::{Appearance, TonalPalette, Tone};
 use crate::ui::app::State;
-use crate::ui::design::grouped::{self, Card, Group, Letters, Pair, Shadow, Size, Sizes, times_the_letters};
+use crate::ui::design::grouped::{
+    self, Card, Letters, LookOfTheHours, OnIts, Pair, Shadow, Size, Sizes, times_the_letters,
+};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{SkyInks, family};
-use rune::{Cx, Spring};
+use crate::ui::theme::Group;
+use rune::{Curve, Cx, Spring};
 
 pub const DISPLAY: Size = Size::new(57.0, 64.0, 500.0);
 pub const HEADLINE: Size = Size::new(36.0, 44.0, 500.0);
 pub const SECTION: Size = Size::new(24.0, 32.0, 500.0);
 pub const TITLE_LARGE: Size = Size::new(22.0, 28.0, 500.0);
-pub const TITLE: Size = Size::new(16.0, 24.0, 600.0);
+pub const TITLE: Size = Size::new(16.0, 24.0, 700.0);
 pub const BODY_LARGE: Size = Size::new(16.0, 24.0, 400.0);
 pub const BODY: Size = Size::new(14.0, 20.0, 400.0);
-pub const LABEL_LARGE: Size = Size::new(14.0, 20.0, 600.0);
+pub const LABEL_LARGE: Size = Size::new(14.0, 20.0, 700.0);
 pub const LABEL: Size = Size::new(12.0, 16.0, 500.0);
 
 const SIZES: Sizes = Sizes { value: SECTION, title: TITLE, body: BODY, small: LABEL };
 
 pub const MARGIN: f32 = 16.0;
 const PADDING: f32 = 16.0;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct OnIts {
-    pub ground: Rgb,
-    pub ink: Rgb,
-}
+pub const FULLY_ROUND: f32 = 100.0;
+pub const SEGMENTED: Group = Group { gap: 2.0, corner_at_the_ends: 16.0, corner_inside: 4.0, line_between: None };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Roles {
@@ -78,7 +77,7 @@ impl Look {
         let critical = 2.0 * stiffness.sqrt();
         let roles = Roles::of(&s.appearance);
         let on_an_item = Pair { ground: roles.item, ink: roles.on_surface, quiet: roles.on_surface_variant };
-        let on_the_card = roles.secondary_container;
+        let words_on = |OnIts { ground, ink }| Pair { ground, ink, quiet: ink };
         let sky = SkyInks { cloud: roles.on_surface_variant, rain: roles.primary.ground, gold: roles.gold };
         let grouped = grouped::Look {
             letters: Letters { family: family::MATERIAL, times: times_the_letters(cx) },
@@ -90,19 +89,23 @@ impl Look {
             accent: roles.primary.ground,
             track: roles.secondary_container.ground,
             sky,
-            group: Group {
-                gap: 2.0,
-                corner_at_the_ends: 16.0,
-                corner_inside: 4.0,
+            group: SEGMENTED,
+            hours: LookOfTheHours {
+                now: words_on(roles.primary_container),
+                sun: words_on(roles.tertiary_container),
+                icon_of_the_sun: roles.tertiary_container.ink,
+                corner_of_the_sun: Some(FULLY_ROUND),
+                picked: roles.secondary_container.ground,
+                around_the_picked: roles.page,
                 corner_when_picked: 16.0,
-                line_between: None,
+                thickness_of_the_line: 8.0,
             },
             card: Card {
-                inks: Pair { ground: on_the_card.ground, ink: on_the_card.ink, quiet: on_the_card.ink },
+                inks: words_on(roles.secondary_container),
                 corner: 28.0,
                 shadow: Shadow { down: 3.0, blur: 8.0, color: rgb(0).alpha(0.3) },
             },
-            glide: Spring::from_stiffness_damping(stiffness, damping * critical, 1.0),
+            glide: Curve::Spring(Spring::from_stiffness_damping(stiffness, damping * critical, 1.0)),
         };
         Look { roles, grouped }
     }

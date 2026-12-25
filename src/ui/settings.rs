@@ -36,7 +36,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     let sources = Source::ALL.map(|source| {
         t.choice(source.name(), source.about(), s.settings.source == source, move |s, _| s.set_source(source))
     });
-    let mut source = t.section("Forecast source").children(sources);
+    let mut source = t.section("Forecast source").children(t.options(sources));
     if s.settings.source == Source::OpenMeteo {
         source = source.child(t.note("Running your own Open-Meteo server? Put its address here.")).child(t.field(
             &s.server,
@@ -46,10 +46,10 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     }
     let content = col()
         .gap(30.0)
-        .child(t.section("Design").children(designs))
-        .child(t.section("How rude is Barry?").children(levels))
+        .child(t.section("Design").children(t.options(designs)))
+        .child(t.section("How rude is Barry?").children(t.options(levels)))
         .child(widget_page::list(s))
-        .children(s.design().is_handwritten.then(|| t.section("His writing").children(writing)))
+        .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))
         .child(t.section("Units").child(units(s)))
         .child(source)
         .child(

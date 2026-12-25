@@ -117,12 +117,12 @@ pub fn view(s: &State, look: Look, size: Size) -> El {
         .radius(look.card.corner)
         .fill(look.card.inks.ground.into())
         .shadow(shadow.down, shadow.blur, shadow.color)
-        .live_offset(marks.from_there_to_its_side_of_the_row.smooth(look.glide))
+        .live_offset(marks.from_there_to_its_side_of_the_row.smooth_with(look.glide))
         .child(details.absolute(0.0, 0.0).size(size.wide, size.tall));
     el().key("place")
         .absolute((look.width - size.wide) / 2.0, 0.0)
         .size(size.wide, size.tall)
-        .live_offset(marks.card_with_its_top_at_the_row.smooth(look.glide))
+        .live_offset(marks.card_with_its_top_at_the_row.smooth_with(look.glide))
         .transition(Transition::scale(0.9).combined(Transition::opacity()))
         .child(card)
 }

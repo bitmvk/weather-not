@@ -131,13 +131,13 @@ impl<'a> Report<'a> {
         self.units.clock(self.zone.hour(time))
     }
 
-    pub fn name_of(&self, hour: &Hour) -> String {
+    pub fn is_now(&self, hour: &Hour) -> bool {
         let first_that_has_not_ended = self.ahead.iter().find(|ahead| ahead.time + HOUR > self.time);
-        if first_that_has_not_ended.is_some_and(|first| first.time == hour.time) {
-            "Now".to_owned()
-        } else {
-            self.clock(hour.time)
-        }
+        first_that_has_not_ended.is_some_and(|first| first.time == hour.time)
+    }
+
+    pub fn name_of(&self, hour: &Hour) -> String {
+        if self.is_now(hour) { "Now".to_owned() } else { self.clock(hour.time) }
     }
 
     pub fn rain_of(&self, hour: &Hour, hours: &[Hour]) -> String {

@@ -10,7 +10,7 @@ use super::Design;
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{family, style};
-use crate::ui::theme::{Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{Button, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
 use rune::tok::TextStyle;
 use rune::{El, col, el, row, text};
 
@@ -45,13 +45,26 @@ fn theme(_: &State) -> Theme {
         picked: YELLOW,
         ink_on_picked: BLACK,
         font: family::TELETEXT_NARROW,
-        titles: Titles { font: family::TELETEXT_NARROW, times_the_size: 1.0 },
+        titles: Titles {
+            font: family::TELETEXT_NARROW,
+            times_the_size: 1.0,
+            of_a_page: LARGE_AND_HEAVY,
+            of_a_section: LARGE_AND_HEAVY,
+            are_quiet_over_a_section: false,
+        },
         roundness: Roundness::Times(0.0),
+        group: None,
+        button: Button { height: 54.0, corner: 0.0, letters: 17.0, weight: 700.0 },
+        corner_of_a_panel: 0.0,
+        least_for_a_finger: 0.0,
+        margin: 20.0,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: CYAN,
             box_ground: BLUE,
             edge: CYAN,
             layer_that_is_on: BLUE,
+            control_that_is_on: WHITE,
+            track: BLACK,
         }),
     }
 }

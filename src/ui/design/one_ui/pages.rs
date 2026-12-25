@@ -32,7 +32,8 @@ impl Look {
     }
 
     fn tell_in_the_middle(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
-        self.tell(words, size, ink).align(Align::Center)
+        let width = self.grouped.width - 2.0 * (TEXT_FROM_THE_EDGE + PADDING);
+        self.grouped.letters.tell_within(width, words, size, ink).align(Align::Center)
     }
 
     fn sub_header(&self, words: &str) -> El {
@@ -83,12 +84,14 @@ fn page_whose_top_shrinks(
     viewing_area: El,
     rest: El,
 ) -> El {
+    const GONE_AT: f32 = 0.625;
     let (viewing, bar) = (top.viewing_area.clone(), top.title_in_the_bar.clone());
-    let shrinks_over = (cx.window_size().1 * VIEWING_AREA_PER_HEIGHT - APP_BAR - cx.safe_area()[0]).max(1.0);
+    let (height, covered) = (top.height_of_the_viewing_area.clone(), APP_BAR + cx.safe_area()[0]);
+    let measured = height.clone();
     let old_words_are_gone_before_new_ones_come = move |at: ScrollPos| {
-        let part = (at.offset[1] / shrinks_over).clamp(0.0, 1.0);
-        viewing.set((1.0 - 1.6 * part).clamp(0.0, 1.0));
-        bar.set((2.5 * part - 1.5).clamp(0.0, 1.0));
+        let part = (at.offset[1] / (height.get() - covered).max(1.0)).clamp(0.0, 1.0);
+        viewing.set((1.0 - part / GONE_AT).clamp(0.0, 1.0));
+        bar.set(((part - GONE_AT) / (1.0 - GONE_AT)).clamp(0.0, 1.0));
     };
     let title = look.say(title, TITLE_IN_THE_BAR, look.colours.ink).shrink().truncate();
     let app_bar = row()
@@ -102,7 +105,13 @@ fn page_whose_top_shrinks(
         .fill(look.colours.page.into())
         .live_opacity(&top.title_in_the_bar)
         .child(title);
-    let content = col().w_full().child(viewing_area.live_opacity(&top.viewing_area)).child(rest);
+    let content = col()
+        .w_full()
+        .child(viewing_area.live_opacity(&top.viewing_area).on_layout_any(move |[_, _, _, tall], tx| {
+            measured.set(tall);
+            tx.live_only();
+        }))
+        .child(rest);
     el().w_full()
         .h_full()
         .fill(look.colours.page.into())
@@ -165,26 +174,30 @@ fn now(look: Look, report: &Report) -> Vec<El> {
         units.temp(report.low)
     );
     let words = match report.headline() {
-        Headline::Warning { .. } => look.tell_in_the_middle(now.sky.name(), TITLE_OF_THE_PAGE, look.colours.ink),
-        Headline::Barry { rows, remark } => barrys_line(look, rows, remark),
+        Headline::Warning { .. } => None,
+        Headline::Barry { rows, remark } => Some(barrys_line(look, rows, remark)),
     };
-    vec![temperature, words, look.tell_in_the_middle(facts, BODY, look.colours.ink)]
+    let facts = look.tell_in_the_middle(facts, BODY, look.colours.ink);
+    [temperature].into_iter().chain(words).chain([facts]).collect()
 }
 
 fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: bool, below: El) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let colours = look.colours;
-    let warning = report.warning().map(|alert| {
-        let advice = crate::barry::lines::SEVERE_WARNING;
+    let warning = match report.headline() {
+        Headline::Warning { title, remark: advice } => Some((title, advice)),
+        Headline::Barry { .. } => None,
+    };
+    let warning = warning.map(|(title, advice)| {
         beside_the_edges(
-            severe_sign_that_opens_the_warnings(look.block(), &alert.title, advice)
+            severe_sign_that_opens_the_warnings(look.block(), title, advice)
                 .gap(4.0)
-                .child(look.tell(&alert.title, TITLE_OF_THE_PAGE, colours.warning))
+                .child(look.tell(title, TITLE_OF_THE_PAGE, colours.warning))
                 .child(look.tell(advice, BODY, colours.ink)),
         )
     });
     let advisory = report.advisory().map(|alert| {
-        let words = look.say(&alert.title, TITLE, colours.warning).wrap().grow(1.0).shrink();
+        let words = look.say(&alert.title, TITLE, colours.advisory).wrap().grow(1.0).shrink();
         let sign = sign_that_opens_the_warnings(row(), alert.title.clone())
             .w_full()
             .min_h(56.0)
@@ -194,7 +207,11 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
             .items_center()
             .radius(CORNER)
             .fill(colours.block.into());
-        beside_the_edges(sign.child(words).child(Icon::Right.draw(18.0, colours.quiet)))
+        beside_the_edges(
+            sign.child(Icon::Warning.draw(24.0, colours.advisory))
+                .child(words)
+                .child(Icon::Right.draw(18.0, colours.quiet)),
+        )
     });
     let rain = report.soon.as_ref().map(|soon| beside_the_edges(look.block().child(look.grouped.rain_soon(soon))));
     let screen = Screen {

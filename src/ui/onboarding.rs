@@ -77,13 +77,17 @@ fn level(s: &State, room: f32) -> El {
             s.settings.level = level;
         })
     });
-    col().gap(9.0).child(hello).child(el().h(4.0)).child(t.heading("How rude should he be?")).children(choices).child(
-        t.note(&format!(
+    col()
+        .gap(9.0)
+        .child(hello)
+        .child(el().h(4.0))
+        .child(t.heading("How rude should he be?"))
+        .children(t.options(choices))
+        .child(t.note(&format!(
             "Rain, {}: \u{201c}{}\u{201d}",
             s.level().name().to_lowercase(),
             s.level().line_about_ordinary_rain()
-        )),
-    )
+        )))
 }
 
 fn place(s: &State, room: f32) -> El {
@@ -120,7 +124,7 @@ fn source(s: &State) -> El {
         .gap(9.0)
         .child(t.heading("Whose forecast?"))
         .child(t.note("They are all free and need no account. One is used at a time."))
-        .children(sources)
+        .children(t.options(sources))
         .child(el().h(6.0))
         .child(t.heading("Units"))
         .child(units(s))

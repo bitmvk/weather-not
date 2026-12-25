@@ -1,9 +1,12 @@
 use crate::appearance::Appearance;
 use crate::ui::app::State;
-use crate::ui::design::grouped::{self, Card, Group, Letters, Pair, Shadow, Size, Sizes, times_the_letters};
+use crate::ui::design::grouped::{
+    self, Card, Letters, LookOfTheHours, OnIts, Pair, Shadow, Size, Sizes, times_the_letters,
+};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{SkyInks, family};
-use rune::{Cx, Spring};
+use crate::ui::theme::Group;
+use rune::{Curve, Cx, Easing};
 
 pub const TEMPERATURE: Size = Size::new(76.0, 84.0, 400.0);
 pub const TITLE_OF_THE_PAGE: Size = Size::new(26.0, 34.0, 600.0);
@@ -22,12 +25,6 @@ pub const PADDING: f32 = TEXT_FROM_THE_EDGE - MARGIN;
 pub const CORNER: f32 = 26.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Button {
-    pub ground: Rgb,
-    pub ink: Rgb,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Colours {
     pub page: Rgb,
     pub block: Rgb,
@@ -36,9 +33,11 @@ pub struct Colours {
     pub line: Rgb,
     pub track: Rgb,
     pub accent: Rgb,
-    pub button: Button,
+    pub button: OnIts,
     pub card: Rgb,
     pub warning: Rgb,
+    pub advisory: Rgb,
+    pub picked: Rgb,
     pub gold: Rgb,
 }
 
@@ -50,9 +49,11 @@ const LIGHT: Colours = Colours {
     line: rgb(0xE6E6EA),
     track: rgb(0xD7E6F8),
     accent: rgb(0x0072DE),
-    button: Button { ground: rgb(0x0072DE), ink: WHITE },
+    button: OnIts { ground: rgb(0x0072DE), ink: WHITE },
     card: WHITE,
     warning: rgb(0xC62828),
+    advisory: rgb(0x8F5300),
+    picked: rgb(0xE9E9EE),
     gold: rgb(0xB26A00),
 };
 
@@ -64,15 +65,21 @@ const DARK: Colours = Colours {
     line: rgb(0x343438),
     track: rgb(0x24384F),
     accent: rgb(0x3E91FF),
-    button: Button { ground: rgb(0x3E91FF), ink: rgb(0x000000) },
+    button: OnIts { ground: rgb(0x3E91FF), ink: rgb(0x000000) },
     card: rgb(0x36363B),
     warning: rgb(0xFF8A80),
+    advisory: rgb(0xFFB74D),
+    picked: rgb(0x323236),
     gold: rgb(0xFFD27A),
 };
 
 impl Colours {
     pub fn of(appearance: &Appearance) -> Colours {
         if appearance.is_dark { DARK } else { LIGHT }
+    }
+
+    pub fn group(&self) -> Group {
+        Group { gap: 0.0, corner_at_the_ends: CORNER, corner_inside: 0.0, line_between: Some(self.line) }
     }
 }
 
@@ -84,32 +91,37 @@ pub struct Look {
 
 impl Look {
     pub fn new(s: &State, cx: &Cx<State>) -> Look {
-        const WITHOUT_BOUNCING: f32 = 0.0;
+        const SECONDS: f32 = 0.4;
         let colours = Colours::of(&s.appearance);
         let Colours { block, ink, quiet, accent, .. } = colours;
+        let in_a_block = Pair { ground: block, ink, quiet };
         let grouped = grouped::Look {
             letters: Letters { family: family::ONE_UI, times: times_the_letters(cx) },
             sizes: SIZES,
             width: cx.window_size().0,
             margin: MARGIN,
             padding: PADDING,
-            inks: Pair { ground: block, ink, quiet },
+            inks: in_a_block,
             accent,
             track: colours.track,
             sky: SkyInks { cloud: quiet, rain: accent, gold: colours.gold },
-            group: Group {
-                gap: 0.0,
-                corner_at_the_ends: CORNER,
-                corner_inside: 0.0,
-                corner_when_picked: 18.0,
-                line_between: Some(colours.line),
+            group: colours.group(),
+            hours: LookOfTheHours {
+                now: in_a_block,
+                sun: in_a_block,
+                icon_of_the_sun: colours.gold,
+                corner_of_the_sun: None,
+                picked: colours.picked,
+                around_the_picked: colours.picked,
+                corner_when_picked: 0.0,
+                thickness_of_the_line: 4.0,
             },
             card: Card {
                 inks: Pair { ground: colours.card, ink, quiet },
                 corner: CORNER,
                 shadow: Shadow { down: 6.0, blur: 24.0, color: rgb(0).alpha(0.22) },
             },
-            glide: Spring::new(0.35, WITHOUT_BOUNCING),
+            glide: Curve::tween(SECONDS, Easing::cubic(0.22, 0.25, 0.0, 1.0)),
         };
         Look { colours, grouped }
     }
@@ -124,11 +136,15 @@ mod tests {
         const LEAST: f32 = 4.5;
         for colours in [LIGHT, DARK] {
             for ink in [colours.ink, colours.quiet] {
-                for ground in [colours.page, colours.block, colours.card] {
+                for ground in [colours.page, colours.block, colours.card, colours.picked] {
                     assert!(ink.contrast(ground) >= LEAST, "{ink:?} on {ground:?}: {}", ink.contrast(ground));
                 }
             }
-            assert!([colours.accent, colours.warning].iter().all(|ink| ink.contrast(colours.block) >= LEAST));
+            assert!(
+                [colours.accent, colours.warning, colours.advisory]
+                    .iter()
+                    .all(|ink| ink.contrast(colours.block) >= LEAST)
+            );
             assert!(colours.button.ink.contrast(colours.button.ground) >= LEAST);
         }
     }

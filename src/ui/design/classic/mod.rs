@@ -14,7 +14,7 @@ use crate::ui::app::State;
 use crate::ui::bar;
 use crate::ui::palette::{Mood, WHITE, rgb};
 use crate::ui::parts::family;
-use crate::ui::theme::{Roundness, Theme, Titles};
+use crate::ui::theme::{Button, LARGE_AND_HEAVY, Roundness, Theme, Titles};
 use marks::Marks;
 use rune::Tx;
 use std::time::Duration;
@@ -48,8 +48,19 @@ fn theme(s: &State) -> Theme {
         picked: WHITE,
         ink_on_picked: page,
         font: family::PRINT,
-        titles: Titles { font: family::PRINT, times_the_size: 1.0 },
+        titles: Titles {
+            font: family::PRINT,
+            times_the_size: 1.0,
+            of_a_page: LARGE_AND_HEAVY,
+            of_a_section: LARGE_AND_HEAVY,
+            are_quiet_over_a_section: false,
+        },
         roundness: Roundness::Times(1.0),
+        group: None,
+        button: Button { height: 54.0, corner: 27.0, letters: 17.0, weight: 700.0 },
+        corner_of_a_panel: 14.0,
+        least_for_a_finger: 0.0,
+        margin: 20.0,
         colours_instead_of_shades: None,
     }
 }

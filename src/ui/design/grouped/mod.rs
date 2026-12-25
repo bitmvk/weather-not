@@ -11,10 +11,12 @@ pub use week::week;
 use crate::report::{Detail, NextTwoHours};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{Icon, SkyInks, wind_arrow};
+use crate::ui::theme::Group;
 use crate::units::DegreesFromNorth;
-use rune::{Color, Cx, El, Spring, col, el, row};
+use rune::{Color, Curve, Cx, El, col, el, row};
 
 pub const LEAST_FOR_A_FINGER: f32 = 48.0;
+const ARROW_OR_DROP: f32 = 16.0;
 const LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH: f32 = 1.3;
 const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;
 const LARGEST_TIMES_THE_LETTERS: f32 = 2.0;
@@ -32,19 +34,16 @@ pub struct Sizes {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OnIts {
+    pub ground: Rgb,
+    pub ink: Rgb,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pair {
     pub ground: Rgb,
     pub ink: Rgb,
     pub quiet: Rgb,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Group {
-    pub gap: f32,
-    pub corner_at_the_ends: f32,
-    pub corner_inside: f32,
-    pub corner_when_picked: f32,
-    pub line_between: Option<Rgb>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -62,6 +61,18 @@ pub struct Shadow {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub struct LookOfTheHours {
+    pub now: Pair,
+    pub sun: Pair,
+    pub icon_of_the_sun: Rgb,
+    pub corner_of_the_sun: Option<f32>,
+    pub picked: Rgb,
+    pub around_the_picked: Rgb,
+    pub corner_when_picked: f32,
+    pub thickness_of_the_line: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Look {
     pub letters: Letters,
     pub sizes: Sizes,
@@ -73,8 +84,9 @@ pub struct Look {
     pub track: Rgb,
     pub sky: SkyInks,
     pub group: Group,
+    pub hours: LookOfTheHours,
     pub card: Card,
-    pub glide: Spring,
+    pub glide: Curve,
 }
 
 impl Look {
@@ -86,19 +98,6 @@ impl Look {
         self.letters.times >= LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH
     }
 
-    fn corners(&self, [row, rows]: [usize; 2], [column, columns]: [usize; 2]) -> [f32; 4] {
-        let Group { corner_at_the_ends, corner_inside, .. } = self.group;
-        let (top, bottom) = (row == 0, row + 1 == rows);
-        let (left, right) = (column == 0, column + 1 == columns);
-        [top && left, top && right, bottom && right, bottom && left]
-            .map(|is_a_corner_of_the_group| if is_a_corner_of_the_group { corner_at_the_ends } else { corner_inside })
-    }
-
-    fn line_above(&self, row: usize) -> Option<El> {
-        let line = self.group.line_between.filter(|_| row > 0)?;
-        Some(el().pin(Some(self.padding), Some(0.0), Some(self.padding), None).h(1.0).fill(line.into()))
-    }
-
     pub fn item(&self, index: usize, count: usize) -> El {
         row()
             .w_full()
@@ -107,9 +106,9 @@ impl Look {
             .py(12.0)
             .gap(12.0)
             .items_center()
-            .corners(self.corners([index, count], [0, 1]))
+            .corners(self.group.corners([index, count], [0, 1]))
             .fill(self.inks.ground.into())
-            .children(self.line_above(index))
+            .children(self.group.line_above(index, self.padding))
     }
 
     pub fn group(&self, items: impl IntoIterator<Item = El>) -> El {
@@ -120,10 +119,15 @@ impl Look {
         row().gap(3.0).items_center().child(wind_arrow(from, ink)).child(self.letters.say(words, self.sizes.small, ink))
     }
 
-    fn rain(&self, words: String) -> Option<El> {
+    fn icon(&self, size: f32) -> f32 {
+        const MOST_TIMES: f32 = 1.5;
+        size * self.letters.times.clamp(1.0, MOST_TIMES)
+    }
+
+    fn rain(&self, words: String, ink: Rgb) -> Option<El> {
         let words = Some(words).filter(|words| !words.is_empty())?;
         let size = self.letters.height(self.sizes.small) * 0.8;
-        let words = self.letters.say(words, self.sizes.small.weighing(700.0), self.accent);
+        let words = self.letters.say(words, self.sizes.small.weighing(700.0), ink);
         Some(row().gap(2.0).items_center().child(Icon::Drop.draw(size, self.accent)).child(words))
     }
 
@@ -152,9 +156,9 @@ impl Look {
         let rows = details.len().div_ceil(columns);
         self.group(details.chunks(columns).enumerate().map(|(i, pair)| {
             let tiles = pair.iter().enumerate().map(|(k, detail)| {
-                self.tile(detail).corners(self.corners([i, rows], [k, pair.len()])).fill(self.inks.ground.into())
+                self.tile(detail).corners(self.group.corners([i, rows], [k, pair.len()])).fill(self.inks.ground.into())
             });
-            let line = self.line_above(i);
+            let line = self.group.line_above(i, self.padding);
             row().w_full().items_stretch().gap(self.group.gap).children(tiles).children(line)
         }))
     }
