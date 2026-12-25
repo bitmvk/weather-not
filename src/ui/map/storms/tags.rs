@@ -1,6 +1,6 @@
 use crate::map::{Layer, Storm};
 use crate::ui::app::State;
-use crate::ui::map::page::{FROM_THE_SIDES, Layout};
+use crate::ui::map::page::{FROM_THE_SIDES, Layout, pill};
 use crate::ui::map::tape;
 use crate::ui::parts::{FeltPress, print};
 use rune::{El, row};
@@ -95,16 +95,8 @@ impl Tag<'_> {
         let words = |words: &str| print(words, 12.0, 700.0, t.ink);
         let (name, arrow) = (words(&self.storm.name), words(way.arrow()));
         let [first, last] = if let Way::Right = way { [name, arrow] } else { [arrow, name] };
-        row()
+        pill(&t, row().px(9.0).gap(5.0), HEIGHT)
             .key(format!("tag {id}"))
-            .h(HEIGHT)
-            .px(9.0)
-            .gap(5.0)
-            .items_center()
-            .radius(t.corner(HEIGHT / 2.0))
-            .fill(t.panel_over_the_map.into())
-            .border(1.0, t.panel_edge())
-            .role("button")
             .label(format!("Go to {}", self.storm.name))
             .press_scale(0.94)
             .tap(move |s, tx| s.go_to_storm(id.clone(), tx))

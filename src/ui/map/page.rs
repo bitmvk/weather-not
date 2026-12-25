@@ -134,7 +134,7 @@ fn back_to_now(s: &State, t: &Theme) -> Option<El> {
     let now = map.times().closest_to_now(s.now);
     let is_away = !map.tape.is_playing() && map.tape.goal().unwrap_or(map.time_shown(s.now)) != now;
     is_away.then(|| {
-        panel_button(t, tape::WIDTH, HEIGHT_OF_A_SMALL_BUTTON)
+        pill(t, el().w(tape::WIDTH).center().press_scale(0.9), HEIGHT_OF_A_SMALL_BUTTON)
             .key("Now")
             .label("Back to now")
             .tap(move |s, tx| s.glide_to(now, tx))
@@ -142,18 +142,18 @@ fn back_to_now(s: &State, t: &Theme) -> Option<El> {
     })
 }
 
-fn panel_button(t: &Theme, width: f32, height: f32) -> El {
-    el().size(width, height)
+pub fn pill(t: &Theme, content: El, height: f32) -> El {
+    content
+        .h(height)
+        .items_center()
         .radius(t.corner(height / 2.0))
-        .center()
         .fill(t.panel_over_the_map.into())
         .border(1.0, t.panel_edge())
         .role("button")
-        .press_scale(0.9)
 }
 
 pub fn round_button(t: &Theme, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    panel_button(t, HEIGHT_FOR_A_THUMB, HEIGHT_FOR_A_THUMB)
+    pill(t, el().w(HEIGHT_FOR_A_THUMB).center().press_scale(0.9), HEIGHT_FOR_A_THUMB)
         .key(label.to_owned())
         .label(label)
         .tap(press)

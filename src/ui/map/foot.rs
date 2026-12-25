@@ -1,4 +1,4 @@
-use super::page::{GAP, HEIGHT_FOR_A_THUMB, round_button};
+use super::page::{GAP, HEIGHT_FOR_A_THUMB, pill, round_button};
 use super::{Panel, storms, tape};
 use crate::map::{Kind, Layer, Lines, Style, Topic};
 use crate::net::Error;
@@ -67,16 +67,8 @@ fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
     const LEAST_WIDTH_FOR_AN_ICON: f32 = 330.0;
     let kind = s.map.kind;
     let icon = (width > LEAST_WIDTH_FOR_AN_ICON).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
-    let what_is_on = row()
+    let what_is_on = pill(t, row().px(14.0).gap(7.0), HEIGHT_FOR_A_THUMB)
         .key("Maps and layers")
-        .h(HEIGHT_FOR_A_THUMB)
-        .px(14.0)
-        .gap(7.0)
-        .items_center()
-        .radius(t.corner(HEIGHT_FOR_A_THUMB / 2.0))
-        .fill(t.panel_over_the_map.into())
-        .border(1.0, t.panel_edge())
-        .role("button")
         .label("Maps and layers")
         .expanded(is_open)
         .press_scale(0.95)

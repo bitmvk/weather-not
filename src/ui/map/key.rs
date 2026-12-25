@@ -103,31 +103,14 @@ fn colors(kind: Kind, style: Style, parts: Range<f32>, width: f32) -> El {
     el().size(width, HEIGHT).clip_rounded(HEIGHT / 2.0).child(canvas(shape).size(width, HEIGHT))
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Owner {
-    Noaa,
-    Dwd,
-    Ecmwf,
-}
+const OWNERS: [&str; 3] = ["NOAA", "DWD", "ECMWF"];
 
-impl Owner {
-    const ALL: [Owner; 3] = [Owner::Noaa, Owner::Dwd, Owner::Ecmwf];
-
-    fn name(self) -> &'static str {
-        match self {
-            Owner::Noaa => "NOAA",
-            Owner::Dwd => "DWD",
-            Owner::Ecmwf => "ECMWF",
-        }
-    }
-
-    fn who_made(by: By) -> &'static [Owner] {
-        match by {
-            By::Noaa => &[Owner::Noaa],
-            By::Dwd => &[Owner::Dwd],
-            By::Ecmwf => &[Owner::Ecmwf],
-            By::DwdIntoEcmwf => &[Owner::Dwd, Owner::Ecmwf],
-        }
+fn owners_of(by: By) -> &'static [&'static str] {
+    match by {
+        By::Noaa => &["NOAA"],
+        By::Dwd => &["DWD"],
+        By::Ecmwf => &["ECMWF"],
+        By::DwdIntoEcmwf => &["DWD", "ECMWF"],
     }
 }
 
@@ -155,26 +138,26 @@ fn owners_of_what_is_on(s: &State) -> String {
     let map = &s.map;
     let layers = s.settings.map_layers;
     let time = map.time_shown(s.now);
-    let mut owned: Vec<(Owner, &str)> = Vec::new();
+    let mut owned: Vec<(&str, &str)> = Vec::new();
     let mut add = |element: Element, time: UnixSeconds, words: &'static str| {
         let by = map.stock.index.times(element).by(time);
-        owned.extend(by.map_or(&[][..], Owner::who_made).iter().map(|&owner| (owner, words)));
+        owned.extend(by.map_or(&[][..], owners_of).iter().map(|&owner| (owner, words)));
     };
     add(map.kind.timed_by(), time, map_in_words(map.kind));
     for (element, time) in map.extras(layers, time) {
         add(element, time, layer_in_words(element));
     }
     if layers.has(Layer::Tropical, map.kind.topic()) && !map.stock.index.storms.is_empty() {
-        owned.push((Owner::Noaa, "tropical"));
+        owned.push(("NOAA", "tropical"));
     }
     if map.storm_on_card().is_some_and(|storm| !storm.expected.is_empty()) {
-        owned.push((Owner::Ecmwf, "track"));
+        owned.push(("ECMWF", "track"));
     }
-    let all_of = |owner: Owner| {
+    let all_of = |owner: &str| {
         let what: Vec<&str> = owned.iter().filter(|(by, _)| *by == owner).map(|(_, words)| *words).collect();
-        (!what.is_empty()).then(|| format!("{} {}", owner.name(), what.join(", ")))
+        (!what.is_empty()).then(|| format!("{} {}", owner, what.join(", ")))
     };
-    Owner::ALL.into_iter().filter_map(all_of).collect::<Vec<_>>().join(" · ")
+    OWNERS.into_iter().filter_map(all_of).collect::<Vec<_>>().join(" · ")
 }
 
 fn more(s: &State, t: &Theme) -> El {
