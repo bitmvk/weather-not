@@ -120,7 +120,7 @@ impl Look {
         row().gap(3.0).items_center().child(wind_arrow(from, ink)).child(self.letters.say(words, self.sizes.small, ink))
     }
 
-    fn icon(&self, size: f32) -> f32 {
+    pub fn icon(&self, size: f32) -> f32 {
         const MOST_TIMES: f32 = 1.5;
         size * self.letters.times.clamp(1.0, MOST_TIMES)
     }

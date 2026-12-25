@@ -6,7 +6,7 @@ use crate::ui::app::State;
 use crate::ui::design::chart::likely_range;
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::palette::Rgb;
-use crate::ui::parts::{sky_icon_in, sun_on_the_horizon};
+use crate::ui::parts::{sky_icon_in, sun_on_the_horizon_in};
 use crate::units::{Celsius, Extent};
 use crate::weather::{HOUR, Hour};
 use rune::{El, LineCap, Shape, Transition, canvas, col, el, row};
@@ -64,7 +64,11 @@ pub fn hours(s: &State, look: Look, report: &Report, hours: &[Hour], screen: Scr
                 .h(item.tall)
                 .gap(GAP)
                 .items_center()
-                .child(el().w(look.icon(ICON)).center().child(sun_on_the_horizon(look.hours.icon_of_the_sun)))
+                .child(
+                    el().w(look.icon(ICON))
+                        .center()
+                        .child(sun_on_the_horizon_in(look.hours.icon_of_the_sun, look.icon(16.0))),
+                )
                 .child(look.letters.say(words, look.sizes.small.weighing(600.0), look.hours.sun.quiet)),
         )
     });

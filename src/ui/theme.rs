@@ -15,9 +15,11 @@ pub struct Theme {
     pub titles: Titles,
     pub roundness: Roundness,
     pub group: Option<Group>,
+    pub choices_in_a_row: ChoicesInARow,
     pub button: Button,
     pub corner_of_a_panel: f32,
     pub least_for_a_finger: f32,
+    pub least_letters: f32,
     pub margin: f32,
     pub colours_instead_of_shades: Option<WholeColours>,
 }
@@ -65,6 +67,14 @@ pub struct Group {
     pub corner_at_the_ends: f32,
     pub corner_inside: f32,
     pub line_between: Option<Rgb>,
+    pub padding: f32,
+    pub words_around_it_are_further_in: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ChoicesInARow {
+    InATrough,
+    Apart { gap: f32, corner_inside: f32 },
 }
 
 impl Group {
@@ -82,15 +92,25 @@ impl Group {
     }
 }
 
-const PADDING_OF_AN_OPTION: f32 = 16.0;
-
 impl Theme {
+    fn padding_of_an_option(&self) -> f32 {
+        const WITHOUT_A_GROUP: f32 = 16.0;
+        self.group.map_or(WITHOUT_A_GROUP, |group| group.padding)
+    }
+
+    fn beside_a_group(&self, words: El) -> El {
+        match self.group.map(|group| group.words_around_it_are_further_in) {
+            Some(further_in) if further_in > 0.0 => row().w_full().px(further_in).child(words),
+            _ => words,
+        }
+    }
+
     pub fn options(&self, options: impl IntoIterator<Item = El>) -> Vec<El> {
         let options: Vec<El> = options.into_iter().collect();
         let Some(group) = self.group else { return options };
         let count = options.len();
         let joined = options.into_iter().enumerate().map(|(i, option)| {
-            option.corners(group.corners([i, count], [0, 1])).children(group.line_above(i, PADDING_OF_AN_OPTION))
+            option.corners(group.corners([i, count], [0, 1])).children(group.line_above(i, group.padding))
         });
         vec![col().w_full().gap(group.gap).children(joined)]
     }
@@ -186,7 +206,7 @@ impl Theme {
         let solid_even_over_a_sky = self.page.mix(self.ink, if picked { 0.18 } else { 0.07 });
         row()
             .w_full()
-            .px(PADDING_OF_AN_OPTION)
+            .px(self.padding_of_an_option())
             .py(13.0)
             .gap(14.0)
             .items_center()
@@ -219,7 +239,8 @@ impl Theme {
     pub fn heading(&self, words: &str) -> El {
         let (size, weight) = self.titles.of_a_section;
         let words = |ink: Color| self.title(words, size, weight, ink);
-        if self.titles.are_quiet_over_a_section { words(self.soft_ink(0.78)) } else { words(self.ink.into()) }
+        let quiet = self.titles.are_quiet_over_a_section;
+        self.beside_a_group(words(if quiet { self.soft_ink(0.78) } else { self.ink.into() }))
     }
 
     pub fn section(&self, title: &str) -> El {
@@ -227,14 +248,14 @@ impl Theme {
     }
 
     pub fn note(&self, words: &str) -> El {
-        self.print(words, 14.5, 400.0, self.soft_ink(0.78)).wrap().w_full()
+        self.beside_a_group(self.print(words, 14.5, 400.0, self.soft_ink(0.78)).wrap().w_full())
     }
 
     pub fn link(&self, words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         row()
             .w_full()
             .min_h(54.0)
-            .px(PADDING_OF_AN_OPTION)
+            .px(self.padding_of_an_option())
             .items_center()
             .justify_between()
             .radius(self.corner(18.0))

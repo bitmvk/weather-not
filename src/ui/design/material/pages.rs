@@ -4,7 +4,7 @@ use crate::barry::{Scene, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
 use crate::ui::design::grouped::{
-    LEAST_FOR_A_FINGER, OnIts, Size, hours, hours_and_what_their_card_may_reach_over, week,
+    LEAST_FOR_A_FINGER, Letters, OnIts, Size, hours, hours_and_what_their_card_may_reach_over, week,
 };
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
@@ -109,7 +109,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
         Headline::Barry { rows, remark } => barrys_line(look, rows, remark),
     };
     let advisory = report.advisory().map(|alert| {
-        let ink = roles.tertiary_container.ink;
+        let ink = roles.on_surface;
         let sign = sign_that_opens_the_warnings(row(), alert.title.clone())
             .w_full()
             .min_h(56.0)
@@ -118,8 +118,8 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
             .gap(12.0)
             .items_center()
             .radius(EXTRA_LARGE_CORNER)
-            .fill(roles.tertiary_container.ground.into())
-            .child(Icon::Warning.draw(24.0, ink))
+            .fill(roles.item.into())
+            .child(Icon::Warning.draw(24.0, roles.gold))
             .child(look.say(&alert.title, TITLE, ink).wrap().grow(1.0).shrink())
             .child(Icon::Right.draw(18.0, ink));
         el().w_full().px(MARGIN).pt(16.0).child(sign)
@@ -177,8 +177,9 @@ fn hero(look: Look, temperature: String, (sky, is_dark): (Sky, bool), title: &st
     let (roles, times) = (look.roles, look.grouped.letters.times.max(1.0));
     let size = COOKIE * times.min(1.5);
     let number = look.grouped.letters.so_that_words_fit(&temperature, DISPLAY, size * PART_FOR_THE_NUMBER);
-    let petal = roles.tertiary_container;
-    let inks = SkyInks { cloud: petal.ink, rain: petal.ink, gold: petal.ink };
+    let (petal, on_the_petal) = (look.grouped.icon(PETAL), roles.tertiary_container);
+    let ink = on_the_petal.ink;
+    let inks = SkyInks { cloud: ink, rain: ink, gold: ink };
     let temperature = el()
         .size(size, size)
         .child(cookie(size, roles.primary.ground).absolute(0.0, 0.0))
@@ -189,12 +190,12 @@ fn hero(look: Look, temperature: String, (sky, is_dark): (Sky, bool), title: &st
         )))
         .child(
             col()
-                .absolute(size - PETAL, size - PETAL)
-                .size(PETAL, PETAL)
-                .radius(PETAL / 2.0)
+                .absolute(size - petal, size - petal)
+                .size(petal, petal)
+                .radius(petal / 2.0)
                 .center()
-                .fill(petal.ground.into())
-                .child(sky_icon_in(inks, sky, is_dark, 32.0)),
+                .fill(on_the_petal.ground.into())
+                .child(sky_icon_in(inks, sky, is_dark, look.grouped.icon(32.0))),
         );
     let facts = facts.iter().map(|fact| look.tell(fact, BODY, roles.on_surface_variant));
     let words = col()
@@ -292,14 +293,17 @@ fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> E
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
+    const LARGEST_SO_MOST_NAMES_FIT: f32 = 1.6;
     let look = Look::new(s, cx);
     let toolbar = look.roles.primary_container;
     let name = name_of_the_city(s);
+    let letters = look.grouped.letters;
+    let letters = Letters { times: letters.times.min(LARGEST_SO_MOST_NAMES_FIT), ..letters };
     let picture = |icon: Icon| el().w(LEAST_FOR_A_FINGER).press_scale(0.9).child(icon.draw(24.0, toolbar.ink));
     let city = row()
         .gap(6.0)
         .press_scale(0.96)
-        .child(look.say(name, TITLE, toolbar.ink).shrink().truncate())
+        .child(letters.say(name, TITLE, toolbar.ink).shrink().truncate())
         .child(Icon::Down.draw(18.0, toolbar.ink));
     bar_across_the_bottom([picture(Icon::Sliders), city, picture(Icon::Globe)], name)
         .pin(Some(FROM_THE_EDGES), None, Some(FROM_THE_EDGES), Some(cx.safe_area()[2].max(FROM_THE_EDGES)))

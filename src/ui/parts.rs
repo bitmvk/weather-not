@@ -179,12 +179,16 @@ pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
 }
 
 pub fn sun_on_the_horizon(ink: Rgb) -> El {
+    sun_on_the_horizon_in(ink, 16.0)
+}
+
+pub fn sun_on_the_horizon_in(ink: Rgb, wide: f32) -> El {
     let ink = ink.into();
     let shape = Shape::new()
         .fill_svg("M4 10A4 4 0 0 1 12 10Z", ink)
         .stroke_svg("M0.5 10.5H15.5M8 0.5V3M1.5 3.500L3 5M14.5 3.500L13 5", 1.5, LineCap::Round, ink)
         .view_box(16.0, 12.0);
-    canvas(shape).size(16.0, 12.0)
+    canvas(shape).size(wide, wide * 0.75)
 }
 
 pub fn wind_arrow(from: DegreesFromNorth, color: Rgb) -> El {

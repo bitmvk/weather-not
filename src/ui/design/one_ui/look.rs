@@ -79,7 +79,14 @@ impl Colours {
     }
 
     pub fn group(&self) -> Group {
-        Group { gap: 0.0, corner_at_the_ends: CORNER, corner_inside: 0.0, line_between: Some(self.line) }
+        Group {
+            gap: 0.0,
+            corner_at_the_ends: CORNER,
+            corner_inside: 0.0,
+            line_between: Some(self.line),
+            padding: PADDING,
+            words_around_it_are_further_in: PADDING,
+        }
     }
 }
 

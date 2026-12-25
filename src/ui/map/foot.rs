@@ -1,11 +1,11 @@
-use super::page::{GAP, HEIGHT_FOR_A_THUMB, pill, round_button};
+use super::page::{GAP, height_for_a_thumb, pill, round_button};
 use super::{Panel, storms, tape};
 use crate::map::{Kind, Layer, Lines, Style, Topic};
 use crate::net::Error;
 use crate::ui::app::State;
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{FeltPress, Icon, Slides, print};
-use crate::ui::theme::Theme;
+use crate::ui::theme::{ChoicesInARow, Theme};
 use rune::{Edge, El, col, el, row};
 
 const PADDING: f32 = 6.0;
@@ -26,7 +26,7 @@ pub fn view(s: &State, width: f32) -> El {
         _ => None,
     };
     let sheet = || t.panel().key("sheet").w(width).slides(Edge::Bottom).child(sheet(s, t, width - 2.0 * PADDING));
-    let room_for_the_storm_button = storms::has_button(s).then(|| el().h(HEIGHT_FOR_A_THUMB));
+    let room_for_the_storm_button = storms::has_button(s).then(|| el().h(height_for_a_thumb(t)));
     col()
         .key("foot")
         .items_start()
@@ -66,7 +66,7 @@ fn credit(style: Style, words: &str) -> El {
 fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
     let kind = s.map.kind;
     let icon = (width > 330.0).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
-    let what_is_on = pill(t, row().px(14.0).gap(7.0), HEIGHT_FOR_A_THUMB)
+    let what_is_on = pill(t, row().px(14.0).gap(7.0), height_for_a_thumb(t))
         .key("Maps and layers")
         .label("Maps and layers")
         .expanded(is_open)
@@ -90,69 +90,88 @@ fn sheet(s: &State, t: &Theme, width: f32) -> El {
         let width = (width - BETWEEN_TILES * (count - 1.0)) / count;
         row().gap(BETWEEN_TILES).children(layers.iter().map(|&layer| switch(s, t, layer, width)))
     };
-    let grounds = Style::ALL.map(|style| {
-        let word = Word { icon: style_icon(style), name: style.name(), is_picked: style == s.settings.map_style };
+    let grounds = Style::ALL.into_iter().enumerate().map(|(i, style)| {
+        let is_picked = style == s.settings.map_style;
+        let word = Word { icon: style_icon(style), name: style.name(), is_picked, place: [i, Style::ALL.len()] };
         word.beside_its_icon(t).pick(move |s, _| s.pick_style(style))
     });
-    let types = kind.topic().types().iter().map(|&other| {
+    let types = kind.topic().types().iter().enumerate().map(|(i, &other)| {
         let name = other.type_name().expect("types have names");
-        let word = Word { icon: type_icon(other), name, is_picked: other == kind };
+        let word =
+            Word { icon: type_icon(other), name, is_picked: other == kind, place: [i, kind.topic().types().len()] };
         word.beside_its_icon(t).pick(move |s, tx| s.pick_kind(other, tx))
     });
-    let topics = Topic::ALL.map(|topic| {
-        let word = Word { icon: topic_icon(topic), name: topic.name(), is_picked: topic == kind.topic() };
+    let topics = Topic::ALL.into_iter().enumerate().map(|(i, topic)| {
+        let is_picked = topic == kind.topic();
+        let word = Word { icon: topic_icon(topic), name: topic.name(), is_picked, place: [i, Topic::ALL.len()] };
         word.under_its_icon(t).pick(move |s, tx| s.pick_topic(topic, tx))
     });
-    let bar_of_words = |name: &str| {
-        let height = height_of_a_word(t) + 2.0 * PADDING_OF_A_BAR;
-        bar(t, name, height, t.half_of_its_height(height / 2.0))
+    let bar_of_words = |name: &str, words: Vec<El>| {
+        let height = height_of_a_word(t);
+        bar(t, name, height, t.half_of_its_height(height / 2.0 + PADDING_OF_A_BAR), words)
     };
-    let bar_of_types = bar_of_words("Type").children(types);
+    let bar_of_types = bar_of_words("Type", types.collect());
     col()
         .w_full()
         .px(PADDING)
         .py(PADDING)
         .gap(GAP)
         .child(col().gap(BETWEEN_TILES).child(tiles(&Layer::WEATHER)).child(tiles(&Layer::MARKS)))
-        .child(bar_of_words("Ground").children(grounds))
+        .child(bar_of_words("Ground", grounds.collect()))
         .children((!kind.topic().types().is_empty()).then_some(bar_of_types))
-        .child(bar(t, "Map", t.tall_enough(HEIGHT_OF_A_TILE) + 2.0 * PADDING_OF_A_BAR, t.corner(15.0)).children(topics))
+        .child(bar(t, "Map", t.tall_enough(HEIGHT_OF_A_TILE), t.corner(15.0), topics.collect()))
 }
 
 fn height_of_a_word(t: &Theme) -> f32 {
     t.tall_enough(HEIGHT_OF_A_WORD)
 }
 
-fn bar(t: &Theme, name: &str, height: f32, radius: f32) -> El {
-    let bar = row().key(name.to_owned()).w_full().h(height).px(PADDING_OF_A_BAR).items_center();
-    bar.radius(radius).fill(t.track())
+fn bar(t: &Theme, name: &str, height_of_a_word: f32, radius: f32, words: Vec<El>) -> El {
+    let bar = row().key(name.to_owned()).w_full().items_center();
+    match t.choices_in_a_row {
+        ChoicesInARow::InATrough => {
+            let height = height_of_a_word + 2.0 * PADDING_OF_A_BAR;
+            bar.h(height).px(PADDING_OF_A_BAR).radius(radius).fill(t.track()).children(words)
+        }
+        ChoicesInARow::Apart { gap, .. } => bar.gap(gap).children(words),
+    }
 }
 
 struct Word<'a> {
     icon: Icon,
     name: &'a str,
     is_picked: bool,
+    place: [usize; 2],
 }
 
 impl Word<'_> {
     fn beside_its_icon(self, t: &Theme) -> El {
         let height = height_of_a_word(t);
-        self.fill(t, row().h(height).gap(5.0).radius(t.half_of_its_height(height / 2.0)), 15.0)
+        self.fill(t, row().h(height).gap(5.0).radius(t.half_of_its_height(height / 2.0)), height, 15.0)
     }
 
     fn under_its_icon(self, t: &Theme) -> El {
-        self.fill(t, col().h(t.tall_enough(HEIGHT_OF_A_TILE)).gap(1.0).radius(t.corner(12.0)), 19.0)
+        let height = t.tall_enough(HEIGHT_OF_A_TILE);
+        self.fill(t, col().h(height).gap(1.0).radius(t.corner(12.0)), height, 19.0)
     }
 
-    fn fill(self, t: &Theme, word: El, size_of_the_icon: f32) -> El {
-        let Word { icon, name, is_picked } = self;
+    fn fill(self, t: &Theme, word: El, height: f32, size_of_the_icon: f32) -> El {
+        let Word { icon, name, is_picked, place: [i, count] } = self;
         let (fill, ink) =
             if is_picked { (t.picked.into(), t.ink_on_picked_over_the_map()) } else { (t.ink.alpha(0.0), t.ink) };
+        let word = match t.choices_in_a_row {
+            ChoicesInARow::InATrough => word.fill(fill),
+            ChoicesInARow::Apart { corner_inside, .. } => {
+                let corner = |is_at_an_end: bool| if is_picked || is_at_an_end { height / 2.0 } else { corner_inside };
+                let (left, right) = (corner(i == 0), corner(i + 1 == count));
+                let fill = if is_picked { fill } else { t.tint(0.07) };
+                word.corners([left, right, right, left]).fill(fill)
+            }
+        };
         word.key(name.to_owned())
             .grow(1.0)
             .items_center()
             .justify_center()
-            .fill(fill)
             .role("radio")
             .label(name.to_owned())
             .checked(is_picked)
@@ -197,7 +216,7 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
         .press_scale(0.94)
         .pick(move |s, _| s.switch_layer(layer))
         .child(layer_icon(layer).draw(18.0, ink))
-        .child(t.print(name, 10.5, if is_on { 700.0 } else { 550.0 }, ink))
+        .child(t.print(name, t.least_letters.max(10.5), if is_on { 700.0 } else { 550.0 }, ink))
         .children(mark.map(|mark| mark.pin(None, Some(5.0), Some(6.0), None)))
 }
 

@@ -86,22 +86,29 @@ impl<'a> Face<'a> {
     }
 
     pub fn taps_on_three_hours_each(&self, hours: &[Hour], area_of: impl Fn(Range<usize>) -> El) -> Vec<El> {
-        self.taps_on_hours_together(hours, HOURS_TOGETHER, area_of)
+        self.taps_on(hours, hours.len().div_ceil(HOURS_TOGETHER), |i| i * HOURS_TOGETHER, area_of)
     }
 
-    pub fn taps_on_hours_together(
+    pub fn taps_on_equal_parts(&self, hours: &[Hour], most: usize, area_of: impl Fn(Range<usize>) -> El) -> Vec<El> {
+        let hours_in_the_smallest_part = hours.len().div_ceil(most);
+        let count = hours.len() / hours_in_the_smallest_part;
+        self.taps_on(hours, count, |i| i * hours.len() / count, area_of)
+    }
+
+    fn taps_on(
         &self,
         hours: &[Hour],
-        together: usize,
+        count: usize,
+        start_of: impl Fn(usize) -> usize,
         area_of: impl Fn(Range<usize>) -> El,
     ) -> Vec<El> {
-        let tap = |(i, hours): (usize, &[Hour])| {
-            let from = i * together;
-            let first = &hours[0];
+        let tap = |i: usize| {
+            let from = start_of(i);
+            let first = &hours[from];
             let label = format!("{}, {}", self.report.name_of(first), self.report.units.temp(first.temp));
-            on_tap(area_of(from..from + hours.len()), Tap::Hour(first.time), label)
+            on_tap(area_of(from..start_of(i + 1).min(hours.len())), Tap::Hour(first.time), label)
         };
-        hours.chunks(together).enumerate().map(tap).collect()
+        (0..count).map(tap).collect()
     }
 
     pub fn is_low(&self) -> bool {

@@ -6,8 +6,8 @@ use super::Design;
 use super::grouped::LEAST_FOR_A_FINGER;
 use crate::ui::app::State;
 use crate::ui::parts::family;
-use crate::ui::theme::{Button, Roundness, Theme, Titles, WholeColours};
-use look::{Colours, SUB_HEADER, TITLE_IN_THE_BAR};
+use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
+use look::{Colours, MARGIN, SUB_HEADER, TITLE_IN_THE_BAR};
 use rune::Live;
 
 pub const DESIGN: Design = Design {
@@ -66,10 +66,12 @@ fn theme(s: &State) -> Theme {
         },
         roundness: Roundness::Times(1.0),
         group: Some(colours.group()),
+        choices_in_a_row: ChoicesInARow::InATrough,
         button: Button { height: 54.0, corner: 18.0, letters: 17.0, weight: 600.0 },
         corner_of_a_panel: 26.0,
         least_for_a_finger: LEAST_FOR_A_FINGER,
-        margin: 20.0,
+        least_letters: 11.0,
+        margin: MARGIN,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: colours.quiet,
             box_ground: colours.block,

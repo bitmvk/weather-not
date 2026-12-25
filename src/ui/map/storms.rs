@@ -12,7 +12,10 @@ use std::sync::Arc;
 
 const ZOOM_TO_SEE_A_STORM: RangeInclusive<f64> = 3000.0..=Camera::HOME_ZOOM;
 const ROOM_FOR_THE_CARD: f32 = 240.0;
-const ROW: f32 = 46.0;
+
+fn height_of_a_row(t: &Theme) -> f32 {
+    t.tall_enough(46.0)
+}
 
 impl Map {
     pub fn storms(&self, now: UnixSeconds) -> Vec<(&Storm, Fix)> {
@@ -69,15 +72,16 @@ pub fn button(s: &State) -> Option<El> {
         .center()
         .radius(t.corner(9.0))
         .fill(t.picked.into())
-        .child(t.title(count.to_string(), 11.0, 800.0, t.panel_over_the_map));
+        .child(t.title(count.to_string(), 11.0, 800.0, t.ink_on_picked_over_the_map()));
     let button = round_button(&t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::AllStorms));
     Some(button.child(badge).slides(Edge::Leading))
 }
 
 fn head(t: &Theme, title: El) -> El {
+    let height = t.tall_enough(36.0);
     let close = el()
         .key("Close")
-        .size(36.0, 36.0)
+        .size(height, height)
         .center()
         .role("button")
         .label("Close")
@@ -86,7 +90,7 @@ fn head(t: &Theme, title: El) -> El {
             s.map.close();
         })
         .child(Icon::Close.draw(16.0, t.ink));
-    row().w_full().h(36.0).pl(12.0).items_center().justify_between().child(title).child(close)
+    row().w_full().h(height).pl(12.0).items_center().justify_between().child(title).child(close)
 }
 
 fn kilometres_from_the_city(s: &State, fix: &Fix) -> Option<Kilometres> {
@@ -162,8 +166,8 @@ pub fn list(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
     };
     let nothing = || el().px(12.0).pb(12.0).child(t.smallest_print("None at this hour. The layer stays on."));
     let rows = || {
-        let half_a_row_shows_that_more_follow = if storms.len() > MOST_ROWS { ROW / 2.0 } else { 0.0 };
-        let height = storms.len().min(MOST_ROWS) as f32 * ROW - half_a_row_shows_that_more_follow;
+        let half_a_row_shows_that_more_follow = if storms.len() > MOST_ROWS { height_of_a_row(&t) / 2.0 } else { 0.0 };
+        let height = storms.len().min(MOST_ROWS) as f32 * height_of_a_row(&t) - half_a_row_shows_that_more_follow;
         let has_to_go_there = only.is_none();
         let rows = storms.iter().map(|(storm, fix)| line(s, &t, storm, fix, has_to_go_there));
         el().key("storms").w_full().h(height).scroll(ScrollSpec::default()).child(col().w_full().children(rows))
@@ -189,7 +193,7 @@ fn line(s: &State, t: &Theme, storm: &Storm, fix: &Fix, has_to_go_there: bool) -
     row()
         .key(format!("row {}", storm.id))
         .w_full()
-        .h(ROW)
+        .h(height_of_a_row(t))
         .px(12.0)
         .items_center()
         .justify_between()

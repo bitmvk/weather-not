@@ -16,6 +16,13 @@ use rune::{Color, El, LineCap, Shape, canvas, col, el, row};
 const SIDE: f32 = 12.0;
 const ICON: f32 = 24.0;
 const PADDING_OF_A_SIGN: f32 = 8.0;
+const SPACE_IN_A_COLUMN: f32 = 12.0;
+const AROUND_A_BAR: f32 = 8.0;
+const LEAST_FOR_A_BAR: f32 = 26.0 + AROUND_A_BAR;
+const STRENGTH_OF_A_TRACK: f32 = 0.3;
+const HEIGHT_OF_A_LABEL: f32 = 22.0;
+const BELOW_THE_COLUMNS: f32 = 8.0;
+const GAP_ABOVE_A_REMARK: f32 = 4.0;
 const LOST_BY_ROUNDING_TO_WHOLE_PIXELS: f32 = 1.0;
 const HEIGHT_OF_A_NAME: f32 = 20.0;
 const LEAST_FOR_A_NUMBER_AND_ITS_SKY: f32 = 96.0;
@@ -48,7 +55,6 @@ pub struct Reading {
 
 impl<'a> Look<'a> {
     fn on(self, widget: &Widget) -> Look<'a> {
-        const STRENGTH_OF_A_TRACK_ON_A_WALLPAPER: f32 = 0.3;
         if !widget.choice.see_through {
             return self;
         }
@@ -57,7 +63,7 @@ impl<'a> Look<'a> {
         Look {
             inks,
             accent: ink,
-            track: ink.alpha(STRENGTH_OF_A_TRACK_ON_A_WALLPAPER),
+            track: ink.alpha(STRENGTH_OF_A_TRACK),
             sky: SkyInks { cloud: ink, rain: ink, gold: ink },
             now: None,
             emblem: &number_beside_its_sky,
@@ -77,13 +83,20 @@ impl<'a> Look<'a> {
     fn headline(&self, words: &str, ink: Rgb, room: [f32; 2]) -> (El, f32) {
         let sizes = self.headlines_from_the_largest;
         let size = *sizes.iter().find(|size| self.fits(words, **size, room)).unwrap_or(&sizes[sizes.len() - 1]);
-        self.headline_as_large_as(size, words, ink, room)
-    }
-
-    fn headline_as_large_as(&self, size: Size, words: &str, ink: Rgb, room: [f32; 2]) -> (El, f32) {
         let lines = (room[1] / self.letters.height(size)).floor().max(1.0);
         let tall = self.height_of_words(words, size, room[0]).min(lines * self.letters.height(size));
         (self.letters.tell(words, size, ink).max_lines(lines as usize), tall)
+    }
+
+    fn headline_and_remark(&self, [words, remark]: [&str; 2], inks: Pair, sizes: &[Size], room: [f32; 2]) -> Vec<El> {
+        let above_the_remark = room[1] - GAP_ABOVE_A_REMARK - self.height_of_words(remark, self.body, room[0]);
+        let size_with_a_remark = sizes.iter().find(|size| self.fits(words, **size, [room[0], above_the_remark]));
+        match size_with_a_remark {
+            Some(&size) => {
+                vec![self.letters.tell(words, size, inks.ink), self.letters.tell(remark, self.body, inks.quiet)]
+            }
+            None => vec![self.headline(words, inks.ink, room).0],
+        }
     }
 }
 
@@ -171,11 +184,10 @@ impl Page<'_> {
     }
 
     fn words(&self, room: [f32; 2]) -> El {
-        self.words_as_large_as(&[], room)
+        self.words_in(self.look.headlines_from_the_largest, room)
     }
 
-    fn words_as_large_as(&self, larger_if_all_fits: &[Size], [width, height]: [f32; 2]) -> El {
-        const GAP: f32 = 4.0;
+    fn words_in(&self, sizes: &[Size], [width, height]: [f32; 2]) -> El {
         let Page { look, face } = self;
         let (width, height) = (width.max(1.0), height.max(1.0));
         let (words, remark, label, tap) = match face.report.headline() {
@@ -189,18 +201,18 @@ impl Page<'_> {
         let inks = if is_a_warning_in_its_own_colours { look.warning } else { look.inks };
         let padding = if is_a_sign { PADDING_OF_A_SIGN } else { 0.0 };
         let room = [(width - 2.0 * padding).max(1.0), (height - 2.0 * padding).max(1.0)];
-        let room_above_the_remark = [room[0], room[1] - GAP - look.height_of_words(remark, look.body, room[0])];
-        let larger = larger_if_all_fits.iter().find(|size| look.fits(&words, **size, room_above_the_remark));
-        let (headline, tall) = match larger {
-            Some(&size) => look.headline_as_large_as(size, &words, inks.ink, room),
-            None => look.headline(&words, inks.ink, room),
-        };
-        let has_remark = tall + GAP + look.height_of_words(remark, look.body, room[0]) <= room[1];
-        let part = col().w(width).h(height).gap(GAP).px(padding).py(padding);
-        let part = if is_a_sign { part.justify_center().radius(16.0).fill(inks.ground.into()) } else { part };
-        on_tap(part, tap, label)
-            .child(headline)
-            .children(has_remark.then(|| look.letters.tell(remark, look.body, inks.quiet)))
+        let part = col().w(width).h(height).gap(GAP_ABOVE_A_REMARK).px(padding).py(padding);
+        let part = if is_a_sign { part.radius(16.0).fill(inks.ground.into()) } else { part };
+        let part = if is_a_sign || self.is_mostly_words() { part.justify_center() } else { part };
+        on_tap(part, tap, label).children(look.headline_and_remark([&words, remark], inks, sizes, room))
+    }
+
+    fn is_mostly_words(&self) -> bool {
+        match self.face.widget.choice.kind() {
+            Kind::Barry => true,
+            Kind::Small => self.face.is_wide(),
+            _ => false,
+        }
     }
 
     fn warnings_have_their_own_ground(&self) -> bool {
@@ -218,7 +230,8 @@ impl Page<'_> {
         let [width, height] = self.face.size;
         let (name, above) = self.name();
         let room = [width - 2.0 * SIDE, height - 2.0 * SIDE - above];
-        let words = self.words_as_large_as(self.look.headlines_when_he_is_alone, room);
+        let sizes = [self.look.headlines_when_he_is_alone, self.look.headlines_from_the_largest].concat();
+        let words = self.words_in(&sizes, room);
         self.sheet().child(whole().px(SIDE).py(SIDE).children(name).child(words))
     }
 
@@ -231,7 +244,7 @@ impl Page<'_> {
             let emblem = height.min(width * 0.36).min(140.0);
             let beside = width - emblem - 2.0 * GAP;
             let words = col().w(beside).children(name).child(self.words([beside, height - above]));
-            let side = el().w(emblem).h(emblem).center().child(self.emblem([emblem; 2]));
+            let side = el().w(emblem).h_full().center().child(self.emblem([emblem; 2]));
             return page.child(row().absolute(SIDE, SIDE).size(width, height).gap(2.0 * GAP).child(side).child(words));
         }
         let emblem = (height * 0.42).clamp(28.0, 88.0).min(width);
@@ -245,7 +258,7 @@ impl Page<'_> {
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
         let hours = self.face.every_third_hour_that_fits(room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS, LEAST_FOR_A_FINGER);
-        let tall = (height * 0.45).clamp(LEAST_FOR_A_FINGER + 4.0, 112.0);
+        let tall = (height * 0.45).clamp(LEAST_FOR_A_FINGER + BELOW_THE_COLUMNS, 112.0);
         let (name, above) = self.name();
         let top = (height - tall - SIDE).max(1.0);
         let emblem = (top - 4.0).clamp(1.0, 112.0);
@@ -255,18 +268,32 @@ impl Page<'_> {
         let side = col().grow(1.0).h(top).items_end().child(self.emblem([wide, emblem]));
         self.sheet()
             .child(row().absolute(SIDE, SIDE).size(room, top).gap(GAP).child(words).child(side))
-            .child(self.columns(hours, tall).absolute(SIDE, height - tall))
+            .child(self.columns(hours, tall, 1).absolute(SIDE, height - tall))
     }
 
     fn side_by_side(&self, comment: Option<&str>, parts: Vec<Part>) -> El {
+        const GAP: f32 = 6.0;
+        const SPACE_BETWEEN_ROWS: f32 = 8.0;
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
         let count = (((room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS) / LEAST_FOR_A_FINGER) as usize).clamp(1, parts.len());
-        let parts = parts.into_iter().take(count).collect();
         let (head, above) = self.head(comment, room);
+        let top = if above > 0.0 { SIDE + above + GAP } else { SIDE / 2.0 };
+        let (count_of_all, tall) = (parts.len(), height - top);
+        let tall_enough = self.height_of_a_column(&parts) + SPACE_BETWEEN_ROWS;
+        let rows = ((tall / tall_enough) as usize).clamp(1, (count_of_all / count).max(1));
+        let parts = parts.into_iter().take(rows * count).collect();
         self.sheet()
             .child(col().absolute(SIDE, SIDE).size(room, above).children(head))
-            .child(self.columns(parts, height - above - SIDE / 2.0).absolute(SIDE, above + SIDE / 2.0))
+            .child(self.columns(parts, tall, rows).absolute(SIDE, top))
+    }
+
+    fn height_of_a_column(&self, parts: &[Part]) -> f32 {
+        let has_lows = parts.iter().any(|part| part.low.is_some());
+        let (lines_of_small_words, bar) = if has_lows { (3.0, LEAST_FOR_A_BAR) } else { (2.0, 0.0) };
+        let letters = self.look.letters;
+        let words = lines_of_small_words * letters.height(self.look.small) + letters.height(self.look.body);
+        words + ICON + bar + 2.0 * SPACE_IN_A_COLUMN + BELOW_THE_COLUMNS
     }
 
     fn head(&self, comment: Option<&str>, room: f32) -> (Vec<El>, f32) {
@@ -289,27 +316,20 @@ impl Page<'_> {
         (name.into_iter().chain(part.map(|part| part.0)).collect(), tall)
     }
 
-    fn columns(&self, parts: Vec<Part>, tall: f32) -> El {
-        const SPACE: f32 = 12.0;
-        const AROUND_A_BAR: f32 = 8.0;
-        const LEAST_FOR_A_BAR: f32 = 26.0 + AROUND_A_BAR;
+    fn columns(&self, parts: Vec<Part>, tall: f32, rows: usize) -> El {
         const MOST_TIMES_LARGER: f32 = 1.3;
         let Page { look, face } = self;
         let wide = (face.size[0] - 2.0 * SIDE).max(1.0);
+        let (tall, in_a_row) = (tall / rows as f32, parts.len().div_ceil(rows).max(1));
         let has_lows = parts.iter().any(|part| part.low.is_some());
-        let tall_with_everything = {
-            let (lines_of_small_words, bar) = if has_lows { (3.0, LEAST_FOR_A_BAR) } else { (2.0, 0.0) };
-            let words = lines_of_small_words * look.letters.height(look.small) + look.letters.height(look.body);
-            words + ICON + bar + 2.0 * SPACE
-        };
         let widest_name = look.letters.widest(parts.iter().map(|part| part.name.clone()), look.small).max(1.0);
-        let times = (tall / tall_with_everything)
-            .min(wide / parts.len() as f32 / (widest_name + 4.0))
+        let times = (tall / self.height_of_a_column(&parts))
+            .min(wide / in_a_row as f32 / (widest_name + 4.0))
             .clamp(1.0, MOST_TIMES_LARGER);
         let look = &Look { letters: Letters { times, ..look.letters }, ..*look };
         let icon = ICON * times;
         let (small, body) = (look.letters.height(look.small), look.letters.height(look.body));
-        let mut left = tall - 2.0 * SPACE - small - body - if has_lows { small } else { 0.0 };
+        let mut left = tall - BELOW_THE_COLUMNS - SPACE_IN_A_COLUMN - small - body - if has_lows { small } else { 0.0 };
         let mut has_room_for = |height: f32| {
             let fits = left >= height;
             left -= if fits { height } else { 0.0 };
@@ -323,16 +343,17 @@ impl Page<'_> {
             0.0
         };
         let temps = temperatures_of(&parts);
-        let columns = parts.into_iter().enumerate().map(|(i, part)| {
+        let mut columns = parts.into_iter().enumerate().map(|(i, part)| {
             let inks = look.now.filter(|_| i == 0).unwrap_or(look.inks);
+            let track = if inks == look.inks { look.track } else { inks.ink.alpha(STRENGTH_OF_A_TRACK) };
             let ink_of_rain = if inks == look.inks { look.accent } else { inks.ink };
             let print = |words: String, size: Size, ink: Rgb| look.letters.say(words, size, ink);
             let rain = has_rain.then(|| print(part.chance_worth_saying().unwrap_or_default(), look.small, ink_of_rain));
             let low = part.low.map(|low| print(face.report.units.temp(low), look.small, inks.quiet));
-            let range = part.low.filter(|_| bar > 0.0).map(|low| self.range([low, part.high], temps, bar));
+            let range = part.low.filter(|_| bar > 0.0).map(|low| self.range([low, part.high], temps, bar, track));
             let words = col()
                 .w_full()
-                .py(SPACE / 2.0)
+                .py(SPACE_IN_A_COLUMN / 2.0)
                 .items_center()
                 .child(print(part.name, look.small, inks.quiet))
                 .children(has_icons.then(|| el().py(1.0).child(sky_icon_in(look.sky, part.sky, part.is_dark, icon))))
@@ -344,13 +365,16 @@ impl Page<'_> {
                 Some(now) => words.radius(16.0).fill(now.ground.into()),
                 None => words,
             };
-            let column = col().grow(1.0).flex_basis(0.0).min_w(0.0).h(tall).justify_center().child(words);
+            let column =
+                col().grow(1.0).flex_basis(0.0).min_w(0.0).h(tall).pb(BELOW_THE_COLUMNS).justify_center().child(words);
             on_tap(column, part.tap, part.label)
         });
-        row().size(wide, tall).children(columns)
+        col().children(
+            (0..rows).map(|_| row().size(wide, tall).children(columns.by_ref().take(in_a_row))).collect::<Vec<_>>(),
+        )
     }
 
-    fn range(&self, [low, high]: [Celsius; 2], temps: Extent, tall: f32) -> El {
+    fn range(&self, [low, high]: [Celsius; 2], temps: Extent, tall: f32, track: Color) -> El {
         const WIDE: f32 = 6.0;
         let part = |temp: Celsius| (temp - temps.least) / temps.length().max(1.0);
         let (from, to) = (tall * (1.0 - part(high)), tall * (1.0 - part(low)));
@@ -359,14 +383,11 @@ impl Page<'_> {
             .size(WIDE, (to - from).max(WIDE))
             .radius(WIDE / 2.0)
             .fill(self.look.accent.into());
-        el().py(3.0).child(el().size(WIDE, tall).radius(WIDE / 2.0).fill(self.look.track).child(range))
+        el().py(3.0).child(el().size(WIDE, tall).radius(WIDE / 2.0).fill(track).child(range))
     }
 
     fn graph(&self) -> El {
-        const HEIGHT_OF_A_LABEL: f32 = 22.0;
         const LEAST_BESIDE_THE_NUMBER: f32 = 100.0;
-        const LEAST_FOR_A_LINE_THAT_SHOWS_ITS_SHAPE: f32 = 24.0;
-        const DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL: Celsius = 4.0;
         let Page { look, face } = self;
         let [width, height] = face.size;
         let ahead = &face.report.ahead;
@@ -386,15 +407,8 @@ impl Page<'_> {
         let foot = look.letters.height(look.small) + SIDE;
         let top = SIDE + above.max(if has_number { number } else { 0.0 });
         let room_for_the_line = (height - foot - top).max(1.0);
-        let extent = temperatures(hours);
-        let degrees = extent.length().max(DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL);
-        let widest_margin = hours.iter().filter_map(|hour| hour.margin).fold(0.0, f32::max);
-        let between_the_margins = room_for_the_line * degrees / (degrees + 2.0 * widest_margin);
-        let between_the_labels = room_for_the_line - 2.0 * HEIGHT_OF_A_LABEL;
-        let has_labels = between_the_labels >= LEAST_FOR_A_LINE_THAT_SHOWS_ITS_SHAPE;
-        let tall = if has_labels { between_the_labels.min(between_the_margins) } else { between_the_margins };
-        let middle_temperature = extent.least + extent.length() / 2.0;
-        let y = |temp: Celsius| top + room_for_the_line / 2.0 - (temp - middle_temperature) / degrees * tall;
+        let scale = Scale::of(hours, top, room_for_the_line);
+        let y = |temp: Celsius| scale.y(temp);
         let hourly = |value: fn(&Hour) -> f32| {
             let points: Vec<_> = hours.iter().enumerate().map(|(i, hour)| [middle(i), value(hour)]).collect();
             curve_past_hours(&points, wide)
@@ -424,7 +438,7 @@ impl Page<'_> {
             let [left, _] = left_and_right_of(&words, size, x);
             el().absolute(left, top).child(look.letters.say(words, size, ink))
         };
-        let ends = [(extent.most, true), (extent.least, false)].map(|(temp, is_above)| {
+        let ends = [(scale.extent.most, true), (scale.extent.least, false)].map(|(temp, is_above)| {
             let x = middle(hours.iter().position(|hour| hour.temp == temp).unwrap_or(0));
             let line = values_under_a_label(&temps, x);
             let top = if is_above { y(line.most) - HEIGHT_OF_A_LABEL - 2.0 } else { y(line.least) + 4.0 };
@@ -442,8 +456,8 @@ impl Page<'_> {
             free_from = right + SPACE;
             Some(label(words, look.small, look.inks.quiet, middle(i), height - foot + SIDE / 4.0))
         });
-        let together = (LEAST_FOR_A_FINGER / wide).ceil() as usize;
-        let taps = face.taps_on_hours_together(hours, together, |hours| {
+        let count = (((width + LOST_BY_ROUNDING_TO_WHOLE_PIXELS) / LEAST_FOR_A_FINGER) as usize).max(1);
+        let taps = face.taps_on_equal_parts(hours, count, |hours| {
             let left = hours.start as f32 * wide;
             el().absolute(left, top).size(hours.len() as f32 * wide, height - top)
         });
@@ -459,8 +473,35 @@ impl Page<'_> {
             .child(canvas(line).absolute(0.0, 0.0).size(width, height))
             .child(col().absolute(SIDE, SIDE).size(if has_words { beside } else { room }, above).children(head))
             .children(reading)
-            .children(has_labels.then_some(ends).into_iter().flatten())
+            .children(scale.has_labels.then_some(ends).into_iter().flatten())
             .children(times)
             .children(taps)
+    }
+}
+
+struct Scale {
+    extent: Extent,
+    has_labels: bool,
+    middle: f32,
+    points_per_degree: f32,
+}
+
+impl Scale {
+    fn of(hours: &[Hour], top: f32, room: f32) -> Scale {
+        const LEAST_FOR_A_LINE_THAT_SHOWS_ITS_SHAPE: f32 = 24.0;
+        const DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL: Celsius = 4.0;
+        let extent = temperatures(hours);
+        let degrees = extent.length().max(DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL);
+        let widest_margin = hours.iter().filter_map(|hour| hour.margin).fold(0.0, f32::max);
+        let between_the_margins = room * degrees / (degrees + 2.0 * widest_margin);
+        let between_the_labels = room - 2.0 * HEIGHT_OF_A_LABEL;
+        let has_labels = between_the_labels >= LEAST_FOR_A_LINE_THAT_SHOWS_ITS_SHAPE;
+        let tall = if has_labels { between_the_labels.min(between_the_margins) } else { between_the_margins };
+        Scale { extent, has_labels, middle: top + room / 2.0, points_per_degree: tall / degrees }
+    }
+
+    fn y(&self, temp: Celsius) -> f32 {
+        let middle_temperature = self.extent.least + self.extent.length() / 2.0;
+        self.middle - (temp - middle_temperature) * self.points_per_degree
     }
 }

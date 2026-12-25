@@ -23,7 +23,14 @@ const SIZES: Sizes = Sizes { value: SECTION, title: TITLE, body: BODY, small: LA
 pub const MARGIN: f32 = 16.0;
 const PADDING: f32 = 16.0;
 pub const FULLY_ROUND: f32 = 100.0;
-pub const SEGMENTED: Group = Group { gap: 2.0, corner_at_the_ends: 16.0, corner_inside: 4.0, line_between: None };
+pub const SEGMENTED: Group = Group {
+    gap: 2.0,
+    corner_at_the_ends: 16.0,
+    corner_inside: 4.0,
+    line_between: None,
+    padding: 16.0,
+    words_around_it_are_further_in: 0.0,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Roles {

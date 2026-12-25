@@ -7,7 +7,7 @@ use super::Design;
 use super::grouped::LEAST_FOR_A_FINGER;
 use crate::ui::app::State;
 use crate::ui::parts::family;
-use crate::ui::theme::{Button, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Roles, SECTION, TITLE, TITLE_LARGE};
 
 pub const DESIGN: Design = Design {
@@ -46,9 +46,11 @@ fn theme(s: &State) -> Theme {
         },
         roundness: Roundness::NearestOf(SCALE_OF_CORNERS),
         group: Some(look::SEGMENTED),
+        choices_in_a_row: ChoicesInARow::Apart { gap: 2.0, corner_inside: 8.0 },
         button: Button { height: 56.0, corner: 28.0, letters: TITLE.letters, weight: TITLE.weight },
         corner_of_a_panel: 16.0,
         least_for_a_finger: LEAST_FOR_A_FINGER,
+        least_letters: 11.0,
         margin: look::MARGIN,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: roles.on_surface_variant,

@@ -9,8 +9,11 @@ use crate::weather::HOUR;
 use rune::{Edge, El, LineCap, Shape, canvas, col, el, row};
 use std::ops::Range;
 
-pub const HEIGHT: f32 = 40.0;
 const WIDTH: f32 = 176.0;
+
+pub fn height(t: &Theme) -> f32 {
+    t.tall_enough(40.0)
+}
 
 pub fn view(s: &State) -> El {
     const LEFT: f32 = 12.0;
@@ -23,7 +26,7 @@ pub fn view(s: &State) -> El {
     let head = row()
         .key("Key and sources")
         .w_full()
-        .h(HEIGHT)
+        .h(height(&t))
         .pl(LEFT)
         .pr(RIGHT)
         .gap(GAP)

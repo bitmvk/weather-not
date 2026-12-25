@@ -7,20 +7,34 @@ use std::ops::Range;
 
 pub const GAP: f32 = 6.0;
 pub const FROM_THE_SIDES: f32 = 10.0;
-pub const HEIGHT_FOR_A_THUMB: f32 = 46.0;
-const HEIGHT_OF_A_SMALL_BUTTON: f32 = 38.0;
+pub fn height_for_a_thumb(t: &Theme) -> f32 {
+    t.tall_enough(46.0)
+}
+
+fn height_of_a_small_button(t: &Theme) -> f32 {
+    t.tall_enough(38.0)
+}
 
 pub struct Layout {
     pub width: f32,
     pub height: f32,
     pub top: f32,
     bottom_inset: f32,
+    key: f32,
+    buttons_over_the_tape: f32,
 }
 
 impl Layout {
-    fn new((width, height): (f32, f32), [top, _, bottom, _]: [f32; 4]) -> Layout {
+    fn new(t: &Theme, (width, height): (f32, f32), [top, _, bottom, _]: [f32; 4]) -> Layout {
         const MARGIN: f32 = 8.0;
-        Layout { width, height, top: top + MARGIN, bottom_inset: bottom.max(4.0) + MARGIN }
+        Layout {
+            width,
+            height,
+            top: top + MARGIN,
+            bottom_inset: bottom.max(4.0) + MARGIN,
+            key: key::height(t),
+            buttons_over_the_tape: height_of_a_small_button(t) + height_for_a_thumb(t),
+        }
     }
 
     pub fn sheet(&self) -> El {
@@ -32,11 +46,11 @@ impl Layout {
     }
 
     pub fn under_the_key(&self) -> f32 {
-        self.top + key::HEIGHT
+        self.top + self.key
     }
 
     fn length_of_the_tape(&self) -> f32 {
-        let key_and_buttons_over_it = key::HEIGHT + HEIGHT_OF_A_SMALL_BUTTON + HEIGHT_FOR_A_THUMB + 3.0 * GAP;
+        let key_and_buttons_over_it = self.key + self.buttons_over_the_tape + 3.0 * GAP;
         let what_is_left = self.height - self.top - self.bottom_inset - key_and_buttons_over_it - tape::HEIGHT_OF_PLAY;
         (self.height * 0.45).min(what_is_left)
     }
@@ -57,10 +71,10 @@ pub fn view(s: &State) -> El {
 
 fn page(s: &State, cx: &Cx<State>) -> El {
     s.map.has_reduced_motion.set(cx.is_reduced_motion());
-    let layout = Layout::new(cx.window_size(), cx.safe_area());
+    let layout = Layout::new(&s.theme(), cx.window_size(), cx.safe_area());
     let (side, bottom) = (Some(FROM_THE_SIDES), Some(layout.bottom_inset));
     let times = (s.map.open != Some(Panel::Sheet)).then(|| times(s, &layout).pin(None, None, Some(0.0), bottom));
-    let bottom_of_the_storm_button = Some(layout.bottom_inset + HEIGHT_FOR_A_THUMB + GAP);
+    let bottom_of_the_storm_button = Some(layout.bottom_inset + height_for_a_thumb(&s.theme()) + GAP);
     let storm_button = storms::button(s).map(|button| button.pin(side, None, None, bottom_of_the_storm_button));
     let card_on_top = match &s.map.open {
         Some(Panel::Storm { is_card_on_top: true, .. }) => storms::card(s, layout.width_of_the_foot()),
@@ -129,7 +143,7 @@ fn back_to_now(s: &State, t: &Theme) -> Option<El> {
     let now = map.times().closest_to_now(s.now);
     let is_away = !map.tape.is_playing() && map.tape.goal().unwrap_or(map.time_shown(s.now)) != now;
     is_away.then(|| {
-        pill(t, el().w(tape::WIDTH).center().press_scale(0.9), HEIGHT_OF_A_SMALL_BUTTON)
+        pill(t, el().w(tape::WIDTH).center().press_scale(0.9), height_of_a_small_button(t))
             .key("Now")
             .label("Back to now")
             .tap(move |s, tx| s.glide_to(now, tx))
@@ -148,7 +162,8 @@ pub fn pill(t: &Theme, content: El, height: f32) -> El {
 }
 
 pub fn round_button(t: &Theme, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    pill(t, el().w(HEIGHT_FOR_A_THUMB).center().press_scale(0.9), HEIGHT_FOR_A_THUMB)
+    let height = height_for_a_thumb(t);
+    pill(t, el().w(height).center().press_scale(0.9), height)
         .key(label.to_owned())
         .label(label)
         .tap(press)

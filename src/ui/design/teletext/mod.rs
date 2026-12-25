@@ -10,7 +10,7 @@ use super::Design;
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{family, style};
-use crate::ui::theme::{Button, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
 use rune::tok::TextStyle;
 use rune::{El, col, el, row, text};
 
@@ -55,9 +55,11 @@ fn theme(_: &State) -> Theme {
         },
         roundness: Roundness::Times(0.0),
         group: None,
+        choices_in_a_row: ChoicesInARow::InATrough,
         button: Button { height: 54.0, corner: 0.0, letters: 17.0, weight: 700.0 },
         corner_of_a_panel: 0.0,
         least_for_a_finger: 0.0,
+        least_letters: 0.0,
         margin: 20.0,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: CYAN,
