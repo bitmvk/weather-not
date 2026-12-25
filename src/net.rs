@@ -7,7 +7,8 @@ use ureq::http::Response;
 
 const TIMEOUT: Duration = Duration::from_secs(25);
 const PAUSE_BEFORE_ASKING_A_FAILING_SERVER_AGAIN: Duration = Duration::from_secs(1);
-const USER_AGENT: &str = concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (open source Android app)");
+const USER_AGENT_THAT_MET_NORWAY_AND_NWS_REQUIRE: &str =
+    concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (open source Android app)");
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Error {
@@ -30,7 +31,11 @@ pub struct Answer<T> {
 fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
-        ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).user_agent(USER_AGENT).build().into()
+        ureq::Agent::config_builder()
+            .timeout_global(Some(TIMEOUT))
+            .user_agent(USER_AGENT_THAT_MET_NORWAY_AND_NWS_REQUIRE)
+            .build()
+            .into()
     })
 }
 
@@ -81,7 +86,10 @@ mod tests {
     #[test]
     fn the_user_agent_names_the_app_and_nobody_who_uses_it() {
         let version = env!("CARGO_PKG_VERSION");
-        assert_eq!(USER_AGENT, format!("weather-not/{version} (open source Android app)"));
+        assert_eq!(
+            USER_AGENT_THAT_MET_NORWAY_AND_NWS_REQUIRE,
+            format!("weather-not/{version} (open source Android app)")
+        );
     }
 
     #[test]

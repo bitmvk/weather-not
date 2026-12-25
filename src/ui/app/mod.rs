@@ -278,7 +278,6 @@ impl State {
 
     pub fn on_visible(&mut self, visible: bool, tx: &mut Tx) {
         if !visible {
-            self.save_server();
             return;
         }
         self.widgets = widget::placed();
@@ -407,18 +406,7 @@ mod tests {
         reopen(&mut rt, false);
         assert_eq!(rt.state.now - rt.state.forecast().unwrap().fetched, 2 * STALE);
         assert!(update(&rt.state).is_err(), "took an old one for a new one");
-        rt.state.settings.places.clear();
-        store::delete_forecasts_nobody_shows(&rt.state.settings);
-    }
-
-    #[test]
-    fn a_server_typed_in_the_settings_is_kept_when_the_app_is_left() {
-        let mut rt = aged(0);
-        rt.update(|s, tx| {
-            s.server = TextEdit::new("weather.example/");
-            s.on_visible(false, tx);
-        });
-        assert_eq!(rt.state.settings.open_meteo_server, "https://weather.example");
+        store::remove(&store::forecast_file(rt.state.place().unwrap(), rt.state.settings.source));
     }
 
     #[test]
