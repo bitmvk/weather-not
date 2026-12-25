@@ -10,13 +10,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Approximate only. A forecast needs nothing finer. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature
         android:name="android.hardware.location"
         android:required="false" />
 
-    <!-- Saved places stay on the phone, so they are left out of cloud backups. -->
     <application
         android:label="weather not"
         android:icon="@mipmap/ic_launcher"
@@ -41,7 +39,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Each is an entry in Android's list of widgets. -->
         <receiver
             android:name=".ForecastWidget"
             android:label="@string/widget_forecast"

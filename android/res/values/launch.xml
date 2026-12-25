@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="night">#141D45</color>
-    <!-- The first moment matches the night sky the app opens on. -->
     <style name="Launch" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
         <item name="android:colorBackground">@color/night</item>

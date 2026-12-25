@@ -29,7 +29,7 @@ pub const LINTED_PATHS: [&str; 18] = [
     "tools",
 ];
 
-pub const AWAITING_CLEANUP: [&str; 5] = [".github", "android", "examples", "src", "tools"];
+pub const AWAITING_CLEANUP: [&str; 4] = [".github", "examples", "src", "tools"];
 
 const FOLDERS_THAT_TOOLS_WRITE: [&str; 2] = ["__pycache__", "target"];
 const MOST_COMMENTS_SHOWN: usize = 50;

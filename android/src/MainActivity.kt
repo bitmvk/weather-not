@@ -10,19 +10,13 @@ import android.os.Handler
 import android.os.Looper
 import dev.rune.RuneActivity
 
-/**
- * Hosts the app and finds the phone's rough position with Android's own location service, so it
- * works without Google Play services. The Rust half is `src/location.rs`.
- */
 class MainActivity : RuneActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var listener: LocationListener? = null
     private val giveUp = Runnable { finish(newestKnown()) }
 
-    /** Lets Rust call [locate] on this activity. */
     private external fun nativeReady()
 
-    /** Answers a [locate] call. */
     private external fun nativeLocated(status: Int, lat: Double, lon: Double)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,12 +24,12 @@ class MainActivity : RuneActivity() {
         nativeReady()
     }
 
-    /**
-     * Whatever was changed in the app, such as the city, shows on the home screen right away. The
-     * download that takes may outlast the app, so the widget has its own.
-     */
     override fun onStop() {
         super.onStop()
+        showWhatWasChangedOnTheHomeScreen()
+    }
+
+    private fun showWhatWasChangedOnTheHomeScreen() {
         Widgets.refresh(applicationContext)
     }
 
@@ -44,7 +38,6 @@ class MainActivity : RuneActivity() {
         super.onDestroy()
     }
 
-    /** Called from Rust, on any thread. With [mayPrompt], asks for permission when it is missing. */
     fun locate(mayPrompt: Boolean) {
         main.post {
             when {
@@ -69,13 +62,12 @@ class MainActivity : RuneActivity() {
 
     private fun manager() = getSystemService(LocationManager::class.java)
 
-    /** Every other provider refuses apps with only approximate access on Android 11 and older. */
-    private fun providers(): List<String> =
+    private fun providersThatNeedNoPreciseLocationOnAndroid11(): List<String> =
         listOf("fused", LocationManager.NETWORK_PROVIDER)
             .filter { it in manager().allProviders && manager().isProviderEnabled(it) }
 
     private fun newestKnown(): Location? = try {
-        providers().mapNotNull { manager().getLastKnownLocation(it) }.maxByOrNull { it.time }
+        providersThatNeedNoPreciseLocationOnAndroid11().mapNotNull { manager().getLastKnownLocation(it) }.maxByOrNull { it.time }
     } catch (_: SecurityException) {
         null
     }
@@ -87,8 +79,7 @@ class MainActivity : RuneActivity() {
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) = finish(location)
 
-            // Android 10 and older crash without these.
-            @Deprecated("Unused by newer Android")
+            @Deprecated("Android 10 and older crash without it")
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
             override fun onProviderEnabled(provider: String) {}
@@ -96,7 +87,7 @@ class MainActivity : RuneActivity() {
             override fun onProviderDisabled(provider: String) {}
         }
         try {
-            val providers = providers()
+            val providers = providersThatNeedNoPreciseLocationOnAndroid11()
             if (providers.isEmpty()) return finish(known)
             this.listener = listener
             providers.forEach { manager().requestLocationUpdates(it, 0L, 0f, listener, Looper.getMainLooper()) }
@@ -123,7 +114,6 @@ class MainActivity : RuneActivity() {
         const val FRESH_MS = 30 * 60 * 1000L
         const val TIMEOUT_MS = 12_000L
 
-        // Matches `nativeLocated` in src/location.rs.
         const val FOUND = 0
         const val DENIED = 1
         const val NOT_FOUND = 2

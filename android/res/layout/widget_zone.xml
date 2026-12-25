@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A part of the picture that can be tapped. Its padding puts it in place, as that is the one way
-     that works on every Android. Taps beside it go to what is under it. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/zone"
     android:layout_width="match_parent"

@@ -1,5 +1,7 @@
 mod home_screen;
 mod link;
+#[cfg(test)]
+mod on_android;
 
 pub use super::offscreen::Painter;
 pub use crate::widget_choice::{Choice, Kind, Placed, Spot};
@@ -251,19 +253,5 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn android_lists_every_kind_by_the_same_name() {
-        let strings = include_str!("../../../android/res/values/strings.xml");
-        for kind in Kind::ALL {
-            let id = format!("{kind:?}").to_lowercase();
-            for (name, words) in [(format!("widget_{id}"), kind.name()), (format!("widget_{id}_about"), kind.about())] {
-                assert!(strings.contains(&format!("<string name=\"{name}\">{words}</string>")), "{name}");
-            }
-        }
-        let provider = include_str!("../../../android/src/ForecastWidget.kt");
-        let places = Kind::ALL.map(|kind| provider.find(&format!("{kind:?}Widget::class.java")).expect("a provider"));
-        assert!(places.is_sorted(), "Kotlin sends the place in this order");
     }
 }

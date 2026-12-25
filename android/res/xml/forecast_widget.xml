@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Every other widget has a file like this one, which differs in its words, picture and size. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_forecast_about"
     android:initialLayout="@layout/widget_start"

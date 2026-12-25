@@ -7,52 +7,64 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.os.Handler
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/**
- * Updates the forecast for the home screen when the last one gets old, as soon as there is a network, and
- * draws it.
- */
 class RefreshJob : JobService() {
     override fun onStartJob(job: JobParameters): Boolean {
-        isRunning = true
-        // Not where the drawing is done: a resized widget should not have to wait for a slow server.
-        thread(name = "refresh") {
-            Widgets.fetch(this)
-            Widgets.later {
-                val wait = Widgets.update(this)
-                isRunning = false
-                // Still due if it failed, or if the app went to another place meanwhile.
-                jobFinished(job, wait == 0L)
-                // The main thread is what ends this job. The next one would stop it if it came earlier.
-                if (wait != null && wait > 0) Handler(mainLooper).post { schedule(applicationContext, wait) }
-            }
-        }
-        return true
+        running = job
+        fetchBesideTheDrawingSoThatResizingAWidgetNeverWaitsForAServer(job)
+        val goesOnInTheBackground = true
+        return goesOnInTheBackground
     }
 
-    /** Android wants the network or the power back. True asks for another go later. */
+    private fun fetchBesideTheDrawingSoThatResizingAWidgetNeverWaitsForAServer(job: JobParameters) {
+        thread(name = "refresh") {
+            Widgets.fetchBlocking(this)
+            Widgets.later { finish(job, Widgets.drawAll(this)) }
+        }
+    }
+
+    private fun finish(job: JobParameters, next: NextUpdate) {
+        endOf(job)
+        val isStillDue = next == NextUpdate.DueIn(seconds = 0)
+        val shouldRunAgain = isStillDue || next == NextUpdate.TryAgainAfterAFailure
+        jobFinished(job, shouldRunAgain)
+        if (!shouldRunAgain) onceTheMainThreadHasEndedThisJob { schedule(applicationContext, next) }
+    }
+
+    private fun onceTheMainThreadHasEndedThisJob(work: () -> Unit) = Handler(mainLooper).post(work)
+
     override fun onStopJob(job: JobParameters): Boolean {
-        isRunning = false
-        return true
+        endOf(job)
+        val shouldRunAgain = true
+        return shouldRunAgain
     }
 
     internal companion object {
         private const val ID = 1
 
-        /** After a failure. Every further one in a row adds as much again. */
-        private const val PAUSE_MS = 5 * 60 * 1000L
+        private val PAUSE_THAT_GROWS_WITH_EVERY_FAILURE_IN_MS = TimeUnit.MINUTES.toMillis(5)
 
-        @Volatile private var isRunning = false
+        @Volatile private var running: JobParameters? = null
 
-        /** In [wait] seconds, or when Android next lets it. Takes the place of a job that is still waiting. */
-        fun schedule(context: Context, wait: Long) {
-            // It would be stopped half-way.
-            if (isRunning) return
+        private fun endOf(job: JobParameters) {
+            if (running === job) running = null
+        }
+
+        fun schedule(context: Context, next: NextUpdate) = when (next) {
+            NextUpdate.NotWanted -> Unit
+            is NextUpdate.DueIn -> scheduleIn(context, TimeUnit.SECONDS.toMillis(next.seconds))
+            NextUpdate.TryAgainAfterAFailure -> scheduleIn(context, PAUSE_THAT_GROWS_WITH_EVERY_FAILURE_IN_MS)
+        }
+
+        private fun scheduleIn(context: Context, milliseconds: Long) {
+            val wouldStopTheOneThatIsRunning = running != null
+            if (wouldStopTheOneThatIsRunning) return
             val job = JobInfo.Builder(ID, ComponentName(context, RefreshJob::class.java))
-                .setMinimumLatency(wait * 1000)
+                .setMinimumLatency(milliseconds)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setBackoffCriteria(PAUSE_MS, JobInfo.BACKOFF_POLICY_LINEAR)
+                .setBackoffCriteria(PAUSE_THAT_GROWS_WITH_EVERY_FAILURE_IN_MS, JobInfo.BACKOFF_POLICY_LINEAR)
             context.getSystemService(JobScheduler::class.java).schedule(job.build())
         }
 

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widgets in Android's list. The same words as in `Kind` in src/ui/widget.rs. -->
 <resources>
     <string name="widget_forecast">Forecast</string>
     <string name="widget_forecast_about">His line, the temperature and the next hours.</string>

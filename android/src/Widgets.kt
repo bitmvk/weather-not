@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
 import java.nio.ByteBuffer
@@ -22,135 +23,139 @@ import kotlin.math.sqrt
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Puts the forecast on the home screen: a picture that Rust draws, with invisible parts over it that
- * can be tapped, as Android does not say where on a picture a tap was. The Rust half is
- * `src/home_screen.rs`. It works while the app is closed.
- */
+internal sealed interface NextUpdate {
+    data object NotWanted : NextUpdate
+
+    data class DueIn(val seconds: Long) : NextUpdate
+
+    data object TryAgainAfterAFailure : NextUpdate
+}
+
 internal object Widgets {
     init {
         System.loadLibrary("weather_not")
     }
 
-    /** What a launcher that says nothing about sizes gets, in dp. */
-    private val USUAL = SizeF(360f, 180f)
+    private const val LOG_TAG = "Widgets"
 
-    /**
-     * How much of a screen all the pictures of one widget may take together. Android refuses more
-     * than one and a half.
-     */
-    private const val SHARE = 1.2f
+    private val DP_FOR_A_LAUNCHER_THAT_SAYS_NOTHING = SizeF(360f, 180f)
 
-    /** Drawing goes deeper than the usual stack of a Java thread is made for. */
-    private const val STACK = 8L * 1024 * 1024
+    private const val SCREENS_ANDROID_ALLOWS_PER_WIDGET = 1.5f
+    private const val SCREENS_OF_PIXELS_PER_WIDGET = 0.8f * SCREENS_ANDROID_ALLOWS_PER_WIDGET
 
-    private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    private const val STACK_BYTES_THAT_LAYOUT_NEEDS = 8L * 1024 * 1024
 
-    /** Somebody wants a drawing that has not been started yet. */
-    private val isAsked = AtomicBoolean()
+    private val aDrawingHasNotStartedYet = AtomicBoolean()
 
-    private val worker = Executors.newSingleThreadExecutor { Thread(null, it, "widgets", STACK) }
+    private val oneAfterTheOther =
+        Executors.newSingleThreadExecutor { Thread(null, it, "widgets", STACK_BYTES_THAT_LAYOUT_NEEDS) }
 
-    /**
-     * Fills each of [pixels] with a picture of the widget at the same place in [ids], in the size there
-     * in [sizes], which has a width and a height for each. [kinds] are places in [KINDS]. A dp is as
-     * many pixels as [scales] says. Wants every widget there is. Answers in JSON, or not at all when it failed.
-     */
+    fun interface Display {
+        fun show(id: Int, pixelsOfEachPicture: Array<ByteBuffer>, zonesOfEachPicture: String)
+    }
+
     private external fun draw(
         files: String,
         cache: String,
-        ids: IntArray,
-        kinds: IntArray,
-        sizes: IntArray,
-        scales: FloatArray,
-        onLight: Boolean,
-        pixels: Array<ByteBuffer>,
-    ): String?
+        idOfEachPicture: IntArray,
+        kindOfEachPicture: IntArray,
+        widthAndHeightOfEachPicture: IntArray,
+        pixelsPerDpOfEachPicture: FloatArray,
+        isWallpaperLight: Boolean,
+        display: Display,
+    ): Long?
 
     private external fun fetch(files: String, cache: String)
 
-    /** Runs [work] in the background, one after the other. */
-    fun later(work: () -> Unit) = worker.execute(work)
+    fun later(work: () -> Unit) = oneAfterTheOther.execute(work)
 
-    /** Updates every forecast that should be newer by now. Blocks. */
-    fun fetch(context: Context) = fetch(context.filesDir.path, context.cacheDir.path)
+    fun fetchBlocking(context: Context) {
+        try {
+            fetch(context.filesDir.path, context.cacheDir.path)
+        } catch (failure: Throwable) {
+            Log.e(LOG_TAG, "The forecast could not be updated", failure)
+        }
+    }
 
-    /** The number of every widget there is, with its place in [KINDS]. */
-    fun placed(context: Context): List<Pair<Int, Int>> {
+    fun placed(context: Context): List<PlacedWidget> {
         val manager = AppWidgetManager.getInstance(context) ?: return emptyList()
         return KINDS.flatMapIndexed { kind, provider ->
-            manager.getAppWidgetIds(ComponentName(context, provider)).map { it to kind }
+            manager.getAppWidgetIds(ComponentName(context, provider)).map { PlacedWidget(it, kind) }
         }
     }
 
-    /** One size of one widget, drawn with [scale] pixels to a dp. */
-    private class Sheet(val id: Int, val kind: Int, val size: SizeF, val scale: Float) {
-        val width = (size.width * scale).roundToInt()
-        val height = (size.height * scale).roundToInt()
-        val pixels: ByteBuffer = ByteBuffer.allocateDirect(width * height * 4)
+    data class PlacedWidget(val id: Int, val placeInKinds: Int)
+
+    private class Sheet(val size: SizeF, val pixelsPerDp: Float) {
+        val width = (size.width * pixelsPerDp).roundToInt()
+        val height = (size.height * pixelsPerDp).roundToInt()
+
+        fun bitmapWith(pixels: ByteBuffer): Bitmap =
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(pixels) }
     }
 
-    /** Draws every widget there is. Says in how many seconds to update the forecast, if one is wanted. */
-    fun update(context: Context): Long? {
+    fun drawAll(context: Context): NextUpdate = try {
+        drawAllOrThrow(context)?.let(NextUpdate::DueIn) ?: NextUpdate.NotWanted
+    } catch (failure: Throwable) {
+        Log.e(LOG_TAG, "The widgets could not be drawn", failure)
+        NextUpdate.TryAgainAfterAFailure
+    }
+
+    private fun drawAllOrThrow(context: Context): Long? {
         val manager = AppWidgetManager.getInstance(context) ?: return null
-        val screen = context.resources.displayMetrics
-        val room = SHARE * screen.widthPixels * screen.heightPixels
-        val sheets = placed(context).flatMap { (id, kind) ->
-            val sizes = sizes(manager.getAppWidgetOptions(id))
-            val full = sizes.sumOf { (it.width * it.height).toDouble() }.toFloat() * screen.density * screen.density
-            val scale = screen.density * min(1f, sqrt(room / full))
-            sizes.map { Sheet(id, kind, it, scale) }
-        }
-
-        // Even without any, as the app wants to know that too.
-        val answer = draw(
-            context.filesDir.path,
-            context.cacheDir.path,
-            sheets.map { it.id }.toIntArray(),
-            sheets.map { it.kind }.toIntArray(),
-            sheets.flatMap { listOf(it.width, it.height) }.toIntArray(),
-            sheets.map { it.scale }.toFloatArray(),
-            isWallpaperLight(context),
-            sheets.map { it.pixels }.toTypedArray(),
-        ) ?: return null
-        val json = JSONObject(answer)
-        val zones = json.getJSONArray("zones")
-        for ((id, own) in sheets.withIndex().groupBy { it.value.id }) {
-            val views = own.associate { (i, sheet) ->
-                val picture = Bitmap.createBitmap(sheet.width, sheet.height, Bitmap.Config.ARGB_8888)
-                picture.copyPixelsFromBuffer(sheet.pixels)
-                // Zones are measured in the pixels of the picture, which can be smaller than the screen's.
-                sheet.size to views(context, picture, zones.getJSONArray(i), screen.density / sheet.scale)
+        val density = context.resources.displayMetrics.density
+        val sheetsByWidget = placed(context).associateWith { sheets(context, manager.getAppWidgetOptions(it.id)) }
+        val sheetsById = sheetsByWidget.mapKeys { (widget, _) -> widget.id }
+        val pictures = sheetsByWidget.flatMap { (widget, sheets) -> sheets.map { widget to it } }
+        val display = Display { id, pixelsOfEachPicture, zonesOfEachPicture ->
+            val zones = JSONArray(zonesOfEachPicture)
+            val views = sheetsById.getValue(id).withIndex().associate { (i, sheet) ->
+                val screenPixelsPerPicturePixel = density / sheet.pixelsPerDp
+                val picture = sheet.bitmapWith(pixelsOfEachPicture[i])
+                sheet.size to views(context, picture, zones.getJSONArray(i), screenPixelsPerPicturePixel)
             }
             manager.updateAppWidget(id, together(views))
         }
-        return if (json.isNull("wait")) null else json.getLong("wait")
+        return draw(
+            context.filesDir.path,
+            context.cacheDir.path,
+            pictures.map { (widget, _) -> widget.id }.toIntArray(),
+            pictures.map { (widget, _) -> widget.placeInKinds }.toIntArray(),
+            pictures.flatMap { (_, sheet) -> listOf(sheet.width, sheet.height) }.toIntArray(),
+            pictures.map { (_, sheet) -> sheet.pixelsPerDp }.toFloatArray(),
+            isWallpaperLight(context),
+            display,
+        )
     }
 
-    /** Whether words on the wallpaper should be dark. Older versions of Android do not say. */
+    private fun sheets(context: Context, options: Bundle): List<Sheet> {
+        val screen = context.resources.displayMetrics
+        val mostPixels = SCREENS_OF_PIXELS_PER_WIDGET * screen.widthPixels * screen.heightPixels
+        val sizes = sizes(options)
+        val sharpPixels = sizes.sumOf { (it.width * it.height).toDouble() }.toFloat() * screen.density * screen.density
+        val pixelsPerDp = screen.density * min(1f, sqrt(mostPixels / sharpPixels))
+        return sizes.map { Sheet(it, pixelsPerDp) }
+    }
+
     private fun isWallpaperLight(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val androidSays = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (!androidSays) return false
         val colors = WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
         return colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
     }
 
-    /**
-     * Draws every widget from what is saved, and has the forecast updated when it is time. In the
-     * background, and only once when several ask at the same time, as every kind of widget does after
-     * the phone starts. Then calls [done].
-     */
     fun refresh(context: Context, done: () -> Unit = {}) {
-        isAsked.set(true)
+        aDrawingHasNotStartedYet.set(true)
         later {
             try {
-                if (isAsked.getAndSet(false)) update(context)?.let { RefreshJob.schedule(context, it) }
+                val nobodyElseDrewSince = aDrawingHasNotStartedYet.getAndSet(false)
+                if (nobodyElseDrewSince) RefreshJob.schedule(context, drawAll(context))
             } finally {
                 done()
             }
         }
     }
 
-    /** The sizes a widget can have, in dp, such as one for each way to hold the phone. */
     private fun sizes(options: Bundle): List<SizeF> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             @Suppress("DEPRECATION")
@@ -161,39 +166,51 @@ internal object Widgets {
             SizeF(options.getInt(width).toFloat(), options.getInt(height).toFloat())
         val upright = size(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         val sideways = size(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        return listOf(upright, sideways).filter { it.width > 0 && it.height > 0 }.distinct().ifEmpty { listOf(USUAL) }
+        return listOf(upright, sideways)
+            .filter { it.width > 0 && it.height > 0 }
+            .distinct()
+            .ifEmpty { listOf(DP_FOR_A_LAUNCHER_THAT_SAYS_NOTHING) }
     }
 
-    /** One widget that picks the views that fit it. */
-    private fun together(views: Map<SizeF, RemoteViews>): RemoteViews = when {
-        views.size == 1 -> views.values.first()
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> RemoteViews(views)
-        // First for a phone on its side, then upright.
-        else -> RemoteViews(views.getValue(views.keys.maxBy { it.width }), views.getValue(views.keys.minBy { it.width }))
+    private fun together(viewsBySize: Map<SizeF, RemoteViews>): RemoteViews {
+        if (viewsBySize.size == 1) return viewsBySize.values.first()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return RemoteViews(viewsBySize)
+        val sideways = viewsBySize.getValue(viewsBySize.keys.maxBy { it.width })
+        val upright = viewsBySize.getValue(viewsBySize.keys.minBy { it.width })
+        return RemoteViews(sideways, upright)
     }
 
-    private fun views(context: Context, picture: Bitmap, zones: JSONArray, stretch: Float): RemoteViews {
+    private fun views(
+        context: Context,
+        picture: Bitmap,
+        zones: JSONArray,
+        screenPixelsPerPicturePixel: Float,
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget)
         views.setImageViewBitmap(R.id.picture, picture)
-        // The launcher may still have the zones of the last drawing.
-        views.removeAllViews(R.id.zones)
+        val zonesTheLauncherMayStillHaveFromTheLastDrawing = R.id.zones
+        views.removeAllViews(zonesTheLauncherMayStillHaveFromTheLastDrawing)
         for (i in 0 until zones.length()) {
-            val zone = zones.getJSONObject(i)
-            val inset = zone.getJSONArray("inset")
-            val (left, top, right, bottom) = List(4) { (inset.getInt(it) * stretch).roundToInt() }
-            val view = RemoteViews(context.packageName, R.layout.widget_zone)
-            view.setViewPadding(R.id.zone, left, top, right, bottom)
-            view.setContentDescription(R.id.target, zone.getString("label"))
-            view.setOnClickPendingIntent(R.id.target, open(context, zone.getString("link")))
-            views.addView(R.id.zones, view)
+            views.addView(R.id.zones, zoneView(context, zones.getJSONObject(i), screenPixelsPerPicturePixel))
         }
         return views
     }
 
-    private fun open(context: Context, link: String): PendingIntent =
-        PendingIntent.getActivity(context, 0, toApp(context, link), FLAGS)
+    private fun zoneView(context: Context, zone: JSONObject, screenPixelsPerPicturePixel: Float): RemoteViews {
+        val inset = zone.getJSONArray("inset")
+        val (left, top, right, bottom) = List(4) { (inset.getInt(it) * screenPixelsPerPicturePixel).roundToInt() }
+        val view = RemoteViews(context.packageName, R.layout.widget_zone)
+        view.setViewPadding(R.id.zone, left, top, right, bottom)
+        view.setContentDescription(R.id.target, zone.getString("label"))
+        view.setOnClickPendingIntent(R.id.target, opensTheApp(context, zone.getString("link")))
+        return view
+    }
 
-    /** Opens the app at one of its own links. */
+    private fun opensTheApp(context: Context, link: String): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getActivity(context, 0, toApp(context, link), flags)
+    }
+
     fun toApp(context: Context, link: String): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
