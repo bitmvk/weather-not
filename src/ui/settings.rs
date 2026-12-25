@@ -268,9 +268,9 @@ pub fn about(s: &State, cx: &Cx<State>) -> El {
         .child(
             t.section("Type")
                 .child(t.note(
-                    "Archivo, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah, Protest Revolution and \
-                     Jersey 10 are used under the SIL Open Font License. Yellowtail is used under the Apache License 2.0. \
-                     Bedstead, the letters of teletext, is by Ben Harris, in the public domain.",
+                    "Archivo, Google Sans Flex, Inter, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah, \
+                     Protest Revolution and Jersey 10 are used under the SIL Open Font License. Yellowtail is used under \
+                     the Apache License 2.0. Bedstead, the letters of teletext, is by Ben Harris, in the public domain.",
                 ))
                 .child(web("Licences in full", "https://github.com/bitmvk/weather-not/tree/main/assets/fonts/licences")),
         )

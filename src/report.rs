@@ -9,7 +9,7 @@ use crate::weather::sun::{Daylight, SunHeight};
 use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
 
 const MOST_DETAILS: usize = 6;
-const MOST_FACTS_OF_AN_HOUR: usize = 5;
+pub const MOST_FACTS_OF_AN_HOUR: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Headline<'a> {

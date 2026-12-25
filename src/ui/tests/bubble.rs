@@ -2,7 +2,7 @@ use super::*;
 use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
-pub const DESIGNS_WITH_A_BUBBLE: [&str; 2] = ["classic", "pixel"];
+pub const DESIGNS_WITH_A_BUBBLE: [&str; 4] = ["classic", "pixel", "material", "one-ui"];
 const X_OF_THE_TIMES: f32 = 60.0;
 
 fn open_with_the_hours_at(design: &str, y: f32) -> Runtime<State> {
@@ -217,14 +217,14 @@ fn a_held_finger_builds_only_the_bubble_again() {
         let x = x_of_the_temperature_line(&rt, y);
         rt.touch(1, TouchPhase::Started, x, y, 0.0);
         wait(&mut rt, 45);
-        let commits = rt.stats.commits;
+        let (commits, row) = (rt.stats.commits, height_of_a_row(&rt));
         for k in 1..=10 {
             rt.touch(1, TouchPhase::Moved, x, y + k as f32, (45 + k) as f64 * FRAME);
             rt.frame(FRAME);
         }
         assert_eq!(rt.stats.commits, commits, "built something while the finger stayed within the hour");
         for k in 1..=4 {
-            rt.touch(1, TouchPhase::Moved, x, y + 25.0 * k as f32, (55 + k) as f64 * FRAME);
+            rt.touch(1, TouchPhase::Moved, x, y + row * k as f32, (55 + k) as f64 * FRAME);
             rt.frame(FRAME);
             let picked = rt.state.hour.expect("an open bubble");
             assert!(picked > time);

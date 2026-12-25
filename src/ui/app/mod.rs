@@ -9,7 +9,7 @@ pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
 use super::design::slide::Bubble;
-use super::design::{classic, pixel};
+use super::design::{classic, grouped, one_ui, pixel};
 use super::desk::{self, Desk};
 use super::failures::Failures;
 use super::hand::Hand;
@@ -79,6 +79,8 @@ pub struct State {
     pub bubble: Bubble,
     pub classic: classic::Own,
     pub pixel: pixel::Own,
+    pub grouped: grouped::Marks,
+    pub one_ui: one_ui::Own,
     pub map: Map,
 
     pub search: Search,
@@ -109,6 +111,8 @@ impl State {
             bubble: Bubble::default(),
             classic: classic::Own::new(),
             pixel: pixel::Own::default(),
+            grouped: grouped::Marks::default(),
+            one_ui: one_ui::Own::default(),
             map: Map::new(settings.map_style),
             search: Search::default(),
             locating: Locating::Idle,

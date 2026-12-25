@@ -175,6 +175,156 @@ pub const SCENES: &[NameAndSetup] = &[
         pixel(s, |s| rain(s, 2));
         s.open(Page::Settings);
     }),
+    ("material", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        rain(s, 2);
+    }),
+    ("material-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "material", true);
+        rain(s, 2);
+    }),
+    ("material-warning", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        snow(s, 4);
+        warn(s, true);
+    }),
+    ("material-warning-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "material", true);
+        snow(s, 4);
+        warn(s, true);
+    }),
+    ("material-advisory", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        snow(s, 2);
+        warn(s, false);
+    }),
+    ("material-hour", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        rain(s, 2);
+        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+    }),
+    ("material-hour-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "material", true);
+        rain(s, 2);
+        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+    }),
+    ("material-day", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        spring_week_with_some_of_everything(s, 3);
+        open_day(s, 3);
+    }),
+    ("material-day-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "material", true);
+        spring_week_with_some_of_everything(s, 3);
+        open_day(s, 3);
+    }),
+    ("material-settings", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        rain(s, 2);
+        s.open(Page::Settings);
+    }),
+    ("material-settings-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "material", true);
+        rain(s, 2);
+        s.open(Page::Settings);
+    }),
+    ("material-week", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        spring_week_with_some_of_everything(s, 2);
+    }),
+    ("material-break", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        rain(s, 2);
+        s.forget();
+        s.hide_a_stale_forecast_behind_an_ad_break();
+    }),
+    ("material-map", |s| {
+        in_a_design_that_follows_the_phone(s, "material", false);
+        rain(s, 2);
+        s.show_map(Kind::FeelsLike);
+        s.map.open = Some(Panel::Sheet);
+    }),
+    ("material-map-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "material", true);
+        rain(s, 2);
+        s.show_map(Kind::FeelsLike);
+        s.map.open = Some(Panel::Sheet);
+    }),
+    ("one-ui", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        rain(s, 2);
+    }),
+    ("one-ui-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", true);
+        rain(s, 2);
+    }),
+    ("one-ui-warning", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        snow(s, 4);
+        warn(s, true);
+    }),
+    ("one-ui-warning-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", true);
+        snow(s, 4);
+        warn(s, true);
+    }),
+    ("one-ui-advisory", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        snow(s, 2);
+        warn(s, false);
+    }),
+    ("one-ui-hour", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        rain(s, 2);
+        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+    }),
+    ("one-ui-hour-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", true);
+        rain(s, 2);
+        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+    }),
+    ("one-ui-day", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        spring_week_with_some_of_everything(s, 3);
+        open_day(s, 3);
+    }),
+    ("one-ui-day-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", true);
+        spring_week_with_some_of_everything(s, 3);
+        open_day(s, 3);
+    }),
+    ("one-ui-settings", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        rain(s, 2);
+        s.open(Page::Settings);
+    }),
+    ("one-ui-settings-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", true);
+        rain(s, 2);
+        s.open(Page::Settings);
+    }),
+    ("one-ui-week", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        spring_week_with_some_of_everything(s, 2);
+    }),
+    ("one-ui-break", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        rain(s, 2);
+        s.forget();
+        s.hide_a_stale_forecast_behind_an_ad_break();
+    }),
+    ("one-ui-map", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", false);
+        rain(s, 2);
+        s.show_map(Kind::FeelsLike);
+        s.map.open = Some(Panel::Sheet);
+    }),
+    ("one-ui-map-dark", |s| {
+        in_a_design_that_follows_the_phone(s, "one-ui", true);
+        rain(s, 2);
+        s.show_map(Kind::FeelsLike);
+        s.map.open = Some(Panel::Sheet);
+    }),
     ("break", |s| {
         rain(s, 2);
         s.forget();
@@ -185,6 +335,11 @@ pub const SCENES: &[NameAndSetup] = &[
 fn teletext(s: &mut State, weather: fn(&mut State)) {
     s.settings.design_id = "teletext".into();
     weather(s);
+}
+
+fn in_a_design_that_follows_the_phone(s: &mut State, design_id: &str, is_dark: bool) {
+    s.settings.design_id = design_id.into();
+    s.appearance.is_dark = is_dark;
 }
 
 fn pixel(s: &mut State, weather: fn(&mut State)) {

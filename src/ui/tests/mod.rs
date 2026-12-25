@@ -1,5 +1,6 @@
 mod bubble;
 mod from_the_home_screen;
+mod grouped;
 mod pages;
 mod pixel;
 mod teletext;
@@ -126,7 +127,7 @@ fn a_design_is_picked_and_an_unknown_one_costs_nothing() {
     let mut rt = open("rain");
     rt.update(|s, _| s.settings.design_id = "teletext".into());
     wait(&mut rt, 10);
-    assert_eq!((rt.state.design().id, rt.state.theme().roundness), ("teletext", 0.0));
+    assert_eq!((rt.state.design().id, rt.state.theme().corner(18.0)), ("teletext", 0.0));
     let old: Settings = serde_json::from_str(r#"{"design":"from the future","always_print":true}"#).unwrap();
     assert!(old.always_print);
     assert_eq!(design::find_or_first(&old.design_id).id, "classic");

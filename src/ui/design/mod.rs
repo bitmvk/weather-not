@@ -1,5 +1,8 @@
 mod chart;
 pub mod classic;
+pub mod grouped;
+mod material;
+pub mod one_ui;
 pub mod pixel;
 pub mod slide;
 mod teletext;
@@ -38,7 +41,7 @@ pub enum Home<'a> {
     AdBreak(&'a AdBreak),
 }
 
-pub static DESIGNS: &[Design] = &[classic::DESIGN, teletext::DESIGN, pixel::DESIGN];
+pub static DESIGNS: &[Design] = &[classic::DESIGN, teletext::DESIGN, pixel::DESIGN, material::DESIGN, one_ui::DESIGN];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];
 
 pub fn find_or_first(id: &str) -> &'static Design {
@@ -68,7 +71,12 @@ pub fn tab_of_a_day(report: &Report, index: usize, is_shown: bool) -> El {
         .role("tab")
         .checked(is_shown)
         .label(format!("{}, {}", report.day_name(index), report.date_of(index)))
-        .pick(move |s, _| s.open_day(start))
+        .key(key_of_the_tab(start))
+        .pick(move |s, tx| s.open_day_and_bring_its_tab_into_view(start, tx))
+}
+
+fn key_of_the_tab(start: UnixSeconds) -> String {
+    format!("tab{start}")
 }
 
 pub fn row_that_opens_an_hour(report: &Report, hour: &Hour, is_open: bool) -> El {
@@ -87,7 +95,10 @@ pub fn button_that_closes_the_details() -> El {
 
 pub fn row_that_opens_a_day(report: &Report, index: usize) -> El {
     let start = report.days[index].start;
-    row().role("button").label(report.label_of_day(index)).tap(move |s, _| s.open_day(start))
+    row()
+        .role("button")
+        .label(report.label_of_day(index))
+        .tap(move |s, tx| s.open_day_and_bring_its_tab_into_view(start, tx))
 }
 
 pub fn sign_that_opens_the_warnings(look: El, words: String) -> El {
@@ -117,6 +128,11 @@ pub fn bar_across_the_bottom([settings, city, map]: [El; 3], name_of_the_city: &
 }
 
 impl State {
+    pub fn open_day_and_bring_its_tab_into_view(&mut self, start: UnixSeconds, tx: &mut Tx) {
+        self.open_day(start);
+        tx.scroll_into_view(key_of_the_tab(start));
+    }
+
     pub fn design(&self) -> &'static Design {
         find_or_first(&self.settings.design_id)
     }

@@ -1,0 +1,80 @@
+use super::*;
+use crate::appearance::Appearance;
+use crate::ui::palette::rgb;
+use rune::ElementInfo;
+
+const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 2] = ["material", "one-ui"];
+const NARROW_AND_USUAL_PHONES: [f32; 2] = [320.0, 360.0];
+
+fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
+    let elements = rt.elements();
+    let start = elements.iter().position(|e| e.key.as_deref() == Some("day page")).unwrap_or(0);
+    let is_on_the_page = |e: &&ElementInfo| !["tabs", "bar"].iter().any(|key| e.path.contains(key));
+    let words = |e: &ElementInfo| Some((e.text.clone().filter(|text| !text.is_empty())?, e.rect));
+    elements[start..].iter().filter(is_on_the_page).filter_map(words).collect()
+}
+
+fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
+    const SPACE_AROUND_LETTERS: f32 = 1.0;
+    let share = |a: f32, wide: f32, b: f32, other: f32| (a + wide).min(b + other) - a.max(b);
+    share(ax, aw, bx, bw) > SPACE_AROUND_LETTERS && share(ay, ah, by, bh) > SPACE_AROUND_LETTERS
+}
+
+#[test]
+fn large_letters_are_neither_cut_nor_on_top_of_each_other() {
+    for design in DESIGNS_THAT_FOLLOW_THE_PHONE {
+        for (scene, width) in ["rain", "snow", "warning", "advisory", "rain-day"]
+            .into_iter()
+            .flat_map(|scene| NARROW_AND_USUAL_PHONES.map(|width| (scene, width)))
+        {
+            for times in [1.0, 1.3, 2.0] {
+                let mut rt = open_in_a_window(design, scene, (width, 800.0));
+                rt.set_system_text_scale(times);
+                wait(&mut rt, 90);
+                let words = words_of_the_page_on_top(&rt);
+                let what = format!("{design} {scene} at {width} with letters {times} times as large");
+                assert!(words.len() > 60, "{what}: {} words", words.len());
+                for (text, [left, _, wide, _]) in &words {
+                    let is_in = *left >= -0.5 && left + wide <= width + 0.5;
+                    assert!(is_in, "{what}: {text} goes from {left} to {}", left + wide);
+                }
+                for (i, (text, rect)) in words.iter().enumerate() {
+                    let on_top = words[i + 1..].iter().find(|(_, other)| overlap(*rect, *other));
+                    assert!(on_top.is_none(), "{what}: {text} {rect:?} and {on_top:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_design_turns_dark_with_the_phone() {
+    for design in DESIGNS_THAT_FOLLOW_THE_PHONE {
+        let mut rt = open_in(design, "rain");
+        let page = |rt: &Runtime<State>| rt.state.theme().page;
+        let light = page(&rt);
+        rt.update(|s, _| s.appearance = Appearance { is_dark: true, ..s.appearance });
+        assert!(light.contrast(rgb(0)) > 15.0 && page(&rt).contrast(rgb(0xFFFFFF)) > 12.0, "{design}");
+    }
+    let mut rt = open("rain");
+    let before = rt.state.theme();
+    rt.update(|s, _| s.appearance.is_dark = true);
+    assert_eq!(rt.state.theme(), before, "Classic looks the same day and night");
+}
+
+#[test]
+fn a_shared_page_has_readable_words_in_every_design() {
+    const LEAST: f32 = 4.5;
+    for (design, is_dark) in DESIGNS_THAT_FOLLOW_THE_PHONE.into_iter().flat_map(|id| [(id, false), (id, true)]) {
+        let mut rt = open_in(design, "rain");
+        rt.update(move |s, _| s.appearance.is_dark = is_dark);
+        let t = rt.state.theme();
+        let whole = t.colours_instead_of_shades.expect("whole colours");
+        for ink in [t.ink, whole.quiet_words] {
+            for ground in [t.page, t.bar_and_cities, t.panel_over_the_map, whole.box_ground, whole.layer_that_is_on] {
+                assert!(ink.contrast(ground) >= LEAST, "{design} {is_dark}: {ink:?} on {ground:?}");
+            }
+        }
+        assert!(t.ink_on_picked.contrast(t.picked) >= LEAST, "{design} {is_dark}");
+    }
+}
