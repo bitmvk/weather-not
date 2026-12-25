@@ -147,7 +147,7 @@ fn group(t: &Theme, name: &str, count: usize) -> El {
             .w_full()
             .items_center()
             .justify_between()
-            .child(t.print(name, 18.0, 800.0, t.ink).wrap().shrink())
+            .child(t.title(name, 18.0, 800.0, t.ink).wrap().shrink())
             .child(t.print(count.to_string(), 14.0, 400.0, t.soft_ink(0.7))),
     )
 }
@@ -191,7 +191,8 @@ pub fn alerts(s: &State, cx: &Cx<State>) -> El {
         t.print(rejoin_lines_broken_for_a_teleprinter(words), 15.5, 400.0, t.soft_ink(0.92)).wrap().w_full()
     };
     let items = alerts.iter().map(|alert| {
-        let mut item = t.section(&alert.title).child(t.note(&alert.sender));
+        let title_in_print_as_it_is_serious = t.print(&alert.title, 22.0, 800.0, t.ink);
+        let mut item = col().w_full().gap(8.0).child(title_in_print_as_it_is_serious).child(t.note(&alert.sender));
         if !alert.advice.is_empty() {
             item = item.child(t.print("What to do", 16.0, 700.0, t.ink)).child(body(&alert.advice));
         }

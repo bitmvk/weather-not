@@ -69,7 +69,7 @@ pub fn button(s: &State) -> Option<El> {
         .center()
         .radius(t.corner(9.0))
         .fill(t.picked.into())
-        .child(t.print(count.to_string(), 11.0, 800.0, t.panel_over_the_map));
+        .child(t.title(count.to_string(), 11.0, 800.0, t.panel_over_the_map));
     let button = round_button(&t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::AllStorms));
     Some(button.child(badge).slides(Edge::Leading))
 }
@@ -107,7 +107,7 @@ pub fn card(s: &State, width: f32) -> Option<El> {
     let name = row()
         .gap(6.0)
         .items_center()
-        .child(t.print(storm.name.as_str(), 16.0, 800.0, t.ink))
+        .child(t.title(storm.name.as_str(), 16.0, 800.0, t.ink))
         .child(t.smallest_print(title));
     let now = here.map_or("Not there at this hour".into(), |fix| {
         let wind = s.units().wind_with_unit(fix.kmh());
@@ -171,7 +171,7 @@ pub fn list(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
     t.panel()
         .key("storm list")
         .w(width)
-        .child(head(&t, t.print(title, 14.5, 800.0, t.ink)))
+        .child(head(&t, t.title(title, 14.5, 800.0, t.ink)))
         .child(if storms.is_empty() { nothing() } else { rows() })
 }
 

@@ -29,8 +29,6 @@ pub struct WholeColours {
     pub box_ground: Rgb,
 }
 
-const LEAST_WEIGHT_OF_A_TITLE: f32 = 800.0;
-
 impl Theme {
     pub fn soft_ink(&self, alpha: f32) -> Color {
         self.colours_instead_of_shades.map_or(self.ink.alpha(alpha), |whole| whole.quiet_words.into())
@@ -49,12 +47,12 @@ impl Theme {
     }
 
     pub fn print(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
-        let letters = if weight >= LEAST_WEIGHT_OF_A_TITLE {
-            style(self.titles.font, size * self.titles.times_the_size, weight)
-        } else {
-            style(self.font, size, weight)
-        };
-        text(words.into()).font(letters).color(color.into())
+        text(words.into()).font(style(self.font, size, weight)).color(color.into())
+    }
+
+    pub fn title(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
+        let Titles { font, times_the_size } = self.titles;
+        text(words.into()).font(style(font, size * times_the_size, weight)).color(color.into())
     }
 
     pub fn icon_button(&self, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
@@ -119,7 +117,7 @@ impl Theme {
     }
 
     pub fn heading(&self, words: &str) -> El {
-        self.print(words, 22.0, 800.0, self.ink)
+        self.title(words, 22.0, 800.0, self.ink)
     }
 
     pub fn section(&self, title: &str) -> El {
@@ -172,7 +170,7 @@ impl Theme {
             .px(6.0)
             .items_center()
             .child(back)
-            .child(self.print(title, 22.0, 800.0, self.ink));
+            .child(self.title(title, 22.0, 800.0, self.ink));
         let body = content.w_full().px(20.0).pt(10.0).pb(bottom.max(cx.keyboard_inset()) + 32.0);
         col()
             .key(key)

@@ -130,7 +130,7 @@ impl Face<'_> {
             let y = self.y(self.latest);
             marks = marks.line([0.0, y], [WIDTH, y], 2.0, LineCap::Butt, t.ink.into());
             let would_show_below_the_label = (y - self.y(self.s.map.head(self.s.now))).abs() <= 24.0;
-            let now = || t.print("Now", 11.0, 800.0, t.ink).absolute(6.0, y + 2.0);
+            let now = || t.title("Now", 11.0, 800.0, t.ink).absolute(6.0, y + 2.0);
             names.extend((!would_show_below_the_label).then(now));
         }
         (marks, names)
@@ -139,7 +139,7 @@ impl Face<'_> {
     fn name_of_the_day(&self, midnight: UnixSeconds) -> Option<El> {
         let zone = self.zone.as_ref()?;
         let name = format!("{} {}", day_in_short(zone, midnight), zone.day_of_the_month(midnight));
-        Some(self.t.print(name, 11.0, 800.0, self.t.ink).absolute(6.0, self.y(midnight) + 2.0))
+        Some(self.t.title(name, 11.0, 800.0, self.t.ink).absolute(6.0, self.y(midnight) + 2.0))
     }
 
     fn time_on_the_label(&self) -> UnixSeconds {
@@ -178,7 +178,7 @@ impl Face<'_> {
         let storm = self.s.map.storm_on_card();
         let wind = storm
             .and_then(|storm| storm.at(self.time_on_the_label()))
-            .map(|fix| t.print(self.s.units().wind(fix.kmh()), 13.0, 850.0, t.panel_over_the_map));
+            .map(|fix| t.title(self.s.units().wind(fix.kmh()), 13.0, 850.0, t.panel_over_the_map));
         let label = row()
             .key("time")
             .pin(None, Some(self.height / 2.0 - 12.0), Some(FROM_THE_NEEDLE_TO_THE_LABEL), None)

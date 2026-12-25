@@ -1,4 +1,5 @@
-use super::app::{Found, Locating, Page, State};
+use super::app::{Found, Locating, State};
+use super::design::bar_across_the_bottom;
 use super::palette::rgb;
 use super::parts::{FeltPress, Icon};
 use crate::barry::{Briefing, SplitMix64};
@@ -17,31 +18,18 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let t = s.theme();
     let bottom = cx.safe_area()[2];
     let name = s.place().map_or("Choose a city", |p| p.name.as_str());
-    let map = t.icon_button(Icon::Globe, "Open the map", |s, _| s.open_map()).size(56.0, 56.0);
+    let picture = |icon: Icon| el().w(56.0).press_scale(0.9).child(icon.draw(24.0, t.ink));
     let city = row()
-        .grow(1.0)
-        .min_w(0.0)
-        .h(56.0)
-        .center()
         .gap(7.0)
-        .role("button")
-        .label(format!("{name}. Choose a city."))
         .press_scale(0.96)
-        .tap(|s, _| s.open_cities())
-        .child(t.print(name, 19.0, 800.0, t.ink).shrink().truncate())
+        .child(t.title(name, 19.0, 800.0, t.ink).shrink().truncate())
         .child(Icon::Down.draw(18.0, t.ink));
-    row()
-        .key("bar")
+    bar_across_the_bottom([picture(Icon::Sliders), city, picture(Icon::Globe)], name)
         .pin(Some(14.0), None, Some(14.0), Some(reach(bottom) - HEIGHT))
         .h(HEIGHT)
         .radius(t.corner(28.0))
         .fill(t.bar_and_cities.into())
         .shadow(6.0, 24.0, rgb(0).alpha(0.28))
-        .claims_drag_axis(true)
-        .on_drag(State::swipe_bar)
-        .child(t.icon_button(Icon::Sliders, "Settings", |s, _| s.open(Page::Settings)).size(56.0, 56.0))
-        .child(city)
-        .child(map)
 }
 
 impl State {
@@ -114,7 +102,7 @@ fn saved(s: &State) -> El {
         let name = row()
             .gap(6.0)
             .items_center()
-            .child(t.print(&place.name, 18.0, 800.0, t.ink).shrink().truncate())
+            .child(t.title(&place.name, 18.0, 800.0, t.ink).shrink().truncate())
             .children(place.follows_the_phone.then(|| Icon::Pin.draw(16.0, t.ink)));
         let mut item = row()
             .key(format!("place{i}"))
