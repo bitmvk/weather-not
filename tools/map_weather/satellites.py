@@ -58,14 +58,6 @@ def recent_rain_keys(now):
     }
 
 
-def rain_from_pole_to_pole(tenths_of_mm):
-    seen = np.maximum(tenths_of_mm, 0).astype("f4") * MM_PER_RAIN_UNIT
-    latitude = RAIN_NORTH - RAIN_STEP_DEGREES * np.arange(len(seen))
-    degrees_from_edge = np.minimum(RAIN_NORTH - latitude, latitude - RAIN_SOUTH)
-    seen *= np.clip(degrees_from_edge / RAIN_FADES_AT_EDGE_OVER_DEGREES, 0, 1)[:, None]
-    return np.pad(seen, ((ROWS_TO_NORTH_POLE, ROWS_TO_SOUTH_POLE), (0, 0)))
-
-
 def write_rain(path, level, seconds, key=None):
     if path.exists():
         return
@@ -75,8 +67,12 @@ def write_rain(path, level, seconds, key=None):
         rate = file["RRQPE"]
         if rate.shape != RAIN_SHAPE or corner != [RAIN_NORTH, -180]:
             raise ValueError(f"the satellite rain has a new shape: {rate.shape} from {corner}")
-        tenths_of_mm = rate[:]
-    write(path, "rain", Grid([rain_from_pole_to_pole(tenths_of_mm)], RAIN_STEP_DEGREES), level)
+        seen = np.maximum(rate[:], 0).astype("f4") * MM_PER_RAIN_UNIT
+    latitude = RAIN_NORTH - RAIN_STEP_DEGREES * np.arange(len(seen))
+    degrees_from_edge = np.minimum(RAIN_NORTH - latitude, latitude - RAIN_SOUTH)
+    seen *= np.clip(degrees_from_edge / RAIN_FADES_AT_EDGE_OVER_DEGREES, 0, 1)[:, None]
+    from_pole_to_pole = np.pad(seen, ((ROWS_TO_NORTH_POLE, ROWS_TO_SOUTH_POLE), (0, 0)))
+    write(path, "rain", Grid([from_pole_to_pole], RAIN_STEP_DEGREES), level)
 
 
 def in_even_rows(grey, row_latitudes, latitudes):

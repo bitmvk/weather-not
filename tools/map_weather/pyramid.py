@@ -87,11 +87,6 @@ def resampled(plane, grid, level):
     return np.asarray(Image.fromarray(padded.astype("f4")).resize((across, down), way, box))
 
 
-def packed_into_bytes(plane, layer):
-    parts = (np.clip(layer.to_scale(plane), 0, 1) * layer.steps_told_apart).round() / layer.steps_told_apart
-    return (parts * 255).round().astype("u1")
-
-
 def piece_name(level, x, y):
     return f"{level}-{x}-{y}.webp"
 
@@ -100,8 +95,10 @@ def write(folder, layer_name, grid, deepest):
     unfinished = folder.with_name(folder.name + ".part")
     shutil.rmtree(unfinished, ignore_errors=True)
     unfinished.mkdir(parents=True)
+    to_scale, steps = LAYERS[layer_name].to_scale, LAYERS[layer_name].steps_told_apart
     for level in range(deepest + 1):
-        planes = [packed_into_bytes(resampled(plane, grid, level), LAYERS[layer_name]) for plane in grid.planes]
+        parts = [np.clip(to_scale(resampled(plane, grid, level)), 0, 1) for plane in grid.planes]
+        planes = [((part * steps).round() / steps * 255).round().astype("u1") for part in parts]
         for y in range(2**level):
             for x in range(2 ** (level + 1)):
                 cut = np.s_[y * PIECE_SIDE : (y + 1) * PIECE_SIDE, x * PIECE_SIDE : (x + 1) * PIECE_SIDE]

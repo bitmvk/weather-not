@@ -7,7 +7,6 @@ from scipy.spatial import cKDTree
 from . import ecmwf
 from .clock import DAY, HOUR, runs_back_from, stamp
 from .download import fetch, first_published
-from .grib import values_in_message_order
 from .handover import SEEN_LAYERS, is_seen, path_that_changes_with_the_last_picture
 from .pyramid import LAYERS, Grid, frame, write
 
@@ -62,7 +61,7 @@ class Icon:
             unfinished = kept.with_name(f"{kept.name}.{time.monotonic_ns()}")
             unfinished.write_bytes(fetch(field_url(self.run, name, hours)))
             unfinished.rename(kept)
-        return values_in_message_order(kept.read_bytes())
+        return ecmwf.values_in_message_order(kept.read_bytes())
 
     def on_even_grid(self, triangle_values):
         near, weights = (np.load(self.folder / f"{name}.npy", mmap_mode="r") for name in ("near", "weights"))

@@ -1,5 +1,6 @@
 import concurrent.futures
 import tempfile
+import urllib.error
 
 import eccodes
 import numpy as np
@@ -23,9 +24,13 @@ def signed_degrees(tenths_with_side):
     return degrees * (-1 if side in "SW" else 1)
 
 
-def places_in_vitals(text, t):
+def places_seen(t):
+    try:
+        vitals = fetch(f"{SERVER}/gfs.{stamp(t, '%Y%m%d/%H')}/atmos/gfs.t{stamp(t, '%H')}z.syndata.tcvitals.tm00")
+    except urllib.error.HTTPError:
+        return {}
     found = {}
-    for line in text.splitlines():
+    for line in vitals.decode().splitlines():
         number, name, words = line[5:8], line[9:18].strip(), line[19:].split()
         day, hour, north, east, wind = words[0], words[1], words[2], words[3], float(words[9])
         if int(number[:2]) >= FIRST_NUMBER_OF_TESTS_AND_RAIN_THAT_MAY_BECOME_A_STORM or wind < 0:
@@ -34,14 +39,6 @@ def places_in_vitals(text, t):
             continue
         found[number] = name.title(), signed_degrees(east), signed_degrees(north), wind
     return found
-
-
-def places_seen(t):
-    def ask(run):
-        return fetch(f"{SERVER}/gfs.{stamp(run, '%Y%m%d/%H')}/atmos/gfs.t{stamp(run, '%H')}z.syndata.tcvitals.tm00")
-
-    published = first_published([t], ask)
-    return places_in_vitals(published[1].decode(), t) if published else {}
 
 
 def newest_tracks(now):
@@ -102,9 +99,14 @@ def fix(place):
     return dict(zip(("time", "lon", "lat", "wind"), (time, *(round(number, 1) for number in numbers))))
 
 
-def with_seen_and_expected(seen_at_each_time, tracks, now):
+def storms_of_the_week(now):
+    latest = rounded_down(now, FORECAST_RUNS_EVERY)
+    times = range(latest - BEHIND, latest + 1, FORECAST_RUNS_EVERY)
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        places_at_each_time = list(pool.map(places_seen, times))
+    tracks = newest_tracks(now)
     storms = {}
-    for t, places in seen_at_each_time:
+    for t, places in zip(times, places_at_each_time):
         for number, (name, east, north, wind) in places.items():
             kind = NAMES_OF_STRONG_STORMS_BY_SEA.get(number[2], "cyclone")
             storm = storms.setdefault(number, {"id": number, "kind": kind, "seen": []})
@@ -117,11 +119,3 @@ def with_seen_and_expected(seen_at_each_time, tracks, now):
         storm["ahead"] = [fix(place) for place in track if last[0] < place[0] <= now + AHEAD + FORECAST_RUNS_EVERY]
         storm["seen"] = [fix(place) for place in storm["seen"]]
     return list(storms.values())
-
-
-def storms_of_the_week(now):
-    latest = rounded_down(now, FORECAST_RUNS_EVERY)
-    times = range(latest - BEHIND, latest + 1, FORECAST_RUNS_EVERY)
-    with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        seen_at_each_time = list(zip(times, pool.map(places_seen, times)))
-    return with_seen_and_expected(seen_at_each_time, newest_tracks(now), now)
