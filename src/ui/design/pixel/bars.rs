@@ -1,6 +1,7 @@
+use super::HeldHour;
 use super::dots::{Dots, Fill};
 use super::lettering::print;
-use super::pages::{Look, SIDE};
+use super::look::{Look, SIDE};
 use super::sprite::{self, Sprite};
 use crate::report::{NextTwoHours, Report};
 use crate::ui::app::State;
@@ -48,7 +49,7 @@ fn painted(look: Look, report: &Report, shown: usize) -> Dots {
     let mut dots = Dots::see_through(wide as usize, TALL_IN_DOTS as usize);
 
     let left_of_the_picture = ((shown as f32 + 0.5) * step - WIDTH_OF_THE_PICTURE as f32 / 2.0).round() as i32;
-    let picture_from = left_of_the_picture.clamp(0, wide as i32 - WIDTH_OF_THE_PICTURE);
+    let picture_from = left_of_the_picture.clamp(0, (wide as i32 - WIDTH_OF_THE_PICTURE).max(0));
     let picture_to = picture_from + WIDTH_OF_THE_PICTURE;
     for (i, hour) in hours.iter().enumerate() {
         let tall = (5.0 + (hour.temp - report.low) / degrees * 20.0).round() as i32;
@@ -71,7 +72,7 @@ fn painted(look: Look, report: &Report, shown: usize) -> Dots {
 fn in_the_middle_unless_near_an_end(middle: f32, room: f32, name: El) -> El {
     const WIDTH: f32 = 80.0;
     let half = WIDTH / 2.0;
-    let name = row().absolute((middle - half).clamp(0.0, room - WIDTH), 0.0).w(WIDTH).child(name);
+    let name = row().absolute((middle - half).clamp(0.0, (room - WIDTH).max(0.0)), 0.0).w(WIDTH).child(name);
     if middle < half {
         name
     } else if middle > room - half {
@@ -84,18 +85,22 @@ fn in_the_middle_unless_near_an_end(middle: f32, room: f32, name: El) -> El {
 impl State {
     fn look_at_an_hour(&mut self, hours: &[UnixSeconds], drag: &Drag, tx: &mut Tx) {
         let along = (drag.x - SIDE) / (drag.w - 2.0 * SIDE) * hours.len() as f32;
-        let before = self.pixel.hour_under_the_finger;
-        let hour = match drag.phase {
-            Phase::Down => before,
-            Phase::Move => Some(hours[(along.max(0.0) as usize).min(hours.len() - 1)]),
+        let before = self.pixel.held;
+        let unchanged_as_it_may_be_about_to_scroll = before;
+        let held = match drag.phase {
+            Phase::Down => unchanged_as_it_may_be_about_to_scroll,
+            Phase::Move => Some(HeldHour {
+                time: hours[(along.max(0.0) as usize).min(hours.len() - 1)],
+                writing_as_the_finger_came: before.map_or(self.desk.writing, |held| held.writing_as_the_finger_came),
+            }),
             Phase::Up => None,
         };
-        if hour == before {
+        if held == before {
             tx.live_only();
             return;
         }
-        self.pixel.hour_under_the_finger = hour;
-        if hour.is_some() {
+        self.pixel.held = held;
+        if held.is_some() {
             tx.haptic(Haptic::Selection);
         }
     }

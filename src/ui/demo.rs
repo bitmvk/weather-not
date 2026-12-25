@@ -1,4 +1,5 @@
 use super::app::{Page, State, Step};
+use super::design::pixel::HeldHour;
 use super::map::{Map, Panel};
 use super::widget::{self, Placed};
 use crate::barry::{Level, Scene};
@@ -150,7 +151,8 @@ pub const SCENES: &[NameAndSetup] = &[
     ("pixel-rain", |s| pixel(s, |s| rain(s, 2))),
     ("pixel-peek", |s| {
         pixel(s, |s| rain(s, 2));
-        s.pixel.hour_under_the_finger = Some(s.now / HOUR * HOUR + 9 * HOUR);
+        let time = s.now / HOUR * HOUR + 9 * HOUR;
+        s.pixel.held = Some(HeldHour { time, writing_as_the_finger_came: s.desk.writing });
     }),
     ("pixel-hour", |s| {
         pixel(s, |s| rain(s, 2));
@@ -159,6 +161,11 @@ pub const SCENES: &[NameAndSetup] = &[
     ("pixel-warning", |s| {
         pixel(s, |s| snow(s, 4));
         warn(s, true);
+    }),
+    ("pixel-alerts", |s| {
+        pixel(s, |s| snow(s, 4));
+        warn(s, true);
+        s.open(Page::Alerts);
     }),
     ("pixel-day", |s| {
         pixel(s, |s| spring_week_with_some_of_everything(s, 3));
@@ -389,7 +396,7 @@ fn snow(s: &mut State, hand: usize) {
     s.show_sample(place("Tromsø", 69.65, 18.96, "NO", "Europe/Oslo"), forecast, now, hand);
 }
 
-fn warn(s: &mut State, severe: bool) {
+pub fn warn(s: &mut State, severe: bool) {
     let place = s.place().expect("a sample place").clone();
     let mut forecast = (**s.forecast().expect("a sample forecast")).clone();
     forecast.alerts = vec![Alert {

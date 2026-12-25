@@ -1,6 +1,6 @@
 use super::dots::{Dots, Fill, Raster, is_on_the_chequerboard, threshold};
 use super::lettering::print;
-use super::pages::{Look, SIDE};
+use super::look::{Look, SIDE};
 use super::sight::{Colors, Sight};
 use super::sprite::Sprite;
 use crate::interpolation::lerp;

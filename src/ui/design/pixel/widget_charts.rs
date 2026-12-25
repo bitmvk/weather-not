@@ -44,7 +44,7 @@ fn looks_wet(chance: Option<ZeroToOne>) -> bool {
 }
 
 pub fn week(face: &Face, brush: Brush) -> El {
-    const EDGE: f32 = 8.0;
+    const CLEAR_OF_THE_ROUND_CORNERS: f32 = 8.0;
     const HEIGHT_WHERE_ROWS_READ_EASIER: f32 = 235.0;
     let [width, height] = face.size;
     let mut days = face.week();
@@ -53,12 +53,12 @@ pub fn week(face: &Face, brush: Brush) -> El {
     if !face.is_wide() || room >= HEIGHT_WHERE_ROWS_READ_EASIER {
         return table(face, brush, days);
     }
-    let inner = width - 2.0 * EDGE;
+    let inner = width - 2.0 * CLEAR_OF_THE_ROUND_CORNERS;
     days.truncate(((inner / LEAST_WIDTH_OF_A_DAY) as usize).max(1));
     let wide = inner / days.len() as f32;
     let column = DayColumn::new([wide, room], temperatures_of(&days));
     page.children(days.into_iter().enumerate().map(|(i, day)| {
-        let view = column.draw(face, brush, &day).absolute(EDGE + wide * i as f32, top);
+        let view = column.draw(face, brush, &day).absolute(CLEAR_OF_THE_ROUND_CORNERS + wide * i as f32, top);
         on_tap(view, day.tap, day.label)
     }))
 }
@@ -123,17 +123,19 @@ impl DayColumn {
 }
 
 pub fn table(face: &Face, brush: Brush, mut parts: Vec<Part>) -> El {
+    const CLEAR_OF_THE_ROUND_CORNERS: f32 = 8.0;
+    const GAP_UNDER_A_NAME_OR_A_WARNING: f32 = 2.0;
     let [width, height] = face.size;
     let Sheet { page, top } = Sheet::with_a_warning_over_the_chart(face, brush, None);
     let is_under_something = top > 0.0;
-    let (gap, both_gaps) = if is_under_something { (2.0, 10.0) } else { (8.0, 16.0) };
-    let room = height - top - both_gaps;
+    let above = if is_under_something { GAP_UNDER_A_NAME_OR_A_WARNING } else { CLEAR_OF_THE_ROUND_CORNERS };
+    let room = height - top - (above + CLEAR_OF_THE_ROUND_CORNERS);
     parts.truncate(((room / LEAST_HEIGHT_OF_A_ROW) as usize).max(1));
     let (tall, wide) = (room / parts.len() as f32, width - 2.0 * SIDE);
     let temps = temperatures_of(&parts);
     page.children(parts.into_iter().enumerate().map(|(i, part)| {
         let row = row_of_a_table(face, brush, &part, temps, wide);
-        on_tap(row.absolute(SIDE, top + gap + tall * i as f32).size(wide, tall), part.tap, part.label)
+        on_tap(row.absolute(SIDE, top + above + tall * i as f32).size(wide, tall), part.tap, part.label)
     }))
 }
 
@@ -143,7 +145,8 @@ fn row_of_a_table(face: &Face, brush: Brush, part: &Part, temps: Extent, wide: f
     const SMALLER: f32 = 0.85;
     let units = face.report.units;
     let (is_wide, has_icon) = (face.is_wide(), face.size[0] >= LEAST_WIDTH_FOR_AN_ICON);
-    let has_rain = is_wide || (part.low.is_none() && has_icon);
+    let two_temperatures_leave_no_room_for_rain = part.low.is_some();
+    let has_rain = is_wide || (has_icon && !two_temperatures_leave_no_room_for_rain);
     let ending = |width: f32, words: El| row().w(width).justify_end().child(words);
     let bar = part.low.filter(|_| is_wide).map(|low| {
         let colors = Colors([brush.colors.ground(), brush.dim, brush.quiet, brush.ink]);
@@ -170,7 +173,7 @@ fn row_of_a_table(face: &Face, brush: Brush, part: &Part, temps: Extent, wide: f
 }
 
 pub fn hours(face: &Face, brush: Brush) -> El {
-    const EDGE: f32 = 6.0;
+    const CLEAR_OF_THE_ROUND_CORNERS: f32 = 6.0;
     const NAME: f32 = 17.0;
     const TEMPERATURE: f32 = 22.0;
     const RAIN: f32 = 16.0;
@@ -178,13 +181,16 @@ pub fn hours(face: &Face, brush: Brush) -> El {
     let warning = if face.warning().is_some() { ALARM } else { 0.0 };
     let top = height_of_the_name(face.widget) + warning;
     let room = height - top;
-    let inner = width - 2.0 * EDGE;
+    let inner = width - 2.0 * CLEAR_OF_THE_ROUND_CORNERS;
     let mut parts = face.hours();
     parts.truncate(((inner / LEAST_WIDTH_OF_AN_HOUR) as usize).max(1));
     let wide = inner / parts.len() as f32;
     let icon = if room >= 100.0 { 28.0 } else { 0.0 };
     let words = NAME + icon + TEMPERATURE + RAIN + 8.0;
-    let words_from = if brush.is_on_the_wallpaper { top + (room - words) / 2.0 } else { height - words };
+    let in_the_middle_as_there_is_no_landscape_over_them = top + (room - words) / 2.0;
+    let at_the_foot = height - words;
+    let words_from =
+        if brush.is_on_the_wallpaper { in_the_middle_as_there_is_no_landscape_over_them } else { at_the_foot };
     let sights: Vec<Sight> =
         face.report.ahead[..parts.len()].iter().map(|hour| Sight::of_hour(&face.report, hour)).collect();
     let landscape = || landscape_in_the_light_of_each(&sights, face.size, wide, words_from - 2.0, brush);
@@ -204,7 +210,7 @@ pub fn hours(face: &Face, brush: Brush) -> El {
             .children((icon > 0.0).then(picture))
             .child(print(face.report.units.temp(part.high), 17.0, 700.0, ink).h(TEMPERATURE))
             .child(print(part.chance_worth_saying().unwrap_or_default(), 12.5, 400.0, quiet).h(RAIN));
-        let all_of_the_column = el().absolute(EDGE + wide * i as f32, top).size(wide, room);
+        let all_of_the_column = el().absolute(CLEAR_OF_THE_ROUND_CORNERS + wide * i as f32, top).size(wide, room);
         on_tap(all_of_the_column.child(column), part.tap, part.label)
     });
     Sheet::with_a_warning_over_the_chart(face, brush, landscape).page.children(columns)
@@ -256,7 +262,8 @@ pub fn graph(face: &Face, brush: Brush) -> El {
         .absolute(SIDE, top + above)
         .size(width - 2.0 * SIDE, READING - 6.0);
     let top = top + READING - closer;
-    let size = [width - 2.0 * SIDE, height - top - NAMES - 2.0].map(|points| (points / brush.raster.dot) as i32);
+    let size =
+        [width - 2.0 * SIDE, height - top - NAMES - 2.0].map(|points| (points.max(0.0) / brush.raster.dot) as i32);
     let bars = bars(face, brush, hours, temps, size);
     let step = size[0] as f32 / hours.len() as f32 * brush.raster.dot;
     let names = hours.iter().enumerate().step_by(HOURS_FROM_NAME_TO_NAME).map(|(i, hour)| {

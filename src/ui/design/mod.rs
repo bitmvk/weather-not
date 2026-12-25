@@ -87,6 +87,14 @@ pub fn row_that_opens_a_day(report: &Report, index: usize) -> El {
     row().role("button").label(report.label_of_day(index)).tap(move |s, _| s.open_day(start))
 }
 
+pub fn sign_that_opens_the_warnings(look: El, words: String) -> El {
+    look.role("button").label(words).tap(|s, _| s.open(Page::Alerts))
+}
+
+pub fn severe_sign_that_opens_the_warnings(look: El, title: &str, advice: &str) -> El {
+    sign_that_opens_the_warnings(look, format!("{title}. {advice}"))
+}
+
 pub fn name_of_the_city(s: &State) -> &str {
     s.place().map_or("City", |place| place.name.as_str())
 }

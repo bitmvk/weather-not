@@ -4,9 +4,12 @@ use crate::barry::{Scene, Spoken, read_aloud};
 use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
-use crate::ui::app::{Page, State};
+use crate::ui::app::State;
 use crate::ui::bar;
-use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words, row_that_opens_a_day};
+use crate::ui::design::{
+    Home, button_that_may_help, button_that_updates_and_its_words, row_that_opens_a_day,
+    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
+};
 use crate::ui::hand::{Hand, PRINT as SERIOUS_PRINT};
 use crate::ui::palette::{Rgb, WHITE, heat, rgb};
 use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style, wind_arrow};
@@ -137,11 +140,10 @@ fn room_for_the_remark(width: f32) -> [f32; 2] {
 fn warning(title: &str, advice: &str, ink: Rgb, [width, top]: [f32; 2]) -> El {
     let head = SERIOUS_PRINT.headline(&title_in_two_rows(title), "", [width, HEADLINE], ink.into(), 0);
     let tail = SERIOUS_PRINT.remark(advice, room_for_the_remark(width), 1.0, ink.into());
-    el().size(width, HEADLINE_AND_REMARK + top)
+    severe_sign_that_opens_the_warnings(el(), title, advice)
+        .size(width, HEADLINE_AND_REMARK + top)
         .child(head.absolute(0.0, top + 8.0))
         .child(tail.absolute(SIDE, top + TOP_OF_THE_REMARK))
-        .label(format!("{title}. {advice}"))
-        .tap(|s, _| s.open(Page::Alerts))
 }
 
 fn trouble(error: &Error, source: Source) -> El {
@@ -196,15 +198,13 @@ fn reading(report: &Report, ink: Rgb) -> El {
 }
 
 fn pill(advisory: &Alert, ink: Rgb) -> El {
-    row()
+    sign_that_opens_the_warnings(row(), advisory.title.clone())
         .h(44.0)
         .px(14.0)
         .gap(6.0)
         .items_center()
         .radius(22.0)
         .fill(ink.alpha(0.14))
-        .role("button")
-        .tap(|s, _| s.open(Page::Alerts))
         .child(print(&advisory.title, 15.0, 700.0, ink))
         .child(Icon::Right.draw(15.0, ink))
 }

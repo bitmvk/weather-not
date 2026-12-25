@@ -1,77 +1,27 @@
+use super::HeldHour;
 use super::bars::{HEIGHT_OF_THE_BARS_AND_THEIR_NAMES, bars_of_the_hours, rain_soon};
-use super::dots::Raster;
 use super::lettering::{Letters, Setting, print};
-use super::number::Number;
-use super::sight::{Colors, NIGHT, Sight};
+use super::look::{Look, SIDE};
+use super::sight::{NIGHT, Sight};
 use super::sprite::Sprite;
 use super::stage::{Frame, View};
 use super::tables::{details, hours, week};
 use crate::barry::{Briefing, Conditions, Scene, SplitMix64, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
-use crate::ui::app::{Page, State};
+use crate::ui::app::State;
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
-    tab_of_a_day,
+    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
-use crate::ui::palette::Rgb;
-use crate::ui::parts::FeltPress;
+use crate::ui::parts::{FeltPress, always_in_its_place};
+use crate::units::ZeroToOne;
 use crate::weather::Hour;
 use rune::{Cx, El, ScrollPos, ScrollSpec, Tx, col, el, row};
 
-pub const SIDE: f32 = 22.0;
 const BUTTONS: f32 = 54.0;
 const LARGEST_LINE: f32 = 75.0;
-const LINE_OVER_THE_LANDSCAPE: f32 = 28.0;
-
-#[derive(Clone, Copy)]
-pub struct Look {
-    pub width: f32,
-    pub raster: Raster,
-    pub colors: Colors,
-}
-
-impl Look {
-    fn new(cx: &Cx<State>, colors: Colors) -> Look {
-        Look { width: cx.window_size().0, raster: Raster::new(cx.env().scale), colors }
-    }
-
-    pub fn between_the_sides(self) -> f32 {
-        self.width - 2.0 * SIDE
-    }
-
-    fn letters(self) -> Letters {
-        Letters::Dots { pixels_per_point: self.raster.pixels_per_point }
-    }
-
-    pub fn big(self, words: impl Into<String>, size: f32, ink: Rgb) -> El {
-        self.letters().write(words, size, ink)
-    }
-
-    fn line_on_the_landscape(self, words: impl Into<String>) -> El {
-        const EDGE_IN_HALF_DOTS: [[f32; 2]; 6] =
-            [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [1.0, 1.0], [2.0, 2.0]];
-        let (half_a_dot, ground) = (self.raster.dot * 0.5, self.colors.ground().into());
-        let words = self.big(words, LINE_OVER_THE_LANDSCAPE, self.colors.ink());
-        EDGE_IN_HALF_DOTS
-            .into_iter()
-            .fold(words, |words, [x, y]| words.text_shadow(x * half_a_dot, y * half_a_dot, 0.0, ground))
-    }
-
-    fn heading(self, words: &str) -> El {
-        let words = self.big(words, 28.0, self.colors.ink()).wrap().w_full();
-        el().w_full().px(SIDE).pt(30.0).pb(10.0).child(words)
-    }
-
-    fn number(self, top: f32, tall: f32) -> Number {
-        const LEAST_ROUND_CORNER: f32 = 8.0;
-        const LETTERS_SO_ALL_ARE_AS_LARGE: usize = 4;
-        let below_the_camera = top.max(LEAST_ROUND_CORNER) + 10.0;
-        let high = ((tall - below_the_camera) / self.raster.dot * 0.155).clamp(16.0, 34.0);
-        let left_top = [SIDE, below_the_camera].map(|points| self.raster.dots_to_cover(points) as i32);
-        let room = self.raster.dots_to_cover(self.width) as f32 * 0.6;
-        Number::fitting(left_top, high, room, LETTERS_SO_ALL_ARE_AS_LARGE)
-    }
-}
+const LANDSCAPE_OVER_WORDS_ALONE: ZeroToOne = 0.52;
+const GAP_OVER_WORDS_ALONE: f32 = 8.0;
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let is_moving = !is_covered && !s.pixel.is_landscape_out_of_sight && !cx.is_reduced_motion();
@@ -118,9 +68,8 @@ struct Shown {
 
 impl Shown {
     fn by(s: &State, report: &Report) -> Shown {
-        let under_the_finger = s.pixel.hour_to_show_in_place_of(s.now);
-        let index = report.ahead.iter().position(|hour| Some(hour.time) == under_the_finger);
-        index.map_or_else(|| Shown::now(report), |index| Shown::at(s, report, index))
+        let held = s.pixel.held_among(&report.ahead);
+        held.map_or_else(|| Shown::now(report), |(index, held)| Shown::at(s, report, index, held))
     }
 
     fn now(report: &Report) -> Shown {
@@ -129,11 +78,12 @@ impl Shown {
         Shown::new(report, 0, &report.now, Sight::of_report(report), said)
     }
 
-    fn at(s: &State, report: &Report, index: usize) -> Shown {
+    fn at(s: &State, report: &Report, index: usize, held: HeldHour) -> Shown {
         let hour = &report.ahead[index];
         let conditions = Conditions::expected_over(report.place, report.forecast, hour.time);
         let briefing = Briefing::under(&conditions, report.forecast, report.place, report.units);
-        let same_while_the_finger_is_there = s.desk.writing.wrapping_mul(31).wrapping_add(briefing.scene as u64);
+        let same_while_the_finger_is_there =
+            held.writing_as_the_finger_came.wrapping_mul(31).wrapping_add(briefing.scene as u64);
         let said = briefing.headline(s.level(), &[], &mut SplitMix64(same_while_the_finger_is_there));
         Shown::new(report, index, hour, Sight::under(&conditions, report.place), said)
     }
@@ -173,7 +123,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, shown: Shown
     col()
         .w_full()
         .child(landscape_and_what_goes_with_it(s, look, report, shown, [top, first_screen], is_moving))
-        .child(col().w_full().children(rain))
+        .child(always_in_its_place(rain))
         .child(look.heading(report.about_hours().unwrap_or("Next 24 hours")))
         .child(hours(s, look, report, &report.ahead, "ahead"))
         .child(look.heading(report.about_week().unwrap_or("The week")))
@@ -219,7 +169,7 @@ fn landscape_and_what_goes_with_it(
     let feels_and_wind = print(shown.feels_and_wind, 14.0, 400.0, look.colors.quiet()).truncate();
     let below_the_landscape = col()
         .w_full()
-        .children(advisory.map(|sign| sign.view))
+        .child(always_in_its_place(advisory.map(|sign| sign.view)))
         .child(talk.view)
         .child(el().w_full().h(FEELS_AND_WIND).px(SIDE).pt(6.0).child(feels_and_wind))
         .child(bars_of_the_hours(s, look, report, shown.index));
@@ -235,16 +185,13 @@ fn advisory(look: Look, title: &str) -> Sized {
     const HEIGHT: f32 = 44.0;
     const GAP: f32 = 12.0;
     let words = print(title, 15.0, 700.0, look.colors.ground()).shrink().truncate();
-    let view = row()
+    let view = sign_that_opens_the_warnings(row(), title.to_owned())
         .h(HEIGHT)
         .mx(SIDE)
         .mb(GAP)
         .px(12.0)
         .items_center()
         .fill(look.colors.ink().into())
-        .role("button")
-        .label(title.to_owned())
-        .tap(|s, _| s.open(Page::Alerts))
         .child(words);
     Sized { view, height: HEIGHT + GAP }
 }
@@ -259,37 +206,34 @@ fn talk(s: &State, look: Look, now: (&[String], &str), shown: &Spoken, is_moving
     };
     let remark = |tail: &str, high| Setting::filling(tail, [wide, high], 15.5, Letters::Print { weight: 500.0 });
     let (head_of_now, tail_of_now) = now;
-    let height_of_the_line = line(head_of_now, MOST_FOR_THE_LINE).height();
-    let height_of_the_remark = remark(tail_of_now, 5.0 * ROW_OF_THE_REMARK).height().max(2.0 * ROW_OF_THE_REMARK);
+    let room_of_the_line_of_now = line(head_of_now, MOST_FOR_THE_LINE).height();
+    let room_of_the_remark_of_now = remark(tail_of_now, 5.0 * ROW_OF_THE_REMARK).height().max(2.0 * ROW_OF_THE_REMARK);
     let typed = s.pixel.typist.borrow_mut().letters_typed_of(shown.head.join(" "), is_moving);
-    let typed_line = line(&shown.head, height_of_the_line).draw_the_first(typed, ink);
+    let typed_line = line(&shown.head, room_of_the_line_of_now).draw_the_first(typed, ink);
     let view = col()
         .w_full()
         .px(SIDE)
         .gap(GAP)
         .label(read_aloud(&shown.head, &shown.tail))
-        .child(col().h(height_of_the_line).justify_center().child(typed_line))
-        .child(el().h(height_of_the_remark).child(remark(&shown.tail, height_of_the_remark).draw(ink)));
-    Sized { view, height: height_of_the_line + GAP + height_of_the_remark }
+        .child(col().h(room_of_the_line_of_now).justify_center().child(typed_line))
+        .child(el().h(room_of_the_remark_of_now).child(remark(&shown.tail, room_of_the_remark_of_now).draw(ink)));
+    Sized { view, height: room_of_the_line_of_now + GAP + room_of_the_remark_of_now }
 }
 
 fn warning(look: Look, title: &str, advice: &str) -> Sized {
     const PADDING: f32 = 14.0;
     const GAP: f32 = 6.0;
     let ground = look.colors.ground();
-    let plain = |words: &str, size, weight| {
+    let serious_print = |words: &str, size, weight| {
         Setting::filling(words, [look.between_the_sides() - 2.0 * PADDING, 100.0], size, Letters::Print { weight })
     };
-    let (large, small) = (plain(title, 27.0, 800.0), plain(advice, 15.0, 500.0));
-    let sign = col()
+    let (large, small) = (serious_print(title, 27.0, 800.0), serious_print(advice, 15.0, 500.0));
+    let sign = severe_sign_that_opens_the_warnings(col(), title, advice)
         .w_full()
         .px(PADDING)
         .py(PADDING)
         .gap(GAP)
         .fill(look.colors.ink().into())
-        .role("button")
-        .label(format!("{title}. {advice}"))
-        .tap(|s, _| s.open(Page::Alerts))
         .child(large.draw(ground))
         .child(small.draw(ground));
     Sized { view: el().w_full().px(SIDE).child(sign), height: large.height() + small.height() + GAP + 2.0 * PADDING }
@@ -298,7 +242,7 @@ fn warning(look: Look, title: &str, advice: &str) -> Sized {
 fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, head: &[String], tail: &str, is_moving: bool) -> El {
     let look = Look::new(cx, NIGHT);
     let height = cx.window_size().1;
-    let tall = (height * 0.52).min(460.0);
+    let tall = (height * LANDSCAPE_OVER_WORDS_ALONE).min(460.0);
     let frame = Frame {
         wide: look.raster.dots_to_cover(look.width),
         tall_landscape: look.raster.dots_to_cover(tall),
@@ -307,7 +251,7 @@ fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, head: &[String], tail: &str
     };
     let view = View { sight: Sight::sample(Scene::Night), temperature: None };
     let landscape = s.pixel.home.borrow_mut().show(frame, view, is_moving, look.raster);
-    col().w_full().px(SIDE).pt(tall + 8.0).child(landscape).child(line_and_remark(look, head, tail))
+    col().w_full().px(SIDE).pt(tall + GAP_OVER_WORDS_ALONE).child(landscape).child(line_and_remark(look, head, tail))
 }
 
 fn line_and_remark(look: Look, head: &[String], tail: &str) -> El {
@@ -326,7 +270,7 @@ pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
     let sight = Sight::sample(scene);
     let look = Look::new(cx, sight.colors());
     let (width, height) = cx.window_size();
-    let tall = height * 0.52;
+    let tall = height * LANDSCAPE_OVER_WORDS_ALONE;
     let frame = Frame {
         wide: look.raster.dots_to_cover(width),
         tall_landscape: look.raster.dots_to_cover(tall),
@@ -335,7 +279,7 @@ pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
     };
     let landscape = s.pixel.day.borrow_mut().show(frame, View { sight, temperature: None }, false, look.raster);
     let words = line_and_remark(look, &spoken.head, &spoken.tail);
-    let words = el().absolute(SIDE, tall + 8.0).w(look.between_the_sides()).child(words);
+    let words = el().absolute(SIDE, tall + GAP_OVER_WORDS_ALONE).w(look.between_the_sides()).child(words);
     el().w_full().h_full().child(landscape).child(words)
 }
 

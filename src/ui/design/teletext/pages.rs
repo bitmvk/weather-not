@@ -4,13 +4,14 @@ use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
-use crate::ui::app::{Page, State};
+use crate::ui::app::State;
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
-    tab_of_a_day,
+    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
 use crate::ui::palette::Rgb;
-use crate::ui::parts::{FeltPress, Icon, wind_arrow};
+use crate::ui::parts::{FeltPress, Icon, always_in_its_place, wind_arrow};
+use crate::weather::Alert;
 use rune::{Cx, El, ScrollSpec, col, el, row};
 
 const BUTTONS: f32 = 50.0;
@@ -69,7 +70,7 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
         .child(banner(g, &report.place.name))
         .child(headline(g, report))
         .child(now(g, report))
-        .children(report.soon.as_ref().map(|soon| rain_soon(g, soon)))
+        .child(always_in_its_place(report.soon.as_ref().map(|soon| rain_soon(g, soon))))
         .child(g.band("Next 24 hours", 101, BLUE, WHITE))
         .children(report.about_hours().map(comment))
         .child(hours(s, g, report, &report.ahead))
@@ -119,27 +120,19 @@ fn words(g: Grid, head: &[String], tail: &str) -> El {
 }
 
 fn headline(g: Grid, report: &Report) -> El {
-    let red_sign = |title: &str, label: String| {
-        col()
-            .w_full()
-            .px(g.letter)
-            .py(12.0)
-            .gap(6.0)
-            .fill(RED.into())
-            .role("button")
-            .tap(|s, _| s.open(Page::Alerts))
-            .child(g.tall(title, WHITE).wrap().w_full())
-            .label(label)
+    let red_sign = |sign: El, title: &str| {
+        sign.w_full().px(g.letter).py(12.0).gap(6.0).fill(RED.into()).child(g.tall(title, WHITE).wrap().w_full())
     };
     match report.headline() {
         Headline::Warning { title, remark: advice } => col()
             .w_full()
-            .child(red_sign(title, format!("{title}. {advice}")))
+            .child(red_sign(severe_sign_that_opens_the_warnings(col(), title, advice), title))
             .child(col().py(16.0).child(g.tell_across_the_page(advice, WHITE))),
-        Headline::Barry { rows, remark } => col()
-            .w_full()
-            .child(words(g, rows, remark))
-            .children(report.advisory().map(|alert| red_sign(&alert.title, alert.title.clone()))),
+        Headline::Barry { rows, remark } => col().w_full().child(words(g, rows, remark)).children(
+            report
+                .advisory()
+                .map(|Alert { title, .. }| red_sign(sign_that_opens_the_warnings(col(), title.clone()), title)),
+        ),
     }
 }
 

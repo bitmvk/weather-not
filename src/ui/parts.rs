@@ -3,7 +3,7 @@ use super::palette::{Rgb, WHITE, rgb};
 use crate::units::DegreesFromNorth;
 use crate::weather::Sky;
 use rune::tok::{Family, TextStyle};
-use rune::{Color, Curve, Easing, Edge, El, Haptic, ImpactStrength, LineCap, Shape, Transition, Tx, canvas, text};
+use rune::{Color, Curve, Easing, Edge, El, Haptic, ImpactStrength, LineCap, Shape, Transition, Tx, canvas, col, text};
 
 pub mod family {
     pub const PRINT: &str = "Archivo";
@@ -30,6 +30,10 @@ pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
 
 pub fn print(words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
     text(words.into()).font(style(family::PRINT, size, weight)).color(color.into())
+}
+
+pub fn always_in_its_place(part: Option<El>) -> El {
+    col().w_full().children(part)
 }
 
 pub trait FeltPress {

@@ -217,6 +217,15 @@ mod tests {
     }
 
     #[test]
+    fn no_widget_is_too_narrow() {
+        for (design, kind) in DESIGNS.iter().flat_map(|design| Kind::ALL.map(|kind| (design, kind))) {
+            for width in [1, 13, 20, 30, 32] {
+                assert!(!zones_of(design, "rain", of(kind), [width, 110]).is_empty(), "{} {kind:?} {width}", design.id);
+            }
+        }
+    }
+
+    #[test]
     fn a_widget_of_another_city_opens_that_one() {
         let widget = sample("rain", "", Choice::default()).unwrap();
         let place = widget.place.unwrap();

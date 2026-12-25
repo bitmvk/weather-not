@@ -2,6 +2,7 @@ mod bubble;
 mod from_the_home_screen;
 mod pages;
 mod pixel;
+mod teletext;
 
 use super::design::DESIGNS;
 use super::*;
@@ -15,10 +16,14 @@ pub fn open(scene: &str) -> Runtime<State> {
 }
 
 fn open_in(design: &str, scene: &str) -> Runtime<State> {
+    open_in_a_window(design, scene, (360.0, 800.0))
+}
+
+fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
     let mut state = State::new(None, Settings { design_id: design.into(), ..Settings::default() });
     let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
     set(&mut state);
-    let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+    let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
     rt.core_mut().enable_motion_needs_cause();
     wait(&mut rt, 90);
     rt
@@ -77,7 +82,7 @@ fn every_design_draws_every_scene() {
             let words = rt.state.desk.script.head.join(" ");
             let s = &rt.state;
             let is_home = s.pages.is_empty() && s.step.is_none() && s.ad.is_none();
-            let speaks_of_another_hour = s.pixel.hour_under_the_finger.is_some();
+            let speaks_of_another_hour = s.pixel.held.is_some();
             if is_home && !speaks_of_another_hour && !s.is_serious() {
                 let is_said = labels(&rt).iter().any(|label| label.contains(&words));
                 assert!(is_said, "{} {scene} does not say {words}", design.id);
@@ -85,6 +90,15 @@ fn every_design_draws_every_scene() {
             swipe(&mut rt, 180.0, 700.0, 100.0);
             wait(&mut rt, 30);
             assert!(rt.elements().len() > 10, "{} {scene}", design.id);
+        }
+    }
+}
+
+#[test]
+fn no_window_is_too_narrow() {
+    for design in DESIGNS {
+        for width in [1.0, 60.0, 100.0, 123.0, 124.0, 180.0] {
+            assert!(open_in_a_window(design.id, "rain", (width, 800.0)).elements().len() > 10, "{} {width}", design.id);
         }
     }
 }
