@@ -4,7 +4,7 @@ use weather_not::barry::Level;
 use weather_not::widget::{Choice, Kind, Painter, Picture, PictureSize, Spot, Widget, sample};
 
 const USAGE: &str = "cargo run --example widget -- <folder> [kind] [scene] [width] [height] [sky|clear|light] \
-    [name of a chosen place|here] [design], each of which can be all, or: -- previews <folder>";
+    [name of a chosen place|here] [design] [dark], each of which can be all, or: -- previews <folder>";
 const ALL: &str = "all";
 const PIXELS_PER_POINT: f32 = 2.0;
 const SCENES: [&str; 9] = ["rain", "rain-fired", "hot", "mild", "snow", "week", "print", "warning", "loading"];
@@ -19,6 +19,7 @@ struct Wish {
     is_on_a_light_wallpaper: bool,
     chosen_place: Option<String>,
     design: Option<String>,
+    is_dark: bool,
 }
 
 impl Wish {
@@ -36,6 +37,7 @@ impl Wish {
             is_on_a_light_wallpaper: background == "light",
             chosen_place: word(6),
             design: word(7),
+            is_dark: word(8).is_some_and(|word| word == "dark"),
         }
     }
 
@@ -49,6 +51,7 @@ impl Wish {
         let design = self.design.as_deref().unwrap_or_default();
         let mut widget = sample(scene, design, choice).expect("a scene that exists");
         widget.phone.has_a_light_wallpaper = self.is_on_a_light_wallpaper;
+        widget.phone.appearance.is_dark = self.is_dark;
         if let (Some(name), Some(place)) = (&self.chosen_place, &mut widget.place) {
             match name.as_str() {
                 "here" => place.follows_the_phone = true,

@@ -32,6 +32,7 @@ pub const DESIGN: Design = Design {
     line: home::line,
     widget: |widget, size, _| widget::view(widget, size),
     step: blend_the_card_without_building_the_page,
+    follows_the_phone: false,
     is_handwritten: true,
 };
 

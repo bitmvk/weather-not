@@ -2,6 +2,7 @@ mod card;
 mod hours;
 mod letters;
 mod week;
+pub mod widget;
 
 pub use card::Marks;
 pub use hours::{hours, hours_and_what_their_card_may_reach_over};

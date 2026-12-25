@@ -7,7 +7,7 @@ use super::widget_charts::{graph, hours, table, week};
 use crate::barry::{Scene, read_aloud};
 use crate::report::Headline;
 use crate::ui::design::PixelsPerPoint;
-use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
+use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};
 use rune::{El, col, el, row};
@@ -238,7 +238,7 @@ fn headline(face: &Face, brush: Brush, reading: Reading, size: [f32; 2]) -> El {
 
 fn forecast(face: &Face, brush: Brush) -> El {
     let [width, height] = face.size;
-    let hours = face.every_third_hour_that_fits();
+    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * SIDE, LEAST_WIDTH_OF_AN_HOUR);
     let has_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
     let tall = if has_rain { 62.0 } else { 46.0 };
     let wide = (width - 2.0 * SIDE) / hours.len() as f32;

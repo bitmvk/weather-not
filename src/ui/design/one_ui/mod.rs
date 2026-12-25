@@ -21,6 +21,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |_, _, _| false,
+    follows_the_phone: true,
     is_handwritten: false,
 };
 

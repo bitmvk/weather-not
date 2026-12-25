@@ -1,3 +1,4 @@
 -keep class io.github.bitmvk.weathernot.MainActivity { *; }
+-keep class io.github.bitmvk.weathernot.Appearance { *; }
 -keep class io.github.bitmvk.weathernot.Widgets { *; }
 -keep class io.github.bitmvk.weathernot.Widgets$Display { *; }

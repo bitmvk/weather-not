@@ -112,10 +112,10 @@ fn a_widget_starts_as_round_and_as_dark_as_the_first_drawing() {
 fn r8_keeps_what_the_other_side_looks_up_by_name() {
     let kept = include_str!("../../../android/keep.pro");
     let jni = include_str!("../../home_screen.rs");
-    for class in ["MainActivity", "Widgets", "Widgets$Display"] {
+    for class in ["MainActivity", "Appearance", "Widgets", "Widgets$Display"] {
         assert!(kept.contains(&format!("-keep class io.github.bitmvk.weathernot.{class} {{ *; }}")), "{class}");
     }
-    for function in ["draw", "fetch"] {
+    for function in ["draw", "fetch", "followThePhone"] {
         assert!(WIDGETS.contains(&format!("private external fun {function}(")));
         assert!(jni.contains(&format!("fn Java_io_github_bitmvk_weathernot_Widgets_{function}(")));
     }

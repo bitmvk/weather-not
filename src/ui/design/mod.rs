@@ -29,6 +29,7 @@ pub struct Design {
     pub line: fn(&State, &Cx<State>, Scene, &Spoken) -> El,
     pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
+    pub follows_the_phone: bool,
     pub is_handwritten: bool,
 }
 

@@ -1,4 +1,5 @@
 use super::{Kind, Painter, Phone, Picture, PictureSize, Placed, Spot, Widget};
+use crate::appearance::Appearance;
 use crate::barry::{Briefing, Level};
 use crate::place::Place;
 use crate::store::{self, Settings};
@@ -42,15 +43,20 @@ fn set_placed(now: Vec<Placed>) {
     }
 }
 
+pub struct Wanted {
+    pub size: PictureSize,
+    pub is_dark: bool,
+}
+
 pub struct ToDraw {
     pub id: i32,
     pub kind: Kind,
-    pub sizes: Vec<PictureSize>,
+    pub pictures: Vec<Wanted>,
 }
 
 impl ToDraw {
     fn placed(&self) -> Placed {
-        let points = self.sizes.iter().map(PictureSize::in_points);
+        let points = self.pictures.iter().map(|wanted| wanted.size.in_points());
         let on_a_phone_held_upright = points.min_by(|a, b| a[0].total_cmp(&b[0])).expect("a widget has a size");
         Placed { id: self.id, kind: self.kind, size_in_points: on_a_phone_held_upright }
     }
@@ -71,11 +77,19 @@ pub fn draw_every_widget(
     for (to_draw, placed) in all.iter().zip(&placed) {
         let (widget, due) = home.widget(placed, phone);
         first_due = first_due.into_iter().chain(due).min();
-        let widget = Rc::new(widget);
-        let shown = show(to_draw, to_draw.sizes.iter().map(|size| widget.draw(&mut painter, size)).collect());
+        let mut draw = |wanted: &Wanted| {
+            let appearance = Appearance { is_dark: wanted.is_dark, ..phone.appearance };
+            let widget = Widget { phone: Phone { appearance, ..phone }, ..widget.clone() };
+            Rc::new(widget).draw(&mut painter, &wanted.size)
+        };
+        let shown = show(to_draw, to_draw.pictures.iter().map(&mut draw).collect());
         all_shown = all_shown.and(shown.inspect_err(|error| eprintln!("widget {}: {error}", placed.id)));
     }
     all_shown.map(|()| first_due)
+}
+
+pub fn follows_the_phone() -> bool {
+    design::find_or_first(&Settings::load().design_id).follows_the_phone
 }
 
 pub fn fetch_what_is_due_blocking() {
@@ -302,8 +316,8 @@ mod tests {
         let size = |width, height| PictureSize { pixels: [width, height], pixels_per_point: 2.0 };
         let (upright, sideways) = ([720, 400], [1000, 220]);
         for sizes in [[upright, sideways], [sideways, upright]] {
-            let sizes = sizes.map(|[width, height]| size(width, height)).into();
-            assert_eq!(ToDraw { id: 1, kind: Kind::Week, sizes }.placed().size_in_points, [360.0, 200.0]);
+            let pictures = sizes.map(|[width, height]| Wanted { size: size(width, height), is_dark: false }).into();
+            assert_eq!(ToDraw { id: 1, kind: Kind::Week, pictures }.placed().size_in_points, [360.0, 200.0]);
         }
     }
 }

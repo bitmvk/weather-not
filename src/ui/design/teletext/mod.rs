@@ -33,6 +33,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: |widget, size, _| widget::view(widget, size),
     step: |_, _, _| false,
+    follows_the_phone: false,
     is_handwritten: false,
 };
 

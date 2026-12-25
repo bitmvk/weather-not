@@ -2,7 +2,7 @@ use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_le
 use crate::barry::{Scene, read_aloud};
 use crate::report::{Headline, title_in_two_rows};
 use crate::ui::design::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
-use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
+use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
 use crate::ui::parts::{Icon, family, print, style};
@@ -200,7 +200,7 @@ fn large_print_width(temperature: &str, size: f32) -> f32 {
 
 fn forecast(face: &Face) -> El {
     let [width, height] = face.size;
-    let hours = face.every_third_hour_that_fits();
+    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * EDGE, LEAST_WIDTH_OF_AN_HOUR);
     let may_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
     let foot = if face.is_low() { 10.0 } else { EDGE };
     let tall = if may_rain { 56.0 } else { 41.0 };

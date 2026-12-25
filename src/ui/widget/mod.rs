@@ -5,11 +5,14 @@ mod on_android;
 
 pub use super::offscreen::Painter;
 pub use crate::widget_choice::{Choice, Kind, Placed, Spot};
-pub use home_screen::{ToDraw, draw_every_widget, fetch_what_is_due_blocking, on_placed, placed};
+pub use home_screen::{
+    ToDraw, Wanted, draw_every_widget, fetch_what_is_due_blocking, follows_the_phone, on_placed, placed,
+};
 pub use link::{Tap, read_link};
 
 use super::design::Design;
 use super::desk::{self, Desk};
+use super::face::ROUND;
 use super::hand::Hand;
 use super::parts::family;
 use super::{FONTS, offscreen};
@@ -48,9 +51,11 @@ pub struct Picture {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Phone {
     pub has_a_light_wallpaper: bool,
+    pub corner_of_widgets_from_android_12_on: Option<f32>,
     pub appearance: Appearance,
 }
 
+#[derive(Clone)]
 pub struct Widget {
     pub design: &'static Design,
     pub always_print: bool,
@@ -70,6 +75,10 @@ impl Widget {
 
     pub fn stands_on_a_light_wallpaper(&self) -> bool {
         self.choice.see_through && self.phone.has_a_light_wallpaper
+    }
+
+    pub fn corner(&self) -> f32 {
+        self.phone.corner_of_widgets_from_android_12_on.filter(|_| self.design.follows_the_phone).unwrap_or(ROUND)
     }
 
     pub fn hand(&self) -> &'static Hand {
@@ -146,7 +155,11 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
         place: state.place().cloned(),
         forecast: state.forecast().cloned(),
         desk: state.desk,
-        phone: Phone { has_a_light_wallpaper: false, appearance: state.appearance },
+        phone: Phone {
+            has_a_light_wallpaper: false,
+            corner_of_widgets_from_android_12_on: None,
+            appearance: state.appearance,
+        },
     })
 }
 
@@ -154,7 +167,6 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
 mod tests {
     use super::*;
     use crate::ui::design::{DESIGNS, Design};
-    use crate::ui::face::ROUND;
 
     const SIZES_FROM_THE_SMALLEST: [[u32; 2]; 6] =
         [[110, 110], [170, 110], [250, 110], [110, 220], [170, 180], [360, 215]];
@@ -195,6 +207,7 @@ mod tests {
     #[test]
     fn every_kind_opens_what_it_shows() {
         for design in DESIGNS {
+            const LEAST_FOR_A_FINGER: i32 = 48;
             let count = |kind, size, link: &str| {
                 let zones = zones_of(design, "rain", of(kind), size);
                 assert_eq!(zones[0].inset, [0; 4], "{kind:?}");
@@ -203,7 +216,16 @@ mod tests {
             assert_eq!(count(Kind::Week, [360, 180], "weathernot://day/"), 7);
             assert!(count(Kind::Week, [170, 180], "weathernot://day/") >= 3);
             assert!(count(Kind::Hours, [360, 180], "weathernot://hour/") >= 7);
-            assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
+            if design.follows_the_phone {
+                let hours = zones_of(design, "rain", of(Kind::Graph), [360, 180]);
+                for hour in hours.iter().filter(|zone| zone.link.starts_with("weathernot://hour/")) {
+                    let width = 360 - hour.inset[0] - hour.inset[2];
+                    assert!(width >= LEAST_FOR_A_FINGER, "{} {}: {width}", design.id, hour.label);
+                }
+                assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 6);
+            } else {
+                assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
+            }
             for kind in [Kind::Barry, Kind::Small] {
                 assert_eq!(count(kind, [360, 180], "weathernot://open"), 2);
             }

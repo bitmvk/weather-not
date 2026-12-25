@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -61,13 +62,16 @@ internal object Widgets {
         kindOfEachPicture: IntArray,
         widthAndHeightOfEachPicture: IntArray,
         pixelsPerDpOfEachPicture: FloatArray,
+        isDarkOfEachPicture: BooleanArray,
         isWallpaperLight: Boolean,
-        isDark: Boolean,
+        cornerOfWidgetsOrZero: Float,
         tones: IntArray,
         display: Display,
     ): Long?
 
     private external fun fetch(files: String, cache: String)
+
+    private external fun followThePhone(files: String, cache: String): Boolean
 
     fun later(work: () -> Unit) = oneAfterTheOther.execute(work)
 
@@ -96,6 +100,23 @@ internal object Widgets {
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(pixels) }
     }
 
+    private class Wanted(val widget: PlacedWidget, val sheet: Sheet, val isDark: Boolean)
+
+    private fun modesToDraw(context: Context): List<Boolean> {
+        val homeScreenCanSwitchBetweenTwoPictures = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val looksDifferentInTheDark = followThePhone(context.filesDir.path, context.cacheDir.path)
+        val lightAndDark = listOf(false, true)
+        val asThePhoneIsNow = listOf(Appearance.isDark(context))
+        return if (homeScreenCanSwitchBetweenTwoPictures && looksDifferentInTheDark) lightAndDark else asThePhoneIsNow
+    }
+
+    private fun cornerOrZero(context: Context): Float {
+        val androidHasOne = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (!androidHasOne) return 0f
+        val resources = context.resources
+        return resources.getDimension(android.R.dimen.system_app_widget_background_radius) / resources.displayMetrics.density
+    }
+
     fun drawAll(context: Context): NextUpdate = try {
         drawAllOrThrow(context)?.let(NextUpdate::DueIn) ?: NextUpdate.NotWanted
     } catch (failure: Throwable) {
@@ -106,37 +127,44 @@ internal object Widgets {
     private fun drawAllOrThrow(context: Context): Long? {
         val manager = AppWidgetManager.getInstance(context) ?: return null
         val density = context.resources.displayMetrics.density
-        val sheetsByWidget = placed(context).associateWith { sheets(context, manager.getAppWidgetOptions(it.id)) }
+        val modes = modesToDraw(context)
+        val sheetsByWidget =
+            placed(context).associateWith { sheets(context, manager.getAppWidgetOptions(it.id), modes.size) }
         val sheetsById = sheetsByWidget.mapKeys { (widget, _) -> widget.id }
-        val pictures = sheetsByWidget.flatMap { (widget, sheets) -> sheets.map { widget to it } }
+        val pictures = sheetsByWidget.flatMap { (widget, sheets) ->
+            sheets.flatMap { sheet -> modes.map { isDark -> Wanted(widget, sheet, isDark) } }
+        }
         val display = Display { id, pixelsOfEachPicture, zonesOfEachPicture ->
             val zones = JSONArray(zonesOfEachPicture)
             val views = sheetsById.getValue(id).withIndex().associate { (i, sheet) ->
                 val screenPixelsPerPicturePixel = density / sheet.pixelsPerDp
-                val picture = sheet.bitmapWith(pixelsOfEachPicture[i])
-                sheet.size to views(context, picture, zones.getJSONArray(i), screenPixelsPerPicturePixel)
+                val first = i * modes.size
+                val pictureOfEachMode = modes.indices.map { sheet.bitmapWith(pixelsOfEachPicture[first + it]) }
+                sheet.size to views(context, pictureOfEachMode, zones.getJSONArray(first), screenPixelsPerPicturePixel)
             }
             manager.updateAppWidget(id, together(views))
         }
         return draw(
             context.filesDir.path,
             context.cacheDir.path,
-            pictures.map { (widget, _) -> widget.id }.toIntArray(),
-            pictures.map { (widget, _) -> widget.placeInKinds }.toIntArray(),
-            pictures.flatMap { (_, sheet) -> listOf(sheet.width, sheet.height) }.toIntArray(),
-            pictures.map { (_, sheet) -> sheet.pixelsPerDp }.toFloatArray(),
+            pictures.map { it.widget.id }.toIntArray(),
+            pictures.map { it.widget.placeInKinds }.toIntArray(),
+            pictures.flatMap { listOf(it.sheet.width, it.sheet.height) }.toIntArray(),
+            pictures.map { it.sheet.pixelsPerDp }.toFloatArray(),
+            pictures.map { it.isDark }.toBooleanArray(),
             isWallpaperLight(context),
-            Appearance.isDark(context),
+            cornerOrZero(context),
             Appearance.tones(context),
             display,
         )
     }
 
-    private fun sheets(context: Context, options: Bundle): List<Sheet> {
+    private fun sheets(context: Context, options: Bundle, picturesOfEachSize: Int): List<Sheet> {
         val screen = context.resources.displayMetrics
         val mostPixels = SCREENS_OF_PIXELS_PER_WIDGET * screen.widthPixels * screen.heightPixels
         val sizes = sizes(options)
-        val sharpPixels = sizes.sumOf { (it.width * it.height).toDouble() }.toFloat() * screen.density * screen.density
+        val dpOfEveryPicture = picturesOfEachSize * sizes.sumOf { (it.width * it.height).toDouble() }.toFloat()
+        val sharpPixels = dpOfEveryPicture * screen.density * screen.density
         val pixelsPerDp = screen.density * min(1f, sqrt(mostPixels / sharpPixels))
         return sizes.map { Sheet(it, pixelsPerDp) }
     }
@@ -186,12 +214,18 @@ internal object Widgets {
 
     private fun views(
         context: Context,
-        picture: Bitmap,
+        pictureOfEachMode: List<Bitmap>,
         zones: JSONArray,
         screenPixelsPerPicturePixel: Float,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget)
-        views.setImageViewBitmap(R.id.picture, picture)
+        val hasTwo = pictureOfEachMode.size == 2
+        if (hasTwo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val (light, dark) = pictureOfEachMode.map(Icon::createWithBitmap)
+            views.setIcon(R.id.picture, "setImageIcon", light, dark)
+        } else {
+            views.setImageViewBitmap(R.id.picture, pictureOfEachMode.single())
+        }
         val zonesTheLauncherMayStillHaveFromTheLastDrawing = R.id.zones
         views.removeAllViews(zonesTheLauncherMayStillHaveFromTheLastDrawing)
         for (i in 0 until zones.length()) {

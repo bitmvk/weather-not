@@ -43,6 +43,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| s.pixel.step(clock, tx),
+    follows_the_phone: false,
     is_handwritten: false,
 };
 

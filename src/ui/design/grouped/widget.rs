@@ -1,0 +1,453 @@
+use super::{LEAST_FOR_A_FINGER, Letters, Pair, Size};
+use crate::barry::read_aloud;
+use crate::interpolation::curve_past_hours;
+use crate::report::Headline;
+use crate::ui::design::chart::{likely_range, values_under_a_label};
+use crate::ui::face::{Face, Part, on_tap, sheet, temperatures_of};
+use crate::ui::palette::{Rgb, WHITE, rgb};
+use crate::ui::parts::{Icon, SkyInks, sky_icon_in};
+use crate::ui::widget::{Kind, Tap, Widget};
+use crate::units::{Celsius, Extent};
+use crate::weather::forecast::temperatures;
+use crate::weather::{Hour, Sky};
+use rune::text::measure;
+use rune::{Color, El, LineCap, Shape, canvas, col, el, row};
+
+const SIDE: f32 = 12.0;
+const ICON: f32 = 24.0;
+const PADDING_OF_A_SIGN: f32 = 8.0;
+const HEIGHT_OF_A_NAME: f32 = 20.0;
+const LEAST_FOR_A_NUMBER_AND_ITS_SKY: f32 = 96.0;
+const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x16181C);
+
+#[derive(Clone, Copy)]
+pub struct Look<'a> {
+    pub letters: Letters,
+    pub ground: Rgb,
+    pub inks: Pair,
+    pub accent: Rgb,
+    pub track: Color,
+    pub sky: SkyInks,
+    pub warning: Pair,
+    pub now: Option<Pair>,
+    pub headlines_when_he_is_alone: &'static [Size],
+    pub headlines_from_the_largest: &'static [Size],
+    pub number: Size,
+    pub body: Size,
+    pub small: Size,
+    pub thickness_of_a_line: f32,
+    pub emblem: &'a dyn Fn(&Look, Reading, [f32; 2]) -> El,
+}
+
+pub struct Reading {
+    pub temperature: String,
+    pub sky: Sky,
+    pub is_dark: bool,
+}
+
+impl<'a> Look<'a> {
+    fn on(self, widget: &Widget) -> Look<'a> {
+        const STRENGTH_OF_A_TRACK_ON_A_WALLPAPER: f32 = 0.3;
+        if !widget.choice.see_through {
+            return self;
+        }
+        let ink = if widget.stands_on_a_light_wallpaper() { INK_ON_A_LIGHT_WALLPAPER } else { WHITE };
+        let inks = Pair { ink, quiet: ink, ..self.inks };
+        Look {
+            inks,
+            accent: ink,
+            track: ink.alpha(STRENGTH_OF_A_TRACK_ON_A_WALLPAPER),
+            sky: SkyInks { cloud: ink, rain: ink, gold: ink },
+            now: None,
+            emblem: &number_beside_its_sky,
+            ..self
+        }
+    }
+
+    fn height_of_words(&self, words: &str, size: Size, width: f32) -> f32 {
+        measure(words, &[], self.letters.style(size), Some(width.max(1.0))).1
+    }
+
+    fn fits(&self, words: &str, size: Size, [width, height]: [f32; 2]) -> bool {
+        let width_of = |word: &str| measure(word, &[], self.letters.style(size), None).0;
+        words.split(' ').all(|word| width_of(word) <= width) && self.height_of_words(words, size, width) <= height
+    }
+
+    fn headline(&self, words: &str, ink: Rgb, room: [f32; 2]) -> (El, f32) {
+        let sizes = self.headlines_from_the_largest;
+        let size = *sizes.iter().find(|size| self.fits(words, **size, room)).unwrap_or(&sizes[sizes.len() - 1]);
+        self.headline_as_large_as(size, words, ink, room)
+    }
+
+    fn headline_as_large_as(&self, size: Size, words: &str, ink: Rgb, room: [f32; 2]) -> (El, f32) {
+        let lines = (room[1] / self.letters.height(size)).floor().max(1.0);
+        let tall = self.height_of_words(words, size, room[0]).min(lines * self.letters.height(size));
+        (self.letters.tell(words, size, ink).max_lines(lines as usize), tall)
+    }
+}
+
+pub fn number_beside_its_sky(
+    look: &Look,
+    Reading { temperature, sky, is_dark }: Reading,
+    [width, height]: [f32; 2],
+) -> El {
+    const GAP: f32 = 6.0;
+    const ICON_PER_LETTER: f32 = 0.65;
+    let of = |letters: f32| Size::new(letters, letters * 1.15, look.number.weight);
+    let as_high_as_the_room = look.number.letters.min(height * 0.85);
+    let wide = look.letters.width(&temperature, of(as_high_as_the_room)) + ICON_PER_LETTER * as_high_as_the_room;
+    let letters = as_high_as_the_room * ((width - GAP) / wide).clamp(0.0, 1.0);
+    let number = look.letters.say(temperature, of(letters), look.inks.ink);
+    row().gap(GAP).items_center().child(number).child(sky_icon_in(look.sky, sky, is_dark, letters * ICON_PER_LETTER))
+}
+
+pub fn view(widget: &Widget, size: [f32; 2], look: Look) -> El {
+    let look = look.on(widget);
+    let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
+        return without_a_forecast(widget, size, look);
+    };
+    let page = Page { look, face: &face };
+    let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
+    match widget.choice.kind() {
+        Kind::Forecast if face.is_wide() => page.forecast(),
+        Kind::Week if has_room_for_a_chart => page.side_by_side(face.report.about_week(), face.week()),
+        Kind::Hours if has_room_for_a_chart => page.side_by_side(face.report.about_hours(), face.hours()),
+        Kind::Graph if has_room_for_a_chart => page.graph(),
+        Kind::Barry => page.barry(),
+        Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => page.small(),
+    }
+}
+
+fn whole() -> El {
+    col().absolute(0.0, 0.0).w_full().h_full()
+}
+
+fn ground(look: Look) -> El {
+    whole().fill(look.ground.into())
+}
+
+fn without_a_forecast(widget: &Widget, [width, height]: [f32; 2], look: Look) -> El {
+    let words = if widget.place.is_some() { widget.desk.script.head.join(" ") } else { "Tap to pick a place".into() };
+    let room = [(width - 2.0 * SIDE).max(1.0), height - 2.0 * SIDE - HEIGHT_OF_A_NAME];
+    let page = on_tap(sheet(widget, [width, height], || ground(look)), Tap::Open, "weather not".into());
+    page.child(
+        whole().px(SIDE).py(SIDE).children(name(widget, look)).child(look.headline(&words, look.inks.ink, room).0),
+    )
+}
+
+fn name(widget: &Widget, look: Look) -> Option<El> {
+    const PIN: f32 = 14.0;
+    let place = widget.place_to_name()?;
+    let pin = place.follows_the_phone.then(|| Icon::Pin.draw(PIN, look.inks.quiet));
+    let words = look.letters.say(&place.name, look.body.weighing(600.0), look.inks.quiet).shrink().truncate();
+    let line = row().key("place").max_w_full().h(HEIGHT_OF_A_NAME).gap(4.0).items_center();
+    Some(row().w_full().child(line.min_w(0.0).shrink().child(words).children(pin)))
+}
+
+struct Page<'a> {
+    look: Look<'a>,
+    face: &'a Face<'a>,
+}
+
+impl Page<'_> {
+    fn sheet(&self) -> El {
+        self.face.sheet_that_opens_the_app(|| ground(self.look))
+    }
+
+    fn name(&self) -> (Option<El>, f32) {
+        let name = name(self.face.widget, self.look);
+        let tall = if name.is_some() { HEIGHT_OF_A_NAME } else { 0.0 };
+        (name, tall)
+    }
+
+    fn emblem(&self, room: [f32; 2]) -> El {
+        (self.look.emblem)(&self.look, self.reading(), room)
+    }
+
+    fn reading(&self) -> Reading {
+        let report = &self.face.report;
+        Reading { temperature: self.face.temperature_now(), sky: report.now.sky, is_dark: report.sun.is_down() }
+    }
+
+    fn words(&self, room: [f32; 2]) -> El {
+        self.words_as_large_as(&[], room)
+    }
+
+    fn words_as_large_as(&self, larger_if_all_fits: &[Size], [width, height]: [f32; 2]) -> El {
+        const GAP: f32 = 4.0;
+        let Page { look, face } = self;
+        let (width, height) = (width.max(1.0), height.max(1.0));
+        let (words, remark, label, tap) = match face.report.headline() {
+            Headline::Warning { title, remark } => {
+                (title.to_owned(), remark, format!("{title}. {remark}"), Tap::Alerts)
+            }
+            Headline::Barry { rows, remark } => (rows.join(" "), remark, read_aloud(rows, remark), Tap::Open),
+        };
+        let is_a_sign = tap == Tap::Alerts && self.warnings_have_their_own_ground();
+        let is_a_warning_in_its_own_colours = tap == Tap::Alerts && !face.widget.choice.see_through;
+        let inks = if is_a_warning_in_its_own_colours { look.warning } else { look.inks };
+        let padding = if is_a_sign { PADDING_OF_A_SIGN } else { 0.0 };
+        let room = [(width - 2.0 * padding).max(1.0), (height - 2.0 * padding).max(1.0)];
+        let room_above_the_remark = [room[0], room[1] - GAP - look.height_of_words(remark, look.body, room[0])];
+        let larger = larger_if_all_fits.iter().find(|size| look.fits(&words, **size, room_above_the_remark));
+        let (headline, tall) = match larger {
+            Some(&size) => look.headline_as_large_as(size, &words, inks.ink, room),
+            None => look.headline(&words, inks.ink, room),
+        };
+        let has_remark = tall + GAP + look.height_of_words(remark, look.body, room[0]) <= room[1];
+        let part = col().w(width).h(height).gap(GAP).px(padding).py(padding);
+        let part = if is_a_sign { part.justify_center().radius(16.0).fill(inks.ground.into()) } else { part };
+        on_tap(part, tap, label)
+            .child(headline)
+            .children(has_remark.then(|| look.letters.tell(remark, look.body, inks.quiet)))
+    }
+
+    fn warnings_have_their_own_ground(&self) -> bool {
+        !self.face.widget.choice.see_through && self.look.warning.ground != self.look.ground
+    }
+
+    fn height_of_a_whole_warning(&self, title: &str, width: f32) -> f32 {
+        let sizes = self.look.headlines_from_the_largest;
+        let padding = if self.warnings_have_their_own_ground() { 2.0 * PADDING_OF_A_SIGN } else { 0.0 };
+        let words = self.look.height_of_words(title, sizes[sizes.len() - 1], width - padding);
+        (words + padding).max(LEAST_FOR_A_FINGER)
+    }
+
+    fn barry(&self) -> El {
+        let [width, height] = self.face.size;
+        let (name, above) = self.name();
+        let room = [width - 2.0 * SIDE, height - 2.0 * SIDE - above];
+        let words = self.words_as_large_as(self.look.headlines_when_he_is_alone, room);
+        self.sheet().child(whole().px(SIDE).py(SIDE).children(name).child(words))
+    }
+
+    fn small(&self) -> El {
+        const GAP: f32 = 8.0;
+        let [width, height] = self.face.size.map(|edge| (edge - 2.0 * SIDE).max(1.0));
+        let (name, above) = self.name();
+        let page = self.sheet();
+        if self.face.is_wide() {
+            let emblem = height.min(width * 0.36).min(140.0);
+            let beside = width - emblem - 2.0 * GAP;
+            let words = col().w(beside).children(name).child(self.words([beside, height - above]));
+            let side = el().w(emblem).h(emblem).center().child(self.emblem([emblem; 2]));
+            return page.child(row().absolute(SIDE, SIDE).size(width, height).gap(2.0 * GAP).child(side).child(words));
+        }
+        let emblem = (height * 0.42).clamp(28.0, 88.0).min(width);
+        let words = self.words([width, height - above - emblem - GAP]);
+        let foot = row().w_full().h(emblem).items_center().child(self.emblem([width, emblem]));
+        page.child(whole().px(SIDE).py(SIDE).children(name).child(words).child(el().h(GAP)).child(foot))
+    }
+
+    fn forecast(&self) -> El {
+        const GAP: f32 = 12.0;
+        let [width, height] = self.face.size;
+        let room = width - 2.0 * SIDE;
+        let hours = self.face.every_third_hour_that_fits(room, LEAST_FOR_A_FINGER);
+        let tall = (height * 0.45).clamp(LEAST_FOR_A_FINGER + 4.0, 112.0);
+        let (name, above) = self.name();
+        let top = (height - tall - SIDE).max(1.0);
+        let emblem = (top - 4.0).clamp(1.0, 112.0);
+        let wide = emblem.max(LEAST_FOR_A_NUMBER_AND_ITS_SKY);
+        let beside = room - wide - GAP;
+        let words = col().w(beside).children(name).child(self.words([beside, top - above - 4.0]));
+        let side = col().grow(1.0).h(top).items_end().child(self.emblem([wide, emblem]));
+        self.sheet()
+            .child(row().absolute(SIDE, SIDE).size(room, top).gap(GAP).child(words).child(side))
+            .child(self.columns(hours, tall).absolute(SIDE, height - tall))
+    }
+
+    fn side_by_side(&self, comment: Option<&str>, parts: Vec<Part>) -> El {
+        let [width, height] = self.face.size;
+        let room = width - 2.0 * SIDE;
+        let count = ((room / LEAST_FOR_A_FINGER) as usize).clamp(1, parts.len());
+        let parts = parts.into_iter().take(count).collect();
+        let (head, above) = self.head(comment, room);
+        self.sheet()
+            .child(col().absolute(SIDE, SIDE).size(room, above).children(head))
+            .child(self.columns(parts, height - above - SIDE / 2.0).absolute(SIDE, above + SIDE / 2.0))
+    }
+
+    fn head(&self, comment: Option<&str>, room: f32) -> (Vec<El>, f32) {
+        let Page { look, face } = self;
+        let (name, above) = self.name();
+        let has_room_for_a_comment = face.size[1] - above >= 150.0;
+        let part = match (face.warning(), comment) {
+            (Some(title), _) => {
+                let tall = self.height_of_a_whole_warning(title, room);
+                Some((self.words([room, tall]), tall))
+            }
+            (None, Some(comment)) if has_room_for_a_comment => {
+                const PART_OF_THE_HEIGHT: f32 = 0.2;
+                let tall = (face.size[1] * PART_OF_THE_HEIGHT).max(2.0 * look.letters.height(look.body));
+                Some(look.headline(comment, look.inks.ink, [room, tall]))
+            }
+            _ => None,
+        };
+        let tall = above + part.as_ref().map_or(0.0, |part| part.1);
+        (name.into_iter().chain(part.map(|part| part.0)).collect(), tall)
+    }
+
+    fn columns(&self, parts: Vec<Part>, tall: f32) -> El {
+        const SPACE: f32 = 12.0;
+        const AROUND_A_BAR: f32 = 8.0;
+        const LEAST_FOR_A_BAR: f32 = 26.0 + AROUND_A_BAR;
+        const MOST_TIMES_LARGER: f32 = 1.3;
+        let Page { look, face } = self;
+        let wide = (face.size[0] - 2.0 * SIDE).max(1.0);
+        let has_lows = parts.iter().any(|part| part.low.is_some());
+        let tall_with_everything = {
+            let (lines_of_small_words, bar) = if has_lows { (3.0, LEAST_FOR_A_BAR) } else { (2.0, 0.0) };
+            let words = lines_of_small_words * look.letters.height(look.small) + look.letters.height(look.body);
+            words + ICON + bar + 2.0 * SPACE
+        };
+        let widest_name = look.letters.widest(parts.iter().map(|part| part.name.clone()), look.small).max(1.0);
+        let times = (tall / tall_with_everything)
+            .min(wide / parts.len() as f32 / (widest_name + 4.0))
+            .clamp(1.0, MOST_TIMES_LARGER);
+        let look = &Look { letters: Letters { times, ..look.letters }, ..*look };
+        let icon = ICON * times;
+        let (small, body) = (look.letters.height(look.small), look.letters.height(look.body));
+        let mut left = tall - 2.0 * SPACE - small - body - if has_lows { small } else { 0.0 };
+        let mut has_room_for = |height: f32| {
+            let fits = left >= height;
+            left -= if fits { height } else { 0.0 };
+            fits
+        };
+        let has_icons = has_room_for(icon + 2.0);
+        let has_rain = parts.iter().any(|part| part.chance_worth_saying().is_some()) && has_room_for(small);
+        let bar = if has_lows && has_room_for(LEAST_FOR_A_BAR) {
+            (left + LEAST_FOR_A_BAR - AROUND_A_BAR).min(120.0)
+        } else {
+            0.0
+        };
+        let temps = temperatures_of(&parts);
+        let columns = parts.into_iter().enumerate().map(|(i, part)| {
+            let inks = look.now.filter(|_| i == 0).unwrap_or(look.inks);
+            let ink_of_rain = if inks == look.inks { look.accent } else { inks.ink };
+            let print = |words: String, size: Size, ink: Rgb| look.letters.say(words, size, ink);
+            let rain = has_rain.then(|| print(part.chance_worth_saying().unwrap_or_default(), look.small, ink_of_rain));
+            let low = part.low.map(|low| print(face.report.units.temp(low), look.small, inks.quiet));
+            let range = part.low.filter(|_| bar > 0.0).map(|low| self.range([low, part.high], temps, bar));
+            let words = col()
+                .w_full()
+                .py(SPACE / 2.0)
+                .items_center()
+                .child(print(part.name, look.small, inks.quiet))
+                .children(has_icons.then(|| el().py(1.0).child(sky_icon_in(look.sky, part.sky, part.is_dark, icon))))
+                .child(print(face.report.units.temp(part.high), look.body.weighing(700.0), inks.ink))
+                .children(range)
+                .children(low)
+                .children(rain);
+            let words = match look.now.filter(|_| i == 0) {
+                Some(now) => words.radius(16.0).fill(now.ground.into()),
+                None => words,
+            };
+            let column = col().grow(1.0).flex_basis(0.0).min_w(0.0).h(tall).justify_center().child(words);
+            on_tap(column, part.tap, part.label)
+        });
+        row().size(wide, tall).children(columns)
+    }
+
+    fn range(&self, [low, high]: [Celsius; 2], temps: Extent, tall: f32) -> El {
+        const WIDE: f32 = 6.0;
+        let part = |temp: Celsius| (temp - temps.least) / temps.length().max(1.0);
+        let (from, to) = (tall * (1.0 - part(high)), tall * (1.0 - part(low)));
+        let range = el()
+            .absolute(0.0, from.min(tall - WIDE))
+            .size(WIDE, (to - from).max(WIDE))
+            .radius(WIDE / 2.0)
+            .fill(self.look.accent.into());
+        el().py(3.0).child(el().size(WIDE, tall).radius(WIDE / 2.0).fill(self.look.track).child(range))
+    }
+
+    fn graph(&self) -> El {
+        const HEIGHT_OF_A_LABEL: f32 = 22.0;
+        const LEAST_BESIDE_THE_NUMBER: f32 = 100.0;
+        const LEAST_FOR_A_LINE_THAT_SHOWS_ITS_SHAPE: f32 = 24.0;
+        const DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL: Celsius = 4.0;
+        let Page { look, face } = self;
+        let [width, height] = face.size;
+        let ahead = &face.report.ahead;
+        let hours = &ahead[..if width < 260.0 { ahead.len().min(13) } else { ahead.len() }];
+        let wide = width / hours.len() as f32;
+        let middle = |i: usize| (i as f32 + 0.5) * wide;
+        let room = width - 2.0 * SIDE;
+        let number = if face.is_low() { 28.0 } else { 36.0 };
+        let beside = room - LEAST_FOR_A_NUMBER_AND_ITS_SKY - SIDE;
+        let has_words = beside >= LEAST_BESIDE_THE_NUMBER;
+        let (head, above) = if has_words || face.warning().is_some() || face.widget.place_to_name().is_some() {
+            self.head(face.report.about_hours(), if has_words { beside } else { room })
+        } else {
+            (Vec::new(), 0.0)
+        };
+        let has_number = has_words || above == 0.0;
+        let foot = look.letters.height(look.small) + SIDE;
+        let top = SIDE + above.max(if has_number { number } else { 0.0 });
+        let room_for_the_line = (height - foot - top).max(1.0);
+        let extent = temperatures(hours);
+        let degrees = extent.length().max(DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL);
+        let widest_margin = hours.iter().filter_map(|hour| hour.margin).fold(0.0, f32::max);
+        let between_the_margins = room_for_the_line * degrees / (degrees + 2.0 * widest_margin);
+        let between_the_labels = room_for_the_line - 2.0 * HEIGHT_OF_A_LABEL;
+        let has_labels = between_the_labels >= LEAST_FOR_A_LINE_THAT_SHOWS_ITS_SHAPE;
+        let tall = if has_labels { between_the_labels.min(between_the_margins) } else { between_the_margins };
+        let middle_temperature = extent.least + extent.length() / 2.0;
+        let y = |temp: Celsius| top + room_for_the_line / 2.0 - (temp - middle_temperature) / degrees * tall;
+        let hourly = |value: fn(&Hour) -> f32| {
+            let points: Vec<_> = hours.iter().enumerate().map(|(i, hour)| [middle(i), value(hour)]).collect();
+            curve_past_hours(&points, wide)
+        };
+        let (temps, margins) = (hourly(|hour| hour.temp), hourly(|hour| hour.margin.unwrap_or(0.0)));
+        let spot = |[x, temp]: [f32; 2]| [x, y(temp)];
+        let band = Shape::new().triangles(likely_range(&temps, &margins, spot), [look.track]);
+        let line = temps.windows(2).fold(Shape::new(), |shape, pair| {
+            shape.line(spot(pair[0]), spot(pair[1]), look.thickness_of_a_line, LineCap::Round, look.accent.into())
+        });
+        let nights = hours.iter().enumerate().filter(|(_, hour)| face.report.is_dark(hour)).map(|(i, _)| {
+            const STRENGTH: f32 = 0.06;
+            el().absolute(i as f32 * wide, top).size(wide, height - top).fill(look.inks.ink.alpha(STRENGTH))
+        });
+        let rain = hours.iter().enumerate().filter_map(|(i, hour)| {
+            const STRENGTH: f32 = 0.35;
+            let tall = (height - foot - top) * 0.5 * hour.chance.filter(|_| hour.wetness() > 0.0)?;
+            let bar = el().absolute((i as f32 + 0.2) * wide, height - foot - tall).size(wide * 0.6, tall);
+            Some(bar.radius(wide * 0.2).fill(look.accent.alpha(STRENGTH)))
+        });
+        let label = |words: String, size: Size, ink: Rgb, x: f32, top: f32| {
+            let wide = look.letters.width(&words, size).ceil();
+            let left = (x - wide / 2.0).clamp(SIDE / 2.0, (width - SIDE / 2.0 - wide).max(SIDE / 2.0));
+            el().absolute(left, top).child(look.letters.say(words, size, ink))
+        };
+        let ends = [(extent.most, true), (extent.least, false)].map(|(temp, is_above)| {
+            let x = middle(hours.iter().position(|hour| hour.temp == temp).unwrap_or(0));
+            let line = values_under_a_label(&temps, x);
+            let top = if is_above { y(line.most) - HEIGHT_OF_A_LABEL - 2.0 } else { y(line.least) + 4.0 };
+            label(face.report.units.temp(temp), look.body.weighing(700.0), look.inks.ink, x, top)
+        });
+        let every = if width < 330.0 { 6 } else { 4 };
+        let times = hours.iter().enumerate().filter(|(i, _)| i.is_multiple_of(every)).map(|(i, hour)| {
+            label(face.report.name_of(hour), look.small, look.inks.quiet, middle(i), height - foot + SIDE / 4.0)
+        });
+        let together = (LEAST_FOR_A_FINGER / wide).ceil() as usize;
+        let taps = face.taps_on_hours_together(hours, together, |hours| {
+            let left = hours.start as f32 * wide;
+            el().absolute(left, top).size(hours.len() as f32 * wide, height - top)
+        });
+        let reading = has_number.then(|| {
+            let reading = col().absolute(width - SIDE - LEAST_FOR_A_NUMBER_AND_ITS_SKY, SIDE);
+            let number = number_beside_its_sky(look, self.reading(), [LEAST_FOR_A_NUMBER_AND_ITS_SKY, number]);
+            reading.w(LEAST_FOR_A_NUMBER_AND_ITS_SKY).items_end().child(number)
+        });
+        self.sheet()
+            .children(nights)
+            .child(canvas(band).absolute(0.0, 0.0).size(width, height))
+            .children(rain)
+            .child(canvas(line).absolute(0.0, 0.0).size(width, height))
+            .child(col().absolute(SIDE, SIDE).size(if has_words { beside } else { room }, above).children(head))
+            .children(reading)
+            .children(has_labels.then_some(ends).into_iter().flatten())
+            .children(times)
+            .children(taps)
+    }
+}

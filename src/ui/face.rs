@@ -9,6 +9,7 @@ use std::ops::Range;
 pub const ROUND: f32 = 26.0;
 pub const WIDE_FROM: f32 = 220.0;
 pub const SPACE_AT_THE_SIDES: f32 = 16.0;
+pub const LEAST_WIDTH_OF_AN_HOUR: f32 = 46.0;
 const HOURS_TOGETHER: usize = 3;
 
 pub struct Face<'a> {
@@ -78,22 +79,29 @@ impl<'a> Face<'a> {
         self.report.ahead.iter().enumerate().map(part).collect()
     }
 
-    pub fn every_third_hour_that_fits(&self) -> Vec<Part> {
-        const LEAST_WIDTH_OF_AN_HOUR: f32 = 46.0;
-        let room = self.size[0] - 2.0 * SPACE_AT_THE_SIDES;
+    pub fn every_third_hour_that_fits(&self, room: f32, least_width_of_an_hour: f32) -> Vec<Part> {
         let most = self.report.ahead.len().div_ceil(HOURS_TOGETHER);
-        let count = ((room / LEAST_WIDTH_OF_AN_HOUR) as usize).clamp(1, most);
+        let count = ((room / least_width_of_an_hour) as usize).clamp(1, most);
         self.hours().into_iter().step_by(HOURS_TOGETHER).take(count).collect()
     }
 
     pub fn taps_on_three_hours_each(&self, hours: &[Hour], area_of: impl Fn(Range<usize>) -> El) -> Vec<El> {
-        let tap = |(i, together): (usize, &[Hour])| {
-            let from = i * HOURS_TOGETHER;
-            let first = &together[0];
+        self.taps_on_hours_together(hours, HOURS_TOGETHER, area_of)
+    }
+
+    pub fn taps_on_hours_together(
+        &self,
+        hours: &[Hour],
+        together: usize,
+        area_of: impl Fn(Range<usize>) -> El,
+    ) -> Vec<El> {
+        let tap = |(i, hours): (usize, &[Hour])| {
+            let from = i * together;
+            let first = &hours[0];
             let label = format!("{}, {}", self.report.name_of(first), self.report.units.temp(first.temp));
-            on_tap(area_of(from..from + together.len()), Tap::Hour(first.time), label)
+            on_tap(area_of(from..from + hours.len()), Tap::Hour(first.time), label)
         };
-        hours.chunks(HOURS_TOGETHER).enumerate().map(tap).collect()
+        hours.chunks(together).enumerate().map(tap).collect()
     }
 
     pub fn is_low(&self) -> bool {
@@ -132,7 +140,7 @@ pub fn on_tap(part: El, tap: Tap, label: String) -> El {
 }
 
 pub fn sheet(widget: &Widget, [width, height]: [f32; 2], ground: impl FnOnce() -> El) -> El {
-    let page = el().size(width, height).clip_rounded(ROUND);
+    let page = el().size(width, height).clip_rounded(widget.corner());
     if widget.choice.see_through { page } else { page.child(ground()) }
 }
 

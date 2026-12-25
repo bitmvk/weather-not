@@ -1,10 +1,10 @@
 #![cfg(target_os = "android")]
 
 use crate::appearance;
-use crate::ui::widget::{self, Kind, Phone, Picture, PictureSize, ToDraw, Zone};
+use crate::ui::widget::{self, Kind, Phone, Picture, PictureSize, ToDraw, Wanted, Zone};
 use jni::JNIEnv;
-use jni::objects::{JFloatArray, JIntArray, JObject, JString};
-use jni::sys::{jboolean, jobject};
+use jni::objects::{JBooleanArray, JFloatArray, JIntArray, JObject, JString};
+use jni::sys::{jboolean, jfloat, jobject};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 const BYTES_PER_PIXEL: usize = 4;
@@ -22,8 +22,9 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
     kind_of_each_picture: JIntArray,
     width_and_height_of_each_picture: JIntArray,
     pixels_per_point_of_each_picture: JFloatArray,
+    is_dark_of_each_picture: JBooleanArray,
     is_wallpaper_light: jboolean,
-    is_dark: jboolean,
+    corner_of_widgets_or_zero: jfloat,
     tones: JIntArray,
     display: JObject,
 ) -> jobject {
@@ -34,10 +35,13 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
             &read_ints(env, &kind_of_each_picture)?,
             &read_ints(env, &width_and_height_of_each_picture)?,
             &read_floats(env, &pixels_per_point_of_each_picture)?,
+            &read_booleans(env, &is_dark_of_each_picture)?,
         )?;
         let phone = Phone {
             has_a_light_wallpaper: is_wallpaper_light != 0,
-            appearance: appearance::platform::read(env, is_dark, &tones).map_err(text)?,
+            corner_of_widgets_from_android_12_on: (corner_of_widgets_or_zero > 0.0)
+                .then_some(corner_of_widgets_or_zero),
+            appearance: appearance::platform::read(env, false.into(), &tones).map_err(text)?,
         };
         let seconds = widget::draw_every_widget(&all, phone, |widget, pictures| show(env, &display, widget, pictures))?;
         let boxed = |seconds: i64| {
@@ -63,16 +67,38 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_fetch(
     });
 }
 
-fn to_draw(ids: &[i32], kinds: &[i32], edges: &[i32], pixels_per_point: &[f32]) -> Result<Vec<ToDraw>, String> {
+#[unsafe(no_mangle)]
+extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_followThePhone(
+    mut env: JNIEnv,
+    _widgets: JObject,
+    files: JString,
+    cache: JString,
+) -> jboolean {
+    let answer = or_throw(&mut env, |env| {
+        set_folders(env, &files, &cache)?;
+        Ok(widget::follows_the_phone())
+    });
+    answer.unwrap_or(false).into()
+}
+
+fn to_draw(
+    ids: &[i32],
+    kinds: &[i32],
+    edges: &[i32],
+    pixels_per_point: &[f32],
+    is_dark: &[bool],
+) -> Result<Vec<ToDraw>, String> {
     let (sizes, _) = edges.as_chunks::<2>();
     assert!(kinds.len() == ids.len() && sizes.len() == ids.len() && pixels_per_point.len() == ids.len());
+    assert!(is_dark.len() == ids.len());
     let mut all: Vec<ToDraw> = Vec::new();
     for (i, &id) in ids.iter().enumerate() {
         let pixels = sizes[i].map(|edge| edge.max(1) as u32);
         let size = PictureSize { pixels, pixels_per_point: pixels_per_point[i] };
+        let wanted = Wanted { size, is_dark: is_dark[i] };
         match all.last_mut().filter(|widget| widget.id == id) {
-            Some(widget) => widget.sizes.push(size),
-            None => all.push(ToDraw { id, kind: Kind::at_its_place_in_kotlin(kinds[i])?, sizes: vec![size] }),
+            Some(widget) => widget.pictures.push(wanted),
+            None => all.push(ToDraw { id, kind: Kind::at_its_place_in_kotlin(kinds[i])?, pictures: vec![wanted] }),
         }
     }
     Ok(all)
@@ -84,7 +110,7 @@ fn show(env: &mut JNIEnv, display: &JObject, widget: &ToDraw, mut pictures: Vec<
     let references_to_the_array_the_words_and_every_picture = pictures.len() as i32 + 8;
     env.with_local_frame(references_to_the_array_the_words_and_every_picture, |env| {
         let buffers = env.new_object_array(pictures.len() as i32, "java/nio/ByteBuffer", JObject::null())?;
-        for (i, (picture, size)) in pictures.iter_mut().zip(&widget.sizes).enumerate() {
+        for (i, (picture, Wanted { size, .. })) in pictures.iter_mut().zip(&widget.pictures).enumerate() {
             let [width, height] = size.pixels.map(|edge| edge as usize);
             let pixels = &mut picture.premultiplied_rgba;
             assert_eq!(pixels.len(), width * height * BYTES_PER_PIXEL, "Kotlin's bitmap has another size");
@@ -114,6 +140,12 @@ fn read_ints(env: &JNIEnv, array: &JIntArray) -> Result<Vec<i32>, String> {
     let mut numbers = vec![0; env.get_array_length(array).map_err(text)? as usize];
     env.get_int_array_region(array, 0, &mut numbers).map_err(text)?;
     Ok(numbers)
+}
+
+fn read_booleans(env: &JNIEnv, array: &JBooleanArray) -> Result<Vec<bool>, String> {
+    let mut answers = vec![0; env.get_array_length(array).map_err(text)? as usize];
+    env.get_boolean_array_region(array, 0, &mut answers).map_err(text)?;
+    Ok(answers.into_iter().map(|answer| answer != 0).collect())
 }
 
 fn read_floats(env: &JNIEnv, array: &JFloatArray) -> Result<Vec<f32>, String> {
