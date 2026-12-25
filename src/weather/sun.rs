@@ -37,7 +37,7 @@ pub struct Sun {
 impl Sun {
     pub fn at(time: UnixSeconds) -> Sun {
         const LON_WHERE_IT_IS_NOON_AT_MIDNIGHT_UTC: f64 = 180.0;
-        let (declination, equation_of_time) = declination_and_equation_of_time_by_noaa(time);
+        let (declination, equation_of_time) = declination_and_equation_of_time_in_radians_by_noaa(time);
         let turned = time.rem_euclid(DAY) as f64 / SECONDS_PER_DEGREE_OF_TURN + equation_of_time.to_degrees();
         Sun {
             lat_right_below: declination.to_degrees(),
@@ -53,7 +53,7 @@ impl Sun {
     }
 }
 
-fn declination_and_equation_of_time_by_noaa(time: UnixSeconds) -> (f64, f64) {
+fn declination_and_equation_of_time_in_radians_by_noaa(time: UnixSeconds) -> (f64, f64) {
     const JULIAN_DAY_OF_1970: f64 = 2_440_587.5;
     const JULIAN_DAY_OF_2000: f64 = 2_451_545.0;
     const DAYS_IN_A_CENTURY: f64 = 36_525.0;

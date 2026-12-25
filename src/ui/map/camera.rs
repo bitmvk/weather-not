@@ -126,8 +126,17 @@ impl Camera {
         [x * scale + dx, y * scale + dy]
     }
 
-    pub fn point(&self, View { center, zoom }: View, at: [f32; 2]) -> Point {
+    fn point(&self, View { center, zoom }: View, at: [f32; 2]) -> Point {
         std::array::from_fn(|i| center[i] + f64::from(at[i] - self.size[i] / 2.0) / zoom)
+    }
+
+    pub fn point_on_screen(&self, at: [f32; 2]) -> Point {
+        self.point(self.view, at)
+    }
+
+    #[cfg(test)]
+    pub fn point_on_page(&self, at: [f32; 2]) -> Point {
+        self.point(self.base, at)
     }
 
     pub fn set_size(&mut self, size: [f32; 2]) {
@@ -141,7 +150,8 @@ impl Camera {
     }
 
     pub fn is_at_the_deepest(&self) -> bool {
-        self.view.zoom > self.deepest * 0.95
+        const AS_GOOD_AS: f64 = 0.95;
+        self.view.zoom > self.deepest * AS_GOOD_AS
     }
 
     fn held(&self, view: View) -> View {

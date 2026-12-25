@@ -9,7 +9,7 @@ const CLOUDS_LEFT_OVER_A_MAP_FULL_OF_COLOR: f32 = 0.7;
 const LATITUDE_THAT_IS_SURELY_OFF_THE_MAP: f32 = 85.6;
 const MOST_PIXELS_BETWEEN_VALUES: f32 = 4.0;
 
-pub fn in_parallel_bands<T: Send>(cells: &mut [T], width: usize, work: impl Fn(usize, &mut [T]) + Sync) {
+fn in_parallel_bands<T: Send>(cells: &mut [T], width: usize, work: impl Fn(usize, &mut [T]) + Sync) {
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
     let rows_each = (cells.len() / width).div_ceil(threads).max(1);
     std::thread::scope(|scope| {

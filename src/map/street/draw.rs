@@ -1,4 +1,4 @@
-use super::{Feature, Shape, StreetTile};
+use super::{Feature, StreetTile};
 use crate::map::Style;
 use crate::map::outline::{Ends, Outline};
 use crate::map::tiles::{TileId, street_depth};
@@ -101,7 +101,7 @@ fn stroke(picture: &mut PixmapMut, canvas: &Canvas, paths: &[Path], width: f32, 
     }
 }
 
-fn outline(canvas: &Canvas, square: Square, shapes: &[Shape], ends: Ends) -> Option<Path> {
+fn outline(canvas: &Canvas, square: Square, shapes: &[Vec<[f32; 2]>], ends: Ends) -> Option<Path> {
     let [right_edge, bottom_edge] = canvas.pixels().map(|v| v as f32);
     let side = (square.side * canvas.view.zoom) as f32 * canvas.scale;
     let mut outline = Outline::new(ends);

@@ -20,7 +20,7 @@ use crate::net::Error;
 use crate::place::Place;
 use crate::store::Settings;
 use crate::units::{Units, UnixSeconds};
-use crate::weather::{Forecast, HOUR, Hour, MINUTE};
+use crate::weather::{Forecast, HOUR, MINUTE};
 use rune::{AppHandle, TextEdit, Tx};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -187,10 +187,6 @@ impl State {
     pub fn look(&self) -> Option<Look> {
         let place = self.place()?;
         Some(Look::over(place, self.forecast()?, self.now))
-    }
-
-    pub fn weather_now(&self, place: &Place) -> Option<Hour> {
-        Some(self.forecast_for(place)?.at(self.now))
     }
 
     fn briefing(&self) -> Option<Briefing> {

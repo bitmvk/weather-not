@@ -1,4 +1,4 @@
-use super::chart::{mesh_as_a_fill_leaves_notches, steps_across};
+use super::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
 use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::Scene;
 use crate::report::{Headline, title_in_two_rows};
@@ -127,28 +127,17 @@ impl<'a> Face<'a> {
     }
 
     pub fn reading_in_the_top_corner(&self, size: f32, ink: Rgb, room_left_for_words: f32) -> Name {
-        const GAP: f32 = 9.0;
         const MOST_FOR_A_CHOSEN_PLACE: f32 = 150.0;
         let temp = self.temperature_now();
         let number = Name { view: large_print(&temp, size, ink), width: large_print_width(&temp, size) };
         let most = self.size[0] - 2.0 * EDGE;
         let room = (most - room_left_for_words).max(LEAST_WIDTH_OF_A_NAME);
         let corner = |top: f32| col().absolute(EDGE, top).w(most).items_end().gap(3.0);
-        let chosen_place = |room: f32| name_of_a_chosen_place(self.widget, room, ink);
         if self.is_low() {
-            let Some(name) = chosen_place(room) else {
-                return Name { view: corner(EDGE).child(number.view), ..number };
-            };
-            let beside = room - GAP - number.width;
-            let number_gives_way = beside < name.width.min(LEAST_WIDTH_OF_A_NAME);
-            if number_gives_way {
-                return Name { view: corner(12.0).child(name.view), ..name };
-            }
-            let name = chosen_place(beside).unwrap_or(name);
-            let both = row().items_center().gap(GAP).child(name.view).child(number.view);
-            return Name { view: corner(10.0).child(both), width: name.width + GAP + number.width };
+            let (top, Name { view, width }) = self.name_beside_or_instead_of(number, room, ink);
+            return Name { view: corner(top).child(view), width };
         }
-        if let Some(name) = chosen_place(room.min(MOST_FOR_A_CHOSEN_PLACE)) {
+        if let Some(name) = name_of_a_chosen_place(self.widget, room.min(MOST_FOR_A_CHOSEN_PLACE), ink) {
             let width = name.width.max(number.width);
             return Name { view: corner(12.0).child(name.view).child(number.view), width };
         }
@@ -156,6 +145,18 @@ impl<'a> Face<'a> {
         let width = print_width(place, 13.0, 400.0).min(WIDTH_OF_THE_READING).max(number.width);
         let name = print(place, 13.0, 400.0, ink.alpha(0.85)).max_w(WIDTH_OF_THE_READING).truncate();
         Name { view: corner(EDGE).child(number.view).child(name), width }
+    }
+
+    fn name_beside_or_instead_of(&self, number: Name, room: f32, ink: Rgb) -> (f32, Name) {
+        const GAP: f32 = 9.0;
+        let Some(name) = name_of_a_chosen_place(self.widget, room, ink) else { return (EDGE, number) };
+        let beside = room - GAP - number.width;
+        if beside < name.width.min(LEAST_WIDTH_OF_A_NAME) {
+            return (12.0, name);
+        }
+        let Name { view, width } = name_of_a_chosen_place(self.widget, beside, ink).unwrap_or(name);
+        let both = row().items_center().gap(GAP).child(view).child(number.view);
+        (10.0, Name { view: both, width: width + GAP + number.width })
     }
 }
 
@@ -358,7 +359,7 @@ pub fn rain_rising_from_the_bottom(
     let is_wet = |point: [f32; 2]| point[1] < height - 0.5;
     let top: Vec<[f32; 2]> = steps_across(width).map(|x| [x, height - level(x)]).collect();
     let bottom: Vec<[f32; 2]> = steps_across(width).map(|x| [x, height]).collect();
-    let mesh = mesh_as_a_fill_leaves_notches(&top, &bottom, is_wet);
+    let mesh = mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, is_wet);
     if mesh.is_empty() {
         return Shape::new();
     }

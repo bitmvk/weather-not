@@ -1,5 +1,7 @@
 use super::bubble;
-use super::chart::{curve_past_hours, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches};
+use super::chart::{
+    curve_past_hours, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve,
+};
 use super::marks::{DOT, GLIDE, Line, PointOnTheLine};
 use super::sheet::{LIP, Sheet};
 use crate::interpolation::{lerp, smoothstep};
@@ -173,7 +175,7 @@ impl Hours<'_> {
             surface.extend((1..=STEPS).map(|k| [lerp(x0, x1, smoothstep(part(k))), lerp(y0, y1, part(k))]));
         }
         let edge_of_the_page: Vec<[f32; 2]> = surface.iter().map(|&[_, y]| [dry, y]).collect();
-        let mesh = mesh_as_a_fill_leaves_notches(&surface, &edge_of_the_page, |[x, _]| x < dry);
+        let mesh = mesh_as_a_fill_leaves_notches_in_a_tall_curve(&surface, &edge_of_the_page, |[x, _]| x < dry);
         if mesh.is_empty() {
             return Shape::new();
         }

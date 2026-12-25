@@ -13,6 +13,11 @@ pub struct Grid<'a> {
     pub top_of_the_figures: f32,
 }
 
+struct Figure {
+    at: Point,
+    words: String,
+}
+
 fn degrees_in_words(degrees: i32, [minus, plus]: [&str; 2]) -> String {
     let belongs_to_both = degrees % 180 == 0;
     let half = match degrees {
@@ -63,31 +68,32 @@ impl Grid<'_> {
     }
 
     pub fn figures(&self, ink: impl Fn(Point) -> Ink) -> Vec<El> {
-        let (camera, top) = (self.camera, self.top_of_the_figures);
-        let [width, height] = camera.size;
-        let corner = camera.point(camera.view, [LEFT_OF_THE_FIGURES, top]);
-        let is_on_screen = |(at, _): &(Point, String)| {
-            let [x, y] = camera.place_on_screen(*at);
-            (LEFT_OF_THE_FIGURES..width - 84.0).contains(&x) && (top - 1.0..height - 150.0).contains(&y)
-        };
-        let along_the_top = self.meridians().map(|(lon, x)| {
-            let at = [copy_nearest_to(camera.base.center[0], x), corner[1]];
-            (at, degrees_in_words(lon, ["W", "E"]))
+        let corner = self.camera.point_on_screen([LEFT_OF_THE_FIGURES, self.top_of_the_figures]);
+        let along_the_top = self.meridians().map(|(lon, x)| Figure {
+            at: [copy_nearest_to(self.camera.base.center[0], x), corner[1]],
+            words: degrees_in_words(lon, ["W", "E"]),
         });
-        let along_the_top: Vec<_> = along_the_top.filter(is_on_screen).collect();
-        let is_free = |(at, _): &(Point, String)| {
-            let [x, y] = camera.place_on_screen(*at);
-            along_the_top.iter().all(|(other, _)| {
-                let [a, b] = camera.place_on_screen(*other);
-                (x - a).abs() > ROOM_FOR_A_FIGURE[0] || (y - b).abs() > ROOM_FOR_A_FIGURE[1]
-            })
-        };
-        let down_the_side = self.parallels().map(|(lat, y)| ([corner[0], y], degrees_in_words(lat, ["S", "N"])));
-        let down_the_side: Vec<_> = down_the_side.filter(is_on_screen).filter(is_free).collect();
-        let draw = |(at, words): &(Point, String)| {
-            pinned(camera, *at).child(ink(*at).words(words, 11.0, 600.0).absolute(4.0, 1.0))
+        let along_the_top: Vec<Figure> = along_the_top.filter(|figure| self.is_on_screen(figure)).collect();
+        let down_the_side =
+            self.parallels().map(|(lat, y)| Figure { at: [corner[0], y], words: degrees_in_words(lat, ["S", "N"]) });
+        let is_free = |figure: &Figure| along_the_top.iter().all(|other| !self.is_on(figure, other));
+        let down_the_side: Vec<Figure> =
+            down_the_side.filter(|figure| self.is_on_screen(figure) && is_free(figure)).collect();
+        let draw = |Figure { at, words }: &Figure| {
+            pinned(self.camera, *at).child(ink(*at).words(words, 11.0, 600.0).absolute(4.0, 1.0))
         };
         along_the_top.iter().chain(&down_the_side).map(draw).collect()
+    }
+
+    fn is_on_screen(&self, figure: &Figure) -> bool {
+        let ([x, y], [width, height]) = (self.camera.place_on_screen(figure.at), self.camera.size);
+        (LEFT_OF_THE_FIGURES..width - 84.0).contains(&x) && (self.top_of_the_figures - 1.0..height - 150.0).contains(&y)
+    }
+
+    fn is_on(&self, figure: &Figure, other: &Figure) -> bool {
+        let [[x, y], [a, b]] = [figure, other].map(|figure| self.camera.place_on_screen(figure.at));
+        let [width, height] = ROOM_FOR_A_FIGURE;
+        (x - a).abs() <= width && (y - b).abs() <= height
     }
 }
 

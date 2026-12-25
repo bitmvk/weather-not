@@ -341,11 +341,11 @@ mod tests {
         let mut camera = camera(Camera::HOME_ZOOM);
         let mut breeze = Breeze::default();
         breeze.drops.push(breeze.random.drop_on(&Screen::on_page(&camera)));
-        let was = camera.point(camera.base, breeze.drops[0].place());
+        let was = camera.point_on_page(breeze.drops[0].place());
         let (from, to) = (camera.base, View { center: [1.01, 0.31], zoom: 14_000.0 });
         camera.rebase(to);
         breeze.keep_over_the_ground(from, camera.base, camera.size);
-        let is = camera.point(camera.base, breeze.drops[0].place());
+        let is = camera.point_on_page(breeze.drops[0].place());
         let without_turns_around_the_world = (was[0] - is[0]) - (was[0] - is[0]).round();
         assert!(without_turns_around_the_world.abs() < 1e-5 && (was[1] - is[1]).abs() < 1e-5, "{was:?} {is:?}");
     }
@@ -373,7 +373,7 @@ mod tests {
         let stand = |camera: &Camera| {
             let mut breeze = Breeze::default();
             breeze.stand(camera, &flow, Rgb([1.0; 3]));
-            breeze.places().map(|at| camera.point(camera.base, at)).collect::<Vec<_>>()
+            breeze.places().map(|at| camera.point_on_page(at)).collect::<Vec<_>>()
         };
         let before = stand(&camera);
         camera.jump(View { center: [0.984, 0.303], zoom: Camera::HOME_ZOOM });

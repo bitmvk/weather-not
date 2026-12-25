@@ -8,8 +8,8 @@ pub struct Painter {
 
 impl Painter {
     pub fn new() -> Result<Painter, String> {
-        let as_software_has_no_shaders_and_no_tilted_text = Gpu::instance();
-        let gpu = Gpu::try_new(as_software_has_no_shaders_and_no_tilted_text, None)?;
+        let gpu_as_software_has_no_shaders_and_no_tilted_text = Gpu::try_new(Gpu::instance(), None)?;
+        let gpu = gpu_as_software_has_no_shaders_and_no_tilted_text;
         let mut renderer = Renderer::try_new(&gpu.device, OFFSCREEN_FORMAT)?;
         let the_first_frame_is_the_last = true;
         renderer.set_sync_element_shaders(the_first_frame_is_the_last);
