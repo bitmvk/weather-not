@@ -2,7 +2,7 @@ mod view;
 
 pub use view::{HEIGHT_OF_PLAY, WIDTH, WIDTH_OF_STORM_WINDS, view};
 
-use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
+use super::motion::{DRAG_AFTER_A_FLICK, POINTS_OF_A_TAP, Stopwatch, left_after};
 use super::{Choice, Map};
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
@@ -12,7 +12,6 @@ use rune::{Drag, Haptic, Live, Phase, Tx};
 const POINTS_FOR_AN_HOUR: f32 = 12.0;
 const PULL_TO_A_PICKED_TIME: f64 = 10.0;
 const POINTS_A_SECOND_OF_A_FLICK: f32 = 60.0;
-const POINTS_OF_A_TAP: f32 = 8.0;
 
 fn seconds(points: f32) -> UnixSeconds {
     (points / POINTS_FOR_AN_HOUR * HOUR as f32) as i64

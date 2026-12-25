@@ -3,7 +3,7 @@ use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
 use super::street;
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
-use tiny_skia::{IntSize, Pixmap};
+use tiny_skia::PixmapMut;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Site {
@@ -58,17 +58,14 @@ fn land_and_water(land_cover: &[u8], style: Style) -> Vec<[u8; 4]> {
     land_cover.iter().map(|&cover| colors[usize::from(cover)]).collect()
 }
 
-fn draw_streets(base: &mut Vec<[u8; 4]>, canvas: &Canvas, tiles: &[Placed]) -> Option<Vec<Town>> {
+fn draw_streets(base: &mut [[u8; 4]], canvas: &Canvas, tiles: &[Placed]) -> Option<Vec<Town>> {
     let streets: Vec<_> = tiles
         .iter()
         .filter_map(|(id, tile)| if let Tile::Street(streets) = &**tile { Some((*id, streets)) } else { None })
         .collect();
     let [width, height] = canvas.pixels();
-    let bytes = std::mem::take(base).into_flattened();
-    let picture = IntSize::from_wh(width, height).and_then(|size| Pixmap::from_vec(bytes, size));
-    let mut picture = picture.expect("a map has a size");
+    let mut picture = PixmapMut::from_bytes(base.as_flattened_mut(), width, height).expect("a map has a size");
     street::draw_from_the_coarsest(&mut picture, canvas, &streets);
-    *base = picture.data().as_chunks::<4>().0.to_vec();
     let mut towns: Vec<Town> = streets.iter().flat_map(|(id, tile)| tile.towns(*id)).collect();
     towns.sort_by_key(|town| town.rank_from_largest);
     let has_towns_from_this_far = !towns.is_empty();

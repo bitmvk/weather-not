@@ -13,6 +13,8 @@ RAIN_MM_PER_HOUR = (0.025, 50)
 HEAT_CELSIUS = (-70, 60)
 WIND_METRES_PER_SECOND = 60
 
+EVERYONE_A_FRAME_CAN_BE_BY = ("noaa", "ecmwf", "dwd", "both")
+
 
 def rain_to_scale(mm):
     driest, wettest = RAIN_MM_PER_HOUR
@@ -119,4 +121,5 @@ def read_level(folder, level):
 
 
 def frame(time, path, level, by, seen=False):
+    assert by in EVERYONE_A_FRAME_CAN_BE_BY, by
     return {"time": time, "path": path, "level": level, "seen": seen, "by": by}

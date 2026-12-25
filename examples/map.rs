@@ -50,6 +50,7 @@ fn paint_now_and_tomorrow(folder: &str, index: &Index, ground: &Ground, kind: Ki
         let frames = index.frames_around(kind, time);
         let missing: Vec<_> = frames.iter().flat_map(|(frame, _)| pieces.missing_on_screen(frame, canvas)).collect();
         let (count, Fetched { pieces: found, failed }) = (missing.len(), fetch_pieces(&missing));
+        let kilobytes = found.iter().map(|(_, piece)| piece.len()).sum::<usize>() / 1000;
         found.into_iter().for_each(|(id, piece)| pieces.insert(id, piece));
         let fetched = started.elapsed();
         let gather = |&element| pieces.gather(&index.times(element).around(time), canvas);
@@ -64,7 +65,7 @@ fn paint_now_and_tomorrow(folder: &str, index: &Index, ground: &Ground, kind: Ki
         let picture = ground.paint(Some((kind, &moments.iter().collect::<Vec<_>>())), None);
         let (unpacking, painting) = (unpacked - fetched, started.elapsed() - unpacked);
         println!(
-            "  {kind:?} {name}: {count} pieces in {fetched:?}, unpacked in {unpacking:?}, painted in {painting:?}"
+            "  {kind:?} {name}: {count} pieces of {kilobytes} KB in {fetched:?}, unpacked in {unpacking:?}, painted in {painting:?}"
         );
         write_ppm(&format!("{folder}/{:?}-{kind:?}-{name}.ppm", ground.site.style), canvas.pixels(), &picture);
     }

@@ -6,11 +6,11 @@ pub use draw::draw_from_the_coarsest;
 use super::land::Town;
 use super::tiles::TileId;
 use protobuf::{Fields, Value, from_zigzag, packed_numbers, text};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 const FIRST_CHARACTER_NOT_IN_OUR_FONTS: char = '\u{250}';
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Feature {
     Town,
     Wood,
@@ -31,33 +31,11 @@ enum Feature {
     Border,
 }
 
-impl Feature {
-    const FROM_THE_BOTTOM_UP: [Feature; 17] = [
-        Feature::Town,
-        Feature::Wood,
-        Feature::Grass,
-        Feature::Sand,
-        Feature::Ice,
-        Feature::Park,
-        Feature::Water,
-        Feature::River,
-        Feature::Airport,
-        Feature::Building,
-        Feature::Rail,
-        Feature::Path,
-        Feature::Street,
-        Feature::Side,
-        Feature::Main,
-        Feature::Motorway,
-        Feature::Border,
-    ];
-}
-
 type Shape = Vec<[f32; 2]>;
 
 #[derive(Default)]
 pub struct StreetTile {
-    shapes: HashMap<Feature, Vec<Shape>>,
+    shapes: BTreeMap<Feature, Vec<Shape>>,
     towns: Vec<TownOnTile>,
 }
 
@@ -317,9 +295,9 @@ mod tests {
         let id = |depth| TileId { source: Source::Streets, depth, x: 0, y: 0 };
         let canvas = Canvas { view: View { center: [0.5; 2], zoom: 100.0 }, size: [100.0; 2], scale: 1.0 };
         let mut picture = Pixmap::new(100, 100).unwrap();
-        draw_from_the_coarsest(&mut picture, &canvas, &[(id(0), &coarse), (id(1), &fine)]);
+        draw_from_the_coarsest(&mut picture.as_mut(), &canvas, &[(id(0), &coarse), (id(1), &fine)]);
         let mut alone = Pixmap::new(100, 100).unwrap();
-        draw_from_the_coarsest(&mut alone, &canvas, &[(id(1), &fine)]);
+        draw_from_the_coarsest(&mut alone.as_mut(), &canvas, &[(id(1), &fine)]);
         assert_eq!(picture.pixel(25, 25), alone.pixel(25, 25));
         assert_ne!(picture.pixel(75, 75), picture.pixel(25, 25), "the coarse one still shows beside it");
     }
