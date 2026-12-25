@@ -1,9 +1,10 @@
 use super::camera::Camera;
 use crate::map::Style;
-use crate::map::sun::{Dusk, Sun};
+use crate::map::dusk::Dusk;
 use crate::map::world::View;
 use crate::ui::palette::rgb;
 use crate::units::UnixSeconds;
+use crate::weather::sun::Sun;
 use rune::{LineCap, LiveShape, Shape};
 
 const SHADE_STRENGTH: f32 = 0.46;

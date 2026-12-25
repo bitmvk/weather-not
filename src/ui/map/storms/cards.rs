@@ -1,4 +1,4 @@
-use crate::map::{Fix, Layer, Storm, km_between};
+use crate::map::{Fix, Layer, Storm};
 use crate::ui::app::State;
 use crate::ui::map::page::round_button;
 use crate::ui::map::{Panel, day_in_short};
@@ -51,7 +51,7 @@ fn head(t: &Theme, title: El) -> El {
 }
 
 fn kilometres_from_the_city(s: &State, fix: &Fix) -> Option<Kilometres> {
-    s.place().map(|city| km_between([city.lon, city.lat], [fix.lon, fix.lat]))
+    s.place().map(|city| city.kilometres_to(fix.lat, fix.lon) as Kilometres)
 }
 
 fn about_how_far_from_the_city(s: &State, fix: &Fix) -> Option<String> {

@@ -1,10 +1,11 @@
 use super::camera::Camera;
-use crate::map::sun::Sun;
+use crate::map::dusk::is_night_at;
 use crate::map::world::Point;
 use crate::map::{DARK_SEA, Layer, Style};
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, WHITE};
 use crate::ui::parts::print;
+use crate::weather::sun::Sun;
 use rune::{Color, El, el};
 
 #[derive(Clone, Copy)]
@@ -50,7 +51,7 @@ impl Inks {
     }
 
     pub fn at(&self, at: Point) -> Ink {
-        let lies_in_the_night = self.sun_if_night_is_drawn.as_ref().is_some_and(|sun| sun.is_down_at(at));
+        let lies_in_the_night = self.sun_if_night_is_drawn.as_ref().is_some_and(|sun| is_night_at(sun, at));
         if lies_in_the_night { Ink::LIGHT } else { self.on_ground }
     }
 }

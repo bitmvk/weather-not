@@ -100,13 +100,6 @@ impl Storm {
     }
 }
 
-pub fn km_between([a_lon, a_lat]: [f64; 2], [b_lon, b_lat]: [f64; 2]) -> f32 {
-    const KM_FROM_THE_MIDDLE_OF_THE_EARTH: f64 = 6371.0;
-    let (a, b, turn) = (a_lat.to_radians(), b_lat.to_radians(), (b_lon - a_lon).to_radians());
-    let haversine = ((b - a) / 2.0).sin().powi(2) + a.cos() * b.cos() * (turn / 2.0).sin().powi(2);
-    (2.0 * KM_FROM_THE_MIDDLE_OF_THE_EARTH * haversine.sqrt().min(1.0).asin()) as f32
-}
-
 #[cfg(debug_assertions)]
 impl Storm {
     pub fn samples(now: UnixSeconds) -> Vec<Storm> {
@@ -167,11 +160,5 @@ mod tests {
         let it = storm(&[(0, 0.0)], &[]);
         assert_eq!([12.0, 20.0, 40.0].map(|w| it.title(w)), ["Tropical depression", "Tropical storm", "Cyclone"]);
         assert_eq!(serde_json::from_str::<NameOfItsOcean>("\"willy-willy\"").unwrap(), NameOfItsOcean::Cyclone);
-    }
-
-    #[test]
-    fn distances_go_the_short_way() {
-        assert!((km_between([-0.13, 51.5], [2.35, 48.86]) - 344.0).abs() < 5.0);
-        assert!(km_between([179.0, 0.0], [-179.0, 0.0]) < 223.0);
     }
 }

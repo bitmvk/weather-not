@@ -30,58 +30,73 @@ pub enum Daylight {
     Never,
 }
 
-struct SolarPosition {
-    declination_radians: f64,
-    equation_of_time_minutes: f64,
+pub struct Sun {
+    pub lat_right_below: f64,
+    pub lon_right_below: f64,
 }
 
-fn noaa_solar_position(time: UnixSeconds) -> SolarPosition {
-    const JULIAN_DAY_OF_1970: f64 = 2_440_587.5;
-    const JULIAN_DAY_OF_2000: f64 = 2_451_545.0;
-    const DAYS_IN_A_CENTURY: f64 = 36_525.0;
-    let century = (time as f64 / DAY as f64 + JULIAN_DAY_OF_1970 - JULIAN_DAY_OF_2000) / DAYS_IN_A_CENTURY;
-    let mean = (280.46646 + century * 36_000.769_83).to_radians();
-    let anomaly = (357.52911 + century * 35_999.050_29).to_radians();
-    let eccentricity = 0.016_708_634;
-    let centre = (1.914602 * anomaly.sin() + 0.019993 * (2.0 * anomaly).sin()).to_radians();
-    let tilt = 23.439_f64.to_radians();
-    let declination = (tilt.sin() * (mean + centre).sin()).asin();
-    let y = (tilt / 2.0).tan().powi(2);
-    let equation = y * (2.0 * mean).sin() - 2.0 * eccentricity * anomaly.sin()
-        + 4.0 * eccentricity * y * anomaly.sin() * (2.0 * mean).cos()
-        - 0.5 * y * y * (4.0 * mean).sin()
-        - 1.25 * eccentricity * eccentricity * (2.0 * anomaly).sin();
-    SolarPosition {
-        declination_radians: declination,
-        equation_of_time_minutes: equation.to_degrees() * MINUTES_PER_DEGREE_OF_TURN,
+impl Sun {
+    pub fn at(time: UnixSeconds) -> Sun {
+        const LON_WHERE_IT_IS_NOON_AT_MIDNIGHT_UTC: f64 = 180.0;
+        let NoaaSolarPosition { declination, equation_of_time_in_minutes } = NoaaSolarPosition::at(time);
+        let minutes_since_midnight = time.rem_euclid(DAY) as f64 / 60.0 + equation_of_time_in_minutes;
+        let turned = minutes_since_midnight / MINUTES_PER_DEGREE_OF_TURN;
+        Sun {
+            lat_right_below: declination,
+            lon_right_below: shortest_turn(LON_WHERE_IT_IS_NOON_AT_MIDNIGHT_UTC - turned),
+        }
+    }
+
+    pub fn height_over(&self, lat: f64, lon: f64) -> SunHeight {
+        let from_noon = shortest_turn(lon - self.lon_right_below).to_radians();
+        let ((sin, cos), (up, across)) = (lat.to_radians().sin_cos(), self.lat_right_below.to_radians().sin_cos());
+        let sine = sin * up + cos * across * from_noon.cos();
+        SunHeight { degrees: sine.asin().to_degrees() as f32, is_climbing: from_noon < 0.0 }
     }
 }
 
-pub fn height(lat: f64, lon: f64, time: UnixSeconds) -> SunHeight {
-    const DEGREES_AT_SOLAR_NOON: f64 = 180.0;
-    let SolarPosition { declination_radians: declination, equation_of_time_minutes } = noaa_solar_position(time);
-    let solar_minutes =
-        time.rem_euclid(DAY) as f64 / 60.0 + equation_of_time_minutes + MINUTES_PER_DEGREE_OF_TURN * lon;
-    let from_noon = shortest_turn(solar_minutes / MINUTES_PER_DEGREE_OF_TURN - DEGREES_AT_SOLAR_NOON).to_radians();
-    let lat = lat.to_radians();
-    let sine = lat.sin() * declination.sin() + lat.cos() * declination.cos() * from_noon.cos();
-    SunHeight { degrees: sine.asin().to_degrees() as f32, is_climbing: from_noon < 0.0 }
+struct NoaaSolarPosition {
+    declination: f64,
+    equation_of_time_in_minutes: f64,
+}
+
+impl NoaaSolarPosition {
+    fn at(time: UnixSeconds) -> NoaaSolarPosition {
+        const JULIAN_DAY_OF_1970: f64 = 2_440_587.5;
+        const JULIAN_DAY_OF_2000: f64 = 2_451_545.0;
+        const DAYS_IN_A_CENTURY: f64 = 36_525.0;
+        let century = (time as f64 / DAY as f64 + JULIAN_DAY_OF_1970 - JULIAN_DAY_OF_2000) / DAYS_IN_A_CENTURY;
+        let mean = (280.46646 + century * 36_000.769_83).to_radians();
+        let anomaly = (357.52911 + century * 35_999.050_29).to_radians();
+        let eccentricity = 0.016_708_634;
+        let centre = (1.914602 * anomaly.sin() + 0.019993 * (2.0 * anomaly).sin()).to_radians();
+        let tilt = 23.439_f64.to_radians();
+        let declination = (tilt.sin() * (mean + centre).sin()).asin();
+        let y = (tilt / 2.0).tan().powi(2);
+        let equation = y * (2.0 * mean).sin() - 2.0 * eccentricity * anomaly.sin()
+            + 4.0 * eccentricity * y * anomaly.sin() * (2.0 * mean).cos()
+            - 0.5 * y * y * (4.0 * mean).sin()
+            - 1.25 * eccentricity * eccentricity * (2.0 * anomaly).sin();
+        NoaaSolarPosition {
+            declination: declination.to_degrees(),
+            equation_of_time_in_minutes: equation.to_degrees() * MINUTES_PER_DEGREE_OF_TURN,
+        }
+    }
 }
 
 pub fn daylight(lat: f64, lon: f64, local_midnight: UnixSeconds) -> Daylight {
-    const MINUTES_AT_NOON: f64 = 720.0;
-    let SolarPosition { declination_radians: declination, equation_of_time_minutes } =
-        noaa_solar_position(local_midnight + DAY / 2);
+    let midday = local_midnight + DAY / 2;
+    let sun = Sun::at(midday);
     let horizon = DEGREES_OF_THE_CENTRE_AT_SUNRISE.to_radians().sin();
-    let lat = lat.to_radians();
-    let cosine = (horizon - lat.sin() * declination.sin()) / (lat.cos() * declination.cos());
+    let ((sin, cos), (up, across)) = (lat.to_radians().sin_cos(), sun.lat_right_below.to_radians().sin_cos());
+    let cosine = (horizon - sin * up) / (cos * across);
     if cosine >= 1.0 {
         return Daylight::Never;
     } else if cosine <= -1.0 {
         return Daylight::AllDay;
     }
-    let noon_utc = ((MINUTES_AT_NOON - MINUTES_PER_DEGREE_OF_TURN * lon - equation_of_time_minutes) * 60.0) as i64;
-    let noon_of_this_day = local_midnight + (noon_utc - local_midnight).rem_euclid(DAY);
+    let sun_is_overhead_at = midday + ((sun.lon_right_below - lon) * SECONDS_PER_DEGREE_OF_TURN) as i64;
+    let noon_of_this_day = local_midnight + (sun_is_overhead_at - local_midnight).rem_euclid(DAY);
     let half = (cosine.acos().to_degrees() * SECONDS_PER_DEGREE_OF_TURN) as i64;
     Daylight::Between { sunrise: noon_of_this_day - half, sunset: noon_of_this_day + half }
 }
@@ -121,10 +136,21 @@ mod tests {
     }
 
     #[test]
+    fn is_right_above_the_place_the_almanac_has() {
+        let midsummer_noon = Sun::at(time("2026-06-21T12:00:00Z"));
+        assert!(midsummer_noon.lon_right_below.abs() < 1.0);
+        assert!((midsummer_noon.lat_right_below - 23.44).abs() < 0.02);
+        let equinox = Sun::at(time("2026-03-20T14:46:00Z"));
+        let with_the_equation_of_time = -39.6;
+        assert!((equinox.lon_right_below - with_the_equation_of_time).abs() < 0.5);
+        assert!(equinox.lat_right_below.abs() < 0.02);
+    }
+
+    #[test]
     fn climbs_in_the_morning() {
-        let morning = height(51.5, 0.0, time("2026-06-21T06:00:00Z"));
-        let evening = height(51.5, 0.0, time("2026-06-21T18:00:00Z"));
+        let morning = Sun::at(time("2026-06-21T06:00:00Z")).height_over(51.5, 0.0);
+        let evening = Sun::at(time("2026-06-21T18:00:00Z")).height_over(51.5, 0.0);
         assert!(!morning.is_down() && !evening.is_down() && morning.is_climbing && !evening.is_climbing);
-        assert!(height(51.5, 0.0, time("2026-06-21T00:00:00Z")).degrees < -10.0);
+        assert!(Sun::at(time("2026-06-21T00:00:00Z")).height_over(51.5, 0.0).degrees < -10.0);
     }
 }

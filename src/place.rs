@@ -2,7 +2,7 @@ use crate::angle::shortest_turn;
 use crate::net::{self, Error};
 use crate::packed::Packed;
 use crate::units::UnixSeconds;
-use crate::weather::sun::{self, Daylight, SunHeight};
+use crate::weather::sun::{self, Daylight, Sun, SunHeight};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
@@ -32,13 +32,14 @@ impl Place {
     }
 
     pub fn kilometres_to(&self, lat: f64, lon: f64) -> f64 {
-        const KILOMETRES_PER_DEGREE: f64 = 111.0;
-        let width_of_a_degree_east = lat.to_radians().cos();
-        KILOMETRES_PER_DEGREE * (self.lat - lat).hypot((self.lon - lon) * width_of_a_degree_east)
+        const FROM_THE_MIDDLE_OF_THE_EARTH: f64 = 6371.0;
+        let (here, there, turn) = (self.lat.to_radians(), lat.to_radians(), (lon - self.lon).to_radians());
+        let haversine = ((there - here) / 2.0).sin().powi(2) + here.cos() * there.cos() * (turn / 2.0).sin().powi(2);
+        2.0 * FROM_THE_MIDDLE_OF_THE_EARTH * haversine.sqrt().min(1.0).asin()
     }
 
     pub fn sun_at(&self, time: UnixSeconds) -> SunHeight {
-        sun::height(self.lat, self.lon, time)
+        Sun::at(time).height_over(self.lat, self.lon)
     }
 
     pub fn daylight(&self, local_midnight: UnixSeconds) -> Daylight {
@@ -201,6 +202,13 @@ mod tests {
     #[test]
     fn finds_a_town_on_the_other_side_of_the_date_line() {
         assert_eq!(nearest_built_in_town(-17.75, -179.9).unwrap().country_code, "FJ");
+    }
+
+    #[test]
+    fn distances_go_the_short_way() {
+        let at = |lat, lon| Place { lat, lon, ..nearest_built_in_town(0.0, 0.0).unwrap() };
+        assert!((at(51.5, -0.13).kilometres_to(48.86, 2.35) - 344.0).abs() < 5.0);
+        assert!(at(0.0, 179.0).kilometres_to(0.0, -179.0) < 223.0);
     }
 
     #[test]
