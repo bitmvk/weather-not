@@ -3,8 +3,8 @@ use super::setting::{Setting, wrap};
 use super::widget_graph::graph;
 use super::widget_table::table;
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
-use crate::barry::lines;
-use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
+use crate::report::Headline;
+use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::weather::Sky;
@@ -32,9 +32,8 @@ fn without_a_forecast(widget: &Widget, [width, height]: [f32; 2]) -> El {
     let page = on_tap(sheet(widget, [width, height], ground), Tap::Open, "weather not".into());
     let pick = ["Tap to pick".to_owned(), "a place".to_owned()];
     let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
-    let banner = banner_of_a_chosen_place(widget, width);
-    let top = if banner.is_some() { HEAD } else { 0.0 };
-    let words = headline(widget, head, [width - 2.0 * SIDE, height - top - 16.0]).absolute(SIDE, top + 8.0);
+    let (banner, top) = banner_of_a_chosen_place(widget, width);
+    let words = large_rows(widget, head, [width - 2.0 * SIDE, height - top - 16.0]).absolute(SIDE, top + 8.0);
     page.children(banner).child(words)
 }
 
@@ -91,13 +90,15 @@ pub fn banner_with_the_temperature(face: &Face) -> El {
     banner(face.widget, &face.report.place.name, &face.temperature_now(), face.size[0])
 }
 
-fn banner_of_a_chosen_place(widget: &Widget, width: f32) -> Option<El> {
-    widget.place_to_name().map(|place| banner(widget, &place.name, "", width))
+fn banner_of_a_chosen_place(widget: &Widget, width: f32) -> (Option<El>, f32) {
+    let banner = widget.place_to_name().map(|place| banner(widget, &place.name, "", width));
+    let height = if banner.is_some() { HEAD } else { 0.0 };
+    (banner, height)
 }
 
-fn headline(widget: &Widget, head: &[String], room: [f32; 2]) -> El {
+fn large_rows(widget: &Widget, head: &[String], room: [f32; 2]) -> El {
     let color = |i: usize| ink(widget, if i.is_multiple_of(2) { WHITE } else { YELLOW });
-    let words = Setting::keeping_the_rows_if_they_come_out_large_enough(head, room).draw(color);
+    let words = Setting::keeping_the_rows_if_large_enough(head, room).draw(color);
     col().size(room[0], room[1]).justify_center().child(words)
 }
 
@@ -112,26 +113,22 @@ pub fn plain_rows(face: &Face, rows: Vec<String>) -> impl Iterator<Item = El> {
     rows.into_iter().map(move |row| PLAIN.say(row, color).h(HEIGHT_OF_A_PLAIN_ROW))
 }
 
-pub fn wrapped_to_the_width(face: &Face, words: &str) -> Vec<String> {
-    wrap(words, ((face.size[0] - 2.0 * SIDE) / PLAIN.letter) as usize)
-}
-
 fn words(face: &Face, [left, top]: [f32; 2], [width, height]: [f32; 2]) -> El {
     const MOST_OF_THE_HEIGHT_FOR_THE_REMARK: f32 = 0.4;
     const LEAST_LEFT_FOR_THE_HEADLINE: f32 = 64.0;
-    let (warning, script) = (face.warning(), &face.widget.desk.script);
-    let remark = if warning.is_some() { lines::SEVERE_WARNING } else { &script.tail };
+    let headline = face.report.headline();
+    let (Headline::Warning { remark, .. } | Headline::Barry { remark, .. }) = headline;
     let inner = width - 2.0 * SIDE;
     let rows = wrap(remark, (inner / PLAIN.letter) as usize);
     let tall = rows.len() as f32 * HEIGHT_OF_A_PLAIN_ROW;
     let has_remark = tall < height * MOST_OF_THE_HEIGHT_FOR_THE_REMARK && height - tall > LEAST_LEFT_FOR_THE_HEADLINE;
     let below = if has_remark { tall + 14.0 } else { 0.0 };
     let part = el().absolute(left, top).size(width, height);
-    let part = match warning {
-        Some(title) => part.child(alarm(title, [width, height - below])),
-        None => {
-            let line = headline(face.widget, &script.head, [inner, height - below - 8.0]).absolute(SIDE, 4.0);
-            on_tap(part, Tap::Open, format!("{} {remark}", script.head.join(" "))).child(line)
+    let part = match headline {
+        Headline::Warning { title, .. } => part.child(alarm(title, [width, height - below])),
+        Headline::Barry { rows: head, .. } => {
+            let line = large_rows(face.widget, head, [inner, height - below - 8.0]).absolute(SIDE, 4.0);
+            on_tap(part, Tap::Open, format!("{} {remark}", head.join(" "))).child(line)
         }
     };
     part.children(has_remark.then(|| col().absolute(SIDE, height - below).children(plain_rows(face, rows))))
@@ -143,9 +140,15 @@ fn forecast(face: &Face) -> El {
     let has_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
     let tall = if has_rain { 66.0 } else { 50.0 };
     let wide = (width - 2.0 * SIDE) / hours.len() as f32;
+    let color = |color| ink(face.widget, color);
     let hours = hours.into_iter().enumerate().map(|(i, hour)| {
-        let column =
-            column_of_an_hour(face, &hour, has_rain).absolute(SIDE + wide * i as f32, height - tall).size(wide, tall);
+        let rain = || PLAIN.say(hour.chance_worth_saying().unwrap_or_default(), color(CYAN)).h(16.0);
+        let column = col()
+            .absolute(SIDE + wide * i as f32, height - tall)
+            .size(wide, tall)
+            .child(PLAIN.say(&hour.name, color(GREEN)).h(16.0))
+            .child(PLAIN.tall(face.report.units.temp(hour.high), color(WHITE)))
+            .children(has_rain.then(rain));
         on_tap(column, hour.tap, hour.label)
     });
     face.sheet_that_opens_the_app(ground)
@@ -154,25 +157,14 @@ fn forecast(face: &Face) -> El {
         .children(hours)
 }
 
-fn column_of_an_hour(face: &Face, hour: &Part, has_rain: bool) -> El {
-    let color = |color| ink(face.widget, color);
-    let rain = has_rain.then(|| PLAIN.say(hour.chance_worth_saying().unwrap_or_default(), color(CYAN)).h(16.0));
-    col()
-        .child(PLAIN.say(&hour.name, color(GREEN)).h(16.0))
-        .child(PLAIN.tall(face.report.units.temp(hour.high), color(WHITE)))
-        .children(rain)
-}
-
 fn barry(face: &Face) -> El {
     let [width, height] = face.size;
-    let banner = banner_of_a_chosen_place(face.widget, width);
-    let top = if banner.is_some() { HEAD } else { 0.0 };
+    let (banner, top) = banner_of_a_chosen_place(face.widget, width);
     face.sheet_that_opens_the_app(ground).children(banner).child(words(face, [0.0, top], [width, height - top]))
 }
 
 fn small(face: &Face) -> El {
-    let banner = banner_of_a_chosen_place(face.widget, face.size[0]);
-    let top = if banner.is_some() { HEAD } else { 0.0 };
+    let (banner, top) = banner_of_a_chosen_place(face.widget, face.size[0]);
     let page = face.sheet_that_opens_the_app(ground).children(banner);
     if face.is_wide() {
         page.children(temperature_beside_the_words(face, top))

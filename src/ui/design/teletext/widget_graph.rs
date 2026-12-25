@@ -1,7 +1,7 @@
 use super::picture::heat;
+use super::setting::wrap;
 use super::widget::{
     ALARM, HEAD, HEIGHT_OF_A_PLAIN_ROW, PLAIN, alarm, banner_with_the_temperature, ground, ink, plain_rows,
-    wrapped_to_the_width,
 };
 use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
 use crate::report::name_of_what_falls;
@@ -54,7 +54,7 @@ fn warning_or_comment(face: &Face) -> (Option<El>, f32) {
         return (None, HEAD);
     }
     let comment = &face.widget.desk.script.hours;
-    let rows = wrapped_to_the_width(face, comment);
+    let rows = wrap(comment, ((width - 2.0 * SIDE) / PLAIN.letter) as usize);
     let tall = rows.len() as f32 * HEIGHT_OF_A_PLAIN_ROW + 6.0;
     let words = col().absolute(SIDE, HEAD + 6.0).size(width - 2.0 * SIDE, tall).children(plain_rows(face, rows));
     (Some(on_tap(words, Tap::Open, comment.clone())), HEAD + tall)
@@ -99,11 +99,6 @@ struct Piles<'a> {
 }
 
 impl Piles<'_> {
-    const PART_UNDER_THE_COLDEST: f32 = 0.3;
-    const PART_FOR_THE_DEGREES: f32 = 0.7;
-    const PART_FOR_THE_HEAVIEST_RAIN: f32 = 0.28;
-    const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 4.0;
-
     fn draw(&self) -> El {
         let mut shape = Shape::new();
         for (i, hour) in self.hours.iter().enumerate() {
@@ -125,13 +120,14 @@ impl Piles<'_> {
     }
 
     fn blocks_from_the_ground_up(&self, hour: &Hour) -> Vec<Rgb> {
+        const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 4.0;
         let coldest = self.temps.least;
         let most = (self.height / BLOCK).max(2.0);
-        let under_the_coldest = most * Self::PART_UNDER_THE_COLDEST;
-        let span = self.temps.length().max(Self::LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
-        let degrees = span / (most * Self::PART_FOR_THE_DEGREES);
+        let under_the_coldest = most * 0.3;
+        let span = self.temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+        let degrees = span / (most * 0.7);
         let count = (under_the_coldest + (hour.temp - coldest) / degrees).round() as usize;
-        let wet = (hour.wetness() * most * Self::PART_FOR_THE_HEAVIEST_RAIN).ceil() as usize;
+        let wet = (hour.wetness() * most * 0.28).ceil() as usize;
         let warmth_of = |k: usize| heat(coldest + (k as f32 + 0.5 - under_the_coldest) * degrees);
         (0..count).map(|k| if k < wet { BLUE } else { self.ink(warmth_of(k)) }).collect()
     }

@@ -2,7 +2,7 @@ use super::picture::{LEAST_WIDTH_OF_A_BAR, bar_from_to, block_for_a_height, size
 use super::widget::{
     ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground, ink, on_black_where_the_wallpaper_is_light, picture,
 };
-use super::{CYAN, Columns, Grid, WHITE, YELLOW};
+use super::{CYAN, Columns, Grid, TALL_WIDTH_PER_SIZE, WHITE, YELLOW};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, temperatures_of};
 use crate::ui::palette::Rgb;
 use crate::units::Extent;
@@ -21,7 +21,10 @@ pub fn table(face: &Face, mut parts: Vec<Part>) -> El {
     let are_one_under_the_other = rows >= columns;
     parts.truncate(rows.max(columns).max(1));
     let count = parts.len() as f32;
-    let span = span_of_the_bars(&parts);
+    let temps = temperatures_of(&parts);
+    let bars_start_at_the_left_end = parts[0].low.is_none();
+    let block_for_the_coldest = if bars_start_at_the_left_end { (temps.length() * 0.2).max(1.0) } else { 0.0 };
+    let span = Extent { least: temps.least - block_for_the_coldest, ..temps };
     let layout = RowLayout::new([inner, room / count], parts[0].low.is_some());
     let place = |(i, part): (usize, Part)| {
         let i = i as f32;
@@ -38,13 +41,6 @@ pub fn table(face: &Face, mut parts: Vec<Part>) -> El {
         .child(banner_with_the_temperature(face))
         .children(warning.map(|title| alarm(title, [width, ALARM]).absolute(0.0, HEAD)))
         .children(parts.into_iter().enumerate().map(place))
-}
-
-fn span_of_the_bars(parts: &[Part]) -> Extent {
-    let temps = temperatures_of(parts);
-    let bars_start_at_the_left_end = parts[0].low.is_none();
-    let block_for_the_coldest = if bars_start_at_the_left_end { (temps.length() * 0.2).max(1.0) } else { 0.0 };
-    Extent { least: temps.least - block_for_the_coldest, ..temps }
 }
 
 struct RowLayout {
@@ -72,7 +68,7 @@ impl RowLayout {
         let rain = is_wide.then_some(Self::RAIN);
         let low = if has_low { Self::TEMPERATURE } else { 0.0 };
         let columns = Self::NAME + rain.unwrap_or(0.0) + low + gap + Self::TEMPERATURE;
-        let as_tall_as_the_row = Grid::with_tall_letters_of_height(tall - 1.0).letter;
+        let as_tall_as_the_row = (tall - 1.0) * TALL_WIDTH_PER_SIZE;
         let letters = Grid { letter: PLAIN.letter.min(as_tall_as_the_row).min(room / columns) };
         let left_for_the_bar = room - letters.x(columns + AROUND_THE_BAR) - BLACK_BESIDE_THE_BAR;
         let has_bar = is_wide && left_for_the_bar >= LEAST_WIDTH_OF_A_BAR;
