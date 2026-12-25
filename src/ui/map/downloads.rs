@@ -1,7 +1,7 @@
 use super::Choice;
 use super::painter::ATLAS_CANVAS;
 use crate::map::world::Canvas;
-use crate::map::{Element, Fetched, Fields, Index, PackedMoment, PieceId, Pieces, Style, TileId, Tiles, fetch_pieces};
+use crate::map::{Element, Fetched, Fields, Index, PieceId, Pieces, Style, TileId, Tiles, fetch_pieces};
 use crate::net::Error;
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
@@ -40,34 +40,15 @@ impl Stock {
         let frames: Vec<_> = elements.iter().flat_map(|&element| self.index.times(element).around(time)).collect();
         self.pieces.count_if_all_covered(&frames, canvas)
     }
+}
 
-    pub fn gather(&self, element: Element, time: UnixSeconds, canvas: &Canvas) -> Option<PackedMoment> {
-        self.pieces.gather(&self.index.times(element).around(time), canvas)
-    }
-
-    fn list_is_too_old(&self, now: UnixSeconds) -> bool {
-        self.listed_at.is_none_or(|listed_at| now - listed_at >= A_LIST_IS_GOOD_FOR_SECONDS)
-    }
-
-    fn use_list(&mut self, index: Index, now: UnixSeconds) {
-        self.pieces.keep_listed(&index);
-        (self.index, self.listed_at) = (index, Some(now));
-    }
-
-    fn tiles_wanted(&self, style: Style, canvas: &Canvas) -> Vec<TileId> {
-        let mut wanted = TileId::covering(style, canvas);
+impl super::Map {
+    fn tiles_wanted(&self, style: Style) -> Vec<TileId> {
+        let mut wanted = TileId::covering(style, &self.canvas_for_the_view());
         wanted.extend(TileId::covering(style, &ATLAS_CANVAS));
         wanted
     }
 
-    fn next_tile(&self, wanted: &[TileId]) -> Option<TileId> {
-        let coming = &self.on_the_way.tiles;
-        let missing = wanted.iter().find(|id| !self.tiles.contains(**id) && !coming.contains(id));
-        missing.copied().filter(|_| coming.len() < TILES_AT_ONCE)
-    }
-}
-
-impl super::Map {
     fn store(&mut self, Fetched { pieces, failed }: Fetched, now: UnixSeconds) {
         const A_LIST_MAY_HAVE_BEEN_REPLACED_AFTER_SECONDS: i64 = MINUTE;
         let stock = &mut self.stock;
@@ -125,26 +106,20 @@ impl State {
         })
     }
 
-    pub(super) fn ask_for_what_is_missing(&mut self, choice: Choice) {
-        let map = &self.map;
-        let is_settled = !map.fingers.are_zooming && !map.camera.is_moving() && map.camera.size[0] > 1.0;
-        if is_settled && map.failed.is_none() {
-            self.ask_for_list();
-            self.ask_for_pieces(choice);
-            self.ask_for_tiles(choice);
-        }
-    }
-
-    fn ask_for_list(&mut self) {
+    pub(super) fn ask_for_list(&mut self) {
         let stock = &self.map.stock;
-        if stock.on_the_way.list || !stock.list_is_too_old(self.now) {
+        let is_good = stock.listed_at.is_some_and(|listed_at| self.now - listed_at < A_LIST_IS_GOOD_FOR_SECONDS);
+        if stock.on_the_way.list || is_good {
             return;
         }
         let has_started = self.in_background_for_the_map("map times", Index::fetch, |s, index, _| {
             let stock = &mut s.map.stock;
             stock.on_the_way.list = false;
             match index {
-                Ok(index) => stock.use_list(index, s.now),
+                Ok(index) => {
+                    stock.pieces.keep_listed(&index);
+                    (stock.index, stock.listed_at) = (index, Some(s.now));
+                }
                 Err(_) if stock.listed_at.is_some() => stock.listed_at = Some(s.now),
                 Err(error) => s.map.failed = Some(error),
             }
@@ -152,7 +127,7 @@ impl State {
         self.map.stock.on_the_way.list = has_started;
     }
 
-    fn ask_for_pieces(&mut self, choice: Choice) {
+    pub(super) fn ask_for_pieces(&mut self, choice: Choice) {
         while let Some(ids) = self.map.next_pieces(choice) {
             let asked = ids.clone();
             let work = move || (fetch_pieces(&ids), ids);
@@ -167,14 +142,20 @@ impl State {
         }
     }
 
-    fn ask_for_tiles(&mut self, choice: Choice) {
-        let wanted = self.map.stock.tiles_wanted(choice.style, &self.map.canvas_for_the_view());
-        while let Some(id) = self.map.stock.next_tile(&wanted) {
+    pub(super) fn ask_for_tiles(&mut self, style: Style) {
+        for id in self.map.tiles_wanted(style) {
+            let stock = &self.map.stock;
+            if stock.on_the_way.tiles.len() >= TILES_AT_ONCE {
+                break;
+            }
+            if stock.tiles.contains(id) || stock.on_the_way.tiles.contains(&id) {
+                continue;
+            }
             let has_started = self.in_background_for_the_map(
                 "map tile",
                 move || id.fetch(),
                 move |s, tile, _| {
-                    let wanted = s.map.stock.tiles_wanted(s.settings.map_style, &s.map.canvas_for_the_view());
+                    let wanted = s.map.tiles_wanted(s.settings.map_style);
                     let stock = &mut s.map.stock;
                     stock.on_the_way.tiles.remove(&id);
                     match tile {

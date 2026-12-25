@@ -12,9 +12,9 @@ mod names;
 mod night;
 mod page;
 mod painter;
-mod signs;
 mod storms;
 mod tape;
+mod tracks;
 
 pub use page::view;
 
@@ -116,7 +116,8 @@ impl Map {
     }
 
     fn has_room_for_city_temps(&self) -> bool {
-        self.camera.view.width_in_degrees(self.camera.size[0]) < DEGREES_ON_SCREEN_WITH_ROOM_FOR_CITY_TEMPS
+        let degrees_on_screen = f64::from(self.camera.size[0]) / self.camera.view.zoom * 360.0;
+        degrees_on_screen < DEGREES_ON_SCREEN_WITH_ROOM_FOR_CITY_TEMPS
     }
 
     fn extras(&self, layers: Layers, time: UnixSeconds) -> Vec<(Element, UnixSeconds)> {
@@ -151,14 +152,6 @@ impl Map {
         let is_laid_out = self.page_laid_out_for.get() == Some(self.camera.view);
         self.opacity_of_what_is_laid_out_for_a_view.snap(opacity(is_laid_out));
         names::fade(&self.names, scale);
-    }
-
-    fn darken(&mut self, choice: Choice) {
-        if choice.layers.night {
-            self.night.draw(self.head(choice.now), &self.camera, choice.style);
-        } else {
-            self.night.clear();
-        }
     }
 
     fn blow(&mut self, choice: Choice, clock: f64) {
@@ -212,10 +205,21 @@ impl State {
             return false;
         }
         let choice = self.map_choice();
-        self.ask_for_what_is_missing(choice);
+        let map = &self.map;
+        let is_settled = !map.fingers.are_zooming && !map.camera.is_moving() && map.camera.size[0] > 1.0;
+        if is_settled && map.failed.is_none() {
+            self.ask_for_list();
+            self.ask_for_pieces(choice);
+            self.ask_for_tiles(choice.style);
+        }
         let is_page_new = self.paint_map(choice);
-        self.map.reveal_what_fits_the_view();
-        self.map.darken(choice);
+        let map = &mut self.map;
+        map.reveal_what_fits_the_view();
+        if choice.layers.night {
+            map.night.draw(map.head(choice.now), &map.camera, choice.style);
+        } else {
+            map.night.clear();
+        }
         is_page_new
     }
 

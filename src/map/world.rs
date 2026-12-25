@@ -26,12 +26,6 @@ pub struct View {
     pub zoom: f64,
 }
 
-impl View {
-    pub fn width_in_degrees(&self, points: f32) -> f64 {
-        f64::from(points) / self.zoom * 360.0
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Square {
     pub corner: Point,
@@ -83,10 +77,6 @@ impl Canvas {
         let ([west, north], [east, south]) = (degrees([left, top]), degrees([right, bottom]));
         let [west, north, east, south] = [west, north, east, south].map(f64::from);
         DegreesAround { west, north, east, south }
-    }
-
-    pub fn degrees_between_pixels(&self) -> f32 {
-        360.0 / (self.view.zoom * f64::from(self.scale)) as f32
     }
 
     pub fn pixel(&self, at: Point) -> [f32; 2] {

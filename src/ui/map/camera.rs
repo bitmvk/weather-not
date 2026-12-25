@@ -126,17 +126,8 @@ impl Camera {
         [x * scale + dx, y * scale + dy]
     }
 
-    fn point(&self, View { center, zoom }: View, at: [f32; 2]) -> Point {
+    pub fn point(&self, View { center, zoom }: View, at: [f32; 2]) -> Point {
         std::array::from_fn(|i| center[i] + f64::from(at[i] - self.size[i] / 2.0) / zoom)
-    }
-
-    pub fn point_on_screen(&self, at: [f32; 2]) -> Point {
-        self.point(self.view, at)
-    }
-
-    #[cfg(test)]
-    pub fn point_on_page(&self, at: [f32; 2]) -> Point {
-        self.point(self.base, at)
     }
 
     pub fn set_size(&mut self, size: [f32; 2]) {

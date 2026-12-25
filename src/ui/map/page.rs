@@ -1,4 +1,4 @@
-use super::{Map, Panel, foot, ground, key, storms, tape};
+use super::{Map, Panel, foot, ground, key, storms, tape, tracks};
 use crate::ui::app::State;
 use crate::ui::parts::{FeltPress, Icon, Slides};
 use crate::ui::theme::Theme;
@@ -73,7 +73,7 @@ fn page(s: &State, cx: &Cx<State>) -> El {
     over_everything(el().key("map"))
         .fill(s.settings.map_style.space_past_the_poles().into())
         .child(surface().child(ground::view(s, &layout)))
-        .children(storms::tags(s, &layout))
+        .children(tracks::tags(s, &layout))
         .children(times)
         .children(storm_button)
         .child(foot::view(s, layout.width_of_the_foot()).pin(side, None, None, bottom))
@@ -103,13 +103,18 @@ fn surface() -> El {
 
 fn times(s: &State, layout: &Layout) -> El {
     let t = s.theme();
+    let Map { camera, picture, .. } = &s.map;
+    let is_city_out_of_the_middle = s.city_on_map().filter(|_| picture.painted.is_some()).is_some_and(|city| {
+        let at = camera.place_on_page(city);
+        (0..2).any(|i| (at[i] - camera.size[i] / 2.0).abs() > camera.size[i] / 4.0)
+    });
     col()
         .key("timeline")
         .pr(FROM_THE_SIDES)
         .items_center()
         .gap(GAP)
         .slides(Edge::Trailing)
-        .children(is_city_out_of_the_middle(s).then(|| {
+        .children(is_city_out_of_the_middle.then(|| {
             round_button(&t, Icon::Pin, "Back to your city", |s, tx| {
                 if let Some(city) = s.city_on_map() {
                     s.map.camera.go_to(city, s.map.camera.view.zoom, tx.clock());
@@ -119,14 +124,6 @@ fn times(s: &State, layout: &Layout) -> El {
         }))
         .children(back_to_now(s, &t))
         .child(tape::view(s, layout.length_of_the_tape()))
-}
-
-fn is_city_out_of_the_middle(s: &State) -> bool {
-    let Map { camera, picture, .. } = &s.map;
-    s.city_on_map().filter(|_| picture.painted.is_some()).is_some_and(|city| {
-        let at = camera.place_on_page(city);
-        (0..2).any(|i| (at[i] - camera.size[i] / 2.0).abs() > camera.size[i] / 4.0)
-    })
 }
 
 fn back_to_now(s: &State, t: &Theme) -> Option<El> {
