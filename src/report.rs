@@ -2,7 +2,8 @@ use crate::barry::{Conditions, Scene, Script, lines};
 use crate::net::Error;
 use crate::place::{Place, Zone};
 use crate::units::{
-    Celsius, DegreesFromNorth, KilometresPerHour, Percent, Units, UnixSeconds, chance_worth_saying, compass, percent,
+    Celsius, DegreesFromNorth, Extent, KilometresPerHour, Percent, Units, UnixSeconds, chance_worth_saying, compass,
+    percent,
 };
 use crate::weather::sun::{Daylight, SunHeight};
 use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
@@ -66,8 +67,7 @@ impl<'a> Report<'a> {
     pub fn new(place: &'a Place, forecast: &'a Forecast, script: &'a Script, units: Units, time: UnixSeconds) -> Self {
         let zone = place.zone();
         let Conditions { now, next_24_hours: next, sun, scene } = Conditions::over(place, forecast, time);
-        let high = next.iter().map(|h| h.temp).fold(now.temp, f32::max);
-        let low = next.iter().map(|h| h.temp).fold(now.temp, f32::min);
+        let Extent { least: low, most: high } = Extent::of(next.iter().chain([&now]).map(|h| h.temp));
         let mut ahead = next.to_vec();
         (ahead[0].temp, ahead[0].feels) = (now.temp, now.feels);
         let days = forecast.days(&zone, time);

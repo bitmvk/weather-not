@@ -1,6 +1,6 @@
 use super::{BLUE, CYAN, GREEN, RED, WHITE, YELLOW};
 use crate::ui::palette::Rgb;
-use crate::units::Celsius;
+use crate::units::{Celsius, Extent};
 use crate::weather::Sky;
 use rune::{El, Shape, canvas};
 
@@ -175,12 +175,12 @@ const GAP_BETWEEN_BLOCKS_OF_A_BAR: f32 = 1.0;
 const LEAST_WIDTH_OF_A_BLOCK: f32 = 0.25;
 pub const LEAST_WIDTH_OF_A_BAR: f32 = BLOCKS_OF_A_BAR as f32 * (LEAST_WIDTH_OF_A_BLOCK + GAP_BETWEEN_BLOCKS_OF_A_BAR);
 
-pub fn bar_from_to(from: Celsius, to: Celsius, [low, high]: [Celsius; 2], [width, height]: [f32; 2]) -> El {
+pub fn bar_from_to(from: Celsius, to: Celsius, span: Extent, [width, height]: [f32; 2]) -> El {
     const THIN_LINE: f32 = 2.0;
-    let (wide, degrees) = (width / BLOCKS_OF_A_BAR as f32, (high - low).max(1.0) / BLOCKS_OF_A_BAR as f32);
+    let (wide, degrees) = (width / BLOCKS_OF_A_BAR as f32, span.length().max(1.0) / BLOCKS_OF_A_BAR as f32);
     let mut shape = Shape::new();
     for i in 0..BLOCKS_OF_A_BAR {
-        let middle = low + (i as f32 + 0.5) * degrees;
+        let middle = span.least + (i as f32 + 0.5) * degrees;
         let is_in = middle + degrees / 2.0 > from && middle - degrees / 2.0 < to;
         let (tall, color) = if is_in { (height, heat(middle)) } else { (THIN_LINE, BLUE) };
         let block = [i as f32 * wide, (height - tall) / 2.0, wide - GAP_BETWEEN_BLOCKS_OF_A_BAR, tall];

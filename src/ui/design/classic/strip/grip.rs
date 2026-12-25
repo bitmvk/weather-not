@@ -3,7 +3,7 @@ use crate::ui::app::State;
 use crate::ui::design::classic::marks::Line;
 use crate::ui::design::classic::sheet::Sheet;
 use crate::ui::parts::FeltPress;
-use crate::units::UnixSeconds;
+use crate::units::{Extent, UnixSeconds};
 use rune::{Drag, El, Haptic, ImpactStrength, Phase, Tx, el};
 use std::rc::Rc;
 
@@ -65,9 +65,9 @@ impl Grip {
 
     pub fn around_the_line(&self, row: usize, is_bubble_open: bool) -> El {
         let across = [0.0, 0.5, 1.0].map(|part| self.line.at(self.hours[row].y + part * ROW).x);
-        let from = across.into_iter().fold(f32::MAX, f32::min) - REACH_OF_A_FINGER_BESIDE_THE_LINE;
-        let to = across.into_iter().fold(f32::MIN, f32::max) + REACH_OF_A_FINGER_BESIDE_THE_LINE;
-        let around = self.takes_the_bubble_along_when_held(row, "thread", [from, to]);
+        let Extent { least, most } = Extent::of(across);
+        let reach = REACH_OF_A_FINGER_BESIDE_THE_LINE;
+        let around = self.takes_the_bubble_along_when_held(row, "thread", [least - reach, most + reach]);
         if is_bubble_open { self.also_takes_it_along_at_once(around, row) } else { around }
     }
 

@@ -15,7 +15,7 @@ use crate::ui::interpolation::{lerp, smoothstep};
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
 use crate::ui::parts::{FeltPress, print, wind_arrow};
 use crate::ui::sky::{self, LightAndGround};
-use crate::units::Celsius;
+use crate::units::{Celsius, Extent};
 use crate::weather::sun::SunHeight;
 use crate::weather::{Day, HOUR, Hour};
 use grip::{Grip, TopOfAnHour};
@@ -71,20 +71,18 @@ struct Hours<'a> {
 struct Scale {
     left: f32,
     right: f32,
-    coldest: Celsius,
-    warmest: Celsius,
+    temps: Extent,
 }
 
 impl Scale {
     fn new(hours: &[Hour], left: f32, right: f32) -> Scale {
         let margin = |h: &Hour| h.margin.unwrap_or(0.0);
-        let coldest = hours.iter().map(|h| (h.temp - margin(h)).min(h.feels)).fold(f32::MAX, f32::min);
-        let warmest = hours.iter().map(|h| (h.temp + margin(h)).max(h.feels)).fold(f32::MIN, f32::max);
-        Scale { left, right, coldest, warmest }
+        let temps = Extent::of(hours.iter().flat_map(|h| [h.temp - margin(h), h.temp + margin(h), h.feels]));
+        Scale { left, right, temps }
     }
 
     fn x(&self, temp: Celsius) -> f32 {
-        self.left + (temp - self.coldest) / (self.warmest - self.coldest).max(1.0) * (self.right - self.left)
+        self.left + (temp - self.temps.least) / self.temps.length().max(1.0) * (self.right - self.left)
     }
 }
 

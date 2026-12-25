@@ -10,7 +10,7 @@ use crate::ui::hand::{Hand, PRINT as SERIOUS_PRINT};
 use crate::ui::palette::{Rgb, WHITE, heat, rgb};
 use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style, wind_arrow};
 use crate::ui::sky::{self, Look};
-use crate::units::Celsius;
+use crate::units::{Celsius, Extent};
 use crate::weather::{Alert, Day, Source};
 use rune::{Cx, El, Transition, col, el, row, text};
 use std::f32::consts::PI;
@@ -251,8 +251,7 @@ fn week(s: &State, report: &Report, width: f32) -> El {
 struct Ranges {
     width: f32,
     bar: f32,
-    lowest: Celsius,
-    degrees: Celsius,
+    temps: Extent,
 }
 
 impl Ranges {
@@ -268,11 +267,13 @@ impl Ranges {
     const THICK: f32 = 8.0;
 
     fn new(days: &[Day], width: f32) -> Ranges {
-        let lowest = days.iter().map(|day| day.low).fold(f32::MAX, f32::min);
-        let highest = days.iter().map(|day| day.high).fold(f32::MIN, f32::max);
         let columns = [Self::NAME, Self::SKY, Self::RAIN, Self::LOW, Self::HIGH, Self::WIND];
         let left_over = width - 2.0 * SIDE - columns.iter().sum::<f32>();
-        Ranges { width, bar: left_over.max(Self::LEAST_BAR), lowest, degrees: (highest - lowest).max(1.0) }
+        Ranges {
+            width,
+            bar: left_over.max(Self::LEAST_BAR),
+            temps: Extent::of(days.iter().flat_map(|day| [day.low, day.high])),
+        }
     }
 
     fn row_of(&self, report: &Report, index: usize) -> El {
@@ -306,7 +307,7 @@ impl Ranges {
     }
 
     fn bar_of(&self, day: &Day) -> El {
-        let at = |temp: Celsius| (temp - self.lowest) / self.degrees * self.bar;
+        let at = |temp: Celsius| (temp - self.temps.least) / self.temps.length().max(1.0) * self.bar;
         let colours = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, heat(day.low + (day.high - day.low) * k).into()));
         let from_low_to_high = el()
             .absolute(at(day.low), 0.0)

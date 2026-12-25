@@ -4,7 +4,7 @@ use crate::report::{Detail, Report, SunEvent};
 use crate::ui::app::State;
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, wind_arrow};
-use crate::units::Celsius;
+use crate::units::Extent;
 use crate::weather::{HOUR, Hour};
 use rune::{El, col, el, row};
 
@@ -109,11 +109,10 @@ pub fn week(g: Grid, report: &Report) -> El {
     const RAIN: Columns = 16.0;
     const LOW: Columns = 21.0;
     let (units, days) = (report.units, &report.days);
-    let lowest: Celsius = days.iter().map(|day| day.low).fold(f32::MAX, f32::min);
-    let highest: Celsius = days.iter().map(|day| day.high).fold(f32::MIN, f32::max);
+    let span = Extent::of(days.iter().flat_map(|day| [day.low, day.high]));
     let rows = days.iter().enumerate().map(|(i, day)| {
         let (start, low, high) = (day.start, units.temp(day.low), units.temp(day.high));
-        let bar = bar_from_to(day.low, day.high, [lowest, highest], [g.x(12.0), 16.0]);
+        let bar = bar_from_to(day.low, day.high, span, [g.x(12.0), 16.0]);
         el().w_full()
             .h(ROW)
             .role("button")

@@ -7,7 +7,7 @@ use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, on_tap};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::Tap;
-use crate::units::{Celsius, chance_worth_saying};
+use crate::units::{Celsius, Extent, chance_worth_saying};
 use crate::weather::Hour;
 use rune::{El, Shape, canvas, col, el, row};
 
@@ -20,11 +20,11 @@ pub fn graph(face: &Face) -> El {
     let [width, height] = face.size;
     let ahead = &face.report.ahead;
     let hours = if face.is_wide() { &ahead[..] } else { &ahead[..ahead.len().min(HOURS_ON_A_NARROW_ONE)] };
-    let extremes = Extremes::of(face, hours.len());
+    let temps = temperatures(face, hours.len());
     let (over_the_facts, below) = warning_or_comment(face);
     let top = below + ROW + 9.0;
     let step = (width - 2.0 * SIDE) / hours.len() as f32;
-    let piles = Piles { face, hours, extremes: &extremes, step, height: height - top - ROW - 6.0 };
+    let piles = Piles { face, hours, temps, step, height: height - top - ROW - 6.0 };
     let area_of = |hours: std::ops::Range<usize>| {
         let wide = hours.len() as f32 * step;
         el().absolute(SIDE + hours.start as f32 * step, top).size(wide, height - top)
@@ -32,24 +32,16 @@ pub fn graph(face: &Face) -> El {
     face.sheet_that_opens_the_app(ground)
         .child(banner_with_the_temperature(face))
         .children(over_the_facts)
-        .child(facts(face, hours, &extremes).absolute(SIDE, below + 5.0))
+        .child(facts(face, hours, temps).absolute(SIDE, below + 5.0))
         .child(piles.draw().absolute(SIDE, top))
         .children(names_of_the_hours(face, hours, step))
         .children(face.taps_on_three_hours_each(hours, area_of))
 }
 
-struct Extremes {
-    coldest: Celsius,
-    warmest: Celsius,
-}
-
-impl Extremes {
-    fn of(face: &Face, count: usize) -> Extremes {
-        let (report, now) = (&face.report, face.report.now.temp);
-        let forecast = &report.forecast.next_24_hours(report.time)[..count];
-        let temps = || forecast.iter().map(|hour| hour.temp);
-        Extremes { coldest: temps().fold(now, f32::min), warmest: temps().fold(now, f32::max) }
-    }
+fn temperatures(face: &Face, count: usize) -> Extent {
+    let report = &face.report;
+    let hours = &report.forecast.next_24_hours(report.time)[..count];
+    Extent::of(hours.iter().chain([&report.now]).map(|hour| hour.temp))
 }
 
 fn warning_or_comment(face: &Face) -> (Option<El>, f32) {
@@ -67,7 +59,7 @@ fn warning_or_comment(face: &Face) -> (Option<El>, f32) {
     (Some(on_tap(words, Tap::Open, comment.clone())), HEAD + tall)
 }
 
-fn facts(face: &Face, hours: &[Hour], extremes: &Extremes) -> El {
+fn facts(face: &Face, hours: &[Hour], temps: Extent) -> El {
     let (width, units) = (face.size[0], face.report.units);
     let color = |color| ink(face.widget, color);
     let fact = |name: &str, value: String, ink: Rgb| {
@@ -80,8 +72,8 @@ fn facts(face: &Face, hours: &[Hour], extremes: &Extremes) -> El {
     row()
         .size(width - 2.0 * SIDE, ROW)
         .gap(2.0 * PLAIN.letter)
-        .child(fact("High", units.temp(extremes.warmest), YELLOW))
-        .child(fact("Low", units.temp(extremes.coldest), WHITE))
+        .child(fact("High", units.temp(temps.most), YELLOW))
+        .child(fact("Low", units.temp(temps.least), WHITE))
         .children(rain.map(|rain| fact(what_falls, rain, CYAN)))
 }
 
@@ -100,7 +92,7 @@ fn names_of_the_hours(face: &Face, hours: &[Hour], step: f32) -> Vec<El> {
 struct Piles<'a> {
     face: &'a Face<'a>,
     hours: &'a [Hour],
-    extremes: &'a Extremes,
+    temps: Extent,
     step: f32,
     height: f32,
 }
@@ -132,10 +124,10 @@ impl Piles<'_> {
     }
 
     fn blocks_from_the_ground_up(&self, hour: &Hour) -> Vec<Rgb> {
-        let Extremes { coldest, warmest } = *self.extremes;
+        let coldest = self.temps.least;
         let most = (self.height / BLOCK).max(2.0);
         let under_the_coldest = most * Self::PART_UNDER_THE_COLDEST;
-        let span = (warmest - coldest).max(Self::LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+        let span = self.temps.length().max(Self::LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
         let degrees = span / (most * Self::PART_FOR_THE_DEGREES);
         let count = (under_the_coldest + (hour.temp - coldest) / degrees).round() as usize;
         let wet = (hour.wetness() * most * Self::PART_FOR_THE_HEAVIEST_RAIN).ceil() as usize;
@@ -158,7 +150,7 @@ mod tests {
             let face = Face::once_there_is_a_forecast(&widget, [360.0, 215.0]).unwrap();
             let hours = &face.report.ahead;
             let piles =
-                Piles { face: &face, hours, extremes: &Extremes::of(&face, hours.len()), step: 14.0, height: 100.0 };
+                Piles { face: &face, hours, temps: temperatures(&face, hours.len()), step: 14.0, height: 100.0 };
             hours.iter().flat_map(|hour| piles.blocks_from_the_ground_up(hour)).collect::<Vec<Rgb>>()
         };
         let (on_dark, on_light) = (blocks_on(false), blocks_on(true));

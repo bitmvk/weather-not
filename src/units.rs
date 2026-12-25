@@ -11,6 +11,23 @@ pub type ZeroToOne = f32;
 pub type DegreesFromNorth = f32;
 pub type UnixSeconds = i64;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Extent {
+    pub least: f32,
+    pub most: f32,
+}
+
+impl Extent {
+    pub fn of(values: impl IntoIterator<Item = f32>) -> Extent {
+        let nothing = Extent { least: f32::MAX, most: f32::MIN };
+        values.into_iter().fold(nothing, |all, v| Extent { least: all.least.min(v), most: all.most.max(v) })
+    }
+
+    pub fn length(self) -> f32 {
+        self.most - self.least
+    }
+}
+
 const MILES_PER_KILOMETRE: f32 = 0.621_371;
 const MILLIMETRES_PER_INCH: f32 = 25.4;
 const CENTIMETRES_PER_INCH: f32 = 2.54;

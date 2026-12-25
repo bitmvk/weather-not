@@ -7,9 +7,9 @@ const MOST_FLOATS_THAT_RUNE_SENDS: usize = 64;
 pub struct Constant(pub &'static str, pub f32);
 
 pub struct Source {
-    pub wgsl: &'static str,
-    pub constants: &'static [Constant],
-    pub compiled: OnceLock<ShaderSpec>,
+    wgsl: &'static str,
+    constants: &'static [Constant],
+    compiled: OnceLock<ShaderSpec>,
 }
 
 impl Source {

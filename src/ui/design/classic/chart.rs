@@ -1,5 +1,5 @@
 use crate::ui::palette::Rgb;
-use crate::units::Celsius;
+use crate::units::{Celsius, Extent};
 use rune::{LineCap, Shape};
 
 pub type Point = [f32; 2];
@@ -26,13 +26,16 @@ pub fn through_every_point_and_never_beyond(points: &[AlongAndValue], x: f32) ->
         if turns_around { 0.0 } else { 2.0 * a * b / (a + b) }
     };
     let ([x0, a], [x1, b]) = (points[from], *to);
-    let (wide, t) = (x1 - x0, (x - x0) / (x1 - x0));
+    let wide = x1 - x0;
+    hermite_curve([a, b], [wide * slope(from), wide * slope(i)], (x - x0) / wide)
+}
+
+fn hermite_curve([from, to]: [f32; 2], [climb_at_from, climb_at_to]: [f32; 2], t: f32) -> f32 {
     let (t2, t3) = (t * t, t * t * t);
-    let hermite_curve = (2.0 * t3 - 3.0 * t2 + 1.0) * a
-        + (t3 - 2.0 * t2 + t) * wide * slope(from)
-        + (3.0 * t2 - 2.0 * t3) * b
-        + (t3 - t2) * wide * slope(i);
-    hermite_curve
+    (2.0 * t3 - 3.0 * t2 + 1.0) * from
+        + (t3 - 2.0 * t2 + t) * climb_at_from
+        + (3.0 * t2 - 2.0 * t3) * to
+        + (t3 - t2) * climb_at_to
 }
 
 pub fn flowing_past_hourly_values(points: &[AlongAndValue], length_of_an_hour: f32) -> Vec<AlongAndValue> {
@@ -59,16 +62,9 @@ fn straight_line_fitted_around(points: &[AlongAndValue], here: f32, reach: f32) 
     (wdd * wv - wd * wdv) / (wdd * w - wd * wd)
 }
 
-pub struct Span {
-    pub highest: f32,
-    pub lowest: f32,
-}
-
-pub fn span_under_a_label(line: &[AlongAndValue], x: f32) -> Span {
+pub fn values_under_a_label(line: &[AlongAndValue], x: f32) -> Extent {
     const HALF_A_LABEL: f32 = 15.0;
-    let near = line.iter().filter(|point| (point[0] - x).abs() <= HALF_A_LABEL).map(|point| point[1]);
-    let nothing = Span { highest: f32::MIN, lowest: f32::MAX };
-    near.fold(nothing, |span, v| Span { highest: span.highest.max(v), lowest: span.lowest.min(v) })
+    Extent::of(line.iter().filter(|point| (point[0] - x).abs() <= HALF_A_LABEL).map(|point| point[1]))
 }
 
 pub fn two_triangles([a, b]: [Point; 2], [c, d]: [Point; 2]) -> [Point; 6] {

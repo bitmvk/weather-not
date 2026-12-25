@@ -1,21 +1,20 @@
 use super::chart::{
-    AlongAndValue, line_coloured_by_heat, span_under_a_label, steps_across, through_every_point_and_never_beyond,
-    two_triangles,
+    AlongAndValue, line_coloured_by_heat, steps_across, through_every_point_and_never_beyond, two_triangles,
+    values_under_a_label,
 };
 use super::widget::{
     GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, print_width,
-    rain_rising_from_the_bottom, warning_that_shrinks_before_it_is_cut,
+    rain_rising_from_the_bottom, warning_or_comment,
 };
 use crate::barry::Scene;
-use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap};
+use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, temperatures_of};
 use crate::ui::interpolation::{lerp, smoothstep};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{print, sky_icon};
 use crate::ui::sky::{self, LightAndGround, Look};
-use crate::ui::widget::Tap;
-use crate::units::Celsius;
+use crate::units::{Celsius, Extent};
 use crate::weather::{Day, Hour};
-use rune::{El, Shape, canvas, col, el, row};
+use rune::{El, Shape, canvas, el, row};
 
 const LEAST_WIDTH_OF_A_COLUMN: f32 = 44.0;
 const HEIGHT_WITH_ROOM_FOR_A_COMMENT: f32 = 215.0;
@@ -93,13 +92,15 @@ impl Head {
         let room = face.warning().filter(|_| !is_roomy).map_or(most, beside_a_warning);
         let name = face.name_of_a_chosen_place(room.max(LEAST_WIDTH_OF_A_NAME), ink);
         let under_the_name = if name.is_some() { HEIGHT_OF_A_NAME + 3.0 } else { 0.0 };
+        let comment = comment.filter(|_| is_roomy && face.is_wide());
+        let title = |at, room| warning_or_comment(face, comment, 0.92, at, room);
         let title = match &name {
-            _ if is_roomy => title(face, comment, [EDGE, 12.0 + under_the_name], [most, 38.0]),
+            _ if is_roomy => title([EDGE, 12.0 + under_the_name], [most, 38.0]),
             Some(name) => {
                 let beside = name.width + GAP_BESIDE_A_NAME;
-                title(face, comment, [EDGE + beside, 10.0], [most - beside, HEIGHT_OF_A_NAME])
+                title([EDGE + beside, 10.0], [most - beside, HEIGHT_OF_A_NAME])
             }
-            None => title(face, comment, [EDGE, 10.0], [most, HEIGHT_OF_A_NAME]),
+            None => title([EDGE, 10.0], [most, HEIGHT_OF_A_NAME]),
         };
         let height = match title {
             Some(_) if is_roomy => under_the_name + 48.0,
@@ -110,20 +111,6 @@ impl Head {
     }
 }
 
-fn title(face: &Face, comment: Option<&str>, [left, top]: [f32; 2], room: [f32; 2]) -> Option<El> {
-    let ink = face.ink_on_a_chart();
-    let has_room_for_a_comment = face.size[1] >= HEIGHT_WITH_ROOM_FOR_A_COMMENT && face.is_wide();
-    let (words, tap, label) = match (face.warning(), comment) {
-        (Some(title), _) => (warning_that_shrinks_before_it_is_cut(title, room[0], ink), Tap::Alerts, title),
-        (None, Some(comment)) if has_room_for_a_comment => {
-            (face.widget.hand().remark(comment, room, 0.92, ink.into()), Tap::Open, comment)
-        }
-        (None, _) => return None,
-    };
-    let part = col().absolute(left, top).size(room[0], room[1]).child(words);
-    Some(on_tap(part, tap, label.to_owned()))
-}
-
 impl<'a> Ribbon<'a> {
     fn new(face: &'a Face<'a>, parts: Vec<Part>, head: f32) -> Ribbon<'a> {
         let [width, height] = face.size;
@@ -132,8 +119,7 @@ impl<'a> Ribbon<'a> {
         let has_skies = !face.is_low() || (!has_lows && head == 0.0);
         let room_for_rain = if may_rain { 28.0 } else { 8.0 };
         let room_for_lows = if has_lows { 20.0 } else { 0.0 };
-        let warmest = parts.iter().map(|part| part.high).fold(f32::MIN, f32::max);
-        let coldest = parts.iter().map(|part| part.low.unwrap_or(part.high)).fold(f32::MAX, f32::min);
+        let Extent { least: coldest, most: warmest } = temperatures_of(&parts);
         let something_to_see_under_the_coldest_hour = ((warmest - coldest) * 0.5).max(2.0);
         Ribbon {
             face,
@@ -215,8 +201,8 @@ impl<'a> Ribbon<'a> {
         let units = self.face.report.units;
         let at = |top: f32, child: El| row().absolute(0.0, top).w(self.column).justify_center().child(child);
         let column = |(i, part): (usize, &Part)| {
-            let above = self.y(span_under_a_label(highs, self.center(i)).highest) - self.head - 20.0;
-            let below = self.y(span_under_a_label(lows, self.center(i)).lowest) - self.head + 3.0;
+            let above = self.y(values_under_a_label(highs, self.center(i)).most) - self.head - 20.0;
+            let below = self.y(values_under_a_label(lows, self.center(i)).least) - self.head + 3.0;
             let is_first = i == 0;
             let low = part.low.map(|low| at(below, print(units.temp(low), 13.5, 400.0, ink)));
             let sky = || at(30.0, sky_icon(part.sky, part.is_dark, 21.0, ink));

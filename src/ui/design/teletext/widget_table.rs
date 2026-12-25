@@ -3,16 +3,13 @@ use super::widget::{
     ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground, ink, on_black_where_the_wallpaper_is_light, picture,
 };
 use super::{CYAN, Columns, Grid, WHITE, YELLOW};
-use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap};
+use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, temperatures_of};
 use crate::ui::palette::Rgb;
-use crate::units::Celsius;
+use crate::units::Extent;
 use rune::{El, col, el, row};
 
 const LEAST_HEIGHT_OF_A_ROW: f32 = 20.0;
 const LEAST_WIDTH_OF_A_COLUMN: f32 = 46.0;
-
-type Coldest = Celsius;
-type Warmest = Celsius;
 
 pub fn table(face: &Face, mut parts: Vec<Part>) -> El {
     let [width, height] = face.size;
@@ -24,13 +21,13 @@ pub fn table(face: &Face, mut parts: Vec<Part>) -> El {
     let are_one_under_the_other = rows >= columns;
     parts.truncate(rows.max(columns).max(1));
     let count = parts.len() as f32;
-    let ends = ends_of_the_bars(&parts);
+    let span = span_of_the_bars(&parts);
     let layout = RowLayout::new([inner, room / count], parts[0].low.is_some());
     let place = |(i, part): (usize, Part)| {
         let i = i as f32;
         let part_of_the_table = if are_one_under_the_other {
             let tall = room / count;
-            layout.draw(face, &part, ends).absolute(SIDE, top + 2.0 + tall * i).size(inner, tall)
+            layout.draw(face, &part, span).absolute(SIDE, top + 2.0 + tall * i).size(inner, tall)
         } else {
             let wide = inner / count;
             column(face, &part, room).absolute(SIDE + wide * i, top + 2.0).size(wide, room)
@@ -43,16 +40,11 @@ pub fn table(face: &Face, mut parts: Vec<Part>) -> El {
         .children(parts.into_iter().enumerate().map(place))
 }
 
-fn ends_of_the_bars(parts: &[Part]) -> [Celsius; 2] {
-    let warmest: Warmest = parts.iter().map(|part| part.high).fold(f32::MIN, f32::max);
-    let coldest: Coldest = parts.iter().map(|part| part.low.unwrap_or(part.high)).fold(f32::MAX, f32::min);
+fn span_of_the_bars(parts: &[Part]) -> Extent {
+    let temps = temperatures_of(parts);
     let bars_start_at_the_left_end = parts[0].low.is_none();
-    if bars_start_at_the_left_end {
-        let block_for_the_coldest = ((warmest - coldest) * 0.2).max(1.0);
-        [coldest - block_for_the_coldest, warmest]
-    } else {
-        [coldest, warmest]
-    }
+    let block_for_the_coldest = if bars_start_at_the_left_end { (temps.length() * 0.2).max(1.0) } else { 0.0 };
+    Extent { least: temps.least - block_for_the_coldest, ..temps }
 }
 
 struct RowLayout {
@@ -88,7 +80,7 @@ impl RowLayout {
         RowLayout { letters, block, sky, rain, low: Self::TEMPERATURE + gap, bar }
     }
 
-    fn draw(&self, face: &Face, part: &Part, ends: [Celsius; 2]) -> El {
+    fn draw(&self, face: &Face, part: &Part, span: Extent) -> El {
         let g = self.letters;
         let units = face.report.units;
         let color = |color| ink(face.widget, color);
@@ -97,7 +89,7 @@ impl RowLayout {
         };
         let sky = |width: f32| el().w(width).child(picture(face, part.sky, part.is_dark, self.block));
         let bar = |size: [f32; 2]| {
-            let bar = bar_from_to(part.low.unwrap_or(ends[0]), part.high, ends, size);
+            let bar = bar_from_to(part.low.unwrap_or(span.least), part.high, span, size);
             on_black_where_the_wallpaper_is_light(face.widget, bar).ml(g.letter)
         };
         row()

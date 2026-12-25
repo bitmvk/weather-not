@@ -1,7 +1,7 @@
 use super::sky::Look;
 use super::widget::{Tap, Widget};
 use crate::report::Report;
-use crate::units::{Celsius, ZeroToOne, chance_worth_saying};
+use crate::units::{Celsius, Extent, ZeroToOne, chance_worth_saying};
 use crate::weather::{Day, Hour, Sky};
 use rune::{El, el};
 use std::ops::Range;
@@ -35,6 +35,10 @@ impl Part {
     pub fn chance_worth_saying(&self) -> Option<String> {
         chance_worth_saying(self.chance)
     }
+}
+
+pub fn temperatures_of(parts: &[Part]) -> Extent {
+    Extent::of(parts.iter().flat_map(|part| [part.low.unwrap_or(part.high), part.high]))
 }
 
 impl<'a> Face<'a> {

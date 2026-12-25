@@ -1,18 +1,16 @@
 use super::chart::{
-    AlongAndValue, flowing_past_hourly_values, likely_range, line_coloured_by_heat, span_under_a_label,
-    through_every_point_and_never_beyond,
+    AlongAndValue, flowing_past_hourly_values, likely_range, line_coloured_by_heat,
+    through_every_point_and_never_beyond, values_under_a_label,
 };
 use super::strip::light_averaged_around;
 use super::widget::{
-    GAP_BESIDE_A_NAME, Surface, WARNING_SIZE, print_width, rain_rising_from_the_bottom,
-    warning_that_shrinks_before_it_is_cut,
+    GAP_BESIDE_A_NAME, Surface, WARNING_SIZE, print_width, rain_rising_from_the_bottom, warning_or_comment,
 };
-use crate::ui::face::{Face, SPACE_AT_THE_SIDES as EDGE, on_tap};
+use crate::ui::face::{Face, SPACE_AT_THE_SIDES as EDGE};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::print;
 use crate::ui::sky;
-use crate::ui::widget::Tap;
-use crate::units::{Celsius, chance_worth_saying};
+use crate::units::{Celsius, Extent, chance_worth_saying};
 use crate::weather::{HOUR, Hour};
 use rune::{El, Shape, canvas, el, row};
 
@@ -25,8 +23,7 @@ struct Graph<'a> {
     hour_width: f32,
     top: f32,
     bottom: f32,
-    warmest: Celsius,
-    coldest: Celsius,
+    extent: Extent,
     temps: Vec<AlongAndValue>,
 }
 
@@ -61,17 +58,16 @@ impl<'a> Graph<'a> {
             hour_width,
             top: head + 20.0,
             bottom: height - foot,
-            warmest: hours.iter().map(|h| h.temp).fold(f32::MIN, f32::max),
-            coldest: hours.iter().map(|h| h.temp).fold(f32::MAX, f32::min),
+            extent: Extent::of(hours.iter().map(|h| h.temp)),
             temps: flowing_past_hourly_values(&hourly(hours, hour_width, |h| h.temp), hour_width),
         }
     }
 
     fn y(&self, temp: Celsius) -> f32 {
         const DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL: Celsius = 4.0;
-        let degrees = self.warmest - self.coldest;
+        let degrees = self.extent.length();
         let spare = ((DEGREES_THAT_KEEP_A_STEADY_DAY_LEVEL - degrees) / 2.0).max(0.0);
-        let from_the_bottom = (temp - self.coldest + spare) / (degrees + 2.0 * spare);
+        let from_the_bottom = (temp - self.extent.least + spare) / (degrees + 2.0 * spare);
         self.bottom - from_the_bottom * (self.bottom - self.top)
     }
 
@@ -122,14 +118,14 @@ impl<'a> Graph<'a> {
     fn warmest_and_coldest(&self, width_of_the_reading: f32) -> Vec<El> {
         const LABELS_AT_AN_EDGE_STAND_BESIDE_THEIR_HOUR: f32 = 24.0;
         let width = self.face.size[0];
-        let ends = [(self.warmest, true), (self.coldest, false)].into_iter().map(|(temp, would_be_above)| {
+        let ends = [(self.extent.most, true), (self.extent.least, false)].into_iter().map(|(temp, would_be_above)| {
             let x = self.x_where_it_is(temp);
             let beside = LABELS_AT_AN_EDGE_STAND_BESIDE_THEIR_HOUR;
-            let line = span_under_a_label(&self.temps, x.clamp(beside, width - beside));
+            let line = values_under_a_label(&self.temps, x.clamp(beside, width - beside));
             let is_clear_of_the_reading =
-                x < width - EDGE - width_of_the_reading - 20.0 || self.y(line.highest) > self.top + 10.0;
+                x < width - EDGE - width_of_the_reading - 20.0 || self.y(line.most) > self.top + 10.0;
             let is_above = would_be_above && is_clear_of_the_reading;
-            let top = if is_above { self.y(line.highest) - 22.0 } else { self.y(line.lowest) + 5.0 };
+            let top = if is_above { self.y(line.most) - 22.0 } else { self.y(line.least) + 5.0 };
             self.label(print(self.face.report.units.temp(temp), 14.0, 700.0, self.ink), x, top)
         });
         ends.collect()
@@ -140,7 +136,7 @@ impl<'a> Graph<'a> {
         if self.face.is_low() {
             return None;
         }
-        let coldest = self.x_where_it_is(self.coldest);
+        let coldest = self.x_where_it_is(self.extent.least);
         let along = self.hours.iter().enumerate().map(|(i, hour)| (i as f32 * self.hour_width, hour));
         let (x, hour) = along
             .filter(|(x, _)| (x - coldest).abs() > CLEAR_OF_THE_COLDEST)
@@ -194,13 +190,6 @@ fn room_for_the_title(face: &Face) -> f32 {
 
 fn title(face: &Face, room: [f32; 2]) -> Option<El> {
     const LEAST_WIDTH_OF_A_COMMENT: f32 = 100.0;
-    let ink = face.ink_on_a_chart();
-    let (words, tap, label) = match (face.warning(), face.report.about_hours()) {
-        (Some(title), _) => (warning_that_shrinks_before_it_is_cut(title, room[0], ink), Tap::Alerts, title),
-        (None, Some(comment)) if room[0] >= LEAST_WIDTH_OF_A_COMMENT => {
-            (face.widget.hand().remark(comment, room, 0.88, ink.into()), Tap::Open, comment)
-        }
-        (None, _) => return None,
-    };
-    Some(on_tap(el().absolute(EDGE, 10.0).size(room[0], room[1]).child(words), tap, label.to_owned()))
+    let comment = face.report.about_hours().filter(|_| room[0] >= LEAST_WIDTH_OF_A_COMMENT);
+    warning_or_comment(face, comment, 0.88, [EDGE, 10.0], room)
 }

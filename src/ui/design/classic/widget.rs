@@ -186,7 +186,25 @@ impl<'a> Face<'a> {
     }
 }
 
-pub fn warning_that_shrinks_before_it_is_cut(title: &str, room: f32, ink: Rgb) -> El {
+pub fn warning_or_comment(
+    face: &Face,
+    comment: Option<&str>,
+    scale_of_a_comment: f32,
+    [left, top]: [f32; 2],
+    room: [f32; 2],
+) -> Option<El> {
+    let ink = face.ink_on_a_chart();
+    let (words, tap, label) = match (face.warning(), comment) {
+        (Some(title), _) => (warning_that_shrinks_before_it_is_cut(title, room[0], ink), Tap::Alerts, title),
+        (None, Some(comment)) => {
+            (face.widget.hand().remark(comment, room, scale_of_a_comment, ink.into()), Tap::Open, comment)
+        }
+        (None, None) => return None,
+    };
+    Some(on_tap(col().absolute(left, top).size(room[0], room[1]).child(words), tap, label.to_owned()))
+}
+
+fn warning_that_shrinks_before_it_is_cut(title: &str, room: f32, ink: Rgb) -> El {
     let size =
         (WARNING_SIZE * room / print_width(title, WARNING_SIZE, 700.0)).clamp(WARNING_SIZE_AT_LEAST, WARNING_SIZE);
     print(title, size, 700.0, ink).max_w(room).truncate()
