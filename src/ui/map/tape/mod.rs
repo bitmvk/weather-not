@@ -123,7 +123,6 @@ impl Map {
 
     fn play(&mut self, choice: Choice, clock: f64) {
         const LONGEST_STEP: f64 = 0.1;
-        const SECONDS_TO_REST_AT_THE_END: f64 = 1.0;
         let head = self.head(choice.now);
         let is_at_the_end = self.times().after(head).next().is_none();
         let Motion::Playing(play) = &mut self.tape.motion else { return };
@@ -133,7 +132,7 @@ impl Map {
             return;
         }
         play.seconds_at_the_end += passed;
-        if play.seconds_at_the_end > SECONDS_TO_REST_AT_THE_END {
+        if play.seconds_at_the_end > 1.0 {
             play.seconds_at_the_end = 0.0;
             self.time_unless_latest = Some(play.from);
         }

@@ -100,8 +100,6 @@ fn about_how_far_from_the_city(s: &State, fix: &Fix) -> Option<String> {
 }
 
 pub fn card(s: &State, width: f32) -> Option<El> {
-    const WIDEST: f32 = 250.0;
-    const LEAST_WIDTH_FOR_BOTH_LINES_IN_A_ROW: f32 = 240.0;
     let (t, storm) = (s.theme(), s.map.storm_on_card()?);
     let time = s.map.time_shown(s.now);
     let here = storm.at(time);
@@ -125,7 +123,7 @@ pub fn card(s: &State, width: f32) -> Option<El> {
         let (wind, day) = (s.units().wind_with_unit(fix.kmh()), day_in_short(&city.zone(), fix.time));
         t.smallest_print(format!("Strongest ahead: {wind}, {day}"))
     });
-    let lines = if width < LEAST_WIDTH_FOR_BOTH_LINES_IN_A_ROW { col().gap(3.0) } else { row().gap(12.0) };
+    let lines = if width < 240.0 { col().gap(3.0) } else { row().gap(12.0) };
     let solid = [[0.0, 21.0]];
     let dashed = [[0.0, 5.0], [8.0, 13.0], [16.0, 21.0]];
     let lines = lines
@@ -139,7 +137,7 @@ pub fn card(s: &State, width: f32) -> Option<El> {
         .children(away.map(|(far, city)| t.smallest_print(format!("{far} from {city}"))))
         .children(strongest)
         .child(lines);
-    Some(t.panel().key("storm card").w(width.min(WIDEST)).child(head(&t, name)).child(body))
+    Some(t.panel().key("storm card").w(width.min(250.0)).child(head(&t, name)).child(body))
 }
 
 fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {

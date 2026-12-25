@@ -20,8 +20,7 @@ pub struct Layout {
 impl Layout {
     fn new((width, height): (f32, f32), [top, _, bottom, _]: [f32; 4]) -> Layout {
         const MARGIN: f32 = 8.0;
-        const LEAST_AT_THE_BOTTOM: f32 = 4.0;
-        Layout { width, height, top: top + MARGIN, bottom_inset: bottom.max(LEAST_AT_THE_BOTTOM) + MARGIN }
+        Layout { width, height, top: top + MARGIN, bottom_inset: bottom.max(4.0) + MARGIN }
     }
 
     pub fn sheet(&self) -> El {
@@ -37,10 +36,9 @@ impl Layout {
     }
 
     fn length_of_the_tape(&self) -> f32 {
-        const MOST_OF_THE_SCREEN: f32 = 0.45;
         let key_and_buttons_over_it = key::HEIGHT + HEIGHT_OF_A_SMALL_BUTTON + HEIGHT_FOR_A_THUMB + 3.0 * GAP;
         let what_is_left = self.height - self.top - self.bottom_inset - key_and_buttons_over_it - tape::HEIGHT_OF_PLAY;
-        (self.height * MOST_OF_THE_SCREEN).min(what_is_left)
+        (self.height * 0.45).min(what_is_left)
     }
 
     pub fn height_of_the_tape(&self) -> Range<f32> {

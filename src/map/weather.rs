@@ -154,7 +154,6 @@ impl<'a> Times<'a> {
 mod sample {
     use super::*;
 
-    const DAYS_AGO: i64 = 7;
     const FORECASTS: i64 = 41;
 
     impl Index {
@@ -168,7 +167,7 @@ mod sample {
                     is_seen,
                     by: if is_seen { By::Noaa } else { By::Ecmwf },
                 };
-                let past = (-DAYS_AGO * 24..-3).map(|k| frame(hour + k * HOUR, element.moves_on_between_frames()));
+                let past = (-7 * 24..-3).map(|k| frame(hour + k * HOUR, element.moves_on_between_frames()));
                 let every_ten_minutes = (0..18).map(|k| frame(hour - (17 - k) * 600, true));
                 let recent = every_ten_minutes.filter(|_| element == Element::Rain);
                 let first = now.div_euclid(3 * HOUR) * 3 * HOUR;

@@ -11,7 +11,6 @@ use std::ops::Range;
 
 pub const HEIGHT: f32 = 40.0;
 const WIDTH: f32 = 176.0;
-const WIDTH_WHEN_OPEN: f32 = 252.0;
 
 pub fn view(s: &State) -> El {
     const LEFT: f32 = 12.0;
@@ -20,7 +19,7 @@ pub fn view(s: &State) -> El {
     const ICON: f32 = 18.0;
     let t = s.theme();
     let is_open = s.map.open == Some(Panel::Key);
-    let width = if is_open { WIDTH_WHEN_OPEN } else { WIDTH };
+    let width = if is_open { 252.0 } else { WIDTH };
     let head = row()
         .key("Key and sources")
         .w_full()

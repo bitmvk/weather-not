@@ -64,9 +64,8 @@ fn credit(style: Style, words: &str) -> El {
 }
 
 fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
-    const LEAST_WIDTH_FOR_AN_ICON: f32 = 330.0;
     let kind = s.map.kind;
-    let icon = (width > LEAST_WIDTH_FOR_AN_ICON).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
+    let icon = (width > 330.0).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
     let what_is_on = pill(t, row().px(14.0).gap(7.0), HEIGHT_FOR_A_THUMB)
         .key("Maps and layers")
         .label("Maps and layers")

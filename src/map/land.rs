@@ -82,8 +82,6 @@ impl Land<'_> {
     }
 
     pub fn coasts_and_borders(&self) -> Vec<u8> {
-        const BORDER_STRENGTH: u8 = 150;
-        const DISPUTED_STRENGTH: u8 = 70;
         let borders = |lines| outline(self.canvas, &[lines], Ends::Open);
         let one_point_wide = Stroke { width: self.canvas.scale, ..Stroke::default() };
         let mut strongest = self.mask();
@@ -96,8 +94,8 @@ impl Land<'_> {
             }
         };
         trace(self.coasts.as_ref(), u8::MAX);
-        trace(borders(&shapes().borders).as_ref(), BORDER_STRENGTH);
-        trace(borders(&shapes().disputed_borders).as_ref(), DISPUTED_STRENGTH);
+        trace(borders(&shapes().borders).as_ref(), 150);
+        trace(borders(&shapes().disputed_borders).as_ref(), 70);
         strongest.take()
     }
 }

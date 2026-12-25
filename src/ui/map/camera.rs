@@ -141,8 +141,7 @@ impl Camera {
     }
 
     pub fn is_at_the_deepest(&self) -> bool {
-        const AS_GOOD_AS: f64 = 0.95;
-        self.view.zoom > self.deepest * AS_GOOD_AS
+        self.view.zoom > self.deepest * 0.95
     }
 
     fn held(&self, view: View) -> View {

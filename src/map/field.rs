@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-const FULL: f32 = 255.0;
 const ALL_AROUND_IN_DEGREES: f32 = 359.9;
 
 pub struct Field {
@@ -67,7 +66,7 @@ impl Field {
 #[inline(always)]
 fn blend_rows(row: &Blend, lines: [f32; 4]) -> f32 {
     let sum = lines.iter().zip(row.weights).fold(0.0, |sum, (line, weight)| sum + weight * line);
-    (sum / FULL).clamp(0.0, 1.0)
+    (sum / 255.0).clamp(0.0, 1.0)
 }
 
 #[derive(Default)]
@@ -136,7 +135,7 @@ mod tests {
             step: quarter_turns,
             planes: vec![vec![0, 0, 0, 0, 0, 100, 200, 100, 0, 0, 0, 0]],
         };
-        let at = |lon, lat| field.at(0, &field.column(lon), &field.row(lat)) * FULL;
+        let at = |lon, lat| field.at(0, &field.column(lon), &field.row(lat)) * 255.0;
         assert!((at(90.0, 0.0) - 100.0).abs() < 0.01);
         assert!((at(-180.0, 0.0) - 200.0).abs() < 0.01);
         assert!((at(-90.0, 0.0) - 100.0).abs() < 0.01);

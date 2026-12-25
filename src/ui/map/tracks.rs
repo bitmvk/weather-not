@@ -12,7 +12,6 @@ use std::ops::Range;
 const LINE: f32 = 2.0;
 const LINE_AROUND: f32 = 4.4;
 const STRENGTH_AROUND: f32 = 0.45;
-const MOST_TAGS: usize = 2;
 const HEIGHT_OF_A_TAG: f32 = 30.0;
 const HEIGHT_OF_A_TAG_WITH_ITS_GAP: f32 = 34.0;
 const ROOM_FOR_A_LONG_NAME: f32 = 180.0;
@@ -145,7 +144,7 @@ pub fn tags(s: &State, layout: &Layout) -> Option<El> {
     let mut tags: Vec<Tag> = map.storms(s.now).into_iter().map(tag).collect();
     tags.retain(|tag| tag.screens_away > 0.0 && tag.screens_away < 1.0);
     tags.sort_by(|a, b| a.screens_away.total_cmp(&b.screens_away));
-    tags.truncate(MOST_TAGS);
+    tags.truncate(2);
     let sheet = layout.sheet().key("tags").live_opacity(&map.opacity_of_what_is_laid_out_for_a_view);
     (!tags.is_empty()).then(|| sheet.children(tags.iter().enumerate().map(|(i, tag)| tag.draw(s, layout, i))))
 }

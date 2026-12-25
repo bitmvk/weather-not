@@ -22,9 +22,8 @@ impl Default for NameGroup {
 }
 
 pub fn fade(groups: &[NameGroup; GROUPS], scale: f32) {
-    const FADES_OVER: f32 = 0.15;
     for (group, least) in groups.iter().zip(LEAST_SCALE_WITHOUT_OVERLAPS) {
-        group.opacity.snap(((scale - least) / (FADES_OVER * least) + 1.0).clamp(0.0, 1.0));
+        group.opacity.snap(((scale - least) / (0.15 * least) + 1.0).clamp(0.0, 1.0));
     }
 }
 
