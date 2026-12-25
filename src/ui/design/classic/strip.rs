@@ -1,13 +1,13 @@
 use super::bubble;
-use super::chart::{likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve};
 use super::marks::{BUBBLE_AND_GAP, DOT, GLIDE, Line, PointOnTheLine};
 use super::sheet::{LIP, Sheet};
 use crate::interpolation::{curve_past_hours, lerp, smoothstep};
 use crate::report::{Report, SunEvent};
 use crate::ui::app::State;
+use crate::ui::design::chart::{likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve};
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble};
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
-use crate::ui::parts::{print, wind_arrow};
+use crate::ui::parts::{print, sun_on_the_horizon, wind_arrow};
 use crate::ui::sky;
 use crate::units::{Celsius, Extent, UnixSeconds};
 use crate::weather::sun::SunHeight;
@@ -251,7 +251,7 @@ impl Hours<'_> {
             .h(SUN_ROW)
             .gap(7.0)
             .items_center()
-            .child(sun_icon(self.mood.bar()))
+            .child(sun_on_the_horizon(self.mood.bar()))
             .child(print(self.report.words_of(event), 13.0, 600.0, WHITE.alpha(0.8)))
     }
 }
@@ -322,15 +322,6 @@ pub fn light_averaged_around(
 fn ending_at(right: f32, top: f32, child: El) -> El {
     const WIDTH: f32 = 80.0;
     row().absolute(right - WIDTH, top).w(WIDTH).justify_end().child(child)
-}
-
-fn sun_icon(ink: Rgb) -> El {
-    let ink = ink.into();
-    let shape = Shape::new()
-        .fill_svg("M4 10A4 4 0 0 1 12 10Z", ink)
-        .stroke_svg("M0.5 10.5H15.5M8 0.5V3M1.5 3.500L3 5M14.5 3.500L13 5", 1.5, LineCap::Round, ink)
-        .view_box(16.0, 12.0);
-    canvas(shape).size(16.0, 12.0)
 }
 
 #[cfg(test)]

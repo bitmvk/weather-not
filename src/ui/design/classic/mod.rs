@@ -1,6 +1,5 @@
 mod ad;
 mod bubble;
-mod chart;
 mod day;
 mod home;
 mod marks;
@@ -15,7 +14,7 @@ use crate::ui::app::State;
 use crate::ui::bar;
 use crate::ui::palette::{Mood, WHITE, rgb};
 use crate::ui::parts::family;
-use crate::ui::theme::{Theme, Titles};
+use crate::ui::theme::{Roundness, Theme, Titles};
 use marks::Marks;
 use rune::Tx;
 use std::time::Duration;
@@ -50,7 +49,7 @@ fn theme(s: &State) -> Theme {
         ink_on_picked: page,
         font: family::PRINT,
         titles: Titles { font: family::PRINT, times_the_size: 1.0 },
-        roundness: 1.0,
+        roundness: Roundness::Times(1.0),
         colours_instead_of_shades: None,
     }
 }

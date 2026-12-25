@@ -1,3 +1,4 @@
+mod chart;
 pub mod classic;
 pub mod pixel;
 pub mod slide;

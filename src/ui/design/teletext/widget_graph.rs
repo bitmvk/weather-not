@@ -129,14 +129,15 @@ impl Piles<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::widget::{Widget, sample};
+    use crate::ui::widget::sample;
     use crate::widget_choice::Choice;
 
     #[test]
     fn warmth_is_darker_on_a_light_wallpaper_and_rain_stays_blue() {
         let blocks_on = |on_light: bool| {
             let see_through = Choice { see_through: true, ..Choice::default() };
-            let widget = Widget { on_light, ..sample("rain", "teletext", see_through).unwrap() };
+            let mut widget = sample("rain", "teletext", see_through).unwrap();
+            widget.phone.has_a_light_wallpaper = on_light;
             let face = Face::once_there_is_a_forecast(&widget, [360.0, 215.0]).unwrap();
             let hours = &face.report.ahead;
             let piles = Piles {

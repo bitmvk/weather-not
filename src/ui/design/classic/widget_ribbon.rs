@@ -1,10 +1,12 @@
-use super::chart::{curve_without_overshoot, line_coloured_by_heat, steps_across, two_triangles, values_under_a_label};
 use super::widget::{
     GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, name_of_a_chosen_place,
     print_width, rain_rising_from_the_bottom, warning_or_comment,
 };
 use crate::barry::Scene;
 use crate::interpolation::{lerp, smoothstep};
+use crate::ui::design::chart::{
+    curve_without_overshoot, line_coloured_by_heat, steps_across, two_triangles, values_under_a_label,
+};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, temperatures_of};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{print, sky_icon};

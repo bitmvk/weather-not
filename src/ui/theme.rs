@@ -13,7 +13,7 @@ pub struct Theme {
     pub ink_on_picked: Rgb,
     pub font: &'static str,
     pub titles: Titles,
-    pub roundness: f32,
+    pub roundness: Roundness,
     pub colours_instead_of_shades: Option<WholeColours>,
 }
 
@@ -27,6 +27,14 @@ pub struct Titles {
 pub struct WholeColours {
     pub quiet_words: Rgb,
     pub box_ground: Rgb,
+    pub edge: Rgb,
+    pub layer_that_is_on: Rgb,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Roundness {
+    Times(f32),
+    NearestOf(&'static [f32]),
 }
 
 impl Theme {
@@ -38,12 +46,22 @@ impl Theme {
         self.colours_instead_of_shades.map_or(self.ink.alpha(alpha), |whole| whole.box_ground.into())
     }
 
+    pub fn layer_that_is_on(&self) -> Color {
+        self.colours_instead_of_shades.map_or(self.ink.alpha(0.18), |whole| whole.layer_that_is_on.into())
+    }
+
     pub fn panel_edge(&self) -> Color {
-        self.soft_ink(0.14)
+        self.colours_instead_of_shades.map_or(self.ink.alpha(0.14), |whole| whole.edge.into())
     }
 
     pub fn corner(&self, radius: f32) -> f32 {
-        radius * self.roundness
+        match self.roundness {
+            Roundness::Times(times) => radius * times,
+            Roundness::NearestOf(corners) => {
+                let apart = |corner: &f32| (corner - radius).abs();
+                corners.iter().copied().min_by(|a, b| apart(a).total_cmp(&apart(b))).unwrap_or(radius)
+            }
+        }
     }
 
     pub fn print(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {

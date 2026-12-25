@@ -181,7 +181,7 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
         .justify_center()
         .gap(2.0)
         .radius(t.corner(10.0))
-        .fill(if is_on { t.tint(0.18) } else { t.ink.alpha(0.05) })
+        .fill(if is_on { t.layer_that_is_on() } else { t.ink.alpha(0.05) })
         .role("switch")
         .label(name)
         .checked(is_on)

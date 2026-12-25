@@ -1,9 +1,9 @@
-use super::chart::{curve_without_overshoot, likely_range, line_coloured_by_heat, values_under_a_label};
 use super::strip::light_averaged_around;
 use super::widget::{
     GAP_BESIDE_A_NAME, Surface, WARNING_SIZE, print_width, rain_rising_from_the_bottom, warning_or_comment,
 };
 use crate::interpolation::curve_past_hours;
+use crate::ui::design::chart::{curve_without_overshoot, likely_range, line_coloured_by_heat, values_under_a_label};
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as EDGE};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::print;

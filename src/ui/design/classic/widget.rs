@@ -1,7 +1,7 @@
-use super::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
 use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::{Scene, read_aloud};
 use crate::report::{Headline, title_in_two_rows};
+use crate::ui::design::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
@@ -85,7 +85,7 @@ fn name_in_the_bottom_corner(widget: &Widget, [width, height]: [f32; 2], room: f
 }
 
 fn ink_on_the_wallpaper(widget: &Widget) -> Rgb {
-    if widget.on_light { INK_ON_A_LIGHT_WALLPAPER } else { WHITE }
+    if widget.phone.has_a_light_wallpaper { INK_ON_A_LIGHT_WALLPAPER } else { WHITE }
 }
 
 impl<'a> Face<'a> {

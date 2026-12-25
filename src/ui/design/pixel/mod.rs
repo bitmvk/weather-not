@@ -20,7 +20,7 @@ use super::{Design, Seconds};
 use crate::barry::Conditions;
 use crate::ui::app::State;
 use crate::ui::parts::family;
-use crate::ui::theme::{Theme, Titles, WholeColours};
+use crate::ui::theme::{Roundness, Theme, Titles, WholeColours};
 use crate::units::UnixSeconds;
 use crate::weather::Hour;
 use dots::Album;
@@ -94,6 +94,7 @@ fn theme(s: &State) -> Theme {
     const JERSEY_LOOKS_AS_LARGE_AT: f32 = 1.35;
     let colors = colors_on_screen(s);
     let (ground, ink) = (colors.ground(), colors.ink());
+    let box_ground = ground.mix(colors.deep(), 0.45);
     Theme {
         page: ground,
         bar_and_cities: ground,
@@ -103,10 +104,12 @@ fn theme(s: &State) -> Theme {
         ink_on_picked: ground,
         font: family::PRINT,
         titles: Titles { font: family::PIXEL, times_the_size: JERSEY_LOOKS_AS_LARGE_AT },
-        roundness: 0.0,
+        roundness: Roundness::Times(0.0),
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: colors.quiet(),
-            box_ground: ground.mix(colors.deep(), 0.45),
+            edge: colors.quiet(),
+            box_ground,
+            layer_that_is_on: box_ground,
         }),
     }
 }

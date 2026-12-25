@@ -11,6 +11,8 @@ pub mod family {
     pub const TELETEXT_NARROW: &str = "Bedstead Condensed";
     pub const TELETEXT_TALL: &str = "Bedstead Ultra Condensed";
     pub const PIXEL: &str = "Jersey 10";
+    pub const MATERIAL: &str = "Google Sans Flex";
+    pub const ONE_UI: &str = "Inter";
 }
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
@@ -174,6 +176,15 @@ pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
     canvas(shape.view_box(GRID, GRID)).size(size, size)
 }
 
+pub fn sun_on_the_horizon(ink: Rgb) -> El {
+    let ink = ink.into();
+    let shape = Shape::new()
+        .fill_svg("M4 10A4 4 0 0 1 12 10Z", ink)
+        .stroke_svg("M0.5 10.5H15.5M8 0.5V3M1.5 3.500L3 5M14.5 3.500L13 5", 1.5, LineCap::Round, ink)
+        .view_box(16.0, 12.0);
+    canvas(shape).size(16.0, 12.0)
+}
+
 pub fn wind_arrow(from: DegreesFromNorth, color: Rgb) -> El {
     let towards = from + 180.0;
     let (sin, cos) = towards.to_radians().sin_cos();
@@ -182,12 +193,23 @@ pub fn wind_arrow(from: DegreesFromNorth, color: Rgb) -> El {
     canvas(Shape::new().fill(points, color.into())).size(13.0, 13.0)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkyInks {
+    pub cloud: Rgb,
+    pub rain: Rgb,
+    pub gold: Rgb,
+}
+
 pub fn sky_icon(sky: Sky, is_dark: bool, size: f32, ink: Rgb) -> El {
-    const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
-    const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
     let is_on_something_dark = ink == WHITE;
     let rain = if is_on_something_dark { rgb(0xBFE2FF) } else { rgb(0x3B7FC0) };
-    let (cloud, rain, gold) = (ink.into(), rain.into(), rgb(0xFFD27A).into());
+    sky_icon_in(SkyInks { cloud: ink, rain, gold: rgb(0xFFD27A) }, sky, is_dark, size)
+}
+
+pub fn sky_icon_in(inks: SkyInks, sky: Sky, is_dark: bool, size: f32) -> El {
+    const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
+    const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
+    let (cloud, rain, gold) = (inks.cloud.into(), inks.rain.into(), inks.gold.into());
     let dot = |shape: Shape, x: f32, y: f32| shape.line([x, y], [x, y + 0.01], 2.6, LineCap::Round, cloud);
     let shape = Shape::new();
     let shape = match sky {
