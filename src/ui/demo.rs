@@ -74,7 +74,7 @@ pub const SCENES: &[NameAndSetup] = &[
     ("map-layers", |s| {
         rain(s, 2);
         let over_rain = crate::map::Over { clouds: true, lines: Lines::Still };
-        s.map.layers = Layers { over_rain, night: true, grid: true, ..Layers::default() };
+        s.settings.map_layers = Layers { over_rain, night: true, grid: true, ..Layers::default() };
         s.show_map(Kind::Rain);
         s.map.open = Some(Panel::Sheet);
     }),
@@ -86,7 +86,7 @@ pub const SCENES: &[NameAndSetup] = &[
     ("map-storms", |s| {
         rain(s, 2);
         s.show_map(Kind::Humidity);
-        s.map.open = Some(Panel::Storms(None));
+        s.map.open = Some(Panel::AllStorms);
     }),
     ("map-wind", |s| {
         s.settings.level = Level::Fired;
@@ -168,7 +168,7 @@ fn live_map(s: &mut State, style: Style) {
     s.now = jiff::Timestamp::now().as_second();
     s.frozen = false;
     s.settings.map_style = style;
-    s.map = Map::new(style, s.map.layers);
+    s.map = Map::new(style);
     s.open_map();
 }
 

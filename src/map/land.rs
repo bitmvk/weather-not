@@ -1,47 +1,49 @@
-//! Coasts, lakes, borders and towns, which are built into the app. `tools/map.py` makes them from
-//! Natural Earth's data.
-
-use super::paint::{Canvas, world};
+use super::outline::{Ends, Outline};
+use super::world::{Canvas, EVERY_COPY_IN_REACH, Edges, Point, world};
 use crate::packed::Packed;
 use std::borrow::Cow;
 use std::sync::OnceLock;
-use tiny_skia::{FillRule, Mask, Path, PathBuilder, Stroke, Transform};
+use tiny_skia::{FillRule, Mask, Path, Stroke, Transform};
 
-/// Lines of one kind, each with the box around it: its least x and y, and its greatest.
-type Group = Vec<(Vec<[f32; 2]>, [f32; 4])>;
+pub const DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR: f64 = 100_000.0;
 
-/// Everything as points in the world, see `paint::View`.
-struct Shapes {
-    land: Group,
-    lakes: Group,
-    borders: Group,
-    /// Where countries do not agree on the border, or none has been settled.
-    disputed: Group,
+const HALF_A_TURN_IN_THE_FILE: f64 = 32767.0;
+
+struct Line {
+    points: Vec<[f32; 2]>,
+    least: [f32; 2],
+    most: [f32; 2],
 }
 
-/// Reads the file. Every point is given by how far it is from the one before, in any line.
+struct Shapes {
+    land: Vec<Line>,
+    lakes: Vec<Line>,
+    borders: Vec<Line>,
+    disputed_borders: Vec<Line>,
+}
+
 struct Reader {
     file: Packed,
-    /// Longitude and latitude of the last point, where 32767 is 180 degrees.
-    at: [i32; 2],
+    last: [i32; 2],
 }
 
 impl Reader {
-    fn point(&mut self) -> [f32; 2] {
-        self.at = self.at.map(|v| v + self.file.step());
-        let [lon, lat] = self.at.map(|v| f64::from(v) / 32767.0 * 180.0);
+    fn next_point(&mut self) -> [f32; 2] {
+        self.last = self.last.map(|v| v + self.file.step());
+        let [lon, lat] = self.last.map(|v| f64::from(v) / HALF_A_TURN_IN_THE_FILE * 180.0);
         world(lon, lat).map(|v| v as f32)
     }
 
-    fn line(&mut self) -> (Vec<[f32; 2]>, [f32; 4]) {
-        let line: Vec<[f32; 2]> = (0..self.file.count()).map(|_| self.point()).collect();
-        let edges = line.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |[x0, y0, x1, y1], [x, y]| {
-            [x0.min(*x), y0.min(*y), x1.max(*x), y1.max(*y)]
-        });
-        (line, edges)
+    fn line(&mut self) -> Line {
+        let points: Vec<_> = (0..self.file.count()).map(|_| self.next_point()).collect();
+        let edge = |start: f32, further: fn(f32, f32) -> f32| {
+            std::array::from_fn(|i| points.iter().map(|at| at[i]).fold(start, further))
+        };
+        let (least, most) = (edge(f32::MAX, f32::min), edge(f32::MIN, f32::max));
+        Line { points, least, most }
     }
 
-    fn group(&mut self) -> Group {
+    fn lines(&mut self) -> Vec<Line> {
         (0..self.file.count()).map(|_| self.line()).collect()
     }
 }
@@ -49,83 +51,80 @@ impl Reader {
 fn shapes() -> &'static Shapes {
     static SHAPES: OnceLock<Shapes> = OnceLock::new();
     SHAPES.get_or_init(|| {
-        let mut file = Reader { file: Packed(include_bytes!("../../assets/map/shapes.bin")), at: [0; 2] };
-        Shapes { land: file.group(), lakes: file.group(), borders: file.group(), disputed: file.group() }
+        let mut file = Reader { file: Packed(include_bytes!("../../assets/map/shapes.bin")), last: [0; 2] };
+        Shapes { land: file.lines(), lakes: file.lines(), borders: file.lines(), disputed_borders: file.lines() }
     })
 }
 
-/// How much each pixel is land, and how much of a line there is on it, from 0 to 255.
-pub struct Land {
-    pub ground: Vec<u8>,
-    pub lines: Vec<u8>,
+pub struct Land<'a> {
+    canvas: &'a Canvas,
+    coasts: Option<Path>,
 }
 
-pub fn draw(canvas: &Canvas) -> Land {
-    let shapes = shapes();
-    let [width, height] = canvas.pixels();
-    let mask = || Mask::new(width, height).expect("a map has a size");
-    let (mut ground, mut lines) = (mask(), mask());
-    let coasts = path(canvas, &[&shapes.land, &shapes.lakes], true);
-    if let Some(coasts) = &coasts {
-        // Lakes lie inside of land, so counting edges leaves them out.
-        ground.fill_path(coasts, FillRule::EvenOdd, true, Transform::identity());
+impl Land<'_> {
+    pub fn on(canvas: &Canvas) -> Land<'_> {
+        let shapes = shapes();
+        Land { canvas, coasts: outline(canvas, &[&shapes.land, &shapes.lakes], Ends::Closed) }
     }
-    let mut trace = |path: Option<Path>, width: f32, strength: u8| {
-        let stroke = Stroke { width: width * canvas.scale, ..Stroke::default() };
-        let mut layer = mask();
-        if let Some(outline) = path.and_then(|path| path.stroke(&stroke, 1.0)) {
-            layer.fill_path(&outline, FillRule::Winding, true, Transform::identity());
+
+    fn mask(&self) -> Mask {
+        let [width, height] = self.canvas.pixels();
+        Mask::new(width, height).expect("a map has a size")
+    }
+
+    pub fn cover(&self) -> Vec<u8> {
+        let mut cover = self.mask();
+        if let Some(coasts) = &self.coasts {
+            let lakes_are_holes = FillRule::EvenOdd;
+            cover.fill_path(coasts, lakes_are_holes, true, Transform::identity());
         }
-        for (sum, &v) in lines.data_mut().iter_mut().zip(layer.data()) {
-            *sum = (*sum).max((u16::from(v) * u16::from(strength) / 255) as u8);
-        }
-    };
-    trace(coasts, 1.0, 255);
-    trace(path(canvas, &[&shapes.borders], false), 1.0, 150);
-    trace(path(canvas, &[&shapes.disputed], false), 1.0, 70);
-    Land { ground: ground.take(), lines: lines.take() }
+        cover.take()
+    }
+
+    pub fn coasts_and_borders(&self) -> Vec<u8> {
+        const BORDER_STRENGTH: u8 = 150;
+        const DISPUTED_STRENGTH: u8 = 70;
+        let borders = |lines| outline(self.canvas, &[lines], Ends::Open);
+        let one_point_wide = Stroke { width: self.canvas.scale, ..Stroke::default() };
+        let mut strongest = self.mask();
+        let mut trace = |path: Option<&Path>, strength: u8| {
+            let Some(line) = path.and_then(|path| path.stroke(&one_point_wide, 1.0)) else { return };
+            let mut layer = self.mask();
+            layer.fill_path(&line, FillRule::Winding, true, Transform::identity());
+            for (strongest, &cover) in strongest.data_mut().iter_mut().zip(layer.data()) {
+                *strongest = (*strongest).max((u16::from(cover) * u16::from(strength) / 255) as u8);
+            }
+        };
+        trace(self.coasts.as_ref(), u8::MAX);
+        trace(borders(&shapes().borders).as_ref(), BORDER_STRENGTH);
+        trace(borders(&shapes().disputed_borders).as_ref(), DISPUTED_STRENGTH);
+        strongest.take()
+    }
 }
 
-/// The lines that touch the canvas, without the points that would fall on the same pixel.
-fn path(canvas: &Canvas, groups: &[&Group], closed: bool) -> Option<Path> {
-    let [left, top, right, bottom] = canvas.reach().map(|v| v as f32);
-    let mut path = PathBuilder::new();
-    // The world goes on past its edge.
-    for turn in [-1.0, 0.0, 1.0] {
-        for (line, [x0, y0, x1, y1]) in groups.iter().copied().flatten() {
-            if x1 + turn < left || x0 + turn > right || *y1 < top || *y0 > bottom {
-                continue;
-            }
-            let mut last = [f32::NAN; 2];
-            for (i, [x, y]) in line.iter().enumerate() {
-                let at = canvas.pixel([f64::from(x + turn), f64::from(*y)]);
-                if i == 0 {
-                    path.move_to(at[0], at[1]);
-                } else if (at[0] - last[0]).abs().max((at[1] - last[1]).abs()) < 0.7 && i + 1 < line.len() {
-                    continue;
-                } else {
-                    path.line_to(at[0], at[1]);
-                }
-                last = at;
-            }
-            if closed {
-                path.close();
+fn outline(canvas: &Canvas, groups: &[&Vec<Line>], ends: Ends) -> Option<Path> {
+    let Edges { left, top, right, bottom } = canvas.edges();
+    let [left, top, right, bottom] = [left, top, right, bottom].map(|v| v as f32);
+    let mut outline = Outline::new(ends);
+    for turn in EVERY_COPY_IN_REACH.map(|turn| turn as f32) {
+        for line in groups.iter().copied().flatten() {
+            let ([x0, y0], [x1, y1]) = (line.least, line.most);
+            if x1 + turn >= left && x0 + turn <= right && y1 >= top && y0 <= bottom {
+                outline.add(line.points.iter().map(|[x, y]| canvas.pixel([f64::from(x + turn), f64::from(*y)])));
             }
         }
     }
-    path.finish()
+    outline.finish()
 }
 
 #[derive(Clone)]
 pub struct Town {
     pub name: Cow<'static, str>,
-    pub at: [f64; 2],
-    /// How soon it shows when zooming in, from 0 for the largest cities.
-    pub rank: u8,
+    pub at: Point,
+    pub rank_from_largest: u8,
 }
 
-/// The most important first.
-pub fn towns() -> &'static [Town] {
+pub fn towns_from_the_largest() -> &'static [Town] {
     static TOWNS: OnceLock<Vec<Town>> = OnceLock::new();
     TOWNS.get_or_init(|| {
         let town = |line: &'static str| {
@@ -133,8 +132,20 @@ pub fn towns() -> &'static [Town] {
             let name = parts.next()?;
             let mut number = || parts.next()?.parse::<f64>().ok();
             let (lon, lat, rank) = (number()?, number()?, number()?);
-            Some(Town { name: name.into(), at: world(lon, lat), rank: rank as u8 })
+            Some(Town { name: name.into(), at: world(lon, lat), rank_from_largest: rank as u8 })
         };
         include_str!("../../assets/map/towns.tsv").lines().filter_map(town).collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_town_in_the_file_is_read_from_the_largest() {
+        let towns = towns_from_the_largest();
+        assert_eq!(towns.len(), include_str!("../../assets/map/towns.tsv").lines().count());
+        assert!(towns.is_sorted_by_key(|town| town.rank_from_largest));
+    }
 }

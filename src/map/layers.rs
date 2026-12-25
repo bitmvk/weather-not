@@ -1,24 +1,18 @@
-//! What is chosen for the maps: the type of each, the weather over each, and the layers that all of
-//! them share.
-
-use super::Kind;
+use super::{Kind, Topic};
 use serde::{Deserialize, Serialize};
-
-/// What can lie over a map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
-    /// Every map has its own choice of clouds and wind.
     Clouds,
     Wind,
     Tropical,
-    Temps,
+    CityTemps,
     Labels,
     Night,
     Grid,
 }
 
 impl Layer {
-    pub const WEATHER: [Layer; 4] = [Layer::Clouds, Layer::Wind, Layer::Tropical, Layer::Temps];
+    pub const WEATHER: [Layer; 4] = [Layer::Clouds, Layer::Wind, Layer::Tropical, Layer::CityTemps];
     pub const MARKS: [Layer; 3] = [Layer::Labels, Layer::Night, Layer::Grid];
 
     pub fn name(self) -> &'static str {
@@ -26,20 +20,17 @@ impl Layer {
             Layer::Clouds => "Clouds",
             Layer::Wind => "Wind",
             Layer::Tropical => "Tropical",
-            Layer::Temps => "City temps",
+            Layer::CityTemps => "City temps",
             Layer::Labels => "Labels",
             Layer::Night => "Night",
             Layer::Grid => "Grid",
         }
     }
 }
-
-/// How the wind is drawn over a map.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Lines {
     #[default]
     Off,
-    /// The same as moving, but nothing moves.
     Still,
     Moving,
 }
@@ -53,16 +44,12 @@ impl Lines {
         }
     }
 }
-
-/// The weather over one map.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Over {
     pub clouds: bool,
     pub lines: Lines,
 }
-
-/// Everything that is chosen, which is remembered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layers {
@@ -75,7 +62,6 @@ pub struct Layers {
     pub over_temp: Over,
     pub over_wind: Over,
     pub over_humidity: Over,
-    /// The types of the maps that have more than one.
     pub temp: Kind,
     pub wind: Kind,
     pub humidity: Kind,
@@ -102,66 +88,83 @@ impl Default for Layers {
 }
 
 impl Layers {
-    /// The weather over a map.
-    pub fn over(mut self, map: Kind) -> Over {
-        *self.over_mut(map)
-    }
-
-    fn over_mut(&mut self, map: Kind) -> &mut Over {
-        match map.map() {
-            Kind::Temperature => &mut self.over_temp,
-            Kind::Wind => &mut self.over_wind,
-            Kind::Humidity => &mut self.over_humidity,
-            _ => &mut self.over_rain,
+    pub fn over(self, topic: Topic) -> Over {
+        match topic {
+            Topic::Rain => self.over_rain,
+            Topic::Temperature => self.over_temp,
+            Topic::Wind => self.over_wind,
+            Topic::Humidity => self.over_humidity,
         }
     }
 
-    pub fn has(self, layer: Layer, map: Kind) -> bool {
+    fn over_mut(&mut self, topic: Topic) -> &mut Over {
+        match topic {
+            Topic::Rain => &mut self.over_rain,
+            Topic::Temperature => &mut self.over_temp,
+            Topic::Wind => &mut self.over_wind,
+            Topic::Humidity => &mut self.over_humidity,
+        }
+    }
+
+    pub fn has(self, layer: Layer, topic: Topic) -> bool {
         match layer {
-            Layer::Clouds => self.over(map).clouds,
-            Layer::Wind => self.over(map).lines != Lines::Off,
+            Layer::Clouds => self.over(topic).clouds,
+            Layer::Wind => self.over(topic).lines != Lines::Off,
             Layer::Tropical => self.tropical,
-            Layer::Temps => self.temps,
+            Layer::CityTemps => self.temps,
             Layer::Labels => self.labels,
             Layer::Night => self.night,
             Layer::Grid => self.grid,
         }
     }
-
-    /// Switches a layer on or off. The wind has a step in between.
-    pub fn switch(&mut self, layer: Layer, map: Kind) {
+    pub fn switch(&mut self, layer: Layer, topic: Topic) {
         let switch = match layer {
             Layer::Wind => {
-                let lines = &mut self.over_mut(map).lines;
+                let lines = &mut self.over_mut(topic).lines;
                 *lines = lines.next();
                 return;
             }
-            Layer::Clouds => &mut self.over_mut(map).clouds,
+            Layer::Clouds => &mut self.over_mut(topic).clouds,
             Layer::Tropical => &mut self.tropical,
-            Layer::Temps => &mut self.temps,
+            Layer::CityTemps => &mut self.temps,
             Layer::Labels => &mut self.labels,
             Layer::Night => &mut self.night,
             Layer::Grid => &mut self.grid,
         };
         *switch = !*switch;
     }
-
-    /// The type that a map was last left on.
-    pub fn type_of(self, map: Kind) -> Kind {
-        match map.map() {
-            Kind::Temperature => self.temp,
-            Kind::Wind => self.wind,
-            Kind::Humidity => self.humidity,
-            only => only,
+    pub fn last_type_of(self, topic: Topic) -> Kind {
+        match topic {
+            Topic::Rain => Kind::Rain,
+            Topic::Temperature => self.temp,
+            Topic::Wind => self.wind,
+            Topic::Humidity => self.humidity,
         }
     }
 
     pub fn keep_type(&mut self, kind: Kind) {
-        match kind.map() {
-            Kind::Temperature => self.temp = kind,
-            Kind::Wind => self.wind = kind,
-            Kind::Humidity => self.humidity = kind,
-            _ => {}
+        match kind.topic() {
+            Topic::Rain => {}
+            Topic::Temperature => self.temp = kind,
+            Topic::Wind => self.wind = kind,
+            Topic::Humidity => self.humidity = kind,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_choices_keep_their_names() {
+        let mut layers = Layers::default();
+        layers.switch(Layer::Wind, Topic::Rain);
+        layers.keep_type(Kind::FeelsLike);
+        let saved = serde_json::to_string(&layers).unwrap();
+        for part in [r#""over_rain":{"clouds":false,"lines":"Still"}"#, r#""temp":"FeelsLike""#, r#""tropical":true"#] {
+            assert!(saved.contains(part), "no {part} in {saved}");
+        }
+        assert_eq!(serde_json::from_str::<Layers>(&saved).unwrap(), layers);
     }
 }

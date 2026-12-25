@@ -1,7 +1,5 @@
 pub mod app;
 mod bar;
-mod breeze;
-mod camera;
 #[cfg(debug_assertions)]
 mod demo;
 mod design;
@@ -9,17 +7,12 @@ mod desk;
 mod face;
 mod hand;
 mod map;
-mod map_foot;
-mod map_key;
-mod map_page;
-mod night;
 mod offscreen;
 mod onboarding;
 pub mod palette;
 mod parts;
 mod settings;
 mod sky;
-mod tape;
 mod theme;
 pub mod widget;
 mod widget_page;
@@ -76,7 +69,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     let mut root = root.child(only_the_top_takes_touches(home, !s.pages.is_empty()));
     for (i, page) in s.pages.iter().enumerate() {
         let layer = match page {
-            Page::Map => map_page::view(s),
+            Page::Map => map::view(s),
             Page::Day(start) => day(s, cx, *start),
             Page::Settings => settings::view(s, cx),
             Page::Lines => settings::all_lines(s, cx),

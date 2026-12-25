@@ -100,7 +100,7 @@ impl State {
             hour: None,
             hour_to_open: None,
             classic: classic::Own::new(),
-            map: Map::new(settings.map_style, settings.map_layers),
+            map: Map::new(settings.map_style),
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -123,12 +123,12 @@ impl State {
         &self,
         name: &str,
         work: impl FnOnce() -> T + Send + 'static,
-        then: impl FnOnce(&mut State, T) + Send + 'static,
+        then: impl FnOnce(&mut State, T, &mut Tx) + Send + 'static,
     ) -> bool {
         let Some(handle) = self.handle() else { return false };
         let task = move || {
             let result = work();
-            handle.update(move |s: &mut State, _| then(s, result));
+            handle.update(move |s: &mut State, tx| then(s, result, tx));
         };
         rune::task::spawn(name, task).is_ok()
     }

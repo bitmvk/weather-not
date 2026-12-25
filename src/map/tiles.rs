@@ -1,123 +1,141 @@
-//! What lies under the weather when it is not the dark map that is built in: square tiles of the
-//! world, each a quarter of the one above it. Streets come from OpenFreeMap and photos from
-//! VersaTiles. Neither needs a key.
-
-use super::paint::Canvas;
-use super::{Style, street};
+use super::street::StreetTile;
+use super::world::{Canvas, Edges, Square, View};
+use super::{Style, webp};
 use crate::net::{self, Error};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
 
-/// Pixels along each side of a photo.
-pub const SIDE: usize = 512;
-const PHOTOS: &str = "https://tiles.versatiles.org/tiles/satellite-raster";
-/// Says where this week's tiles are.
-const STREETS: &str = "https://tiles.openfreemap.org/planet";
+pub const PHOTO_SIDE: usize = 512;
+const PHOTOS: &str = "https://tiles.versatiles.org/tiles/satellite-raster/{z}/{x}/{y}";
+const ABOUT_STREETS: &str = "https://tiles.openfreemap.org/planet";
+const A_WEEKLY_STREET_ADDRESS_IS_GOOD_FOR: Duration = Duration::from_secs(24 * 3600);
+const STREET_POINTS: f64 = 512.0;
+const PHOTO_IS_STRETCHED_BY: f64 = 1.4;
+const MOST_KEPT: usize = 60;
+
+pub fn street_depth(view: &View) -> f64 {
+    (view.zoom / STREET_POINTS).log2()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Source {
+    Streets,
+    Photos,
+}
+
+impl Source {
+    fn of(style: Style) -> Option<Source> {
+        match style {
+            Style::Night => None,
+            Style::Street => Some(Source::Streets),
+            Style::Satellite => Some(Source::Photos),
+        }
+    }
+
+    fn depth_and_deepest(self, canvas: &Canvas) -> (f64, f64) {
+        match self {
+            Source::Streets => (street_depth(&canvas.view), 14.0),
+            Source::Photos => {
+                let points = PHOTO_SIDE as f64 / f64::from(canvas.scale) * PHOTO_IS_STRETCHED_BY;
+                ((canvas.view.zoom / points).log2(), 12.0)
+            }
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TileId {
-    pub style: Style,
-    pub z: u8,
+    pub source: Source,
+    pub depth: u8,
     pub x: u32,
     pub y: u32,
 }
 
 pub enum Tile {
-    /// Red, green and blue.
     Photo(Vec<u8>),
-    Street(street::Tile),
-    /// There is none this deep, so the one above it has to do.
-    Nothing,
+    Street(StreetTile),
+    NotThisDeep,
 }
 
 impl TileId {
     fn above(self) -> Option<TileId> {
-        Some(TileId { z: self.z.checked_sub(1)?, x: self.x / 2, y: self.y / 2, ..self })
+        Some(TileId { depth: self.depth.checked_sub(1)?, x: self.x / 2, y: self.y / 2, ..self })
     }
 
-    /// Its left and top edge in the world, and its size.
-    pub fn place(self) -> ([f64; 2], f64) {
-        let size = 0.5_f64.powi(i32::from(self.z));
-        ([f64::from(self.x) * size, f64::from(self.y) * size], size)
+    pub fn square(self) -> Square {
+        let side = 0.5_f64.powi(i32::from(self.depth));
+        Square { corner: [f64::from(self.x) * side, f64::from(self.y) * side], side }
     }
 
-    /// The tiles that cover a canvas.
     pub fn covering(style: Style, canvas: &Canvas) -> Vec<TileId> {
-        // Photos are shown close to their own size. Streets are drawn, so they are always sharp.
-        let (points, deepest) = match style {
-            Style::Night => return Vec::new(),
-            Style::Street => (512.0, 14.0),
-            Style::Satellite => (SIDE as f64 / f64::from(canvas.scale) * 1.4, 12.0),
-        };
-        let z = (canvas.view.zoom / points).log2().floor().clamp(0.0, deepest) as u8;
-        let count = f64::from(1_u32 << z);
-        let [left, top, right, bottom] = canvas.reach().map(|edge| (edge * count).floor());
-        let rows = top.max(0.0) as u32..=bottom.min(count - 1.0).max(0.0) as u32;
-        // No column twice when all of the world is on screen.
-        let columns = (left as i64..=right as i64).take(1 << z);
-        let column = |x: i64| x.rem_euclid(1 << z) as u32;
-        columns.flat_map(|x| rows.clone().map(move |y| TileId { style, z, x: column(x), y })).collect()
+        let Some(source) = Source::of(style) else { return Vec::new() };
+        let (depth, deepest) = source.depth_and_deepest(canvas);
+        let depth = depth.floor().clamp(0.0, deepest) as u8;
+        let across = 1_u32 << depth;
+        let tile = |edge: f64| (edge * f64::from(across)).floor();
+        let Edges { left, top, right, bottom } = canvas.edges();
+        let rows = tile(top).max(0.0) as u32..=tile(bottom).min(f64::from(across - 1)).max(0.0) as u32;
+        let columns_once_around = (tile(left) as i64..=tile(right) as i64).take(across as usize);
+        columns_once_around
+            .map(|x| x.rem_euclid(i64::from(across)) as u32)
+            .flat_map(|x| rows.clone().map(move |y| TileId { source, depth, x, y }))
+            .collect()
     }
 
-    /// Downloads it. Blocks, so call it from a background task.
     pub fn fetch(self) -> Result<Tile, Error> {
-        let TileId { style, z, x, y } = self;
-        let server = if style == Style::Street { streets()? } else { format!("{PHOTOS}/{{z}}/{{x}}/{{y}}") };
-        let url = [("{z}", z.into()), ("{x}", x), ("{y}", y)]
-            .iter()
-            .fold(server, |url, (name, value)| url.replace(name, &value.to_string()));
-        let file = match net::file(&url) {
-            Ok(file) => file,
-            Err(Error::NotCovered) => return Ok(Tile::Nothing),
-            Err(error) => return Err(error),
+        let address = match self.source {
+            Source::Photos => PHOTOS.to_owned(),
+            Source::Streets => street_address()?,
         };
-        if style == Style::Street { Ok(Tile::Street(street::Tile::read(&file))) } else { photo(&file) }
+        let place = [("{z}", self.depth.into()), ("{x}", self.x), ("{y}", self.y)];
+        let url = place.iter().fold(address, |url, (gap, number)| url.replace(gap, &number.to_string()));
+        match (net::file(&url), self.source) {
+            (Ok(file), Source::Photos) => photo(&file),
+            (Ok(file), Source::Streets) => Ok(Tile::Street(StreetTile::read(&file))),
+            (Err(Error::NotCovered), _) => Ok(Tile::NotThisDeep),
+            (Err(error), _) => Err(error),
+        }
     }
 }
 
-/// The address of a street tile, with gaps for its place. It changes every week.
-fn streets() -> Result<String, Error> {
+fn street_address() -> Result<String, Error> {
     #[derive(Deserialize)]
     struct About {
         tiles: Vec<String>,
     }
-    static ADDRESS: Mutex<Option<String>> = Mutex::new(None);
-    if let Some(address) = ADDRESS.lock().ok().and_then(|address| address.clone()) {
-        return Ok(address);
+    static KNOWN: Mutex<Option<(String, SystemTime)>> = Mutex::new(None);
+    let known = || KNOWN.lock().expect("nothing panics while it holds the address");
+    let is_good = |since: &SystemTime| since.elapsed().is_ok_and(|age| age < A_WEEKLY_STREET_ADDRESS_IS_GOOD_FOR);
+    if let Some((address, _)) = known().as_ref().filter(|(_, since)| is_good(since)) {
+        return Ok(address.clone());
     }
-    let about = net::get::<About>(STREETS)?.body;
+    let about = net::get::<About>(ABOUT_STREETS)?.body;
     let address = about.tiles.into_iter().next().ok_or_else(|| Error::Bad("No street tiles".into()))?;
-    if let Ok(mut known) = ADDRESS.lock() {
-        *known = Some(address.clone());
-    }
+    *known() = Some((address.clone(), SystemTime::now()));
     Ok(address)
 }
 
 fn photo(file: &[u8]) -> Result<Tile, Error> {
-    let bad = |error: image_webp::DecodingError| Error::Bad(error.to_string());
-    let mut picture = image_webp::WebPDecoder::new(Cursor::new(file)).map_err(bad)?;
-    let size = picture.dimensions();
-    let mut pixels = vec![0; picture.output_buffer_size().unwrap_or(0)];
-    picture.read_image(&mut pixels).map_err(bad)?;
-    if size != (SIDE as u32, SIDE as u32) {
+    let webp::Picture { width, height, channels, mut bytes } = webp::unpack(file)?;
+    if [width, height] != [PHOTO_SIDE; 2] {
         return Err(Error::Bad("The photo has a new size".into()));
     }
-    if picture.has_alpha() {
-        pixels = pixels.as_chunks::<4>().0.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
+    if channels == 4 {
+        bytes = bytes.as_chunks::<4>().0.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
     }
-    Ok(Tile::Photo(pixels))
+    Ok(Tile::Photo(bytes))
 }
 
-/// The tiles that are here.
+pub type Placed = (TileId, Arc<Tile>);
+
 #[derive(Default)]
 pub struct Tiles(HashMap<TileId, Arc<Tile>>);
 
 impl Tiles {
-    /// Keeps a tile, and lets go of all that a canvas does not need once there are many.
     pub fn insert(&mut self, id: TileId, tile: Tile, wanted: &[TileId]) {
-        if self.0.len() >= 60 {
+        if self.0.len() >= MOST_KEPT {
             self.0.retain(|id, _| wanted.contains(id));
         }
         self.0.insert(id, Arc::new(tile));
@@ -127,33 +145,31 @@ impl Tiles {
         self.0.contains_key(&id)
     }
 
-    /// The best there is for each of these places, with the coarsest first.
-    pub fn best(&self, wanted: &[TileId]) -> Vec<(TileId, Arc<Tile>)> {
-        let mut best: Vec<(TileId, Arc<Tile>)> = Vec::new();
+    pub fn best_from_the_coarsest(&self, wanted: &[TileId]) -> Vec<Placed> {
+        let mut best: Vec<Placed> = Vec::new();
         for &id in wanted {
-            let mut line = std::iter::successors(Some(id), |id| id.above());
-            let found = line.find_map(|id| {
-                let tile = self.0.get(&id).filter(|tile| !matches!(***tile, Tile::Nothing))?;
+            let mut upwards = std::iter::successors(Some(id), |id| id.above());
+            let found = upwards.find_map(|id| {
+                let tile = self.0.get(&id).filter(|tile| !matches!(***tile, Tile::NotThisDeep))?;
                 Some((id, tile.clone()))
             });
-            if let Some(found) = found.filter(|(id, _)| best.iter().all(|(other, _)| other != id)) {
-                best.push(found);
-            }
+            best.extend(found.filter(|(id, _)| best.iter().all(|(other, _)| other != id)));
         }
-        best.sort_by_key(|(id, _)| id.z);
+        best.sort_by_key(|(id, _)| id.depth);
         best
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::paint::{View, world};
+    use super::super::world::world;
     use super::*;
 
     #[test]
     fn covers_the_screen_once() {
+        let near_the_date_line = world(179.0, 10.0);
         let canvas =
-            |zoom: f64| Canvas { view: View { center: world(179.0, 10.0), zoom }, size: [540.0, 1040.0], scale: 2.0 };
+            |zoom| Canvas { view: View { center: near_the_date_line, zoom }, size: [540.0, 1040.0], scale: 2.0 };
         for style in [Style::Street, Style::Satellite] {
             for zoom in [360.0, 9000.0, 900_000.0] {
                 let tiles = TileId::covering(style, &canvas(zoom));
@@ -163,20 +179,19 @@ mod tests {
                 assert!(once.len() == tiles.len() && (1..=24).contains(&tiles.len()), "{style:?} {zoom}: {tiles:?}");
             }
         }
-        // Both sides of the date line.
         let columns: Vec<u32> = TileId::covering(Style::Street, &canvas(9000.0)).iter().map(|id| id.x).collect();
-        assert!(columns.contains(&15) && columns.contains(&0));
+        assert!(columns.contains(&15) && columns.contains(&0), "both sides of the date line");
         assert!(TileId::covering(Style::Night, &canvas(9000.0)).is_empty());
     }
 
     #[test]
     fn a_missing_tile_leaves_the_one_above() {
-        let id = |z, x, y| TileId { style: Style::Satellite, z, x, y };
+        let id = |depth, x, y| TileId { source: Source::Photos, depth, x, y };
         let mut tiles = Tiles::default();
         tiles.insert(id(3, 2, 2), Tile::Photo(Vec::new()), &[]);
         tiles.insert(id(4, 5, 5), Tile::Photo(Vec::new()), &[]);
-        tiles.insert(id(4, 5, 4), Tile::Nothing, &[]);
-        let best: Vec<TileId> = tiles.best(&[id(4, 5, 5), id(4, 5, 4), id(4, 4, 4)]).iter().map(|b| b.0).collect();
-        assert_eq!(best, [id(3, 2, 2), id(4, 5, 5)]);
+        tiles.insert(id(4, 5, 4), Tile::NotThisDeep, &[]);
+        let best = tiles.best_from_the_coarsest(&[id(4, 5, 5), id(4, 5, 4), id(4, 4, 4)]);
+        assert_eq!(best.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [id(3, 2, 2), id(4, 5, 5)]);
     }
 }

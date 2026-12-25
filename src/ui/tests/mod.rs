@@ -1,6 +1,5 @@
 mod bubble;
 mod from_the_home_screen;
-mod map;
 mod pages;
 
 use super::design::DESIGNS;
@@ -8,9 +7,9 @@ use super::*;
 use crate::weather::HOUR;
 use rune::{Env, Runtime, TouchPhase};
 
-const FRAME: f64 = 1.0 / 60.0;
+pub const FRAME: f64 = 1.0 / 60.0;
 
-fn open(scene: &str) -> Runtime<State> {
+pub fn open(scene: &str) -> Runtime<State> {
     open_in("classic", scene)
 }
 
@@ -24,13 +23,13 @@ fn open_in(design: &str, scene: &str) -> Runtime<State> {
     rt
 }
 
-fn wait(rt: &mut Runtime<State>, frames: usize) {
+pub fn wait(rt: &mut Runtime<State>, frames: usize) {
     for _ in 0..frames {
         rt.frame(FRAME);
     }
 }
 
-fn swipe(rt: &mut Runtime<State>, x: f32, from: f32, to: f32) {
+pub fn swipe(rt: &mut Runtime<State>, x: f32, from: f32, to: f32) {
     rt.touch(1, TouchPhase::Started, x, from, 0.0);
     rt.frame(FRAME);
     for k in 1..=12 {
@@ -42,14 +41,14 @@ fn swipe(rt: &mut Runtime<State>, x: f32, from: f32, to: f32) {
     rt.frame(FRAME);
 }
 
-fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
+pub fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
     rt.touch(1, TouchPhase::Started, x, y, 0.0);
     rt.frame(FRAME);
     rt.touch(1, TouchPhase::Ended, x, y, 0.05);
     rt.frame(FRAME);
 }
 
-fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
+pub fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
     rt.elements().iter().filter(|e| e.key.as_deref() == Some(key)).map(|e| e.rect[1]).collect()
 }
 
@@ -59,7 +58,7 @@ fn tap_on_the_home_screen(rt: &mut Runtime<State>, tap: widget::Tap) {
     wait(rt, 60);
 }
 
-fn what_a_stray_press_on_the_forecast_changes(rt: &Runtime<State>) -> (Option<i64>, u64, bool, Vec<f32>) {
+pub fn what_a_stray_press_on_the_forecast_changes(rt: &Runtime<State>) -> (Option<i64>, u64, bool, Vec<f32>) {
     let s = &rt.state;
     (s.hour, s.desk.writing, s.cities_open, tops(rt, "strip"))
 }
