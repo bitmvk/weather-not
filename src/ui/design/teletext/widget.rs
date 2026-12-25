@@ -3,6 +3,7 @@ use super::setting::{Setting, wrap};
 use super::widget_graph::graph;
 use super::widget_table::table;
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
+use crate::barry::read_aloud;
 use crate::report::Headline;
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
 use crate::ui::palette::Rgb;
@@ -128,7 +129,7 @@ fn words(face: &Face, [left, top]: [f32; 2], [width, height]: [f32; 2]) -> El {
         Headline::Warning { title, .. } => part.child(alarm(title, [width, height - below])),
         Headline::Barry { rows: head, .. } => {
             let line = large_rows(face.widget, head, [inner, height - below - 8.0]).absolute(SIDE, 4.0);
-            on_tap(part, Tap::Open, format!("{} {remark}", head.join(" "))).child(line)
+            on_tap(part, Tap::Open, read_aloud(head, remark)).child(line)
         }
     };
     part.children(has_remark.then(|| col().absolute(SIDE, height - below).children(plain_rows(face, rows))))

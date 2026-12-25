@@ -88,6 +88,7 @@ impl Scene {
 }
 
 pub struct Conditions<'a> {
+    pub time: UnixSeconds,
     pub now: Hour,
     pub next_24_hours: &'a [Hour],
     pub sun: SunHeight,
@@ -96,9 +97,17 @@ pub struct Conditions<'a> {
 
 impl<'a> Conditions<'a> {
     pub fn over(place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
-        let (now, next_24_hours, sun) = (forecast.at(time), forecast.next_24_hours(time), place.sun_at(time));
+        Conditions::with(forecast.at(time), place, forecast, time)
+    }
+
+    pub fn expected_over(place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
+        Conditions::with(forecast.expected_at(time), place, forecast, time)
+    }
+
+    fn with(now: Hour, place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
+        let (next_24_hours, sun) = (forecast.next_24_hours(time), place.sun_at(time));
         let scene = Scene::most_noteworthy(&now, next_24_hours, sun.is_dark());
-        Conditions { now, next_24_hours, sun, scene }
+        Conditions { time, now, next_24_hours, sun, scene }
     }
 }
 

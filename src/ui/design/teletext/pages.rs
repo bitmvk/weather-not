@@ -1,14 +1,16 @@
 use super::picture::{rain, weather};
 use super::tables::{details, hours, week};
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
-use crate::barry::{Scene, Spoken};
+use crate::barry::{Scene, Spoken, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
 use crate::ui::app::{Page, State};
-use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words, tab_of_a_day};
+use crate::ui::design::{
+    Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city, tab_of_a_day,
+};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, wind_arrow};
-use rune::{Cx, El, ScrollSpec, Tx, col, el, row};
+use rune::{Cx, El, ScrollSpec, col, el, row};
 
 const BUTTONS: f32 = 50.0;
 const FIRST_PAGE: usize = 100;
@@ -112,7 +114,7 @@ fn words(g: Grid, head: &[String], tail: &str) -> El {
         .gap(12.0)
         .child(col().px(g.letter).gap(4.0).children(rows))
         .child(g.tell_across_the_page(tail, CYAN))
-        .label(format!("{} {tail}", head.join(" ")))
+        .label(read_aloud(head, tail))
 }
 
 fn headline(g: Grid, report: &Report) -> El {
@@ -274,24 +276,19 @@ fn back_and_days_to_step_between(g: Grid, report: &Report, shown: usize) -> El {
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let bottom = cx.safe_area()[2];
     let g = Grid::of_a_page(cx.window_size().0);
-    let city = s.place().map_or("City", |place| place.name.as_str());
-    let button = |words: &str, label: String, ground: Rgb, ink: Rgb, press: fn(&mut State, &mut Tx)| {
-        let button = el().h_full().px(g.letter).center().fill(ground.into()).role("button").label(label);
-        button.tap(press).child(g.say(words, ink).shrink().truncate())
+    let button = |words: &str, ground: Rgb, ink: Rgb| {
+        el().px(g.letter).fill(ground.into()).child(g.say(words, ink).shrink().truncate())
     };
-    let settings = button("Settings", "Settings".into(), RED, WHITE, |s, _| s.open(Page::Settings));
-    let cities = button(city, format!("{city}. Choose a city."), GREEN, BLACK, |s, _| s.open_cities());
-    let map = button("Map", "Open the map".into(), YELLOW, BLACK, |s, _| s.open_map());
-    row()
-        .key("bar")
-        .pin(Some(0.0), None, Some(0.0), Some(0.0))
-        .h(bottom + BUTTONS)
-        .pb(bottom)
-        .gap(2.0)
-        .fill(BLACK.into())
-        .claims_drag_axis(true)
-        .on_drag(State::swipe_bar)
-        .child(settings)
-        .child(cities.grow(1.0).min_w(0.0))
-        .child(map.w(g.x(9.0)))
+    bar_across_the_bottom(
+        [
+            button("Settings", RED, WHITE),
+            button(name_of_the_city(s), GREEN, BLACK),
+            button("Map", YELLOW, BLACK).w(g.x(9.0)),
+        ],
+        name_of_the_city(s),
+    )
+    .h(bottom + BUTTONS)
+    .pb(bottom)
+    .gap(2.0)
+    .fill(BLACK.into())
 }

@@ -1,8 +1,9 @@
 use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
 use crate::report::{Fall, Report};
 use crate::ui::app::State;
+use crate::ui::design::button_that_closes_the_details;
 use crate::ui::palette::{WHITE, rgb};
-use crate::ui::parts::{FeltPress, print};
+use crate::ui::parts::print;
 use crate::ui::tide::{Card, RADIUS, Tide};
 use crate::weather::Hour;
 use rune::{Cx, El, Transition, col, el, row};
@@ -25,15 +26,12 @@ pub fn view(s: &State) -> El {
         .live_fill(&marks.arrow_color)
         .live_offset(marks.arrow_along_its_edge.smooth(GLIDE));
     let under_the_card_to_cast_its_shadow = Tide::Rain.color();
-    let bubble = el()
+    let bubble = button_that_closes_the_details()
         .key("bubble")
         .size(SIZE[0], SIZE[1])
         .radius(RADIUS)
         .fill(under_the_card_to_cast_its_shadow.into())
         .shadow(6.0, 22.0, rgb(0).alpha(0.3))
-        .role("button")
-        .label("Close the details")
-        .tap(|s, _| s.hour = None)
         .live_offset(marks.from_there_to_its_side_of_the_row.smooth(GLIDE))
         .child(el().absolute(0.0, 0.0).live_offset(marks.edge_with_the_arrow.smooth(GLIDE)).child(arrow))
         .child(details.absolute(0.0, 0.0).size(SIZE[0], SIZE[1]));

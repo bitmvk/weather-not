@@ -1,4 +1,5 @@
 use super::home::written_by;
+use crate::barry::read_aloud;
 use crate::ui::app::{AdBreak, State};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::print;
@@ -44,7 +45,7 @@ pub fn view(s: &State, ad: &AdBreak, look: &Look, [width, height]: [f32; 2], [to
     let [nail_x, nail_y] = NAIL_THROUGH_THE_SIGN.map(|along| along - NAIL / 2.0);
     let nail = el().size(NAIL, NAIL).radius(NAIL / 2.0).fill(BRASS.into());
     el().size(width, height)
-        .label(format!("{} {}", ad.said.head.join(" "), ad.said.tail))
+        .label(read_aloud(&ad.said.head, &ad.said.tail))
         .child(words.absolute(0.0, 0.0))
         .child(el().absolute(0.0, ground).size(width, (height - ground).max(0.0)).fill(rgb(0).alpha(0.25)))
         .child(sign_that_falls(ad.writing).absolute(left, top_of_the_sign))

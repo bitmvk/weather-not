@@ -2,9 +2,10 @@ use super::picture::{bar_from_to, weather};
 use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::report::{Detail, Report};
 use crate::ui::app::State;
+use crate::ui::design::{button_that_closes_the_details, row_that_opens_a_day, row_that_opens_an_hour};
 use crate::ui::palette::Rgb;
-use crate::ui::parts::{FeltPress, wind_arrow};
-use crate::units::Extent;
+use crate::ui::parts::wind_arrow;
+use crate::weather::forecast::temperatures_of_days;
 use crate::weather::{HOUR, Hour};
 use rune::{El, col, el, row};
 
@@ -51,19 +52,15 @@ pub fn hours(s: &State, g: Grid, report: &Report, hours: &[Hour]) -> El {
 }
 
 fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, rain: String, is_open: bool) -> El {
-    let (time, units, name) = (hour.time, report.units, report.name_of(hour));
+    let (units, name) = (report.units, report.name_of(hour));
     let (temp, feels) = (units.temp(hour.temp), units.temp(hour.feels));
     let (ground, ink): (Rgb, fn(Rgb) -> Rgb) = if is_open { (YELLOW, |_| BLACK) } else { (BLACK, |ink| ink) };
     let picture = weather(hour.sky, report.is_dark(hour), block_of_a_small_picture(g));
     let picture_always_on_black = el().px(3.0).h_full().center().fill(BLACK.into()).child(picture);
-    el().key(format!("hour{time}"))
+    row_that_opens_an_hour(report, hour, is_open)
         .w_full()
         .h(ROW)
         .fill(ground.into())
-        .role("button")
-        .label(report.label_of(hour))
-        .expanded(is_open)
-        .pick(move |s, _| s.hour = if s.hour == Some(time) { None } else { Some(time) })
         .child(g.from(1.0, g.tall(name, ink(YELLOW))))
         .child(g.from(HOUR_SKY, picture_always_on_black))
         .child(g.up_to(HOUR_TEMP, g.tall(temp, ink(WHITE))))
@@ -74,25 +71,19 @@ fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, rain: String, is_open: 
 }
 
 fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
-    let fall = report.fall_in(hour);
-    let what = if fall.is_snow { "snow" } else { "rain" };
-    let chance = fall.chance.map_or(String::new(), |chance| format!(", {chance} chance"));
-    let margin = hour.margin.map_or(String::new(), |margin| format!(", {}", report.units.margin(margin)));
+    let [sky, fall] = report.sky_and_fall_of(hour);
     let fact = |(name, value): (&str, String)| {
         row().w(g.x(18.0)).gap(g.letter).child(g.say(name, CYAN)).child(g.say(value, WHITE))
     };
-    col()
+    button_that_closes_the_details()
         .key("details")
         .w_full()
         .px(g.letter)
         .py(10.0)
         .gap(6.0)
         .fill(BLUE.into())
-        .role("button")
-        .label("Close the details")
-        .tap(|s, _| s.hour = None)
-        .child(g.say(format!("{}{margin}", hour.sky.name()), YELLOW))
-        .child(g.say(format!("{} of {what}{chance}", fall.amount_with_unit), WHITE))
+        .child(g.say(sky, YELLOW))
+        .child(g.say(fall, WHITE))
         .child(row().w_full().flex_wrap().gaps(g.letter, 4.0).children(report.facts_of(hour).into_iter().map(fact)))
 }
 
@@ -100,15 +91,13 @@ pub fn week(g: Grid, report: &Report) -> El {
     const RAIN: Columns = 16.0;
     const LOW: Columns = 21.0;
     let (units, days) = (report.units, &report.days);
-    let span = Extent::of(days.iter().flat_map(|day| [day.low, day.high]));
+    let span = temperatures_of_days(days);
     let rows = days.iter().enumerate().map(|(i, day)| {
-        let (start, low, high) = (day.start, units.temp(day.low), units.temp(day.high));
+        let (low, high) = (units.temp(day.low), units.temp(day.high));
         let bar = bar_from_to(day.low, day.high, span, [g.x(12.0), 16.0]);
-        el().w_full()
+        row_that_opens_a_day(report, i)
+            .w_full()
             .h(ROW)
-            .role("button")
-            .label(report.label_of_day(i))
-            .tap(move |s, _| s.open_day(start))
             .child(g.from(1.0, g.tall(report.short_name(i), YELLOW)))
             .child(g.from(7.0, weather(day.sky, false, block_of_a_small_picture(g))))
             .child(g.up_to(RAIN, g.tall(report.rain_on(day), CYAN)))

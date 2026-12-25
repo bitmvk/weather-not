@@ -1,17 +1,18 @@
 use super::sheet::{self, LIP, Sheet};
 use super::{SIDE, ad, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
-use crate::barry::{Scene, Spoken};
+use crate::barry::{Scene, Spoken, read_aloud};
 use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::{Page, State};
 use crate::ui::bar;
-use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words};
+use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words, row_that_opens_a_day};
 use crate::ui::hand::{Hand, PRINT as SERIOUS_PRINT};
 use crate::ui::palette::{Rgb, WHITE, heat, rgb};
 use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style, wind_arrow};
 use crate::ui::sky::{self, Look};
 use crate::units::{Celsius, Extent};
+use crate::weather::forecast::temperatures_of_days;
 use crate::weather::{Alert, Day, Source};
 use rune::{Cx, El, Transition, col, el, row, text};
 use std::f32::consts::PI;
@@ -85,7 +86,7 @@ fn waiting(s: &State, error: Option<&Error>, look: &Look, [width, top]: [f32; 2]
     });
     el().size(width, HEIGHT_WITHOUT_A_FORECAST)
         .child(written(s, &script.head, &script.tail, look, [width, top]).absolute(0.0, 0.0))
-        .label(format!("{} {}", script.head.join(" "), script.tail))
+        .label(read_aloud(&script.head, &script.tail))
         .children(help)
 }
 
@@ -156,7 +157,7 @@ fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], is_movi
     let words = match report.headline() {
         Headline::Warning { title, remark: advice } => warning(title, advice, ink, [width, top]),
         Headline::Barry { rows, remark } => {
-            written(s, rows, remark, look, [width, top]).label(format!("{} {remark}", rows.join(" ")))
+            written(s, rows, remark, look, [width, top]).label(read_aloud(rows, remark))
         }
     };
     let mut height = 612.0 + top;
@@ -239,16 +240,12 @@ impl Ranges {
     fn new(days: &[Day], width: f32) -> Ranges {
         let columns = [Self::NAME, Self::SKY, Self::RAIN, Self::LOW, Self::HIGH, Self::WIND];
         let left_over = width - 2.0 * SIDE - columns.iter().sum::<f32>();
-        Ranges {
-            width,
-            bar: left_over.max(Self::LEAST_BAR),
-            temps: Extent::of(days.iter().flat_map(|day| [day.low, day.high])),
-        }
+        Ranges { width, bar: left_over.max(Self::LEAST_BAR), temps: temperatures_of_days(days) }
     }
 
     fn row_of(&self, report: &Report, index: usize) -> El {
         let (units, day) = (report.units, &report.days[index]);
-        let (start, low, high) = (day.start, units.temp(day.low), units.temp(day.high));
+        let (low, high) = (units.temp(day.low), units.temp(day.high));
         let cell = |width: f32, child: El| row().w(width).items_center().child(child);
         let ending = |width: f32, child: El| row().w(width).items_center().justify_end().child(child);
         let wind = row().gap(4.0).items_center().child(wind_arrow(day.wind_from, WHITE)).child(print(
@@ -257,16 +254,13 @@ impl Ranges {
             400.0,
             WHITE,
         ));
-        row()
+        row_that_opens_a_day(report, index)
             .w(self.width - 2.0 * Self::MARGIN)
             .h(36.0)
             .px(Self::PADDING)
             .items_center()
             .radius(12.0)
             .press_scale(0.98)
-            .role("button")
-            .label(report.label_of_day(index))
-            .tap(move |s, _| s.open_day(start))
             .child(cell(Self::NAME, print(report.short_name(index), 14.0, 700.0, WHITE)))
             .child(cell(Self::SKY, sky_icon(day.sky, false, 20.0, WHITE)))
             .child(ending(Self::RAIN, print(report.rain_on(day), 13.0, 400.0, rgb(0xBFE2FF)).pr(4.0)))

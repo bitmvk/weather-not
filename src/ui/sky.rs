@@ -73,14 +73,13 @@ impl Look {
 
     pub fn of_day(place: &Place, forecast: &Forecast, day: &Day) -> Look {
         let hours = forecast.hours_of(day);
-        let noon = day.noon();
-        let nearest = hours.iter().min_by_key(|h| (h.time - noon).abs()).expect("a day has hours");
+        let nearest = forecast.hour_nearest_to_noon(day);
         let water = if day.sky.is_wet() { hours.iter().map(|h| h.water).fold(0.0, f32::max) } else { 0.0 };
         let hour =
             Hour { sky: day.sky, temp: day.high, water, wind: day.wind, wind_from: day.wind_from, ..nearest.clone() };
         let is_dark_at_noon = false;
         let scene = Scene::most_noteworthy(&hour, std::slice::from_ref(&hour), is_dark_at_noon);
-        Look::of(&hour, scene, place.sun_at(noon))
+        Look::of(&hour, scene, place.sun_at(day.noon()))
     }
 
     pub fn of(now: &Hour, scene: Scene, sun: SunHeight) -> Look {

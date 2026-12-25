@@ -1,6 +1,6 @@
 use super::sky::Look;
 use super::widget::{Tap, Widget};
-use crate::report::Report;
+use crate::report::{Headline, Report};
 use crate::units::{Celsius, Extent, ZeroToOne, chance_worth_saying};
 use crate::weather::{Day, Hour, Sky};
 use rune::{El, el};
@@ -105,7 +105,16 @@ impl<'a> Face<'a> {
     }
 
     pub fn warning(&self) -> Option<&'a str> {
-        self.report.warning().map(|alert| alert.title.as_str())
+        match self.report.headline() {
+            Headline::Warning { title, .. } => Some(title),
+            Headline::Barry { .. } => None,
+        }
+    }
+
+    pub fn temperatures_of_the_next(&self, count_of_hours: usize) -> Extent {
+        let report = &self.report;
+        let hours = &report.forecast.next_24_hours(report.time)[..count_of_hours];
+        Extent::of(hours.iter().chain([&report.now]).map(|hour| hour.temp))
     }
 
     pub fn temperature_now(&self) -> String {

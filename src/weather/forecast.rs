@@ -186,9 +186,13 @@ impl Forecast {
         {
             return current.clone();
         }
-        let next = self.hours.partition_point(|h| h.time <= now).clamp(1, self.hours.len() - 1);
+        self.expected_at(now)
+    }
+
+    pub fn expected_at(&self, time: UnixSeconds) -> Hour {
+        let next = self.hours.partition_point(|h| h.time <= time).clamp(1, self.hours.len() - 1);
         let (a, b) = (&self.hours[next - 1], &self.hours[next]);
-        a.between(b, ((now - a.time) as f32 / (b.time - a.time) as f32).clamp(0.0, 1.0))
+        a.between(b, ((time - a.time) as f32 / (b.time - a.time) as f32).clamp(0.0, 1.0))
     }
 
     pub fn next_24_hours(&self, now: UnixSeconds) -> &[Hour] {
@@ -200,6 +204,10 @@ impl Forecast {
 
     pub fn hours_of(&self, day: &Day) -> &[Hour] {
         &self.hours[day.hours.clone()]
+    }
+
+    pub fn hour_nearest_to_noon(&self, day: &Day) -> &Hour {
+        self.hours_of(day).iter().min_by_key(|h| (h.time - day.noon()).abs()).expect("a day has hours")
     }
 
     pub fn days(&self, zone: &Zone, now: UnixSeconds) -> Vec<Day> {
@@ -256,6 +264,10 @@ pub fn temperatures(hours: &[Hour]) -> Extent {
     Extent::of(hours.iter().map(|h| h.temp))
 }
 
+pub fn temperatures_of_days(days: &[Day]) -> Extent {
+    Extent::of(days.iter().flat_map(|day| [day.low, day.high]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,6 +301,16 @@ mod tests {
     fn less_than_a_day_is_no_forecast() {
         let lasts = |hours| Forecast::just_fetched(Source::MetNorway, vec![Hour::default(); hours]).is_ok();
         assert_eq!([0, 1, 23, 24].map(lasts), [false, false, false, true]);
+    }
+
+    #[test]
+    fn what_was_measured_says_nothing_about_what_is_expected() {
+        let hours = (0..24).map(|i| Hour { time: i * HOUR, temp: i as f32, ..Hour::default() }).collect();
+        let measured = Hour { time: 2 * HOUR, temp: 30.0, ..Hour::default() };
+        let forecast = Forecast { current: Some(measured), ..Forecast::without_extras(Source::OpenMeteo, hours) };
+        let half_past_two = 2 * HOUR + HOUR / 2;
+        assert_eq!((forecast.at(half_past_two).temp, forecast.expected_at(half_past_two).temp), (30.0, 2.5));
+        assert_eq!(forecast.at(4 * HOUR).temp, 4.0);
     }
 
     #[test]

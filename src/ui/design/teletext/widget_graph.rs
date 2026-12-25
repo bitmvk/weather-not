@@ -4,11 +4,11 @@ use super::widget::{
     ALARM, HEAD, HEIGHT_OF_A_PLAIN_ROW, PLAIN, alarm, banner_with_the_temperature, ground, ink, plain_rows,
 };
 use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
-use crate::report::name_of_what_falls;
+use crate::report::{greatest_chance_in, name_of_what_falls};
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, on_tap};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::Tap;
-use crate::units::{Celsius, Extent, chance_worth_saying};
+use crate::units::{Celsius, Extent};
 use crate::weather::Hour;
 use rune::{El, Shape, canvas, col, el, row};
 
@@ -21,7 +21,7 @@ pub fn graph(face: &Face) -> El {
     let [width, height] = face.size;
     let ahead = &face.report.ahead;
     let hours = if face.is_wide() { &ahead[..] } else { &ahead[..ahead.len().min(HOURS_ON_A_NARROW_ONE)] };
-    let temps = temperatures(face, hours.len());
+    let temps = face.temperatures_of_the_next(hours.len());
     let (over_the_facts, below) = warning_or_comment(face);
     let top = below + ROW + 9.0;
     let step = (width - 2.0 * SIDE) / hours.len() as f32;
@@ -37,12 +37,6 @@ pub fn graph(face: &Face) -> El {
         .child(piles.draw().absolute(SIDE, top))
         .children(names_of_the_hours(face, hours, step))
         .children(face.taps_on_three_hours_each(hours, area_of))
-}
-
-fn temperatures(face: &Face, count: usize) -> Extent {
-    let report = &face.report;
-    let hours = &report.forecast.next_24_hours(report.time)[..count];
-    Extent::of(hours.iter().chain([&report.now]).map(|hour| hour.temp))
 }
 
 fn warning_or_comment(face: &Face) -> (Option<El>, f32) {
@@ -67,9 +61,8 @@ fn facts(face: &Face, hours: &[Hour], temps: Extent) -> El {
         let name = (width >= 300.0).then(|| PLAIN.say(name, color(GREEN)));
         row().gap(PLAIN.letter).children(name).child(PLAIN.say(value, color(ink)))
     };
-    let wettest = hours.iter().filter_map(|hour| hour.chance).fold(0.0, f32::max);
     let what_falls = name_of_what_falls(hours);
-    let rain = chance_worth_saying(Some(wettest)).filter(|_| width >= 130.0);
+    let rain = greatest_chance_in(hours).filter(|_| width >= 130.0);
     row()
         .size(width - 2.0 * SIDE, ROW)
         .gap(2.0 * PLAIN.letter)
@@ -146,8 +139,13 @@ mod tests {
             let widget = Widget { on_light, ..sample("rain", "teletext", see_through).unwrap() };
             let face = Face::once_there_is_a_forecast(&widget, [360.0, 215.0]).unwrap();
             let hours = &face.report.ahead;
-            let piles =
-                Piles { face: &face, hours, temps: temperatures(&face, hours.len()), step: 14.0, height: 100.0 };
+            let piles = Piles {
+                face: &face,
+                hours,
+                temps: face.temperatures_of_the_next(hours.len()),
+                step: 14.0,
+                height: 100.0,
+            };
             hours.iter().flat_map(|hour| piles.blocks_from_the_ground_up(hour)).collect::<Vec<Rgb>>()
         };
         let (on_dark, on_light) = (blocks_on(false), blocks_on(true));

@@ -66,7 +66,7 @@ pub struct Report<'a> {
 impl<'a> Report<'a> {
     pub fn new(place: &'a Place, forecast: &'a Forecast, script: &'a Script, units: Units, time: UnixSeconds) -> Self {
         let zone = place.zone();
-        let Conditions { now, next_24_hours: next, sun, scene } = Conditions::over(place, forecast, time);
+        let Conditions { now, next_24_hours: next, sun, scene, .. } = Conditions::over(place, forecast, time);
         let Extent { least: low, most: high } = Extent::of(next.iter().chain([&now]).map(|h| h.temp));
         let mut ahead = next.to_vec();
         (ahead[0].temp, ahead[0].feels) = (now.temp, now.feels);
@@ -96,6 +96,14 @@ impl<'a> Report<'a> {
 
     pub fn about_week(&self) -> Option<&'a str> {
         self.warning().is_none().then_some(&self.script.week)
+    }
+
+    pub fn sky_and_fall_of(&self, hour: &Hour) -> [String; 2] {
+        let Fall { is_snow, amount_with_unit, chance } = self.fall_in(hour);
+        let margin = hour.margin.map_or(String::new(), |margin| format!(", {}", self.units.margin(margin)));
+        let what = if is_snow { "snow" } else { "rain" };
+        let chance = chance.map_or(String::new(), |chance| format!(", {chance} chance"));
+        [format!("{}{margin}", hour.sky.name()), format!("{amount_with_unit} of {what}{chance}")]
     }
 
     pub fn wind(&self, speed: KilometresPerHour, from: DegreesFromNorth) -> String {
@@ -341,6 +349,10 @@ impl<'a> Report<'a> {
 
 pub fn name_of_what_falls(hours: &[Hour]) -> &'static str {
     if hours.iter().any(Hour::is_snowy) { "Snow" } else { "Rain" }
+}
+
+pub fn greatest_chance_in(hours: &[Hour]) -> Option<String> {
+    chance_worth_saying(hours.iter().filter_map(|hour| hour.chance).reduce(f32::max))
 }
 
 fn is_more_than_nothing(amount: &str) -> bool {

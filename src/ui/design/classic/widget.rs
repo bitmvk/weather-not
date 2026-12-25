@@ -1,6 +1,6 @@
 use super::chart::{mesh_as_a_fill_leaves_notches, steps_across};
 use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
-use crate::barry::Scene;
+use crate::barry::{Scene, read_aloud};
 use crate::report::{Headline, title_in_two_rows};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
 use crate::ui::hand::{Hand, PRINT};
@@ -225,7 +225,7 @@ fn forecast(face: &Face) -> El {
 }
 
 fn tappable(part: El, words: &Words) -> El {
-    on_tap(part, words.tap, format!("{} {}", words.rows.join(" "), words.remark))
+    on_tap(part, words.tap, read_aloud(&words.rows, words.remark))
 }
 
 fn hours_side_by_side(face: &Face, hours: Vec<Part>, may_rain: bool, tall: f32) -> El {

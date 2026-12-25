@@ -90,6 +90,10 @@ impl Saying {
     }
 }
 
+pub fn read_aloud(head: &[String], tail: &str) -> String {
+    format!("{} {tail}", head.join(" "))
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Spoken {
     pub head: Vec<String>,

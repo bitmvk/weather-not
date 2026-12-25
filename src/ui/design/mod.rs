@@ -1,15 +1,15 @@
 pub mod classic;
 mod teletext;
 
-use super::app::{AdBreak, State};
+use super::app::{AdBreak, Page, State};
 use super::parts::FeltPress;
 use super::theme::Theme;
 use super::widget::Widget;
 use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::Report;
-use crate::weather::Source;
-use rune::{Cx, El, Tx, col, el};
+use crate::weather::{Hour, Source};
+use rune::{Cx, El, Tx, col, el, row};
 
 pub struct Design {
     pub id: &'static str,
@@ -65,6 +65,43 @@ pub fn tab_of_a_day(report: &Report, index: usize, is_shown: bool) -> El {
         .checked(is_shown)
         .label(format!("{}, {}", report.day_name(index), report.date_of(index)))
         .pick(move |s, _| s.open_day(start))
+}
+
+pub fn row_that_opens_an_hour(report: &Report, hour: &Hour, is_open: bool) -> El {
+    let time = hour.time;
+    row()
+        .key(format!("hour{time}"))
+        .role("button")
+        .label(report.label_of(hour))
+        .expanded(is_open)
+        .pick(move |s, _| s.hour = if s.hour == Some(time) { None } else { Some(time) })
+}
+
+pub fn button_that_closes_the_details() -> El {
+    col().role("button").label("Close the details").tap(|s, _| s.hour = None)
+}
+
+pub fn row_that_opens_a_day(report: &Report, index: usize) -> El {
+    let start = report.days[index].start;
+    row().role("button").label(report.label_of_day(index)).tap(move |s, _| s.open_day(start))
+}
+
+pub fn name_of_the_city(s: &State) -> &str {
+    s.place().map_or("City", |place| place.name.as_str())
+}
+
+pub fn bar_across_the_bottom([settings, city, map]: [El; 3], name_of_the_city: &str) -> El {
+    let button = |look: El, label: String, press: fn(&mut State, &mut Tx)| {
+        look.h_full().center().role("button").label(label).tap(press)
+    };
+    row()
+        .key("bar")
+        .pin(Some(0.0), None, Some(0.0), Some(0.0))
+        .claims_drag_axis(true)
+        .on_drag(State::swipe_bar)
+        .child(button(settings, "Settings".into(), |s, _| s.open(Page::Settings)))
+        .child(button(city, format!("{name_of_the_city}. Choose a city."), |s, _| s.open_cities()).grow(1.0).min_w(0.0))
+        .child(button(map, "Open the map".into(), |s, _| s.open_map()))
 }
 
 impl State {
