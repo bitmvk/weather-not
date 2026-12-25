@@ -194,6 +194,7 @@ fn log_failure<T, E: std::fmt::Display>(name: &str, result: Result<T, E>) -> Opt
 mod tests {
     use super::*;
     use crate::place;
+    use crate::weather::RainByQuarterHour;
     use crate::widget_choice::Kind;
 
     fn glasgow() -> Place {
@@ -253,5 +254,21 @@ mod tests {
         let widget = Choice { kind: Some(Kind::Week), spot: Spot::Here, level: None, see_through: true };
         assert_eq!(settings.chosen(7), widget);
         assert_eq!(settings.chosen(8).level, Some(Level::OnAir), "one that nothing was chosen for");
+    }
+
+    #[test]
+    fn a_forecast_saved_by_alpha_34_still_opens() {
+        let saved = r#"{
+            "source": "OpenMeteo", "fetched": 1797965255, "expires": null,
+            "hours": [{"time": 1797897600, "temp": 2.3, "margin": 0.64, "feels": 0.1, "sky": "Drizzle", "chance": 0.0,
+                "water": 0.1, "snow": 0.0, "wind": 2.9, "gust": 5.8, "wind_from": 334.0, "humidity": 98.0, "dew": 2.0,
+                "uv": 0.0, "cloud": 1.0, "pressure": 996.9, "visibility": 1.86}],
+            "current": null, "soon": [1797965100, [0.0, 0.05]], "air": {"European": 37.0},
+            "alerts": [{"title": "Gale Warning", "text": "", "advice": "Stay in.", "sender": "NWS", "severe": true}]
+        }"#;
+        let forecast: Forecast = serde_json::from_str(saved).unwrap();
+        let soon = RainByQuarterHour { start: 1797965100, amounts: vec![0.0, 0.05] };
+        assert_eq!((forecast.hours[0].temp, forecast.soon.as_ref()), (2.3, Some(&soon)));
+        assert_eq!(forecast.severe_warning().map(|alert| &*alert.title), Some("Gale Warning"));
     }
 }
