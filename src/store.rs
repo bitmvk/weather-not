@@ -3,6 +3,7 @@
 
 use crate::barry::Level;
 use crate::map::{Layers, Style};
+use crate::net::Error;
 use crate::place::Place;
 use crate::ui::widget::{Choice, Placed, Spot};
 use crate::units::Units;
@@ -11,6 +12,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -114,6 +116,21 @@ pub fn load_forecast(place: &Place, source: Source, now: i64) -> Option<Forecast
 
 pub fn save_forecast(place: &Place, forecast: &Forecast) {
     write(&forecast_file(place, forecast.source), forecast);
+}
+
+/// The only way to a newer forecast, for the app and the widgets alike: the saved one if that is not
+/// `age` seconds old yet, or else a download, which is then saved. Blocks. One goes at a time, so
+/// whoever comes second finds what the first one downloaded.
+pub fn update_forecast(place: &Place, source: Source, server: &str, age: i64) -> Result<Forecast, Error> {
+    static TURN: Mutex<()> = Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    let now = jiff::Timestamp::now().as_second();
+    if let Some(saved) = load_forecast(place, source, now).filter(|f| !f.is_due(now, age)) {
+        return Ok(saved);
+    }
+    let forecast = source.fetch(place, server)?;
+    save_forecast(place, &forecast);
+    Ok(forecast)
 }
 
 /// Deletes saved forecasts for places that neither the app nor a widget is about any more.

@@ -13,8 +13,8 @@ use crate::place::{Place, Zone};
 use serde::{Deserialize, Serialize};
 
 pub const HOUR: i64 = 3600;
-/// How old a forecast gets before it is fetched again, in seconds.
-pub const STALE: i64 = 30 * 60;
+/// How old a forecast gets before the app and the widgets want a newer one, in seconds.
+pub const STALE: i64 = 2 * HOUR;
 
 /// Where forecasts come from. Only one is used at a time.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,9 +256,13 @@ impl Day {
 }
 
 impl Forecast {
-    /// Whether it is over `age` seconds old and its source has something newer by now.
+    /// When it is `age` seconds old and its source has something newer.
+    pub fn due_at(&self, age: i64) -> i64 {
+        (self.fetched + age).max(self.expires.unwrap_or(i64::MIN))
+    }
+
     pub fn is_due(&self, now: i64, age: i64) -> bool {
-        self.expires.is_none_or(|t| now > t) && now - self.fetched > age
+        now >= self.due_at(age)
     }
 
     /// Conditions at `now`, between the two nearest hours.

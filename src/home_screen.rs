@@ -14,8 +14,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 /// What Kotlin gets besides the pixels, as JSON.
 #[derive(Serialize)]
 struct Answer {
-    /// Whether to download a newer forecast.
-    due: bool,
+    /// In how many seconds to update the forecast, if one is wanted.
+    wait: Option<i64>,
     /// What can be tapped on each picture.
     zones: Vec<Vec<Zone>>,
 }
@@ -61,19 +61,20 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
         placed.dedup_by_key(|widget| widget.id);
         widget::set_placed(&placed);
 
-        let (mut due, mut zones) = (false, Vec::new());
+        let (mut waits, mut zones) = (Vec::new(), Vec::new());
         if count > 0 {
             let mut painter = Painter::new()?;
             for i in 0..count {
                 let mut widget = Widget::load(&pictures[i]);
                 widget.on_light = on_light != 0;
-                due |= widget.is_due();
+                waits.extend(widget.due_in());
                 let picture = widget.draw(&mut painter, sizes[i], points[i]);
                 fill(&mut env, &buffers, i, &picture.pixels)?;
                 zones.push(picture.zones);
             }
         }
-        let json = serde_json::to_string(&Answer { due, zones }).map_err(text)?;
+        let wait = waits.into_iter().min();
+        let json = serde_json::to_string(&Answer { wait, zones }).map_err(text)?;
         env.new_string(json).map_err(text)
     });
     answer.map_or(std::ptr::null_mut(), |json| json.into_raw())
@@ -93,7 +94,7 @@ fn fill(env: &mut JNIEnv, buffers: &JObjectArray, i: usize, pixels: &[u8]) -> Re
     Ok(())
 }
 
-/// `Widgets.fetch`: downloads every forecast that is due. Blocks.
+/// `Widgets.fetch`: updates every forecast that is due. Blocks.
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_fetch(
     mut env: JNIEnv,

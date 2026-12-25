@@ -72,7 +72,7 @@ internal object Widgets {
     /** Runs [work] in the background, one after the other. */
     fun later(work: () -> Unit) = worker.execute(work)
 
-    /** Downloads every forecast that should be newer by now. Blocks. */
+    /** Updates every forecast that should be newer by now. Blocks. */
     fun fetch(context: Context) = fetch(context.filesDir.path, context.cacheDir.path)
 
     /** The number of every widget there is, with its place in [KINDS]. */
@@ -90,9 +90,9 @@ internal object Widgets {
         val pixels: ByteBuffer = ByteBuffer.allocateDirect(width * height * 4)
     }
 
-    /** Draws every widget there is. True when there should be a newer forecast by now. */
-    fun update(context: Context): Boolean {
-        val manager = AppWidgetManager.getInstance(context) ?: return false
+    /** Draws every widget there is. Says in how many seconds to update the forecast, if one is wanted. */
+    fun update(context: Context): Long? {
+        val manager = AppWidgetManager.getInstance(context) ?: return null
         val screen = context.resources.displayMetrics
         val room = SHARE * screen.widthPixels * screen.heightPixels
         val sheets = placed(context).flatMap { (id, kind) ->
@@ -112,7 +112,7 @@ internal object Widgets {
             sheets.map { it.scale }.toFloatArray(),
             isWallpaperLight(context),
             sheets.map { it.pixels }.toTypedArray(),
-        ) ?: return false
+        ) ?: return null
         val json = JSONObject(answer)
         val zones = json.getJSONArray("zones")
         for ((id, own) in sheets.withIndex().groupBy { it.value.id }) {
@@ -124,7 +124,7 @@ internal object Widgets {
             }
             manager.updateAppWidget(id, together(views))
         }
-        return json.getBoolean("due")
+        return if (json.isNull("wait")) null else json.getLong("wait")
     }
 
     /** Whether words on the wallpaper should be dark. Older versions of Android do not say. */
@@ -135,7 +135,7 @@ internal object Widgets {
     }
 
     /**
-     * Draws every widget from what is saved, and has a newer forecast downloaded if it is time. In the
+     * Draws every widget from what is saved, and has the forecast updated when it is time. In the
      * background, and only once when several ask at the same time, as every kind of widget does after
      * the phone starts. Then calls [done].
      */
@@ -143,7 +143,7 @@ internal object Widgets {
         isAsked.set(true)
         later {
             try {
-                if (isAsked.getAndSet(false) && update(context)) RefreshJob.schedule(context)
+                if (isAsked.getAndSet(false)) update(context)?.let { RefreshJob.schedule(context, it) }
             } finally {
                 done()
             }

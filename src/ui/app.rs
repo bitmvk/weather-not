@@ -551,8 +551,8 @@ impl State {
 
     // Forecasts
 
-    /// Reads the saved forecast of every place that has none here or an old one, as the home screen
-    /// downloads its own. True when that brought a newer one for the place on screen.
+    /// Reads the saved forecast of every place that has none here or an old one, as a widget may have
+    /// had it updated. True when that brought a newer one for the place on screen.
     fn load_saved(&mut self) -> bool {
         let mut on_screen = false;
         for place in self.settings.places.iter().chain(&self.widget_city()) {
@@ -598,7 +598,7 @@ impl State {
     }
 
     /// Fetches every place whose forecast is out of date, the one on screen first, and the city of the
-    /// widget whose page is open, unless the home screen has already downloaded a newer one. `force` is
+    /// widget whose page is open, unless a widget has already had it updated. `force` is
     /// for when someone asks for it; a source's own "not before" time is still respected.
     pub fn refresh(&mut self, force: bool) {
         if self.step.is_some_and(|step| step != Step::Source) {
@@ -630,10 +630,7 @@ impl State {
         let server = self.settings.open_meteo_server.clone();
         let _ = rune::task::spawn("forecast", move || {
             for place in due {
-                let answer = source.fetch(&place, &server);
-                if let Ok(forecast) = &answer {
-                    store::save_forecast(&place, forecast);
-                }
+                let answer = store::update_forecast(&place, source, &server, age);
                 handle.update(move |s: &mut State, _| s.fetched(&place, source, answer));
             }
         });
@@ -890,7 +887,7 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_forecast_from_the_home_screen_is_used_instead_of_a_download() {
+    fn a_forecast_that_a_widget_updated_is_used_without_an_ad_break() {
         let mut rt = aged(0);
         rt.update(|s, _| {
             // A place that no other test saves a forecast for, and the real clock.
@@ -901,7 +898,7 @@ mod tests {
             let later = (now - s.now) / HOUR * HOUR;
             forecast.hours.iter_mut().chain(&mut forecast.current).for_each(|hour| hour.time += later);
             (s.frozen, s.now) = (false, now);
-            s.settings.source = forecast.source;
+            (forecast.source, s.settings.source) = (Source::OpenMeteo, Source::OpenMeteo);
 
             forecast.fetched = now - 2 * STALE;
             s.forecasts = HashMap::from([(place.key(), Rc::new(forecast.clone()))]);
@@ -912,6 +909,9 @@ mod tests {
         let age = rt.state.now - rt.state.forecast().unwrap().fetched;
         assert!(age < STALE, "still the one from {age} seconds ago");
         assert!(rt.state.ad.is_none());
+        let nobody = "http://127.0.0.1:9";
+        let update = |s: &State| store::update_forecast(s.place().unwrap(), s.settings.source, nobody, STALE);
+        assert!(update(&rt.state).is_ok(), "downloaded what is already there");
 
         // What is saved can also be the older one.
         rt.update(|s, _| {
@@ -924,6 +924,7 @@ mod tests {
         });
         reopen(&mut rt, false);
         assert_eq!(rt.state.now - rt.state.forecast().unwrap().fetched, 2 * STALE);
+        assert!(update(&rt.state).is_err(), "took an old one for a new one");
         store::remove(&format!("forecast_{}_{:?}.json", rt.state.place().unwrap().key(), rt.state.settings.source));
     }
 

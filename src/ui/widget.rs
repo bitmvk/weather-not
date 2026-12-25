@@ -301,12 +301,13 @@ impl Widget {
         *source == self.settings.source && self.wanted().is_some_and(|place| place.key() == *key)
     }
 
-    /// Whether there should be a newer forecast by now, or one for another place or source.
-    pub fn is_due(&self) -> bool {
-        let Some(wanted) = self.wanted() else { return false };
+    /// In how many seconds there should be a newer forecast. None are left if it is time, or if this one
+    /// is for another place or source. Nothing when no forecast is wanted.
+    pub fn due_in(&self) -> Option<i64> {
+        let wanted = self.wanted()?;
         let is_here = self.place.as_ref().is_some_and(|place| place.key() == wanted.key());
         let forecast = self.forecast.as_ref().filter(|f| is_here && f.source == self.settings.source);
-        forecast.is_none_or(|f| f.is_due(self.now, STALE))
+        Some(forecast.map_or(0, |f| (f.due_at(STALE) - self.now).max(0)))
     }
 
     /// Draws it in a size given in pixels. A point is `scale` pixels.
@@ -350,20 +351,20 @@ fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
     (design.widget)(widget, cx.window_size().into())
 }
 
-/// Downloads every forecast that a widget is due. Blocks. When one fails, the old one stays.
+/// Updates every forecast that a widget is due. Blocks. When one fails, the old one stays.
 pub fn fetch() {
     let mut asked = Vec::new();
     let mut failures: Vec<Failure> = Vec::new();
     for placed in placed() {
         let widget = Widget::load(&placed);
-        let Some(place) = widget.wanted().filter(|place| widget.is_due() && !asked.contains(&place.key())) else {
+        let Some(place) = widget.wanted().filter(|place| widget.due_in() == Some(0) && !asked.contains(&place.key()))
+        else {
             continue;
         };
         let source = widget.settings.source;
         asked.push(place.key());
-        match source.fetch(place, &widget.settings.open_meteo_server) {
-            Ok(forecast) => store::save_forecast(place, &forecast),
-            Err(error) => failures.push((place.key(), source, error)),
+        if let Err(error) = store::update_forecast(place, source, &widget.settings.open_meteo_server, STALE) {
+            failures.push((place.key(), source, error));
         }
     }
     store::write(FAILURES_FILE, &failures);
@@ -617,20 +618,20 @@ mod tests {
             let (settings, choice) = (settings.clone(), Choice::default());
             let (place, forecast) = pick(&settings, &choice.spot, before, find);
             let widget = Widget { settings, choice, now, place, forecast, desk: desk.clone(), on_light: false };
-            (widget.place.as_ref().map(|p| p.name.clone()), widget.forecast.is_some(), widget.is_due())
+            (widget.place.as_ref().map(|p| p.name.clone()), widget.forecast.is_some(), widget.due_in())
         };
 
         let (old_name, new_name) = (Some(old.name.clone()), Some(new.name.clone()));
-        assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name.clone(), true, true));
-        assert_eq!(show(&settings, before.as_ref(), &[&old, &new]), (new_name.clone(), true, false));
-        assert_eq!(show(&settings, before.as_ref(), &[]), (new_name.clone(), false, true));
-        assert_eq!(show(&settings, None, &[&old]), (new_name, false, true));
+        assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name.clone(), true, Some(0)));
+        assert_eq!(show(&settings, before.as_ref(), &[&old, &new]), (new_name.clone(), true, Some(STALE)));
+        assert_eq!(show(&settings, before.as_ref(), &[]), (new_name.clone(), false, Some(0)));
+        assert_eq!(show(&settings, None, &[&old]), (new_name, false, Some(0)));
 
         settings.places = vec![old.clone()];
         settings.source = Source::ALL.into_iter().find(|&other| other != source).unwrap();
-        assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name, true, true), "another source");
+        assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name, true, Some(0)), "another source");
         settings.onboarded = false;
-        assert_eq!(show(&settings, before.as_ref(), &[&old]), (None, false, false));
+        assert_eq!(show(&settings, before.as_ref(), &[&old]), (None, false, None));
     }
 
     #[test]

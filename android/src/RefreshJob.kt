@@ -6,9 +6,13 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
 import kotlin.concurrent.thread
 
-/** Downloads the forecast for the home screen as soon as there is a network, and draws it. */
+/**
+ * Updates the forecast for the home screen when the last one gets old, as soon as there is a network, and
+ * draws it.
+ */
 class RefreshJob : JobService() {
     override fun onStartJob(job: JobParameters): Boolean {
         isRunning = true
@@ -16,10 +20,12 @@ class RefreshJob : JobService() {
         thread(name = "refresh") {
             Widgets.fetch(this)
             Widgets.later {
-                // Still due if it failed, or if the app went to another place meanwhile.
-                val again = Widgets.update(this)
+                val wait = Widgets.update(this)
                 isRunning = false
-                jobFinished(job, again)
+                // Still due if it failed, or if the app went to another place meanwhile.
+                jobFinished(job, wait == 0L)
+                // The main thread is what ends this job. The next one would stop it if it came earlier.
+                if (wait != null && wait > 0) Handler(mainLooper).post { schedule(applicationContext, wait) }
             }
         }
         return true
@@ -39,11 +45,12 @@ class RefreshJob : JobService() {
 
         @Volatile private var isRunning = false
 
-        /** Takes the place of a job that waits to try again, so that one goes now. */
-        fun schedule(context: Context) {
+        /** In [wait] seconds, or when Android next lets it. Takes the place of a job that is still waiting. */
+        fun schedule(context: Context, wait: Long) {
             // It would be stopped half-way.
             if (isRunning) return
             val job = JobInfo.Builder(ID, ComponentName(context, RefreshJob::class.java))
+                .setMinimumLatency(wait * 1000)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setBackoffCriteria(PAUSE_MS, JobInfo.BACKOFF_POLICY_LINEAR)
             context.getSystemService(JobScheduler::class.java).schedule(job.build())
