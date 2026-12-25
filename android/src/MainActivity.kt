@@ -76,15 +76,8 @@ class MainActivity : RuneActivity() {
         val known = newestKnown()
         if (known != null && System.currentTimeMillis() - known.time < FRESH_MS) return finish(known)
         stopListening()
-        val listener = object : LocationListener {
+        val listener = object : ListenerWithTheCallbacksThatAndroid10AndOlderCrashWithout() {
             override fun onLocationChanged(location: Location) = finish(location)
-
-            @Deprecated("Android 10 and older crash without it")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-
-            override fun onProviderEnabled(provider: String) {}
-
-            override fun onProviderDisabled(provider: String) {}
         }
         try {
             val providers = providersThatNeedNoPreciseLocationOnAndroid11()
@@ -118,4 +111,13 @@ class MainActivity : RuneActivity() {
         const val DENIED = 1
         const val NOT_FOUND = 2
     }
+}
+
+private abstract class ListenerWithTheCallbacksThatAndroid10AndOlderCrashWithout : LocationListener {
+    @Deprecated("Newer Android no longer calls it")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+    override fun onProviderEnabled(provider: String) {}
+
+    override fun onProviderDisabled(provider: String) {}
 }
