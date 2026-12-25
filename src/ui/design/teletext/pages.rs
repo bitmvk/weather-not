@@ -66,7 +66,7 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
         .label(format!("{line}. Tap to update."))
         .tap(|s, _| s.refresh(true))
         .child(g.tell(line, GREEN));
-    let trouble = s.error.as_ref().map(|error| g.tell(problem(error, report.forecast.source), WHITE));
+    let trouble = s.error().map(|error| g.tell(problem(error, report.forecast.source), WHITE));
     col()
         .w_full()
         .child(banner)

@@ -1,13 +1,14 @@
-//! The settings of one widget, under a drawing of it.
-
 use super::app::State;
 use super::bar;
 use super::desk::Desk;
-use super::palette::rgb;
+use super::palette::{Rgb, rgb};
 use super::widget::{Choice, Kind, Spot, Widget};
 use crate::barry::{Briefing, Level, SplitMix64};
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
+
+const MARGIN_OF_A_PAGE: f32 = 20.0;
+const COLOURS_THAT_STAND_IN_FOR_THE_WALLPAPER: [Rgb; 2] = [rgb(0x2F6C73), rgb(0x6B3F63)];
 
 pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
     let t = s.theme();
@@ -41,7 +42,6 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
     t.page(cx, "Widget", "widget", content)
 }
 
-/// Which city it is about: the app's, or one that is searched for and then stays.
 fn cities(s: &State, id: i32, chosen: &Spot) -> El {
     let t = s.theme();
     let part = t
@@ -54,9 +54,8 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
     let app = t.choice("As in the app", "Changes with the city you pick there.", *chosen == Spot::App, move |s, _| {
         s.set_widget_spot(id, Spot::App);
     });
-    // One that the app does not have comes after those that it has.
-    let own = chosen.city().filter(|_| !s.settings.places.iter().any(|place| chosen.is(place)));
-    let cities = s.settings.places.iter().chain(own).map(|place| {
+    let city_the_app_does_not_have = chosen.city().filter(|_| !s.settings.places.iter().any(|place| chosen.is(place)));
+    let cities = s.settings.places.iter().chain(city_the_app_does_not_have).map(|place| {
         let about =
             if place.follows_the_phone { "Where you are, as of the last time the app was open." } else { &place.area };
         let spot = Spot::of(place);
@@ -65,30 +64,41 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
     part.child(col().key("cities").w_full().gap(8.0).child(app).children(cities))
 }
 
-/// The widget as it will look, with words Barry made up for here.
 fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
-    let room = cx.window_size().0 - 40.0;
+    let room = cx.window_size().0 - 2.0 * MARGIN_OF_A_PAGE;
     let [width, height] = s.placed(id).size_in_points;
     let size = [width.min(room), height];
-    let see_through = choice.see_through;
-    let place = s.settings.place_of(&choice.spot).cloned();
-    let forecast = place.as_ref().and_then(|place| s.forecast_for(place)).map(|f| (**f).clone());
-    let level = choice.level.unwrap_or(s.level());
-    // The same words for as long as the page is open.
-    let mut desk = Desk { hand: id.unsigned_abs() as usize, random: SplitMix64(7), ..Desk::default() };
-    let known = place.as_ref().zip(forecast.as_ref());
-    desk.briefing = known.map(|(place, f)| Briefing::new(f, place, s.units(), s.now));
-    desk.write(level, s.error.as_ref());
-    let widget = Widget { settings: s.settings.clone(), choice, now: s.now, place, forecast, desk, on_light: false };
     let mut stand = el().w_full().center().py(18.0).radius(24.0);
-    if see_through {
-        // For want of the real wallpaper.
-        stand = stand.linear_gradient(PI * 0.75, [(0.0, rgb(0x2F6C73).into()), (1.0, rgb(0x6B3F63).into())]);
+    if choice.see_through {
+        let [from, to] = COLOURS_THAT_STAND_IN_FOR_THE_WALLPAPER;
+        stand = stand.linear_gradient(PI * 0.75, [(0.0, from.into()), (1.0, to.into())]);
     }
-    stand.child((s.design().widget)(&widget, size).inert())
+    let widget = widget_as_it_will_look(s, id, choice);
+    stand.child((widget.design.widget)(&widget, size).inert())
 }
 
-/// The part of the settings page that lists the widgets.
+fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {
+    let place = s.settings.place_of(&choice.spot).cloned();
+    let forecast = place.as_ref().and_then(|place| s.forecast_for(place)).cloned();
+    let error = place.as_ref().and_then(|place| s.failures.of(place, s.settings.source));
+    let always_the_same_words = SplitMix64(7);
+    let mut desk = Desk { hand: id.unsigned_abs() as usize, random: always_the_same_words, ..Desk::default() };
+    let known = place.as_ref().zip(forecast.as_deref());
+    desk.briefing = known.map(|(place, f)| Briefing::new(f, place, s.units(), s.now));
+    desk.write(choice.level.unwrap_or(s.level()), error);
+    Widget {
+        design: s.design(),
+        always_print: s.settings.always_print,
+        units: s.units(),
+        choice,
+        now: s.now,
+        place,
+        forecast,
+        desk,
+        on_light: false,
+    }
+}
+
 pub fn list(s: &State) -> El {
     let t = s.theme();
     let part = t.section("Widgets");
@@ -102,4 +112,35 @@ pub fn list(s: &State) -> El {
         t.link(&format!("{}, {city}", chosen.kind().name()), move |s, _| s.open_widget(id))
     });
     part.children(rows)
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+    use crate::net::Error;
+    use crate::place::Place;
+    use crate::ui::demo;
+
+    #[test]
+    fn a_preview_only_tells_of_the_failure_of_its_own_city() {
+        let mut state = State::new(None, crate::store::Settings::default());
+        demo::SCENES.iter().find(|(name, _)| *name == "widget").unwrap().1(&mut state);
+        let (app_place, source) = (state.place().unwrap().clone(), state.settings.source);
+        let far = Place { name: "Far".into(), lat: 10.0, ..app_place.clone() };
+        let of_far = Choice { spot: Spot::City(far.clone()), level: Some(Level::OffAir), ..Choice::default() };
+        let words = |state: &State| widget_as_it_will_look(state, 4, of_far.clone()).desk.script;
+        let while_loading = words(&state);
+        state.failures.note(&app_place, source, Error::NotCovered);
+        assert_eq!(words(&state), while_loading, "that was another city");
+        state.failures.note(&far, source, Error::NotCovered);
+        assert_ne!(words(&state), while_loading);
+    }
+
+    #[test]
+    fn a_preview_shares_the_forecast_of_the_app() {
+        let mut state = State::new(None, crate::store::Settings::default());
+        demo::SCENES.iter().find(|(name, _)| *name == "widget").unwrap().1(&mut state);
+        let widget = widget_as_it_will_look(&state, 4, Choice::default());
+        assert!(std::rc::Rc::ptr_eq(widget.forecast.as_ref().unwrap(), state.forecast().unwrap()));
+    }
 }

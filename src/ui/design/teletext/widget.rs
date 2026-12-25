@@ -6,7 +6,7 @@ use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::barry::lines;
 use crate::ui::face::{Face, NARROW, Part, chance, on_tap, sheet};
 use crate::ui::palette::Rgb;
-use crate::ui::widget::{Kind, Spot, Tap, Widget};
+use crate::ui::widget::{Kind, Tap, Widget};
 use crate::weather::{Hour, Sky};
 use rune::{El, Shape, canvas, col, el, row};
 
@@ -45,7 +45,7 @@ fn empty(widget: &Widget, [width, height]: [f32; 2]) -> El {
     let page = on_tap(sheet(widget, [width, height], ground), Tap::Open, "weather not".into());
     let pick = ["Tap to pick".to_owned(), "a place".to_owned()];
     let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
-    let name = widget.place.as_ref().filter(|_| widget.choice.spot != Spot::App);
+    let name = widget.place_to_name();
     let top = if name.is_some() { HEAD } else { 0.0 };
     let words = headline(widget, head, [width - 2.0 * SIDE, height - top - 16.0]).absolute(SIDE, top + 8.0);
     page.children(name.map(|place| banner(widget, &place.name, "", width))).child(words)
@@ -58,7 +58,7 @@ fn ground() -> El {
 /// One of the colours, darker where it stands on a light wallpaper.
 fn ink(widget: &Widget, color: Rgb) -> Rgb {
     match color {
-        _ if !(widget.choice.see_through && widget.on_light) => color,
+        _ if !widget.stands_on_a_light_wallpaper() => color,
         WHITE => BLACK,
         color => color.mix(BLACK, 0.55),
     }
@@ -72,7 +72,7 @@ fn banner(widget: &Widget, name: &str, temp: &str, width: f32) -> El {
     let beside = if temp.is_empty() { 0.0 } else { count(temp) + 1.0 };
     let g = Grid { letter: ((room - beside) / count(name).max(1.0) * PLAIN.letter).clamp(5.6, PLAIN.letter) };
     let mut name = g.tall(name, YELLOW).grow(1.0).min_w(0.0).truncate();
-    if widget.choice.spot != Spot::App {
+    if widget.place_to_name().is_some() {
         name = name.key("place");
     }
     row()
@@ -197,7 +197,7 @@ fn header(face: &Face) -> El {
 
 /// The blue row, for a kind that has it only to name a place that was chosen.
 fn chosen(face: &Face) -> Option<El> {
-    (face.widget.choice.spot != Spot::App).then(|| banner(face.widget, &face.place.name, "", face.size[0]))
+    face.widget.place_to_name().map(|place| banner(face.widget, &place.name, "", face.size[0]))
 }
 
 /// His line and the hours ahead.

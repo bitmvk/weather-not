@@ -16,6 +16,11 @@ pub enum Kind {
 impl Kind {
     pub const ALL: [Kind; 6] = [Kind::Forecast, Kind::Barry, Kind::Week, Kind::Hours, Kind::Graph, Kind::Small];
 
+    pub fn at_its_place_in_kotlin(place: i32) -> Result<Kind, String> {
+        let kind = usize::try_from(place).ok().and_then(|place| Kind::ALL.get(place));
+        kind.copied().ok_or_else(|| format!("there is no kind of widget at place {place}"))
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Kind::Forecast => "Forecast",
@@ -61,6 +66,10 @@ impl Spot {
             Spot::City(city) => !place.follows_the_phone && place.key() == city.key(),
             Spot::KeyFromBeforeAlpha32(key) => !place.follows_the_phone && place.key() == *key,
         }
+    }
+
+    pub fn goes_with_the_app(&self) -> bool {
+        *self == Spot::App
     }
 
     pub fn city(&self) -> Option<&Place> {

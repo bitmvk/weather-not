@@ -10,6 +10,7 @@ pub use search::{Found, Search};
 
 use super::design::classic;
 use super::desk::{self, Desk};
+use super::failures::Failures;
 use super::hand::Hand;
 use super::map::Map;
 use super::sky::Look;
@@ -65,7 +66,7 @@ pub struct State {
 
     forecasts: HashMap<String, Rc<Forecast>>,
     fetching: HashSet<String>,
-    pub error: Option<Error>,
+    pub failures: Failures,
     pub ad: Option<AdBreak>,
 
     pub desk: Desk,
@@ -94,7 +95,7 @@ impl State {
             cities_open: false,
             forecasts: HashMap::new(),
             fetching: HashSet::new(),
-            error: None,
+            failures: Failures::default(),
             ad: None,
             desk: Desk::default(),
             hour: None,
@@ -165,6 +166,16 @@ impl State {
         self.forecasts.get(&place.key()).filter(|f| f.source == self.settings.source)
     }
 
+    pub fn error(&self) -> Option<&Error> {
+        self.failures.of(self.place()?, self.settings.source)
+    }
+
+    fn forget_the_error(&mut self) {
+        if let Some(place) = self.settings.place() {
+            self.failures.forget(place, self.settings.source);
+        }
+    }
+
     pub fn is_serious(&self) -> bool {
         self.forecast().is_some_and(|f| f.severe_warning().is_some())
     }
@@ -200,7 +211,8 @@ impl State {
     }
 
     fn write(&mut self) {
-        self.desk.write(self.settings.level, self.error.as_ref());
+        let error = self.error().cloned();
+        self.desk.write(self.settings.level, error.as_ref());
     }
 
     pub fn set_level(&mut self, level: Level) {
@@ -238,9 +250,7 @@ impl State {
     }
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        self.tick(clock, tx)
-            | self.open_the_hour_tapped_on_the_home_screen(tx)
-            | self.find_a_widget_whose_settings_open_before_it_is_drawn(tx)
+        self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx)
     }
 
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
@@ -279,7 +289,6 @@ impl State {
         if !visible {
             return;
         }
-        self.widgets = widget::placed();
         self.tick(tx.clock(), tx);
         self.refresh(false);
         self.hide_a_stale_forecast_behind_an_ad_break();
@@ -303,7 +312,9 @@ impl State {
     #[cfg(debug_assertions)]
     pub fn forget(&mut self) {
         self.forecasts.clear();
-        self.error = Some(Error::Offline("not asked".into()));
+        if let Some(place) = self.place().cloned() {
+            self.failures.note(&place, self.settings.source, Error::Offline("not asked".into()));
+        }
         self.brief();
     }
 }

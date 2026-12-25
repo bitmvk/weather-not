@@ -1,8 +1,6 @@
 use super::{Page, Search, State};
 use crate::place::Place;
-use crate::ui::widget::{self, Choice, Placed, Spot};
-use rune::Tx;
-use std::time::Duration;
+use crate::ui::widget::{Choice, Placed, Spot};
 
 impl State {
     pub fn placed(&self, id: i32) -> Placed {
@@ -39,16 +37,5 @@ impl State {
         if self.city_of_the_open_widget().is_some() {
             self.refresh(false);
         }
-    }
-
-    pub(super) fn find_a_widget_whose_settings_open_before_it_is_drawn(&mut self, tx: &mut Tx) -> bool {
-        let Some(&Page::Widget(id)) = self.pages.last() else { return false };
-        let is_known = |s: &Self| s.widgets.iter().any(|widget| widget.id == id);
-        if self.frozen || is_known(self) {
-            return false;
-        }
-        self.widgets = widget::placed();
-        tx.wake_after(Duration::from_millis(300));
-        is_known(self)
     }
 }

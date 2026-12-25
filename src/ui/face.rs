@@ -91,7 +91,7 @@ impl<'a> Face<'a> {
     }
 
     pub fn units(&self) -> Units {
-        self.widget.settings.units
+        self.widget.units
     }
 
     pub fn is_low(&self) -> bool {

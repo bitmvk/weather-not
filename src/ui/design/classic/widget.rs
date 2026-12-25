@@ -5,13 +5,12 @@ use super::{SIDE, widget_graph, widget_ribbon};
 use crate::barry::{Scene, lines};
 use crate::place::Place;
 use crate::report::{soon, title_in_two_rows};
-use crate::ui::desk;
 use crate::ui::face::{Face, NARROW, chance, on_tap, sheet};
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
 use crate::ui::parts::{Icon, family, print, style};
 use crate::ui::sky::{self, Look};
-use crate::ui::widget::{Kind, Spot, Tap, Widget};
+use crate::ui::widget::{Kind, Tap, Widget};
 use rune::text::measure;
 use rune::tok::TextStyle;
 use rune::{El, Shape, col, el, row, text};
@@ -67,10 +66,6 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     }
 }
 
-fn hand_of(widget: &Widget) -> &'static Hand {
-    desk::hand(widget.desk.hand, widget.settings.always_print)
-}
-
 /// Before there is a forecast.
 fn empty(widget: &Widget, size: [f32; 2]) -> El {
     let look = Look::sample(Scene::Night);
@@ -79,7 +74,7 @@ fn empty(widget: &Widget, size: [f32; 2]) -> El {
     let name = widget.place.as_ref().and_then(|place| foot_sign(widget, place, size, size[0] - 2.0 * EDGE, ink));
     let room = [size[0], size[1] - 2.0 * CLIMB - if name.is_some() { SIGN } else { 0.0 }];
     let words = if widget.place.is_some() {
-        hand_of(widget).headline(&widget.desk.script.head, "", room, ink.into(), widget.desk.writing)
+        widget.hand().headline(&widget.desk.script.head, "", room, ink.into(), widget.desk.writing)
     } else {
         PRINT.headline(&["Tap to pick".into(), "a place".into()], "", room, ink.into(), 0)
     };
@@ -89,9 +84,7 @@ fn empty(widget: &Widget, size: [f32; 2]) -> El {
 /// The name of a chosen place, as the list of cities has it: with a pin if it follows the phone. And
 /// how wide that is, which is `room` at most. Nothing for a widget that goes with the app.
 fn sign(widget: &Widget, place: &Place, room: f32, ink: Rgb) -> Option<(El, f32)> {
-    if widget.choice.spot == Spot::App {
-        return None;
-    }
+    widget.place_to_name()?;
     let pin = place.follows_the_phone.then(|| Icon::Pin.draw(PIN, ink));
     let name = print_width(&place.name, 15.0, 800.0);
     let wide = (name + if pin.is_some() { PIN + 4.0 } else { 0.0 }).min(room);
@@ -111,7 +104,7 @@ fn wallpaper_ink(widget: &Widget) -> Rgb {
 
 impl<'a> Face<'a> {
     pub fn hand(&self) -> &'static Hand {
-        hand_of(self.widget)
+        self.widget.hand()
     }
 
     /// The ink on the sky.

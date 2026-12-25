@@ -7,6 +7,7 @@ mod demo;
 mod design;
 mod desk;
 mod face;
+mod failures;
 mod hand;
 mod map;
 mod map_foot;
@@ -56,6 +57,8 @@ pub fn start() {
     }
     let app = App::new(spec);
     let handle = app.handle();
+    let for_the_widgets = handle.clone();
+    widget::on_placed(move |placed| for_the_widgets.update(move |s: &mut State, _| s.widgets = placed));
     app.init(move || State::new(Some(handle), Settings::load()))
         .on_visibility(State::on_visible)
         .on_network_change(State::on_network)

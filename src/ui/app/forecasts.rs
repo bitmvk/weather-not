@@ -48,7 +48,8 @@ impl State {
     }
 
     pub(super) fn show_other_weather(&mut self) {
-        (self.hour, self.hour_to_open, self.error) = (None, None, None);
+        (self.hour, self.hour_to_open) = (None, None);
+        self.forget_the_error();
         self.brief();
         self.refresh(false);
         self.ad = None;
@@ -75,7 +76,7 @@ impl State {
             return;
         }
         if !self.frozen && self.load_forecasts_that_a_widget_updated() {
-            self.error = None;
+            self.forget_the_error();
             self.rebrief();
         }
         let seconds_to_keep =
@@ -117,29 +118,28 @@ impl State {
         }
         match answer {
             Ok(forecast) => {
+                self.failures.forget(place, source);
                 self.forecasts.insert(place.key(), Rc::new(forecast));
                 let widgets_need_the_old_location_no_more = place.follows_the_phone;
                 if widgets_need_the_old_location_no_more {
                     store::delete_forecasts_nobody_shows(&self.settings);
                 }
                 if self.is_on_screen(place) {
-                    self.error = None;
                     self.rebrief();
                 }
             }
-            Err(error) if self.is_on_screen(place) => {
-                self.error = Some(error);
-                if self.desk.briefing.is_none() {
+            Err(error) => {
+                self.failures.note(place, source, error);
+                if self.is_on_screen(place) && self.desk.briefing.is_none() {
                     self.write();
                 }
             }
-            Err(_) => {}
         }
         self.end_the_ad_break_if_nothing_is_on_its_way();
     }
 
     pub fn on_network(&mut self, status: NetworkStatus, _: &mut Tx) {
-        if status.online && matches!(self.error, Some(Error::Offline(_))) {
+        if status.online && matches!(self.error(), Some(Error::Offline(_))) {
             self.refresh(true);
         }
         if status.online {

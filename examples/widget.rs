@@ -1,65 +1,104 @@
-//! Draws home screen widgets with made-up weather, to look at without a phone:
-//! `cargo run --example widget -- <folder> [kind scene width height sky|clear|light place design]`.
-//! `previews <folder>` draws the pictures in Android's list of widgets, for `tools/previews.py`.
-//! `place` is the name of one that was chosen for the widget, or `here` for where the phone is.
-//! `design` is the id of one. Any of these can be `all` for the usual.
-
+use std::rc::Rc;
 use std::time::Instant;
 use weather_not::barry::Level;
-use weather_not::widget::{Choice, Kind, Painter, Picture, Spot, sample};
+use weather_not::widget::{Choice, Kind, Painter, Picture, PictureSize, Spot, Widget, sample};
 
-const SCALE: f32 = 2.0;
+const USAGE: &str = "cargo run --example widget -- <folder> [kind] [scene] [width] [height] [sky|clear|light] \
+    [name of a chosen place|here] [design], each of which can be all, or: -- previews <folder>";
+const ALL: &str = "all";
+const PIXELS_PER_POINT: f32 = 2.0;
+const SCENES: [&str; 9] = ["rain", "rain-fired", "hot", "mild", "snow", "week", "print", "warning", "loading"];
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let folder = args.first().map_or(".", String::as_str);
-    let wanted = |i: usize| args.get(i).map(String::as_str).filter(|&word| word != "all");
-    let number = |i: usize, other: f32| args.get(i).and_then(|v| v.parse().ok()).unwrap_or(other);
-    let background = args.get(5).map_or("", String::as_str);
-    let place = wanted(6);
-    let mut painter = Painter::new().expect("a GPU");
-    if folder == "previews" {
-        return previews(&mut painter, wanted(1).expect("a folder"));
+struct Wish {
+    folder: String,
+    kind: Option<String>,
+    scene: Option<String>,
+    width: Option<f32>,
+    height: f32,
+    is_see_through: bool,
+    is_on_a_light_wallpaper: bool,
+    chosen_place: Option<String>,
+    design: Option<String>,
+}
+
+impl Wish {
+    fn read(words: &[String]) -> Wish {
+        let word = |i: usize| words.get(i).filter(|&word| word != ALL).cloned();
+        let number = |i: usize| word(i).and_then(|word| word.parse().ok());
+        let background = word(5).unwrap_or_default();
+        Wish {
+            folder: word(0).expect(USAGE),
+            kind: word(1),
+            scene: word(2),
+            width: number(3),
+            height: number(4).unwrap_or(180.0),
+            is_see_through: matches!(background.as_str(), "clear" | "light"),
+            is_on_a_light_wallpaper: background == "light",
+            chosen_place: word(6),
+            design: word(7),
+        }
     }
-    for kind in Kind::ALL.into_iter().filter(|kind| wanted(1).is_none_or(|name| format!("{kind:?}") == name)) {
-        let width = if kind == Kind::Small { 170.0 } else { 360.0 };
-        let size = [number(3, width), number(4, 180.0)].map(|v| (v * SCALE) as u32);
-        for scene in ["rain", "rain-fired", "hot", "mild", "snow", "week", "print", "warning", "loading"] {
-            if wanted(2).is_some_and(|name| name != scene) {
-                continue;
+
+    fn size(&self, kind: Kind) -> PictureSize {
+        let usual = if kind == Kind::Small { 170.0 } else { 360.0 };
+        size([self.width.unwrap_or(usual), self.height])
+    }
+
+    fn widget(&self, kind: Kind, scene: &str) -> Widget {
+        let choice = Choice { kind: Some(kind), see_through: self.is_see_through, ..Choice::default() };
+        let design = self.design.as_deref().unwrap_or_default();
+        let mut widget = sample(scene, design, choice).expect("a scene that exists");
+        widget.on_light = self.is_on_a_light_wallpaper;
+        if let (Some(name), Some(place)) = (&self.chosen_place, &mut widget.place) {
+            match name.as_str() {
+                "here" => place.follows_the_phone = true,
+                name => place.name = name.into(),
             }
-            let started = Instant::now();
-            let choice =
-                Choice { kind: Some(kind), see_through: matches!(background, "clear" | "light"), ..Choice::default() };
-            let mut widget = sample(scene, choice).expect("a scene that exists");
-            widget.on_light = background == "light";
-            widget.settings.design_id = wanted(7).unwrap_or_default().into();
-            if let (Some(name), Some(shown)) = (place, &mut widget.place) {
-                match name {
-                    "here" => shown.follows_the_phone = true,
-                    name => shown.name = name.into(),
-                }
-                widget.choice.spot = Spot::of(shown);
+            widget.choice.spot = Spot::of(place);
+        }
+        widget
+    }
+
+    fn draw(&self, painter: &mut Painter) {
+        let is_wanted = |wish: &Option<String>, name: &str| wish.as_ref().is_none_or(|wish| wish == name);
+        for kind in Kind::ALL.into_iter().filter(|kind| is_wanted(&self.kind, &format!("{kind:?}"))) {
+            for scene in SCENES.into_iter().filter(|scene| is_wanted(&self.scene, scene)) {
+                let (started, size) = (Instant::now(), self.size(kind));
+                let picture = Rc::new(self.widget(kind, scene)).draw(painter, &size);
+                println!("{kind:?} {scene}: {:?}, {} zones", started.elapsed(), picture.zones_from_the_lowest_up.len());
+                save(&format!("{}/{kind:?}-{scene}.png", self.folder), &size, &picture);
             }
-            let picture = widget.draw(&mut painter, size, SCALE);
-            println!("{kind:?} {scene}: {:?}, {} zones", started.elapsed(), picture.zones.len());
-            save(&format!("{folder}/{kind:?}-{scene}.png"), size, &picture);
         }
     }
 }
 
-/// Clean ones, for anyone to see.
-fn previews(painter: &mut Painter, folder: &str) {
-    let scenes = ["hot", "rain", "week", "week", "week", "mild"];
-    for (kind, scene) in Kind::ALL.into_iter().zip(scenes) {
-        let size = if kind == Kind::Small { [340, 360] } else { [720, 360] };
-        let choice = Choice { kind: Some(kind), level: Some(Level::OnAir), ..Choice::default() };
-        let picture = sample(scene, choice).expect("a scene that exists").draw(painter, size, SCALE);
-        let name = format!("{kind:?}").to_lowercase();
-        save(&format!("{folder}/widget_{name}.png"), size, &picture);
+fn main() {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let mut painter = Painter::new().expect("a GPU");
+    match &words[..] {
+        [previews, folder] if previews == "previews" => draw_previews_for_the_list_of_widgets(&mut painter, folder),
+        _ => Wish::read(&words).draw(&mut painter),
     }
 }
 
-fn save(path: &str, [width, height]: [u32; 2], picture: &Picture) {
+fn draw_previews_for_the_list_of_widgets(painter: &mut Painter, folder: &str) {
+    let scenes = ["hot", "rain", "week", "week", "week", "mild"];
+    for (kind, scene) in Kind::ALL.into_iter().zip(scenes) {
+        let size = size(if kind == Kind::Small { [170.0, 180.0] } else { [360.0, 180.0] });
+        let clean_words = Some(Level::OnAir);
+        let choice = Choice { kind: Some(kind), level: clean_words, ..Choice::default() };
+        let widget = Rc::new(sample(scene, "", choice).expect("a scene that exists"));
+        let picture = widget.draw(painter, &size);
+        let name = format!("{kind:?}").to_lowercase();
+        save(&format!("{folder}/widget_{name}.png"), &size, &picture);
+    }
+}
+
+fn size(points: [f32; 2]) -> PictureSize {
+    PictureSize { pixels: points.map(|v| (v * PIXELS_PER_POINT) as u32), pixels_per_point: PIXELS_PER_POINT }
+}
+
+fn save(path: &str, size: &PictureSize, picture: &Picture) {
+    let [width, height] = size.pixels;
     rune::render::write_png(path.as_ref(), width, height, &picture.pixels).expect("a folder to write to");
 }

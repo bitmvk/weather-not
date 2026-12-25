@@ -68,7 +68,7 @@ impl State {
         match (&self.ad, self.report()) {
             (Some(ad), _) => Home::AdBreak(ad),
             (None, Some(report)) => Home::Weather(Box::new(report)),
-            (None, None) => Home::WaitingForAForecast(self.error.as_ref()),
+            (None, None) => Home::WaitingForAForecast(self.error()),
         }
     }
 }

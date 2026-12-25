@@ -267,7 +267,7 @@ pub fn grid(details: &[Detail]) -> El {
 fn footer(s: &State, report: &Report) -> El {
     let line = if s.is_fetching() { "Updating".to_owned() } else { report.credit() };
     let foot = col().w_full().px(SIDE).pt(14.0).gap(4.0);
-    foot.children(s.error.as_ref().map(|error| trouble(error, report.forecast.source))).child(
+    foot.children(s.error().map(|error| trouble(error, report.forecast.source))).child(
         el().w_full()
             .min_h(44.0)
             .items_center()
