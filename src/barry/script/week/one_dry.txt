@@ -1,0 +1,15 @@
+[On air]
+{dry} looks dry.
+{dry} is the best of the week.
+
+[Off air]
+{dry}'s dry. Do your damn washing.
+Hang on until {dry}. That's your one good day.
+
+[Drunk]
+{dry}'s dry. Go outside, you mouldy bastard.
+{dry}. That's it. That's the only one that isn't shit.
+
+[Fired]
+{dry}'s dry. Perfect for burying whoever ate my sandwich.
+One good day, {dry}. More than you deserve.

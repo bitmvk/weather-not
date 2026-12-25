@@ -1,0 +1,15 @@
+[On air]
+Snow in the next 24 hours.
+Most of the snow falls around {heavy}.
+
+[Off air]
+Snow, worst around {heavy}. Find the damn shovel.
+Snow coming. Buy bread like everyone else, you sheep.
+
+[Drunk]
+Shitloads of snow around {heavy}. Find the shovel.
+Snow at {heavy}. Don't eat the yellow bits. Sorry about the yellow bits.
+
+[Fired]
+Worst at {heavy}. Shovel quietly. The reindeer know what you did.
+Snow around {heavy}. It covers everything. I wish it covered 2019.

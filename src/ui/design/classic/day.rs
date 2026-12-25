@@ -7,7 +7,7 @@ use super::{SIDE, strip};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, WHITE, rgb};
-use crate::ui::parts::{Icon, Press, family, print, sky_icon, style};
+use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style};
 use crate::ui::sky::Look;
 use rune::{Curve, Cx, Easing, Edge, El, Transition, col, el, row};
 
@@ -83,9 +83,7 @@ fn calendar(s: &State, report: &Report, shown: usize, foot: Rgb, top: f32) -> El
         .items_center()
         .fill(foot.mix(rgb(0), 0.22).into())
         .child(s.theme().icon_button(Icon::Back, "Back to now", |s, _| {
-            // Whatever is open on the page goes with it.
-            s.hour = None;
-            s.back();
+            s.leave_the_day();
         }))
         .children(days)
 }

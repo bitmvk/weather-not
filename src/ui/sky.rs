@@ -2,9 +2,11 @@
 //! hours, the ground under the hours, and the card behind an hour's details.
 
 use super::palette::{Mood, Rgb, WATER, rgb};
-use crate::barry::Scene;
+use crate::barry::{Conditions, Scene};
 use crate::place::Place;
-use crate::weather::{Day, Forecast, HOUR, Hour, Sky, sun};
+use crate::units::UnixSeconds;
+use crate::weather::sun::SunHeight;
+use crate::weather::{Day, Forecast, Hour, Sky};
 use rune::{Color, El, ElementShader, Live, ShaderSpec, ShaderUniforms, el};
 use std::sync::OnceLock;
 
@@ -18,29 +20,27 @@ pub struct Look {
 
 impl Look {
     /// Conditions and sky over a place at a time, Unix seconds.
-    pub fn over(place: &Place, forecast: &Forecast, time: i64) -> (Hour, Look) {
-        let now = forecast.at(time);
-        let sun = sun::height(place.lat, place.lon, time);
-        let scene = Scene::read(&now, &forecast.hours[forecast.next_day(time)], sun.0 < -3.0);
+    pub fn over(place: &Place, forecast: &Forecast, time: UnixSeconds) -> (Hour, Look) {
+        let Conditions { now, sun, scene, .. } = Conditions::over(place, forecast, time);
         let look = Look::of(&now, scene, sun);
         (now, look)
     }
 
     /// The sky over a day's noon, with the day's main weather in it.
     pub fn of_day(place: &Place, forecast: &Forecast, day: &Day) -> Look {
-        let hours = &forecast.hours[day.hours.clone()];
-        let noon = day.start + 12 * HOUR;
+        let hours = forecast.hours_of(day);
+        let noon = day.noon();
         let nearest = hours.iter().min_by_key(|h| (h.time - noon).abs()).expect("a day has hours");
         let water = if day.sky.is_wet() { hours.iter().map(|h| h.water).fold(0.0, f32::max) } else { 0.0 };
         let hour =
             Hour { sky: day.sky, temp: day.high, water, wind: day.wind, wind_from: day.wind_from, ..nearest.clone() };
-        let scene = Scene::read(&hour, std::slice::from_ref(&hour), false);
-        Look::of(&hour, scene, sun::height(place.lat, place.lon, noon))
+        let scene = Scene::most_noteworthy(&hour, std::slice::from_ref(&hour), false);
+        Look::of(&hour, scene, place.sun_at(noon))
     }
 
     /// The sky for real conditions, with the sun at `sun` (height in degrees, and whether it is
     /// climbing).
-    pub fn of(now: &Hour, scene: Scene, sun: (f32, bool)) -> Look {
+    pub fn of(now: &Hour, scene: Scene, sun: SunHeight) -> Look {
         let mood = match scene {
             Scene::Rain if Mood::of(now) == Mood::Clear => Mood::Grey,
             Scene::Storm => Mood::Storm,
@@ -48,8 +48,8 @@ impl Look {
             _ => Mood::of(now),
         };
         let bright = matches!(mood, Mood::Clear | Mood::Hot);
-        let up = ((sun.0 + 2.0) / 8.0).clamp(0.0, 1.0);
-        let down = ((-sun.0 - 4.0) / 6.0).clamp(0.0, 1.0);
+        let up = ((sun.degrees + 2.0) / 8.0).clamp(0.0, 1.0);
+        let down = ((-sun.degrees - 4.0) / 6.0).clamp(0.0, 1.0);
         let flag = |on| if on { 1.0 } else { 0.0 };
         let cloud = now.cloud.unwrap_or(if bright { 0.3 } else { 0.9 });
         // Wind from the west pushes the rain to the right.
@@ -94,7 +94,7 @@ impl Look {
         };
         let wind = if scene == Scene::Wind { 60.0 } else { 14.0 };
         let now = Hour { sky, temp, water, wind, wind_from: 250.0, ..Hour::default() };
-        Look::of(&now, scene, (height, true))
+        Look::of(&now, scene, SunHeight { degrees: height, is_climbing: true })
     }
 
     pub fn ink(&self) -> Rgb {
@@ -156,9 +156,9 @@ impl Tide {
             Sky::Ice => Tide::Ice,
             Sky::Rain => Tide::Rain,
             Sky::Drizzle => Tide::Drizzle,
-            _ if hour.temp >= 30.0 || hour.feels >= 32.0 => Tide::Heat,
-            _ if hour.temp <= -5.0 || hour.feels <= -8.0 => Tide::Cold,
-            _ if hour.wind >= 45.0 || hour.gust.is_some_and(|g| g >= 72.0) => Tide::Wind,
+            _ if hour.is_hot() => Tide::Heat,
+            _ if hour.is_cold() => Tide::Cold,
+            _ if hour.is_windy() => Tide::Wind,
             Sky::Fog => Tide::Fog,
             Sky::Cloudy => Tide::Cloudy,
             Sky::Clear | Sky::Partly if dark => Tide::Night,
@@ -343,7 +343,7 @@ impl Blend {
 /// colour it fades to. When `turned`, they run to the right instead, and the light is at the top.
 pub fn ground(colors: [[Rgb; 2]; GROUND], turned: bool) -> El {
     static SPEC: OnceLock<ShaderSpec> = OnceLock::new();
-    let packed = [0, 1].map(|part| colors.map(|pair| pair[part].packed()));
+    let packed = [0, 1].map(|part| colors.map(|pair| pair[part].as_one_number_for_a_shader()));
     let values = packed.as_flattened().iter().fold(ShaderUniforms::new(), |values, &color| values.f32(color));
     let values = values.f32(if turned { 1.0 } else { 0.0 });
     let shader = ElementShader::new(SPEC.get_or_init(|| ShaderSpec::new(include_str!("ground.wgsl")))).uniforms(values);

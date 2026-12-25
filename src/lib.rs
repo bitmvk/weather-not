@@ -1,8 +1,4 @@
-//! weather not: a forecast from Barry, a television weatherman fired over his ratings.
-//!
-//! `weather` holds the data, `map` the weather map and `barry` the jokes; none knows about the
-//! screen. `ui` draws them with Rune.
-
+mod angle;
 pub mod barry;
 mod home_screen;
 mod location;
@@ -15,6 +11,7 @@ mod store;
 mod ui;
 pub mod units;
 pub mod weather;
+mod widget_choice;
 
 pub use ui::{start, widget};
 

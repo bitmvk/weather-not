@@ -7,7 +7,7 @@ use crate::barry::lines;
 use crate::ui::face::{Face, NARROW, Part, chance, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Spot, Tap, Widget};
-use crate::weather::{HOUR, Hour, Sky, sun};
+use crate::weather::{Hour, Sky};
 use rune::{El, Shape, canvas, col, el, row};
 
 /// Space at the sides, clear of the round corners.
@@ -161,7 +161,7 @@ fn alarm(title: &str, [width, height]: [f32; 2]) -> El {
 /// What Barry says in a box, with his remark where there is room for it, or a severe warning.
 fn words(face: &Face, [left, top]: [f32; 2], [width, height]: [f32; 2]) -> El {
     let (title, script) = (face.warning(), &face.widget.desk.script);
-    let tail = if title.is_some() { lines::SERIOUS } else { &script.tail };
+    let tail = if title.is_some() { lines::SEVERE_WARNING } else { &script.tail };
     let inner = width - 2.0 * SIDE;
     let rows = wrap(tail, (inner / PLAIN.letter) as usize);
     let tall = rows.len() as f32 * 15.0;
@@ -252,7 +252,7 @@ fn small(face: &Face) -> El {
     let temp = face.units().temp(face.now.temp);
     let letters = temp.chars().count() as f32;
     let number = |times: f32| PLAIN.big(&temp, times, ink(face.widget, WHITE));
-    let is_dark = sun::height(face.place.lat, face.place.lon, face.widget.now).0 < 0.0;
+    let is_dark = face.place.sun_at(face.widget.now).is_down();
     let page = face.sheet(ground).children(name);
     if width >= NARROW {
         // Side by side.
@@ -425,7 +425,7 @@ fn graph(face: &Face) -> El {
         let pile = (blocks * 0.3 + (temp - coldest) / degrees).round() as usize;
         let wet = (hour.wetness() * blocks * 0.28).ceil() as usize;
         // Daylight is a line under them.
-        if sun::height(face.place.lat, face.place.lon, hour.time + HOUR / 2).0 > 0.0 {
+        if !face.place.sun_at(hour.middle()).is_down() {
             shape = shape.rounded_rect([i as f32 * step, deep + 1.0, step, 2.5], 0.0, color(YELLOW).into());
         }
         for k in 0..pile {

@@ -1,0 +1,15 @@
+[On air]
+Cold all week. Keep warm.
+Staying cold, down to {low}.
+
+[Off air]
+Freezing all bloody week.
+Down to {low}. Even the snowmen want a word.
+
+[Drunk]
+Tits-off cold all week.
+{low} at worst. Marry someone with a fireplace.
+
+[Fired]
+Down to {low}. Your bits will be in hiding till spring.
+Cold all week. Marry a radiator. It'll be warmer than your last date.

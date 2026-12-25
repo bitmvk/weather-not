@@ -71,16 +71,18 @@ cargo test
 | `src/weather/` | The sources, and one shared shape for their forecasts |
 | `src/map/` | The map's weather, what lies under it, and painting both |
 | `tools/weather.py` | The job that prepares the map's weather, see below |
-| `src/barry/` | Deciding what the weather is about, and every line Barry has |
+| `src/barry/` | Deciding what the weather is about, and every line Barry has, in `script/` |
 | `src/report.rs` | What there is to say about a forecast, in numbers and words, for every design |
 | `src/ui/design/` | The designs, a folder for each |
+| `src/ui/app/` | What the app remembers, and what every press, link and finished download does to it |
 | `src/ui/` | The other screens and the widgets |
+| `lint/` | The check that fails the build on a comment |
 | `tools/fonts.py`, `tools/cities.py`, `tools/map.py` | Make the small fonts, town list and coastlines that are built into the app |
 | `android/` | The manifest, the icon and the small Kotlin part that finds the phone and puts the widgets on the home screen |
 
 ### Adding a design
 
-A design draws the whole forecast its own way. Make a folder in `src/ui/design/` with a `Design` in it, and add it to `DESIGNS` in `src/ui/design/mod.rs`. Settings then offers it, and the tests run it through every kind of weather. It gets a `Report`, which has everything worked out already, so it is only about looks. Only `home`, the forecast's page, has to be new:
+A design draws the whole forecast its own way. Make a folder in `src/ui/design/` with a `Design` in it, and add it to `DESIGNS` in `src/ui/design/mod.rs`. Settings then offers it, and the tests run it through every kind of weather. It gets a `Report`, which has everything worked out already, so it is only about looks. Only `home`, the forecast's page, has to be new. Its scrolling part has the key `forecast`, and each of the next 24 hours has `hour` and its start as its key, so that a widget can open the app at an hour; the hour in `State::hour` shows its details. An `id` is what settings are saved with, so it never changes:
 
 ```rust
 pub const DESIGN: Design = Design {

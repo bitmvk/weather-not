@@ -9,7 +9,6 @@ use crate::ui::palette::Rgb;
 use crate::ui::parts::{print, sky_icon};
 use crate::ui::sky::{self, Look};
 use crate::ui::widget::Tap;
-use crate::weather::{HOUR, sun};
 use rune::{El, LineCap, Shape, canvas, col, el, row};
 
 /// The least room a day or an hour takes, in points.
@@ -20,8 +19,8 @@ const ROOMY: f32 = 215.0;
 pub fn week(face: &Face) -> El {
     let light = |i: usize| {
         let day = &face.forecast.days(&face.place.zone(), face.widget.now)[i];
-        let noon = sun::height(face.place.lat, face.place.lon, day.start + 12 * HOUR);
-        Look::of_day(face.place, face.forecast, day).mood.ground(noon)
+        let noon = face.place.sun_at(day.noon());
+        Look::of_day(face.place, face.forecast, day).mood.light_and_ground_under_the_hours(noon)
     };
     ribbon(face, face.week(), light, &face.widget.desk.script.week)
 }
@@ -29,9 +28,9 @@ pub fn week(face: &Face) -> El {
 pub fn hours(face: &Face) -> El {
     let light = |i: usize| {
         let hour = &face.ahead()[i];
-        let sun = sun::height(face.place.lat, face.place.lon, hour.time + HOUR / 2);
-        let scene = Scene::read(hour, std::slice::from_ref(hour), sun.0 < -3.0);
-        Look::of(hour, scene, sun).mood.ground(sun)
+        let sun = face.place.sun_at(hour.middle());
+        let scene = Scene::most_noteworthy(hour, std::slice::from_ref(hour), sun.is_dark());
+        Look::of(hour, scene, sun).mood.light_and_ground_under_the_hours(sun)
     };
     ribbon(face, face.hours(), light, &face.widget.desk.script.hours)
 }

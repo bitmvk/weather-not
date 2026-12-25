@@ -1,8 +1,24 @@
-//! Turns the app's °C, km/h, mm, cm and km into what the user picked.
-
 use serde::{Deserialize, Serialize};
 
-/// A ready-made set of units. Three cover nearly everybody without a page of switches.
+pub type Celsius = f32;
+pub type KilometresPerHour = f32;
+pub type Kilometres = f32;
+pub type Millimetres = f32;
+pub type Centimetres = f32;
+pub type Hectopascals = f32;
+pub type Percent = f32;
+pub type ZeroToOne = f32;
+pub type DegreesFromNorth = f32;
+pub type UnixSeconds = i64;
+
+const MILES_PER_KILOMETRE: f32 = 0.621_371;
+const MILLIMETRES_PER_INCH: f32 = 25.4;
+const CENTIMETRES_PER_INCH: f32 = 2.54;
+const FAHRENHEIT_PER_CELSIUS: f32 = 1.8;
+const FREEZING_IN_FAHRENHEIT: f32 = 32.0;
+const LEAST_CHANCE_WORTH_SAYING: ZeroToOne = 0.05;
+const LEAST_MARGIN_AFTER_ROUNDING: f32 = 1.0;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Units {
     #[default]
@@ -14,9 +30,8 @@ pub enum Units {
 impl Units {
     pub const ALL: [Units; 3] = [Units::Metric, Units::British, Units::American];
 
-    /// What people in a country expect.
-    pub fn of_country(code: &str) -> Units {
-        match code {
+    pub fn expected_in(country_code: &str) -> Units {
+        match country_code {
             "US" | "LR" | "BS" | "BZ" | "KY" | "PW" | "FM" | "MH" | "PR" | "GU" | "VI" => Units::American,
             "GB" | "GG" | "JE" | "IM" => Units::British,
             _ => Units::Metric,
@@ -39,57 +54,94 @@ impl Units {
         }
     }
 
-    /// A rounded temperature with a true minus sign, such as `−3°`.
-    pub fn temp(self, celsius: f32) -> String {
-        let value = if self == Units::American { celsius * 1.8 + 32.0 } else { celsius };
+    pub fn temp(self, celsius: Celsius) -> String {
+        const MINUS_SIGN: &str = "−";
+        let value = match self {
+            Units::American => celsius * FAHRENHEIT_PER_CELSIUS + FREEZING_IN_FAHRENHEIT,
+            Units::Metric | Units::British => celsius,
+        };
         let value = value.round() as i32;
-        format!("{}{}°", if value < 0 { "−" } else { "" }, value.abs())
+        format!("{}{}°", if value < 0 { MINUS_SIGN } else { "" }, value.abs())
     }
 
-    /// How far off a temperature may be, such as `±2°`. Never less than a degree, since
-    /// temperatures are rounded.
-    pub fn margin(self, celsius: f32) -> String {
-        let value = if self == Units::American { celsius * 1.8 } else { celsius };
-        format!("±{}°", value.round().max(1.0))
+    pub fn margin(self, celsius: Celsius) -> String {
+        let value = if self == Units::American { celsius * FAHRENHEIT_PER_CELSIUS } else { celsius };
+        format!("±{}°", value.round().max(LEAST_MARGIN_AFTER_ROUNDING))
     }
 
     pub fn wind_unit(self) -> &'static str {
         if self == Units::Metric { "km/h" } else { "mph" }
     }
 
-    /// Wind speed without its unit.
-    pub fn wind(self, kmh: f32) -> String {
-        format!("{:.0}", if self == Units::Metric { kmh } else { kmh * 0.621_371 })
+    pub fn wind(self, speed: KilometresPerHour) -> String {
+        format!("{:.0}", if self == Units::Metric { speed } else { speed * MILES_PER_KILOMETRE })
     }
 
-    pub fn rain(self, mm: f32) -> String {
-        if self == Units::American { format!("{:.2} in", mm / 25.4) } else { format!("{mm:.1} mm") }
+    pub fn wind_with_unit(self, speed: KilometresPerHour) -> String {
+        format!("{} {}", self.wind(speed), self.wind_unit())
     }
 
-    pub fn snow(self, cm: f32) -> String {
-        if self == Units::American { format!("{:.1} in", cm / 2.54) } else { format!("{cm:.1} cm") }
+    pub fn rain_unit(self) -> &'static str {
+        if self == Units::American { "in" } else { "mm" }
     }
 
-    pub fn distance(self, km: f32) -> String {
-        if self == Units::Metric { format!("{km:.0} km") } else { format!("{:.0} miles", km * 0.621_371) }
+    pub fn rain_number(self, amount: Millimetres) -> String {
+        if self == Units::American { format!("{:.2}", amount / MILLIMETRES_PER_INCH) } else { format!("{amount:.1}") }
     }
 
-    /// A time of day from local hours: `18:00`, or `6 PM` for Americans.
-    pub fn clock(self, hour: f32) -> String {
-        let minutes = (hour * 60.0).round() as u32 % 1440;
+    pub fn rain(self, amount: Millimetres) -> String {
+        format!("{} {}", self.rain_number(amount), self.rain_unit())
+    }
+
+    pub fn rain_in_short(self, amount: Millimetres) -> String {
+        if self == Units::American {
+            format!("{:.1}\"", amount / MILLIMETRES_PER_INCH)
+        } else {
+            format!("{amount:.0} mm")
+        }
+    }
+
+    pub fn snow_unit(self) -> &'static str {
+        if self == Units::American { "in" } else { "cm" }
+    }
+
+    pub fn snow(self, depth: Centimetres) -> String {
+        let depth = if self == Units::American { depth / CENTIMETRES_PER_INCH } else { depth };
+        format!("{depth:.1} {}", self.snow_unit())
+    }
+
+    pub fn distance(self, distance: Kilometres) -> String {
+        if self == Units::Metric {
+            format!("{distance:.0} km")
+        } else {
+            format!("{:.0} miles", distance * MILES_PER_KILOMETRE)
+        }
+    }
+
+    pub fn clock(self, hour_of_day: f32) -> String {
+        const MINUTES_IN_A_DAY: u32 = 24 * 60;
+        let minutes = (hour_of_day * 60.0).round() as u32 % MINUTES_IN_A_DAY;
         let (h, m) = (minutes / 60, minutes % 60);
         if self != Units::American {
             return format!("{h:02}:{m:02}");
         }
-        let (twelve, half) = ((h + 11) % 12 + 1, if h < 12 { "AM" } else { "PM" });
-        if m == 0 { format!("{twelve} {half}") } else { format!("{twelve}:{m:02} {half}") }
+        let (on_a_dial, half) = ((h + 11) % 12 + 1, if h < 12 { "AM" } else { "PM" });
+        if m == 0 { format!("{on_a_dial} {half}") } else { format!("{on_a_dial}:{m:02} {half}") }
     }
 }
 
-/// A direction in words, such as `north west`.
-pub fn compass(degrees: f32) -> &'static str {
+pub fn percent(share: ZeroToOne) -> String {
+    format!("{:.0}%", share * 100.0)
+}
+
+pub fn chance_worth_saying(chance: Option<ZeroToOne>) -> Option<String> {
+    chance.filter(|&chance| chance >= LEAST_CHANCE_WORTH_SAYING).map(percent)
+}
+
+pub fn compass(direction: DegreesFromNorth) -> &'static str {
     const NAMES: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-    NAMES[(degrees.rem_euclid(360.0) / 45.0).round() as usize % 8]
+    const DEGREES_EACH: f32 = 360.0 / NAMES.len() as f32;
+    NAMES[(direction.rem_euclid(360.0) / DEGREES_EACH).round() as usize % NAMES.len()]
 }
 
 #[cfg(test)]

@@ -13,7 +13,8 @@ use crate::barry::{Briefing, Level};
 use crate::net::Error;
 use crate::place::Place;
 use crate::store::{self, Settings};
-use crate::weather::{Forecast, STALE, Source};
+use crate::weather::{FORECAST_GETS_STALE_AFTER, Forecast, Source};
+pub use crate::widget_choice::{Choice, Kind, Placed, Spot};
 use rune::{Cx, El, Env, Runtime};
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
@@ -22,125 +23,6 @@ use std::rc::Rc;
 const PLACED_FILE: &str = "widgets.json";
 /// Remembers how the last downloads failed.
 const FAILURES_FILE: &str = "widget_failures.json";
-
-/// What a widget shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Kind {
-    #[default]
-    Forecast,
-    Barry,
-    Week,
-    Hours,
-    Graph,
-    Small,
-}
-
-impl Kind {
-    pub const ALL: [Kind; 6] = [Kind::Forecast, Kind::Barry, Kind::Week, Kind::Hours, Kind::Graph, Kind::Small];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Kind::Forecast => "Forecast",
-            Kind::Barry => "Just Barry",
-            Kind::Week => "Week",
-            Kind::Hours => "Hours",
-            Kind::Graph => "Graph",
-            Kind::Small => "Small",
-        }
-    }
-
-    pub fn about(self) -> &'static str {
-        match self {
-            Kind::Forecast => "His line, the temperature and the next hours.",
-            Kind::Barry => "Only his words, as big as they go.",
-            Kind::Week => "Seven days, with their highs, lows and rain.",
-            Kind::Hours => "The next hours one by one, with their sky, temperature and rain.",
-            Kind::Graph => "Temperature, rain and daylight over the next 24 hours.",
-            Kind::Small => "His line and the temperature. Fits two by two.",
-        }
-    }
-}
-
-/// Which place a widget is about.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub enum Spot {
-    /// The one the app is on.
-    #[default]
-    App,
-    /// Where the phone is.
-    Here,
-    /// This one for good, whatever happens to the cities in the app.
-    City(Place),
-    /// The one with this key, from before widgets kept a city of their own. Loading the settings makes
-    /// it one.
-    At(String),
-}
-
-impl Spot {
-    /// The place it is now, or the one the app is on if the phone is not followed any more.
-    pub fn find<'a>(&'a self, settings: &'a Settings) -> Option<&'a Place> {
-        let known = match self {
-            Spot::App | Spot::At(_) => None,
-            Spot::Here => settings.places.iter().find(|place| place.here),
-            Spot::City(city) => Some(city),
-        };
-        known.or_else(|| settings.place())
-    }
-
-    pub fn city(&self) -> Option<&Place> {
-        if let Spot::City(city) = self { Some(city) } else { None }
-    }
-
-    pub fn is(&self, place: &Place) -> bool {
-        match self {
-            Spot::App => false,
-            Spot::Here => place.here,
-            Spot::City(city) => !place.here && place.key() == city.key(),
-            Spot::At(key) => !place.here && place.key() == *key,
-        }
-    }
-
-    /// The choice of one of the places.
-    pub fn of(place: &Place) -> Spot {
-        if place.here { Spot::Here } else { Spot::City(place.clone()) }
-    }
-}
-
-/// What was chosen for one widget.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Choice {
-    /// The one taken from Android's list if not set.
-    pub kind: Option<Kind>,
-    pub spot: Spot,
-    /// How rude he is there, where others can see him. The same as in the app if not set.
-    pub level: Option<Level>,
-    /// The wallpaper shows instead of the sky.
-    pub see_through: bool,
-}
-
-impl Choice {
-    pub fn kind(&self) -> Kind {
-        self.kind.unwrap_or_default()
-    }
-}
-
-/// A widget on the home screen: the number Android gave it, which one in Android's list it was, and its
-/// size in points.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Placed {
-    pub id: i32,
-    #[serde(default)]
-    pub kind: Kind,
-    pub size: [f32; 2],
-}
-
-impl Placed {
-    /// What to go by for a widget that nothing is known about yet.
-    pub fn unknown(id: i32) -> Placed {
-        Placed { id, kind: Kind::Forecast, size: [360.0, 180.0] }
-    }
-}
 
 /// The widgets there are, as of the last drawing.
 pub fn placed() -> Vec<Placed> {
@@ -307,17 +189,17 @@ impl Widget {
         let wanted = self.wanted()?;
         let is_here = self.place.as_ref().is_some_and(|place| place.key() == wanted.key());
         let forecast = self.forecast.as_ref().filter(|f| is_here && f.source == self.settings.source);
-        Some(forecast.map_or(0, |f| (f.due_at(STALE) - self.now).max(0)))
+        Some(forecast.map_or(0, |f| (f.is_due_at(FORECAST_GETS_STALE_AFTER) - self.now).max(0)))
     }
 
     /// Draws it in a size given in pixels. A point is `scale` pixels.
     pub fn draw(self, painter: &mut Painter, size: [u32; 2], scale: f32) -> Picture {
         let widget = Rc::new(self);
-        let mut runtime = widget.lay_out(size, scale, |runtime| painter.attach(runtime));
+        let mut runtime = widget.lay_out(size, scale, |runtime| painter.tell_text_which_glyph_shaders_exist(runtime));
         let zones = zones(&runtime, size, scale);
         let mut pixels = painter.paint(&mut runtime, size);
         if widget.choice.see_through {
-            super::offscreen::shade(&mut pixels, size, scale, widget.on_light);
+            super::offscreen::shade_what_has_no_background(&mut pixels, size, scale, widget.on_light);
         }
         Picture { pixels, zones }
     }
@@ -347,7 +229,7 @@ impl Widget {
 }
 
 fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
-    let design = design::find(&widget.settings.design);
+    let design = design::find_or_first(&widget.settings.design_id);
     (design.widget)(widget, cx.window_size().into())
 }
 
@@ -363,7 +245,12 @@ pub fn fetch() {
         };
         let source = widget.settings.source;
         asked.push(place.key());
-        if let Err(error) = store::update_forecast(place, source, &widget.settings.open_meteo_server, STALE) {
+        if let Err(error) = store::update_forecast_blocking(
+            place,
+            source,
+            &widget.settings.open_meteo_server,
+            FORECAST_GETS_STALE_AFTER,
+        ) {
             failures.push((place.key(), source, error));
         }
     }
@@ -372,7 +259,7 @@ pub fn fetch() {
 
 /// The place a widget should be about. Nothing before the first questions have been answered.
 fn wanted<'a>(settings: &'a Settings, spot: &'a Spot) -> Option<&'a Place> {
-    spot.find(settings).filter(|_| settings.onboarded)
+    settings.place_of(spot).filter(|_| settings.onboarded)
 }
 
 /// What to show: the forecast for the place that is wanted, or what was shown before until there is
@@ -441,7 +328,7 @@ mod tests {
 
     fn in_design(design: &Design, scene: &str, choice: Choice) -> Widget {
         let mut widget = sample(scene, choice).unwrap();
-        widget.settings.design = design.id.into();
+        widget.settings.design_id = design.id.into();
         widget
     }
 
@@ -517,39 +404,6 @@ mod tests {
     }
 
     #[test]
-    fn a_widget_finds_its_city() {
-        let mut settings = sample("rain", Choice::default()).unwrap().settings;
-        let town = settings.places[0].clone();
-        let here = Place { name: "Here".into(), lat: 1.0, here: true, ..town.clone() };
-        settings.places.push(here.clone());
-        let name = |spot: Spot, settings: &Settings| spot.find(settings).unwrap().name.clone();
-        assert_eq!(name(Spot::App, &settings), town.name);
-        assert_eq!(name(Spot::of(&here), &settings), "Here");
-        settings.current = 1;
-        assert_eq!(name(Spot::App, &settings), "Here");
-        assert_eq!(name(Spot::of(&town), &settings), town.name);
-        // The phone moves, and the widget goes with it.
-        settings.places[1].lat = 2.0;
-        assert_eq!(name(Spot::of(&here), &settings), "Here");
-        settings.places.remove(0);
-        settings.current = 0;
-        assert_eq!(name(Spot::of(&town), &settings), town.name, "it stays when the app forgets the city");
-        settings.places = vec![town.clone()];
-        assert_eq!(name(Spot::Here, &settings), town.name, "the phone is not followed any more");
-    }
-
-    #[test]
-    fn widgets_from_before_get_a_city_of_their_own() {
-        let mut settings = sample("rain", Choice::default()).unwrap().settings;
-        let town = settings.places[0].clone();
-        let old = format!(r#"{{"1": {{"spot": {{"At": "{}"}}}}, "2": {{"spot": {{"At": "1.00_2.00"}}}}}}"#, town.key());
-        settings.widgets = serde_json::from_str(&old).unwrap();
-        settings.pin_widgets();
-        assert_eq!(settings.chosen(1).spot, Spot::City(town));
-        assert_eq!(settings.chosen(2).spot, Spot::App, "a city that was removed");
-    }
-
-    #[test]
     fn a_widget_names_the_place_that_was_chosen_for_it() {
         let scenes = ["rain", "warning", "loading"];
         for (design, scene) in DESIGNS.iter().flat_map(|design| scenes.map(|scene| (design, scene))) {
@@ -559,7 +413,7 @@ mod tests {
                     let (is_chosen, is_here) = (spot != Spot::App, spot == Spot::Here);
                     let mut widget = in_design(design, scene, Choice { spot, ..of(kind) });
                     let place = widget.place.as_mut().unwrap();
-                    (place.name, place.here) = ("San Pedro de Atacama".into(), is_here);
+                    (place.name, place.follows_the_phone) = ("San Pedro de Atacama".into(), is_here);
                     let runtime = Rc::new(widget).lay_out(size, 1.0, |_| ());
                     let name = runtime.elements().into_iter().find(|e| e.key.as_deref() == Some("place"));
                     assert_eq!(name.is_some(), is_chosen, "{scene} {kind:?} {size:?}");
@@ -592,8 +446,9 @@ mod tests {
 
     #[test]
     fn choices_are_kept() {
-        let mut settings = Settings { widget_level: Some(Level::OnAir), ..Settings::default() };
-        let placed = Placed { kind: Kind::Graph, ..Placed::unknown(4) };
+        let mut settings =
+            Settings { level_of_widgets_from_before_alpha_32: Some(Level::OnAir), ..Settings::default() };
+        let placed = Placed { kind: Kind::Graph, ..Placed::not_drawn_yet(4) };
         assert_eq!(settings.widget(&placed).level, Some(Level::OnAir), "from before each had its own");
         assert_eq!(settings.widget(&placed).kind(), Kind::Graph, "as in Android's list");
         let spot = Spot::of(&sample("rain", Choice::default()).unwrap().place.unwrap());
@@ -623,7 +478,10 @@ mod tests {
 
         let (old_name, new_name) = (Some(old.name.clone()), Some(new.name.clone()));
         assert_eq!(show(&settings, before.as_ref(), &[&old]), (old_name.clone(), true, Some(0)));
-        assert_eq!(show(&settings, before.as_ref(), &[&old, &new]), (new_name.clone(), true, Some(STALE)));
+        assert_eq!(
+            show(&settings, before.as_ref(), &[&old, &new]),
+            (new_name.clone(), true, Some(FORECAST_GETS_STALE_AFTER))
+        );
         assert_eq!(show(&settings, before.as_ref(), &[]), (new_name.clone(), false, Some(0)));
         assert_eq!(show(&settings, None, &[&old]), (new_name, false, Some(0)));
 

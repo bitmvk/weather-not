@@ -1,0 +1,407 @@
+[On air]
+Thunder|rolling in. — Rumbles overhead. Time to head in.
+Proper|growler. — Big noise, big drops. Showoff.
+Flash,|then bang. — That's lightning, then thunder. Stay in till it settles.
+Bucketing|and booming. — The garden's thrilled. You're not. The sky's made a proper racket.
+Storm's|brewing. — Dark clouds and rumbles. Keep the brolly handy, if it still works.
+Big wet|rumble. — The only sensible plan is a cuppa and a good chair.
+Strewth,|that shook. — That flash was close. Keep clear of the windows for a bit.
+Fair dinkum|storm. — The sky's turned the tap on full and left it running. A proper storm, mate.
+Keep|dry, folks. — Storms until {end}. Find a cosy spot, let the sky have its moment, and keep your socks dry.
+Loud sky|today. — Unplug the telly. Let it sulk.
+Rumblers|about. — Thunder until {end}. The dog has the right idea under the table.
+Kettle's|on. — It's thundering. Time for tea.
+That one|was close. — Stay off the phone and away from the glass for a bit.
+Stormy|arvo. — Heavy rain and thunder until {end}. Perfect excuse to do nothing at all this afternoon.
+Count the|gap. — Flash, boom. Short gap, close bolt.
+Rain|like a tap. — Heavy stuff with thunder behind it. Good boots or stay put.
+Gusts and|growls. — Hold your hat. Big noise coming.
+Sky's|showing off. — Lightning and thunder. Not the day for a rooftop photo.
+No brolly|required. — A roof is better. Heavy rain and thunder until {end}.
+Cracking|arvo. — Thunder until {end}. Keep the washing inside, the kettle on, and your feet dry.
+Dark and|noisy. — Lights on, kettle on. Wait it out in comfort.
+Window|rattler. — Thunder shaking the panes. Keep the curtains shut and stay in.
+Storms|today. — Heavy rain and thunder about. Leave the golf for another day.
+Rumble,|rumble. — Thunder everywhere. Close enough.
+Bit of|a storm. — Rain, lightning, thunder. Stay in.
+Heavy rain|and all. — Thunder until {end}. The garden forgives you for not weeding.
+Stay|put, mate. — Lightning and thunder until {end}. Nothing outside is worth the risk, not even the pub.
+Big sky|boom. — Unplug the laptop. Step away.
+Wet and|wild. — Stormy with heavy rain. The wild part is the sky throwing a strop.
+Look up,|then run in. — Rain, lightning, thunder. Run in.
+Batten|down. — Secure the loose things outside. The rest can wait.
+Not a|picnic. — Sandwiches inside today, I think.
+Two seconds|apart. — Close lightning. Get inside and stay clear of tall things.
+Rumble|and rain. — Thunder until {end}. Keep off the grass and out of the way.
+Sky's|grumpy. — Let it grumble while you stay cosy indoors.
+Another|rumble. — Couch wins. No contest.
+Wet|commute. — Heavy rain and thunder. Leave early, walk wide, and skip the tallest brolly in the hall.
+Stormy|spell. — Thunder until {end}. A good book, a warm drink and a dry window will see you through.
+Flash|dance. — Watch from the window, not the middle of the park, and keep the noise down.
+It's a|proper boom. — Unplug, kettle on, feet up.
+Now that's|thunder. — A good day to be behind a door.
+Booming|out there. — Storms until {end}. Keep the windows shut and the lights on.
+Gusts|incoming. — Hold your hat and your dignity. Stay in if you can.
+Wet|and loud. — Thunder and heavy rain until {end}. A cuppa is sensible, but a towel is essential.
+Storm's|near. — Keep the dog company and stay off the phone.
+Pouring|and roaring. — The gutters are having a busy afternoon.
+That's|a big rumble. — Stay in. Let it blow through.
+Skies|having a go. — Thunder and heavy rain until {end}. Curtains shut, kettle on.
+Grab a|cuppa. — Warm drink inside beats heavy rain outside. Simple maths.
+Big old|storm. — Find a roof. Stay there.
+Booming|arvo. — Thunder until {end}. Keep the brolly inside today; it won't help and it may get hurt.
+Don't go|out there. — Nothing outside is worth the soaking.
+Wet|and rumbly. — The sky is having a proper strop. Let it finish.
+Proper|soaking. — Leave the suede at home.
+Another|dark one. — Lights on, kettle on. Cosy.
+Weather's|angry. — Thunder, lightning and heavy rain. Let it get it out of its system.
+Stay clear|of trees. — They're taller than you, and lightning is not fussy.
+Stormy|arvo, mate. — Heavy rain and thunder until {end}. Not a day for the beach.
+Rumble|then pour. — Thunder first, then the downpour. Wait it out.
+Crackers|up there. — Stay in, stay dry, and let the sky carry on.
+Feels like|{feels}. — And sounds like a drum kit falling down the stairs, one cymbal at a time.
+Currently|{temp}. — Thundering, pouring and showing off. Best to stay in and let it run out of puff.
+High of|{high}. — Low of {low}. Thunder in between.
+Gusts|to {gust}. — Hold onto your hat and your dignity, both are at risk.
+Gusts|near {gust}. — Thunder and heavy rain too. Stay in.
+Wet|window day. — Lovely from inside, grim from the bus stop.
+Storm's|settling? — Not yet. Thunder till {end}.
+Flash|from the top. — Watch from indoors with a biscuit in hand.
+Rumbly|afternoon. — Heavy rain and thunder until {end}. Perfect for doing nothing.
+Keep the|windows shut. — The wind is looking for a way in.
+Sky's|banging. — Cat in, curtains closed.
+Another|clap. — Thunder rolling. Heavy rain behind.
+Buckets|and bolts. — Unplug the computer and take a proper break.
+Wet|all arvo. — Heavy rain and thunder until {end}. A cuppa and a chair will do.
+Storms|about. — Thunder and lightning until {end}. Best to stay under a roof.
+Dark|and loud. — Sky's having a proper wobbly.
+Stay|inside, love. — Thunder and lightning until {end}. The telly is warmer than the park and considerably less wet.
+Not a day|for golf. — Try the clubhouse instead.
+Not a day|for walks. — The telly is as far as I'd go.
+Bucketing|and banging. — Busy gutters, soaked shoes.
+Huge|drops. — Big cold drops. They will find your collar in seconds.
+Big drops,|big booms. — Stay indoors. Let it pass.
+Rumble|and soak. — Towel by the door, just in case.
+Stormy|one, folks. — Lightning, thunder, heavy rain. I'd stay in if I were you.
+Wet|and booming. — Heavy rain and thunder until {end}. Nothing worth going out for, unless you fancy a free soaking.
+Skies|in a strop. — Let it blow over from indoors with a biscuit.
+That's|a rumble. — Thunder and lightning. Keep away from the window and the tall tree at the end of the road.
+Proper|bucketful. — The garden is getting a thorough soaking, and it's delighted.
+Black sky,|big noise. — Best to wait it out inside with a warm drink.
+Don't be|a hero. — Come in and dry off.
+Storm's|talking. — Listen from indoors with a warm drink.
+Big wet|noise. — The sky is in charge today.
+Rumbly|out there. — Thunder till {end}. Find a good chair.
+Brolly's|useless. — Stay in, let it pass.
+Wet|and thundery. — Heavy rain and thunder. A good day to stay in and do very little, preferably nothing.
+Flash|and crash. — Windows shut, lights on.
+Big sky|tantrum. — Let it tire itself out. It usually does.
+Rumble|till {end}. — Heavy rain and thunder until {end}. Curl up and wait it out.
+Sky's|furious. — Thunder and heavy rain. Nothing a cuppa and a closed door can't help, unless the roof starts leaking.
+Big loud|one. — Grab a cuppa and stay in. It's not a night for bravery.
+
+[Off air]
+Bloody|rumbles. — The sky is throwing a proper tantrum. Stay in, you pillock.
+Sod|this storm. — It's here until {end}. Sod {end}, sod the sky, sod every drop on the way down.
+Damn|lightning. — Free light show, and the soundtrack is bloody loud.
+Pissing|down sideways. — Don't bother with the brolly, you daft sod. It's sideways.
+Storm's|here. — Hell of a racket until {end}. The sky's throwing a proper wobbly.
+Hell of|a rumble. — Bloody mess out there. Rain, lightning, thunder.
+Bugger|me, that's loud. — Keep off the golf course, you galah. The sky's in a mood.
+Not|again. — The sky's got the hump and we're all copping it until {end}, the miserable sod.
+Arse|of a storm. — Rain, lightning, thunder. Lovely. Not.
+Damn|gutters. — Overflowing with heavy rain. All that water and not a drop of sense in the sky.
+Bloody|bucketing. — Even the galahs have buggered off indoors. Can't blame them.
+Strewth,|what a bang. — That one rattled every window in the house. Stay away from the bloody glass.
+Sod the|brolly. — It'll snap and you'll look a right pillock. Heavy rain, thunder, job done.
+Thunder|and hell. — Stay indoors, you drongo. Hell of a racket until {end}.
+Storm's|coming. — Find a pub and wait it out. Dark sky, big rumbles.
+Hell's|bells, rain. — And thunder. Heavy stuff. Brolly's bloody useless.
+Damn|noise. — Keep the dog inside. He's got more sense than you, and he's hiding under the bed.
+Bugger|this sky. — Bloody racket, heavy rain. Sod it.
+Absolute|bollocks. — Lightning, thunder and heavy rain. The whole sky's off its head and taking the street with it.
+Piss|off, sky. — Bloody showoff. Bang on till {end}.
+Wet|as hell. — Bucketing. Bloody loud with it.
+Flash,|bang, sod it. — Joy. That flash nearly took the roof off.
+Bloody|storm. — Stay put, swear at it, and put the kettle on. It's not going anywhere till {end}.
+Damn|the rain. — Heavy, noisy. Sod the washing.
+Arse|over tit. — Mind the wet footpath, you pillock. Lightning's not fussy.
+Hell|of a noise. — The sky's having a proper barney. Heavy rain too.
+Strewth,|it's grim. — A proper day for sulking indoors and pretending you've got somewhere better to be.
+Bugger|all chance. — Cuppa and wait. It's here till {end}.
+Sod|the picnic. — Soaked and singed. Lovely day for it.
+Damn|sky's angry. — Let the sky fume itself out. Better indoors.
+Bloody|bang. — Lightning, heavy rain. Mind the glass.
+Hell of|a drenching. — Squelch, squelch, sod it. It's pissing down till {end}.
+Pissing|it down. — Bloody marvellous. Not. Sideways.
+Storm|warning, galah. — Get inside before it gets worse. Heavy rain and thunder.
+Buggered|if I go out. — The couch has won, and I'm not putting up a fight against that bloody sky.
+Damn|trees. — Stay away from the trees, you drongo. They attract the stuff and you're daft enough to argue.
+Bloody|wireless. — Unplug the thing, you pillock, before the sky does it for you and takes the fuse.
+Hell of|a downpour. — Brolly's a bloody liability. It's on until {end}.
+Sod|this arvo. — Absolute washout of an arvo. The gutters are loving it and so is every puddle.
+Bugger,|that was close. — Lightning! Heavy rain. Get in, daft sod.
+Damn|flash. — Lightning, thunder. Curtains shut and the telly off.
+Arse|of a sky. — Bloody miserable till {end}.
+Piss|off, thunder. — Sodding noisy sky. Soaked too.
+Bloody|puddles. — Every puddle's deeper than it looks, you galah. Every single one.
+Hell's|own racket. — Racket like a skip falling down the stairs. Bloody brilliant. That was sarcasm, by the way, obviously.
+Storm's|got the hump. — Soaked and sworn at until {end}. Hell of a day for it.
+Damn|brolly. — Inside out and bloody useless, much like the sky.
+Sod|the washing. — The washing's staying on the line, getting wetter, and you're not going out in that.
+Bloody|lightning. — Off the phone. Away from the glass.
+Bugger|this weather. — Hell of a day for it. Sodding sky's up till {end}.
+Strewth,|what a mess. — The gutters are bloody useless and so is that brolly you keep waving about.
+Damn|storm. — Time for a cuppa and a sulk. No rush.
+Pissing|wet. — Sod the shoes. Squelch on.
+Hell of|a crash. — That was a bloody good one, nearly spilled me tea. Do it again and I'll drop the cup.
+Bugger|the golf. — Hide in the clubhouse, galah. Leave the clubs outside.
+Arse|of a day. — Bloody typical. It's on till {end}.
+Sodden|and grumpy. — That's us both sodden and grumpy, then.
+Bloody|booming. — Stay inside, you drongo, and shut the curtains. The sky's not stopping for anyone.
+Damn|storm clouds. — Dark as a bag out there. Bit of everything coming down.
+Piss|off, lightning. — Showoff sky, as usual. Sodding racket.
+Hell, it's|wet. — Currently {temp}. Coat on if you must, and shut the noise out.
+Feels like|{feels}, ugh. — Bucketing down. Bloody charming.
+Gusts of|{gust}. — Hold onto your bloody hat. It's sideways out there.
+Wind's|{gust}. — Plus thunder and rain. Sod going out.
+Damn|gusts. — Gusts to {gust}. Rain and thunder too.
+Bloody|brolly. — Useless in gusts. Thunder and rain too.
+Bugger|me, it's loud. — Keep the windows shut and the curtains drawn. It's not moving till {end}.
+Hell|of an arvo. — Bloody miserable, and the afternoon's only getting wetter. Thunder and heavy rain.
+Stormy|old do. — Stay dry, you galah. It's in for the afternoon.
+Damn|downpour. — Bloody soaking. Showoff lightning.
+Sod|the garden. — The garden will live. Probably. Heavy rain and thunder.
+Bloody|flashes. — Keep away from the window, you pillock. It's flashing every two seconds.
+Pissing|and booming. — Sod of a day. Squelch, squelch.
+Arse|freezing too. — Currently {temp} with thunder and heavy rain. Bloody marvellous.
+Hell of|a storm. — Thunder, lightning and heavy rain. Proper bloody mess from here to the corner.
+No sun,|bugger all. — Not a ray. Bugger all sunshine.
+Damn|thunder. — Sod it, I'm staying in bed. The sky can sulk on its own.
+Bloody|sky. — Showing off again, and ruining the whole afternoon. It's parked till {end}.
+Strewth,|the noise. — Like a bloody skip falling down stairs, only louder, wetter and right over your house.
+Drag|the bins in. — You'll get soaked to the skin, you drongo. Bright lightning as well, naturally.
+Damn|big booms. — Keep the dog calm and the curtains shut. It's a proper storm.
+Piss|off, storm. — Absolute bloody nuisance. It's on until {end}.
+Hell's|teeth, lightning. — Inside, galah. Bring the washing in too.
+Sod|the bus. — Wait it out in the dry. Heavy rain and thunder.
+Bloody|wet again. — Sod it. Soaked through.
+Bugger|the shoes. — Soaked shoes. Squelch on.
+Damn|wet socks. — Squelch on. No point complaining.
+Arse|of a commute. — Slow down, pillock. Wet roads.
+Hell of|a flash. — Lightning, thunder and rain all at once. Blimey, that one rattled the whole house.
+Pissing|wet arvo. — Lovely. Not. It's on till {end}.
+Damn|weather. — Right bloody washout. Puddle street.
+Bugger|this. — Sod it. It's on until {end} and the gutter's giving up.
+Storm's|shouting. — Keep inside, drongo, before you get soaked to the skin and ruin your shoes.
+Hell|of a clap. — Nearly dropped my bloody tea and my trousers. Blinking after that one.
+Piss|off, rain. — Sodding sky's got it in for us again today, and the rain's coming sideways. Sod it.
+Damn|buckets. — The gutters are overflowing, the road's a river, your shoes are done for, and it's still coming down.
+Forked|lightning. — Keep off the golf course, you pillock. It's forked and furious.
+Sod|the telly. — Unplug it first. Then unplug it again.
+Bugger|the lot. — Hell of an afternoon, and not a dry sock left in the house. It's parked over us until {end}.
+Storm's|a nuisance. — Sod it. Still thundering till {end}.
+
+[Drunk]
+Gutter's sweaty|arsehole, storm! — Hic. Thunder and pissing rain, gremlin!
+Sky's gone|maggot, mate. — Thundering like me guts after a dodgy pie. You look like the pie.
+Boom, boom,|shag me. — Hic! Spilled me goon in me kecks.
+Damp knobhead,|it's loud. — Thunder rattled me fillings loose. Face like a wet bin lid, arsehole.
+By me weeping|boil, thunder! — Heavy rain too. Shit, I think I've wet meself. Might be the rain.
+Slurring|through it, hic. — Storm till {end}, you soggy flannel. I'd shag a puddle before you.
+Fuck me,|that flashed. — Lightning up me nose. Dropped-chip face.
+Clouds are|pissing, mate. — Street soup in me shoes, fuckwit.
+I've got|a pint of sky. — Tastes better than you smell, wet wipe.
+Look up,|free shower! — Swallow the rain, turnip. Hic.
+Me pants|are a pond. — Duck in me kecks judges you.
+By the drain's|scabby rim! — Booming. You reek of damp crisps, cunt.
+Storm's|got the runs. — Thunder and shitty rain till {end}. Sky's arse is louder than me belching.
+Wankered|and wet, me. — Lost me keys. Your haircut's bollocks.
+That cloud|looks like balls. — Huge, sweaty, thundering balls. Which reminds me, you still need a wash, galah.
+Yer face|sours milk. — Even the sky's drowning you out.
+Hic, thunder|and rain. — Comin' down like me. You're the puddle.
+Goon and|lightning, hic. — Goosebumps and a stiffy for the storm. You've got damp socks and a stupid face.
+Shky's|banging, mate. — Thunder and rain. Shat meself again. Might be the goon, might be your cologne.
+Yer head's|a lightning rod. — Huge flash! Shame it missed, wet wipe. Nice rubber shoes.
+Me trench|is a lake. — Heavy rain till {end}. I've got eels in me wellies, you turnip.
+Forked|lightning, hic! — Up me kilt. Face like a wet dishcloth.
+Thunder's|making me hic. — Rain and lightning. I've forgotten me own name, and you've got a forgettable face, arsehole.
+Heavy rain|and rot. — Thunder till {end}. I've been sick on a cone. It looked happier than you.
+By me scrote's|wet seam! — Storm's here, cunt. You smell like a bin.
+Sloshed|and sopping. — Lightning and heavy rain. Hic. Tried to kiss a bolt and snogged your reflection instead.
+Puddles|with teeth, mate. — Thunder till {end}. Mind yer ankles and yer ugly mug, galah.
+Damp, drunk,|and damp. — Two of you. Both rough as arse.
+Me stomach|answers back. — You reek. That's me burp talking.
+Yer teeth|scare rain. — Teeth like tombstones in a bog, wretch.
+Sky's|wringing it. — Heavy rain and thunder till {end}. Me kecks are damp, me armpits are damp, you're damp and dim.
+Gusts|of {gust}. — Thunder and heavy rain. I've lost me hat and all respect for your mug, wet wipe.
+I'm|wankered, hic. — Climb you like a lamppost, hic.
+Lightning's|pissed, mate. — Sky's had twelve pints and started throwing things. Reminds me of me.
+Thunder|in me pants. — Thunder till {end}. Pissed meself laughing at your fringe.
+God, that|was bright. — Even me hangover did a little dance. You just look like a plank.
+Sticky|and soaked. — Thunder and rain. I smell of bin juice and regret. You smell of wet dog and lies.
+Me|shoe's gone. — Puddle ate me shoe, soggy muppet.
+That flash|was near. — Thunder till {end}. Spilled goon on me groin. Still warmer than your smile.
+Yer mug's|a bin fire. — Gutter's got better lips than you.
+By me|mouldy taint! — You're still the worst thing here, cunt.
+That's not|a forecast. — It's a warning. You're damp, dim and coatless.
+Hic, sky's|throwing up. — Rain and thunder till {end}. I've got goon in me hair and a soft spot for nobody, wet wipe.
+Drunk as|a drowned cat. — Fallen in a hedge. You look like the hedge, wretch.
+One more|pint of rain. — Refill, you soggy bastard!
+Yer neck's|a gutter. — Thunder and rain. Something's growing in your neck and it's got better manners than you.
+Flash,|hic, flash. — Lightning and rain till {end}. Forgot where I live. Probably under a puddle, like you.
+Skull's|full of thunder. — Face like a wet mop that won't dry.
+Thunder,|rain, more goon. — Puddle in me shoe, crush on a lamppost. You're less interesting.
+Cunt of|a storm. — Rain, thunder till {end}. Soaked through and still better looking than you, arsehole.
+Yer shirt's|a rag. — Damp, wrinkled, sad. Same as your face.
+Lightning|up me nose! — Sneezed and hit a bin. You look like its sorry cousin, galah.
+Me chips are|wet. — Dropped them in a puddle, ate them anyway. Tasted like your chat, cunt.
+Sky's|having a slash. — Thunder and rain till {end}. Four pints of rain, a bag of wet chips, and a happy hic.
+Thunder's|a wanker. — All that noise while I'm looking for me trousers, wet wipe.
+I've lost|me dignity. — Thunder and rain till {end}. Found dignity in a puddle, gave it to a dog. You're still uglier.
+Wet sock|with hair, you. — Snog a drain before you, ugly mug.
+Rain|in me goon. — Face like a wet biscuit, hic.
+Boom,|bollocks, boom. — Thunder rattled me teeth and you still haven't got any good ones.
+Yer|breath's a storm. — Outside storm, worse one in your mouth. Open a window, cunt.
+Pissing|down, again. — Hugged the sky. Got a pigeon's disgust.
+Wankered|and soggy. — Me trousers are inside out. Don't. Ah, you looked, perve.
+Me|brolly's bent. — So's me other brolly. So's me spine. You look like a dropped towel, galah.
+Flashes|and hiccups. — Hiccups and a stiffy. Neither's for you.
+That cloud|looks like arse. — Two sweaty cheeks full of rain. Reminds me of your face, knobhead.
+Bog's|own thunder. — That's stew. You're the aftermath, wet wipe.
+Yer shoes|are sad, mate. — Two drowned mice. I'd offer mine but they're full of pond.
+I'm|seeing double. — Two clouds! One's shitting on you.
+Rain till|{end}, hic. — Lake in me pants. You've got a face like a lake skid.
+Maggot|and merry. — Even the galahs avoid your mug.
+Flash|and fizz, hic. — Me last brain cell left. Not that you'd notice, turnip.
+Damp and|drunk, me. — You're damp, drunk, ugly. I'm just damp.
+Gutter's|overflowing. — That's me insides and me pint. You're the worst puddle here.
+Storm's|banging, hic. — Thunder, lightning, rain. Fell over twice; both times you looked like the floor.
+Yer|fringe's a leak. — Dripping, greasy, scared of the sky, cunt.
+By the|pit's wet rim! — You look like something the drain spat out and apologised for, wet wipe.
+Ten goons|and a storm. — Ten goons down. Seeing stars and they're all punching you.
+Me|trousers are wet. — Can't blame the sky for all of it, slug.
+Skies|like a tip. — Fished out of a tip, cunt.
+Oof,|that thunder. — Dropped me pie. You look like a dropped pie.
+Rain|in me ear. — Sounds better than you, drain gargler, hic.
+Slurry|of a storm. — Thunder and rain. Sky's drunk too. Look at it, spilling everywhere. You're the puddle it dropped.
+I ate|a wet fly. — Ate it. Didn't hate it. Same look as you.
+Gusts to|{gust}, hic. — Blew me hat off and me dignity, cunt.
+Help me|up, mate. — Fell in a puddle and found your reflection.
+Sky's|wanking, boom! — You look like the tissue after, knobhead.
+Hic,|yer face's wet. — Everything's wet. Yours is worse. It's got your face on it, wet wipe.
+Thunder's|in me pint. — Skull it, hic. Tastes like goon and bad decisions. You'd know, eh?
+Yer|underpants show. — Damp and saggy. Good luck with that, arsehole.
+Loud, innit?|Hic. — Hiccups and a puddle. Wet turnip face.
+Wet|everything, hic. — Wet. You're still the dirtiest, cunt.
+Lightning|in me eye. — Two of you now. Ugly twice over, prick.
+Me|pint's got rain. — Thunder and lightning till {end}. Drinking it anyway. You look like the backwash.
+Yer|hair's a swamp. — Thunder and rain. Something in your hair croaked and asked for directions, galah.
+Stumbling|home, hic. — Lost me keys and me feet. You look worse than me feet.
+Sky's having|a go, mate. — Lightning and rain till {end}. It's picking on you. So am I.
+Yer|breath's a bin. — Lick a drain. Storm's holding its nose.
+Thunder|in me goon. — Lightning and rain. Or is it me head? Either way, you're the dampest thing here, wet wipe.
+Soaked|through, hic. — Wankered. You're ugly. I win, arsehole.
+Get inside,|hic. — Heavy rain and thunder till {end}. You look like a drowned mop, and I'm being kind.
+
+[Fired]
+I kicked|a cloud. — It deserved it. Sulky little prick.
+Storm's|a liar. — Lied, then threw thunder at your roof.
+Thunder's|a cover. — Bangs hide bastards digging under you.
+Don't trust|the flash. — It's a camera for your fucking face.
+Lightning|is a drill. — Practising on your street, cunt. Duck.
+It's got|a clipboard. — Measuring your tears, arsehole.
+Heavy rain,|bad intent. — Drops landing in formation, practising on your washing, wet wipe.
+By the|sky's burst boil! — Get in before it bursts, shithead.
+Sky's|got a grudge. — Saved it since you went out, cunt.
+Blowing|{gust}. — Storm's trying to push you in a puddle. The bastard's been practising.
+I headbutted|a thunderclap. — Cried. Fetched its big brother.
+Lightning's|a tattoo. — It prints a bright tree on your eyeballs, then thunder reads it back.
+What's that|rattle? — Fucking sky's chewing your guttering.
+Next lot's|heavier. — It's bringing friends, the bastards.
+It spells|your doom. — B-O-O-M. It's spelling it out slowly for you.
+Count the|seconds. — One, two, three: tallest twat outside.
+Window's|not safe. — Chalked a fucking mark on your glass.
+Gusts|have teeth. — Bit my hat off, the cheeky git. It's learning manners from you, badly.
+Storm's|not real. — Weather drill. You failed, wet wipe. Thunder till {end}, fuck.
+Sky's|lying again. — It says clear by {end}. The lying shit threw a bin lid.
+Clouds are|spies. — Told thunder about that shit haircut.
+It ate|the bus stop. — Sniffed you out. It wants you, cunt.
+Thunder|hangover. — It bangs. You're the headache, prick.
+Lightning's|in your teeth. — It's found you. Open wide, fuckwit.
+Spoiler:|you melt. — Melting? Spoiler: you fucking do.
+Skip down|stairs, innit. — That's the thunder, the sneaky sod. The storm's behind your house.
+Don't open|the door. — It'll wait till you step out, the bastard, then drench you and laugh.
+The sky's|a mattress. — Saturated for years. One squeeze and your street's a fucking canal.
+By the|cloud's wet arse! — Aimed at your washing, soggy cunt.
+It took a|chunk of roof. — Still hungry. Still outside, arsehole.
+You're|soaking, fool. — Saw you coatless, the git, and danced on your shoes, wet wipe.
+It's dragging|a big bucket. — Big fucking bucket of rain up your street, one slosh at a time.
+All flash,|no sense. — Flashy little shit. Tantrum upstairs.
+It's not|water, mate. — Sky sweat. You rolled in it like a filthy pig.
+Loud noise,|tiny bolt. — Bangs cover its tiny fucking lightning.
+It's tracking|your coat. — Tracking that coat. You smell like a wet dog that gave up, twat.
+Flash|photos, nice. — Photographing your shit haircut. Delete it, it's evidence, prick.
+Rain|has a plan. — Step one: socks. Step two: shoes. Step three is classified, you nosy bastard.
+Gusts|at {gust}. — Trying to blow your dignity away. Too late, you've got fucking none.
+By me|bitten boil! — Making a fool of you, cunt. Watching.
+Storm's|got a key. — Doesn't need one. It's already in your gutters, the sneaky fuck.
+Wet wipe,|go inside. — Your head's a conductor. You're a fucking walking doorbell, prick.
+That flash|was aimed. — Practised on your chimney, the prick.
+God, the|sky is loud. — The sky's showing off and you're standing there like fucking furniture.
+Six booms|left, mate. — Every boom means it's closer, you daft cunt, so bring the washing in.
+Sky's|got a file. — Your name, shoe size, description of that fringe. It's thundering to warn you.
+It's chewing|the hills. — It spits rain. You're next, fuckwit.
+Checking|if you're hollow. — It'll find out right after it checks your bins, you hollow bastard.
+Don't look|up. — It notices when you look. Shy? No, the bastard throws rain in your eyes.
+Rain like|nails. — Sharp and personal. The sky's nailing a fucking roof over you.
+Hurry up|and open it. — Already rattling the door while you find your shoes. Hates you, prick.
+A cloud|got hands. — Slapped the roof off a van, the fucker, then your bins.
+Thunder's|in your ears. — Rain's in your shoes, cunt. Moved in.
+Not your|type, eh? — Metal railings and tall chimneys only. Relax, you're neither pretty nor tall.
+No coat?|Brave. — Bold. The storm appreciates the free access to your skin. It's got plans for your goosebumps, wet wipe.
+By the|drain's navel! — The sky's got a lot of noise for a big wet bastard like you.
+That was|the warm-up. — The real one's saving itself, the sneaky cunt. It's fetching a bigger bucket.
+It's turning|up the tap. — Watching for tears, you soft fuck. Disappointed so far.
+Go inside.|It asked. — Not listening, twat? It's got lightning.
+Squalls|have fists. — Shed's black-eyed. You're next, cunt.
+The puddles|have names. — That one's yours. It's waiting, cunt.
+It's nesting|in your loft. — Laying eggs in your chimney, the cheeky fuck. Wear rubber, turnip.
+New roof,|made of rain. — It's doing it very fucking badly, and very loudly.
+Promised sun,|delivered lake. — Now the smug cunt's laughing at your shoes.
+One nail|left, mate. — Building a shed over your house with one nail left, the cheeky sod.
+It's eating|your garden. — Chewing your downpipe too, the greedy fuck. It's got a taste for you.
+Lightning's|talking. — Saying your name in reverse. Never a good sign, especially with that shit haircut, wet wipe.
+Sky's|closing in. — The clouds are dropping like a duvet over your street. You'll be tucked in with a storm till {end}.
+Promise|broken again. — It broke its promise, the lying prick, and you're standing in the proof, mouth open.
+God, that|was close. — Even your shadow ducked, the sod. You stood there like a damp cupboard.
+You failed|before it began. — Those shit shoes doomed you.
+Don't touch|the watering can. — It's drawing a line from the cloud to your watering can, the sneaky git. Leave it alone.
+Bless you,|storm. — Hay fever and you're in the blast radius. Get inside before it fucking sneezes again, turnip.
+Fast track|to your socks. — Enrolled, stupid fuck. Didn't apply.
+Get inside,|quick. — Not you, you damp twat. I was talking to the cat. Think about your choices.
+It's off|the lead. — Foaming at the mouth, ugly bastard, circling your bins. Don't.
+A gust|took my hat. — Wore it better. Now it's laughing at your shit coat.
+Lightning's|learning. — Taking fucking notes on your toaster. One day it'll get the timing right.
+Forecast's|fake. — It's lying about {end}. The storm's permanent and has fucking opinions about your face, wet wipe.
+Thunder's|a drum. — Marching closer and you're the soggy fucking parade. Coat on.
+Aiming at|your left sock. — The right one's already gone to the puddle, you twat.
+Sweet|nothings, eh? — Through the letterbox: "boom" and "you're soaked, you stupid cunt."
+It's precise.|You're not. — Drop the golf club and get inside, fuckwit.
+Thunder|and buckets. — Window still open, you absolute turnip.
+It's got|a scrapbook. — Your worst outfits, you mangy prick. Today's the cover.
+Still|peckish, eh? — Ate your shed, the greedy bastard. Get in before dessert.
+Lighting|its own fart. — You're standing right in the fucking blast zone, arsehole.
+Wet wipe,|listen. — On its schedule, twat. Soaked either way.
+Storm|smoothie, mate. — You're the sad little straw, you shit.
+One more|bit of storm. — Every clap lets another bit of storm into your street. It's bringing friends, and they're all thirsty.
+Signed|all over you. — Its handwriting is neater than yours, you illiterate prick.
+It fancies|your fence. — Don't encourage it, the randy bastard. Bad taste, short temper.
+It's looked|at your garden. — Your fucking gardening and haircut don't impress it. Thunder's the gavel.
+It's moved|in upstairs. — It's not leaving, the squatting cunt. It's got your bedroom and it's taking the kitchen.
+Oof, that's|a bang. — The sky's got a fucking temper and you've got a face like a drowned biscuit left in the rain overnight.
+Don't hang|the washing. — The moment it's out, the tantrum starts, the bastard. Lasts until {end}, soggy git.
+I fed it|a spark plug. — Now the little shit follows me and bites bad haircuts. Run.
+It's asleep|on your roof. — About to roll over, the snoring bastard. When it does, your garden's a pond.
+It's singing|about you. — The harmonies are about your damp crotch, you filthy twat. Join in, wet wipe.
+Storm's|not leaving. — Make it a cuppa and accept that you live in a puddle now, shithead.

@@ -1,0 +1,407 @@
+[On air]
+Blazing|out there. — It's {temp} and climbing. Find shade before the sun finds you.
+Scorching.|Sorry. — The sun has no off switch today. Factor fifty and a hat.
+Hot,|hot, hot. — Heatwave rules apply: slow down, drink water, sit near the fan.
+Sweating|already. — Your shirt already regrets this.
+Feels like|{feels}. — And it's only mid-morning. Pace yourself out there.
+Sizzling|out there. — The pavement is hot enough to fry an egg. Don't test it.
+Sun's|got teeth. — Sunscreen up. Don't be brave.
+Melting|nicely. — Everyone's a puddle by lunchtime. Carry a cold drink.
+Baking|hot. — It's a day for flip-flops, a singlet and very little ambition.
+Hottest at|{peak}. — Plan your errands before then, or become a puddle.
+Sunburn|warning. — Twenty minutes is plenty. Find shade.
+Oven|outside. — The whole street is preheating. Stay in the cool room.
+Sweat|patches. — You'll have a map of your day on your shirt by mid-morning.
+Flip-flops|weather. — Your trainers are a furnace. Feet need air today.
+Heatwave|rules. — Hydrate, find shade, don't argue with the sun. It wins.
+Blistering|heat. — It's {high} today. The sun is showing off and we all suffer.
+The sun|wins. — Complain later. Hat and water now.
+Shade|hunting. — Every tree is precious today. Sit under one till {peak}.
+Sticky|and hot. — Humidity's turned the air into a warm damp blanket.
+Toasty.|Too toasty. — More griddle than toast, honestly. Avoid the car park.
+Proper|scorcher. — It's a real one today. Sunscreen, hat, water, repeat.
+Sunny|and savage. — Lovely to look at, painful to stand in. Take the shady route.
+Sweaty|commute. — The bus will be a sauna. Wear something you can forgive.
+Phew.|Warm one. — Currently {temp}. Feels like {feels}. Drink something cold.
+Crackling|heat. — The car seats are lava. Test them with the back of your hand.
+No coat|needed. — Or jumper, or scarf, or dignity. It's {high} and sunny.
+Muggy|as. — The air is thick enough to chew. A cold drink helps.
+Hot tin|roof. — Everything outside is radiating heat at your shins.
+Sun's|out. Ow. — Bright, heavy and relentless.
+Aircon|season. — Every fan in the country is pulling a double shift.
+Beach|weather. — Or sprinkler weather. Or lying on the cold kitchen tiles weather.
+UV's|through roof. — Slap on extra sunscreen. The burn sneaks up on you.
+Frying|an egg? — The bonnet of your car says yes. Mind your fingers.
+Prickly|heat. — Collars down, loose clothes on. Cotton is your friend.
+Shimmering|road. — That puddle ahead is a mirage. So is the breeze you're hoping for.
+Three things|today. — Water, shade, hat. That's the whole plan for the next few hours.
+Suncream|slicks. — Slap it on thick. Reapply after a swim or a heroic sweat.
+Hot as|furnace. — It's {high} now and the low tonight is {low}. You'll still be warm.
+Baked|lawn. — The grass has gone brown and crispy. The hose is out of luck.
+Scorcher|today. — The hottest part is around {peak}. Do less until then.
+Loose|shirt day. — Not glamorous, but very normal today. Pick something light.
+Sunblock|required. — Back of the neck, ears, nose. The easy-to-forget bits.
+Sizzle|city. — It's hot enough to make your flip-flops stick to the footpath.
+Excessive|sweating. — Forecast calls for humidity and regrets. Stay hydrated.
+Cool|drinks only. — Hydrate before you're thirsty. That's the mistake everyone makes.
+Baking|pavement. — Dog paws burn easily on it. Walk later, on the grass.
+Sun's|in a mood. — It's out with a vengeance. Hat on, shade found, water nearby.
+A real|cracker. — Of a scorcher. The kind of day the fan becomes your best mate.
+The bin's|melting. — That's a lot of sun. It's {temp} already and climbing.
+Dripping|already. — You know where. Keep a towel near the sink and stay cool.
+Thick|as soup. — It's a warm bath out there. A cold drink and a fan, please.
+Golden|and grilling. — Sunny, glaring and strong. The shade queue starts early.
+Pavement|pizza. — Everything outside is cooking. Get your feet near some tiles.
+Solar|flame. — There's no cloud cover to help you. Find a parasol.
+Glare|alert. — Sunglasses on, hat brim low. The sun means business.
+Cold taps|only. — You don't need hot water today. Straight from the fridge is better.
+Porcelain|sweat. — Cold tiles are the best seat.
+Hazardously|hot. — Take it slow, stay in the shade and keep water close.
+Feeling|toasty? — Less toasty, more roast. Take it easy out there.
+Soft|tarmac. — It's gone all soft and shiny. Watch your step on the road.
+No chill|today. — The sun is cooking everyone equally. Bring water and a sense of humour.
+Frozen|towel. — The trick of the day: wet cloth, freezer, neck. You'll thank me.
+Cold|shower time. — The only thing that sounds appealing today. That or a cold drink.
+Fans|on max. — Open windows at night, close the curtains by morning. Keep the heat out.
+Barefoot|weather. — Indoors, anyway. Outside the patio is hot enough to hurt.
+Melted|ice cream. — That's your dessert in about thirty seconds. Eat it faster.
+Sweaty|forehead. — Your fringe is stuck to it. Tie your hair up and lose the scarf.
+Blazing|hot today. — High of {high}, low of {low}. A proper little heatwave.
+Heat|shimmer. — The horizon is wobbling. That's the air, not you.
+Hat and|water. — The only accessories that matter. Add sunscreen and shade.
+Tropical|thick. — The air is heavy and wet. Slow walks only, maybe a siesta.
+Toasting|nicely. — In the sun's opinion, you're dinner. Stay out of the grill.
+Sunglasses|on. — The glare is strong today. Also, a wide hat is a good look.
+Oven|door open. — That's the feeling when you step outside. Get back to the cool.
+Dizzy|already? — Sit down in the shade and drink water. Don't push through it.
+Sun|smacks. — It hits hard around midday. Keep a hat in your bag.
+Sweat ring|season. — That shirt is not coming back. Choose the lightest one you own.
+Heat|incoming. — And staying all afternoon. Find a fan or a cold drink.
+Coats|optional. — In fact, coats are a mistake. Light layers and a hat only.
+Up to|{high}. — That's the top today. The bottom is {low}, so the night stays warm.
+Sweaty|palms. — Hold a cold glass. It's about the only relief available.
+Bright|and brutal. — The sun is not here to play. Keep the sunscreen handy.
+Ice|lollies out. — Stock the freezer. Today calls for cold treats and very little effort.
+Glare|everywhere. — Dazzling through every window. Close the blinds on the sunny side.
+Roast|day. — You're not dinner, but the sun hasn't been told. Stay in the shade.
+Baked|outside. — Even the breeze is warm.
+Sizzling|hot. — A high of {high} and not a hint of a cool change.
+Cool change?|None. — It's hot all day. Find some aircon and stay near it.
+Pink|shoulders. — That's sunburn in progress. Put a shirt on or get under cover.
+Hot|seat belt. — Metal buckle, bare thigh, bad idea. Test before you click.
+Sticky|thighs. — The leather seats are not your friend. Put a towel down.
+Squint|season. — The sky is white with glare. Keep your hat brim low.
+Everyone's|melting. — Joggers, posties, pets, you. Find some shade.
+Sun's|smiling. — The smile has teeth. Wear sunscreen.
+Too hot|to walk. — Take the short route and the shady side. Bring water.
+Scorch|warning. — It's {temp}, feels like {feels}. Shade and fluids, please.
+Beach|or bust. — If you're not near water, make do with a cold shower.
+Tan|later. — Sunburn today, regrets tonight.
+Warm|after dark. — The low is {low}. Windows open, curtains moving, fan on.
+Blister|alert. — Not your feet, your shoulders. Cover up and use the sunscreen.
+
+[Off air]
+Bloody|roasting. — It's {temp} and the sun is having a laugh at us.
+Damn|heat. — I'm already a damp towel.
+Sodding|scorcher. — Hotter than a chip shop fryer.
+Hell's|baking. — Pavement's cooking me through me shoes.
+Pissing|hot. — That's the technical term. It's {high} and horrible.
+Bugger|this sun. — No manners, this sun.
+Arse|of a day. — Hot, sticky and no hurry to cool.
+Bloody|sweating. — I've done nothing and I'm soaked.
+Strewth,|it's hot. — Like standing on a barbie that's still warming up. Sod it.
+Hot as|hell. — Hell's got aircon compared to this.
+Bollocks|to this. — It's {high}, feels like {feels}. I'm staying indoors.
+Damn|sun. — It's been glaring through my window all morning like it's got a grudge.
+Scorching.|Piss off. — The sun's not listening. It's getting hotter till {peak}.
+Bloody|muggy. — Air's thick enough to stand a spoon in.
+Who turned|up the heat? — It's {temp}. Someone fix it, or open a bloody window, sky.
+Frying|out here. — My thongs are melting. Bugger this.
+Hate|this sun. — It's nice for five minutes and then it's a bloody nuisance.
+Hellish|heat. — Like breathing through a warm flannel.
+Baking|hot, damn it. — High of {high}, low of {low}, and no relief in between.
+This sun's|a drongo. — Show-off. All glare and no shade. Bloody nuisance.
+No relief|at {peak}. — Hottest part of the day. Bloody great.
+Dripping|mess. — That's me, and you too.
+Bugger the|forecast. — It said sunny, not bloody incinerating.
+Hot|enough for you? — It's {feels}. Don't say I didn't warn you, pillock.
+Absolute|scorcher. — Blazing. I'm off to sit by the fan.
+Sun's|being a prat. — Laughing down on us. Bloody smug sod.
+Chucking|heat down. — A wall of warm glare. Typical.
+Piss off,|sun. — I'm serious. Go behind a cloud. Go on.
+Bugger|me, it's hot. — Not literally. Get some shade.
+Heatwave?|More like. — A bloody roast. Who ordered this? Not me.
+Sticky|everything. — The back of my knees is a swamp.
+Damn|aircon. — It's working overtime and losing. Bloody useless box.
+Soup-thick|heat. — It's {temp} and the air's like gravy. Hell of a day.
+Hotter than|a barbie. — And I'm not talking about the one you can eat.
+Baked|to a crisp. — That's the lawn, and me. Bloody sun doesn't care.
+Too hot|to think. — Brain's gone to soup. No great loss.
+Cursing|the sun. — It's earned it. {feels} out there and no breeze.
+Sweating|through shirts. — Two before lunch. Bloody grim. Bring spares.
+Hot|as a furnace. — And I'm inside it. Somebody open a bloody window.
+Spare me|the heat. — Not today, thanks. It's {high}. I've had a gutsful.
+Muggy|as hell. — The air's heavy, wet and clinging to me like a bad decision.
+Sun's|showing off. — Blazing away like a bloody show-off. Take it down a notch.
+Damn|hot tarmac. — My shoes are sticking to the road.
+Enough|with the heat. — It's {temp} and climbing. Go bother someone else.
+Barely|bearable. — It's not, really. The sun's doing my head in.
+Hell of|a scorcher. — High of {high}, and I've melted through my undies.
+Bugger|all breeze. — Not a breath. The air's just sitting there, sweating.
+Sweat|everywhere. — Forehead, back, bits you'd rather not mention. Bloody delightful.
+Sun's|got a grudge. — Sod off, you great big lamp.
+Too damn|hot. — It's {feels}. My patience has evaporated. So has my deodorant.
+Scorched|already. — It's not even the hot part yet. Bring on {peak}, then bring it off again.
+Roasting|in my own sauce. — Lovely image, isn't it. It's {high} and I'm done.
+Sunburn?|Bugger. — Yes, already. The sun's a sneaky sod. Sunscreen next time.
+Pissed off|at the sun. — It's smug, it's hot, it's winning.
+Stifling.|Enough. — Air's heavy, clothes are sticking, and it's only getting hotter.
+Cooking|out there. — Like a roast in a slow oven. I'm not enjoying it.
+Too much,|honestly. — It's {temp} and everything's a lot. Bugger it.
+Hot and|bothered. — Sweaty and thoroughly fed up.
+Flaming|hot. — Proper scorcher. I'm off to sit under the aircon until {peak}.
+Sweat box|city. — Bloody lovely, if you're a potato.
+Damn|street heat. — The city's baking and the air smells like hot road.
+Shattered|by sun. — Hasn't even peaked yet. Lazy sod.
+Bugger it,|it's hot. — It's {feels}. Don't go outside, it's a trap.
+Shade|hunter. — Trees are doing their best. Not enough.
+Hot|pavement. — Hot enough to cook a steak? Probably. Don't test it.
+Sun's|a menace. — All blazing and no warning. Give it a rest with the UV.
+Bloody|glare. — Can't see for the glare.
+Scorching|hot, mate. — It's {high} and there's no escape. Even the shade's warm.
+Heat's|got teeth. — And it's biting everyone. No need to be so bloody rude.
+Sweaty|arvo. — Still climbing. Keep the fan handy.
+Throw|some shade. — Please. I'm not asking for clouds, just something to stand under.
+Hot|as buggery. — That's proper hot. Find aircon and stay near it, drongo.
+Baking|like a spud. — You're on the menu. Bugger that.
+Stinging|glare. — It's blinding off every window in the street. Bloody annoying.
+Not a|breath of air. — Nothing's moved all morning.
+Rubbish|forecast. — It said mild. It lied. It's {temp} and I'm furious.
+Sweaty|keyboard. — Typing through a heat haze.
+Bloody|ridiculous. — It's {feels} and the sun's still grinning. Have a word.
+Absolute|furnace. — Step outside and your fillings get hot.
+Fuming|at the heat. — It's melted my patience and my deodorant. Bloody sun.
+Crispy|lawn. — The grass has given up. I don't bloody blame it.
+Car's|a toaster. — On wheels, of course. Don't leave anything in them.
+Sun|won't quit. — It's {temp} and the sky's still pure glare. Give it a rest.
+Blazing|arvo. — The hottest part is still coming. Sit tight near the aircon.
+Damned|humidity. — Like being breathed on by a crowd.
+Sun's|too much. — It's not even funny. It's {high} and I'm dripping.
+Sizzling|shoes. — The footpath's hotter than a frypan. Don't walk barefoot.
+Sweating|walls. — Everything's damp and sticky.
+Boiling|out here. — It's {feels}, the tar's melting and I've lost my patience.
+Bloody|sauna. — City's a steam room without asking.
+Sun's|relentless. — Not one bloody cloud to hide behind.
+Hot|and arsey. — Well, I am. The weather's only partly to blame.
+Smug|sun. — Blazing away with a big grin. Give it a rest.
+Bugger|this arvo. — It's set to hit {high} and stay there. I'm staying in.
+Baking|hot road. — The tar's gone all soft and sticky. Mind your shoes.
+Rotten|afternoon. — The hottest part's around {peak}. Hide indoors till it's done.
+Sweaty|everything. — The whole day is one long damp handshake.
+Give us|a break. — Hot, sticky and no shade. You've outdone yourself, you sod.
+The sun's|a joke. — It's {feels} and getting hotter. Someone have a word with it.
+Sod this|heat. — Even the flies have gone indoors.
+
+[Drunk]
+Sun's a|smug lamp. — Glaring at me pint like it owns the place. Piss off, sky.
+Sweating|buckets. — You too, wet wipe. I can smell us both.
+Hot as|a fryer. — Shirt stuck to me back. You look boiled.
+Wankered|and roasted. — Ten pints in and the sun's cooking me like a roast chook. Somebody turn me over!
+I've melted|me ice. — Pint was cold ten minutes ago. Now it's soup. Like your face.
+Sun's in|me eyeballs. — You're a pink prawn that lost a fight with a lawnmower.
+Me goon's|gone warm. — Warm goon and hot sun. I'm marinating meself in a pub garden like a forgotten sausage.
+Me sweat's|got weather. — You smell like a hot bin, wet wipe.
+Sunburnt|me nut sack. — Forgot the sunscreen on me bits, didn't I. You're pinker than me and you've got less excuse, knobhead.
+Crack|sweat, mate. — Can feel it pooling. Proper heat, you sweaty sock.
+Hot|arse cheeks. — The bench is lava and me shorts are a sauna. You're the potato that rolled under it and went grey.
+I'm|pickled and pink. — You're the colour of a blushing scrotum.
+Frying|me chest hair. — Smells like a burnt wig. You look like the wig.
+Me|deodorant quit. — You never use any, you minger.
+Never|been dry. — You're stood there like a boiled cabbage.
+Fan's|blowing lava. — Useless bloody thing. Just pushing hot air round like your chat.
+Sunburned|nipples. — Ouch. You're a scalded strawberry on legs.
+I'm|sizzling, pet. — Like bacon in a pan. Don't look at me like that, you greasy dishcloth.
+Sun's|on me goolies. — You've a face like a baked dog's arse.
+Ice in|me pint? — Melted. Like your chances of pulling me.
+Hot|and horny. — Well, I'm hot. Not horny for you. You look like a stepped-on scotch egg that rolled under a fridge.
+Me shirt|is see-through. — Sweat-soaked cotton and you're staring. Eyes up, pervert.
+You're|a boiled prawn. — Pink and sweaty, left in the sun too long. Wet wipe, get some shade.
+Yer face|beats the sun. — Both are bright red and hard to look at. The sun's got a proper job.
+Yer armpit|waved first. — Smelled it before I saw you. It's {feels} and your deodorant gave up around breakfast.
+Hot day|for yer hair. — Looks like a grease trap in a chippy. Wash it, you sweaty chip.
+Sweaty|beer glass. — Condensation on top, warm misery underneath. That's you at {temp}, wet wipe.
+Sun cream|or grease? — You're shiny with sunscreen and smell like a deep fryer.
+Yer shorts|are swampy. — Something's growing down there and it wants a name. It's {temp} and it's already asking for a lawyer.
+Flip-flops|stuck to tar. — Step out of them, shoeless wreck.
+Sun's|got me tongue. — You're a dusty doormat, mate.
+I'm seeing|two suns. — Both bloody laughing. Two faces and both rough, pal.
+Me legs|are glued. — Hot hairy dumpling, you.
+Swamp|in me pants. — That's sweat, I swear. You smell worse.
+Gonna|shag the fan. — It's the only thing here that'll have me.
+Peeling|already, me. — Like a flaky pasty. You'll drop skin all over the carpet, mucky sod.
+Sun's|browning me. — Burning, actually. I smell like a roast and you're the drippings nobody would dip bread in.
+I'm|baked, mate. — You're the burnt bit nobody wants.
+Goon's|boiling. — Sweating like a glassblower, wet wipe.
+Sun|in me beer. — You're a wet flannel too.
+Me undies|are soup. — Sloshing when I walk. You've got your gob open like a dried-out kipper on a hot windowsill.
+Me watch|melted. — Cheap watch, hot wrist. You're a candle that gave up halfway and started judging the room.
+Sun's|in me crack. — Baking me backside like a roast parsnip. You're the soggy bit beside it that nobody forks.
+Don't|touch me sunburn. — You'd poke it just to watch me squeal, you awful little gremlin.
+Yer pits|beat me pint. — Both wet and warm. Wet wipe, have a wash.
+Baked|and bothered. — Not in a good way, you baked spud.
+Pub's|a furnace. — Beer's warm, seats are sticky, and you're still here looking like a melted candle in a bad hat.
+Sun's|after me. — Followed me from the chippy, the smug git. You're a dropped pie, mate.
+Me sunscreen|expired. — Now I'm a lobster in shorts. You're a tomato that rolled in lint.
+Sun's|burnt me balls. — I'll walk like a cowboy for a week. You walk like a mule with a grudge.
+Hot|flushes, help. — Or is it the goon? I'm sweating through me shirt, and your breath could strip paint.
+Yer neck|has rings. — Wash it, you dirty bugger, it's baking.
+I need|a cold bath. — And a lie down. And for you to stop looking at me like a seagull eyeing a dropped chip.
+Sun's|in me ear. — Face like a melted welly, wet wipe.
+Flip-flop|melted to road. — Your face could stop traffic, not nicely.
+Sun's|got me legs. — Patchy and red like a half-peeled sausage. You're the other half that fell in the dirt.
+Hot|carpark dance. — Hopping like a twat on coals, wet wipe.
+I'm|sweaty drunk. — A salty sticky mess with warm beer on me breath. Come closer, I dare ya, see what happens.
+Shirt's|transparent. — Wet through and see-through. Not a pretty sight, but neither is your mug, cunt.
+Sun's|nibbling me. — Half chewed already and you don't know it.
+Two|pints of sweat. — Should've brought a towel, rank potato.
+Bloody|glaring sun. — Can't see a thing. Not missing much, mind.
+Hottest at|{peak}? Super. — Great. I'll be face down on the pub floor by then, and you'll still be ugly and standing.
+Sunbaked|pastie. — You're the warm soggy bit.
+Yer teeth|look dusty. — Brush them, you horrible turnip.
+Hot|sweaty kiss? — The sun's more keen on me than you are.
+Me belly's|stuck to me. — Peel me off the chair. You're a mop that drank the dirty water and got bloody sunburnt.
+Goon and|sweat, me. — You're an ashtray with legs.
+Sun's|making me stink. — You've got the same problem, only worse, and you don't even notice.
+Pint's|turned to tea. — Like your bathwater, you scruffy sod.
+Me sunhat|blew off. — Now me scalp's cooking. You're a peeled egg left on a hot dashboard.
+I've|sweat in me eye. — You're no oil painting, blurry or not.
+Skin's|peeling off. — Like bad wallpaper. You're a flaky bit of paper too, all curled up.
+Sizzling|like bacon. — You smell like a wet dog at a barbie.
+Sun's|on me forehead. — Burning a nice stripe. Fire truck red, pillock.
+Me|vest's a swamp. — Chest sweat is pouring. You're sweating through your shirt and you haven't even got an excuse.
+Need|more ice, now. — You need a wash and a new face.
+Hot|crustacean day. — We're all getting cooked. Nobody wants to crack you open.
+Yer sweat|smells of onions. — Pickled and left in the sun. That's you at {feels}, and you haven't even noticed.
+Warm|beer, warm me. — You're a warm puddle of gravy.
+I'm|roasted, pet. — You're the stuffing nobody at the table wanted.
+Blisters|on me shoulders. — Popping and leaking when I move. You'd probably ask for a second helping, you weird little ferret.
+Sun's|got no shame. — With that face in public? No shame.
+Sandals|melted to tar. — Worst pub garden in the country, cunt.
+Sweating out|the goon. — You reek like a ferret's hutch.
+Too hot|to shag. — Not a chance anyway, wet wipe.
+Sun's|making me daft. — Daft, and look like a damp sock.
+Me|neck's rashy. — You've a face like a dropped toastie, cheese down.
+Hose,|not a pint. — You could use it too, dust bunny.
+Me bald spot|is cooking. — Plenty of hair and none of it helps.
+I'm|transparent, me. — Shirt's soaked right through. You can read the paper through it, not that I can read anyway.
+Warm|seat, warm beer. — You're a sad hot water bottle.
+Hot enough|to fry an egg. — You're the dropped yolk.
+Sun's|turned me sour. — Warm curdled milk at the bottom.
+Me|feet are baked. — Catching flies, wet wipe.
+Sun's|winning, lads. — You lost the plot ages ago, mate.
+I'm|melted silly. — You're still ugly through the heat haze.
+Drink up,|it's boiling. — Pints, water, whatever. Keep drinking and stay out of the sun, ya turnip.
+Bar's|too hot, go. — Go home, shower and scrub, you minger.
+By the drain's|hot crust. — It's {high} and you've gone beetroot red. Piss off before I smell you again.
+
+[Fired]
+FUCK OFF,|SUN. — Not you, wet wipe. You stay out there and fry.
+I'll punch|the sun. — Right in its smug yellow face.
+Sun's|a stalker. — It's been on you since birth. It knows your routine.
+The sun's|got a file. — Every freckle logged. It's got a folder on you and it's thick, like your head.
+Heat is|a scam. — Invented by fans to keep you sweaty.
+I roasted|the sun. — It's in my oven now, screaming about UV. You're next on the tray, turnip.
+Sun's|on fire. — You're standing there like a damp chip.
+May your|cream expire. — May it be two years old, smell of burnt plastic, and spread thick.
+Your neck|is frying. — I can smell bacon. It's you. Nobody's had the heart to tell you, have they, rasher?
+Nice|shades, cunt. — Steal them off a doll, did you?
+Your scalp's|a skillet. — Shiny, pink and hot enough to sear a steak. Pass the salt.
+Sweating|like a liar. — And you do lie, constantly, about showering. You stink, wet wipe.
+Sun's|a show-off. — Blazing away like it's got something to prove. It does.
+Dread it.|It's sunny. — The sky's making eye contact with you. Put on a hat, fool.
+Heatwave?|Inside job. — Wake up, sunburnt sheep.
+I bit|the sun. — Tasted like batteries and vanity. You're still ugly.
+Sun's|bad for your vibe. — And your vibe's already a wet sock on a radiator. Get some shade, nobody.
+You're|a crustacean. — Stay out of the sun, lobster.
+The sun|is a laser. — Aimed by a bloke in a shed with a grudge. Good aim.
+Forehead's|leaking. — Down your nose, into your eyes, into your mouth. You're tasting yourself. Tastes like disappointment.
+SPF means|you're a fool. — You missed the last two letters, cunt.
+Sun's|melting you. — Slowly, like a forgotten ice cream on the pavement. You're leaving a trail.
+Hair's|a grease trap. — The sun's frying chips in your fringe, wet wipe.
+I'll dropkick|the sun. — Straight into next Tuesday. Think twice before baking that face, freckles.
+Sun's|got a buddy. — One burns, one marinates. You're the ingredient, pal.
+Heat is|deliberate. — Someone chose {high} for you. They saw your face and said roast that one.
+Your pits|have a voice. — And they're arguing with your crotch. I can smell the fight, minger.
+The pavement|is a lie. — You wore socks, didn't you, idiot.
+Christ,|it's hot. — Hot enough to question the sky's motives. Sunscreen on your ears, turnip.
+The sky|opened an oven. — You're the roast nobody ordered, wet wipe.
+Your toes|are melting. — Ten little sausages in a hot pan.
+Sun holds|a grudge. — It's not global, it's personal. It saw your search history and chose violence.
+I'll bully|the sun. — Corner it behind a cloud and call it a big yellow chicken till it dims.
+You look|like a prawn. — Pink and sweaty. I'd toss you back and call it mercy.
+Sunscreen's|cracked. — Cream smears in your eyebrows and a burnt nose. You're a defeated clown.
+Sun's|eating you. — Wave goodbye to your hairline, it was leaving anyway.
+Hot enough|to boil a soul. — Damp shell, bad decisions.
+The heat|has opinions. — Overdressed, under-washed and over here. It's right.
+Your bum's|sweating. — You're sitting in your own weather.
+I salted|the sun. — You crispy little mistake.
+Your smell|has a tan. — It's been out in the heat so long it's gone crisp. I'd bottle it.
+Sun's|a predator. — It circles the earth looking for the palest, softest target. You've painted yourself prawn.
+Glasses|are sliding. — All the way down your greasy nose. You careless mole.
+I stepped|on the sun. — Burned my foot, so I stepped on it harder. It's flattening now. Get inside or you're next.
+Arvo's|coming for you. — Peak heat at {peak}, and it's nasty.
+Heat's|a punishment. — For what, nobody will say. For you, probably existing with that smug sunburn line.
+Shirt's|a wet rag. — Half undone and sticking to you. You're a tea towel on a fence, wet wipe.
+Sun's|gonna pop. — Take cover before it splatters.
+The sky's|on fire. — And you're fanning it with a takeaway menu. Drop the menu and run, you daft sausage.
+Your|face is melting. — You were ugly before. This is new.
+I jailed|the clouds. — You're welcome, sweaty fool.
+Leather seats|hate you. — They've waited all year to peel your skin off. That's fear.
+Hot day|for secrets. — Every fan in town is a listening device. They're recording your sweat and your terrible humming.
+You're|marinating. — In your own juices at {temp}. The sun's got the barbie warm, wet wipe.
+Sun's|a sadist. — It enjoys this. Look up and you can see the smirk. Don't look up, you'll scorch your retinas, idiot.
+I spat at|the sun. — Turns out the sun's a colossal prick.
+Mug's got|sunstroke. — You're vacant, flushed and sweating through your collar. Natural state, sunshine.
+The sun's|a leech. — It's draining you drop by drop and grinning the whole time. Put a hat between you and it.
+Heatwave's|a hoax. — Spread by ice cream vans so you'll queue for cones. You're sweating anyway, credulous sausage.
+Your knees|are sweaty. — Two pale little domes with a sheen. They're hiding under your shorts like shy dumplings.
+The sun|winked. — Right at you. It's got plans for your shoulders and none of them are good. Run, shred of ham.
+Christ, my|skin's crisping. — Like pork on a spit. You're looking a bit done yourself, you well-cooked flop.
+Hot cunt|weather. — You're the ugly bit that burns first.
+I'll steal|the sun. — Throw it in the sea, then you'd finally be cool, mate.
+Hair gel's|cooking. — It's bubbling on your scalp like hot tar. You're a haunted waxwork.
+The sun|keeps score. — It remembers every time you skipped sunscreen. Your shoulders are the scoreboard.
+Sun's|a bad roommate. — You'd know all about that, grot.
+Your back's|blistered. — Bubble wrap at a party, cunt.
+I iced|the sun. — A bit's stuck in your hair, messy sod.
+Glare's|coming for you. — Straight for your eyes and your dignity. Mostly your eyes.
+You're|baking wrong. — You're meant to baste a roast, not stand in the sun sweating. Raw, wet wipe.
+Double|whammy. — Once for the sunburn and once for the whinging. Shut up and find shade.
+Heat's|eating the road. — You're next, sandals. Goodbye, toes.
+Your neck's|a crisp. — Call it dinner.
+May your|ice melt. — Serves you right, you tepid, melting sloth.
+The sun's|on me. — It's been following me since the shop. I've tried shaking it off. It only got hotter and you got uglier.
+Sun's a|dud root. — All flash and no relief. It's left you sweaty and disappointed, turnip.
+I'm gonna|grill the sun. — Put it on the barbie and see how it likes being cooked.
+Elbows|are peeling. — Trail of yourself across the carpet.
+Sun's a|gloating prick. — I'd kick it if I could reach.
+Shorts|are see-through. — Sweat-soaked and clinging to bits nobody asked to see. It's a crime scene in there, mate.
+Christ, it's|a furnace. — The whole town's a kiln and you're the pot that cracked.
+Sun's|gone feral. — Your shoulders are shredded. You're a vandalised pillow, mate.
+Heat's|in my teeth. — At least the heat's got a reason.
+Pavement's|hissing. — It's so hot it's complaining. You've been standing on it barefoot, you absolute fool. Get off.
+Your face|is a crime. — Police would melt too.
+I gave the|sun sunburn. — Sprayed it with factor fifty and watched it squeal. It's pink and sulking now.
+The heat's|a glitch. — You burnt little accident.
+Sun's|picking on you. — It picks one sweaty loser a day, and today your name's on its list. It's spelt wrong, but it's you.
+Your pits|are steaming. — Your plans are all terrible.
+Heat's|not real. — Mostly your fault, bad socks.
+Shade's|a myth. — Every tree's been moved by the heat. Now the sun can reach you wherever you hide, wet wipe.
+Sun's|a chicken. — It only picks on the unhatted. Put on a hat and watch it sulk. It'll still cook your neck though.
+Your legs|are sticky. — Peeling off the plastic chair with a sound. You're stuck there now, marinating, you sorry puddle.
+The sun's|armed. — Duck, slow target.
+I'm|fighting the sky. — I've got a rolled-up paper and a bad attitude. You've got sunburn and no plan. We are not the same.
+Hair's|sun-bleached. — Straw-dry and crispy as a hay bale. The sun's been bleaching the colour out of you.
+Dread the|peak. — When the sun hits hardest and your resolve melts like cheap ice cream. It's at {peak}.
+Heat's|a curse. — A sweaty little curse, mostly on you, cunt.
+The sky's|a grill. — And you're on it, spinning slowly. Get inside before I flip you, you charcoal-headed wet wipe.

@@ -1,30 +1,29 @@
-//! Small pieces shared by every screen: text styles, presses and pictures.
-
 use super::app::State;
 use super::palette::{Rgb, WHITE, rgb};
+use crate::units::DegreesFromNorth;
 use crate::weather::Sky;
 use rune::tok::{Family, TextStyle};
 use rune::{Color, Curve, Easing, Edge, El, Haptic, ImpactStrength, LineCap, Shape, Transition, Tx, canvas, text};
 
-/// Font families, by the names inside the files.
 pub mod family {
     pub const PRINT: &str = "Archivo";
-    /// Letters from televisions, 0.6 of their size wide, and the same at 0.45 and at 0.3.
     pub const TELETEXT: &str = "Bedstead";
     pub const TELETEXT_NARROW: &str = "Bedstead Condensed";
     pub const TELETEXT_TALL: &str = "Bedstead Ultra Condensed";
 }
 
+fn letter_spacing(font: &str, size: f32) -> f32 {
+    const LIKE_A_CAPTION_ON_TELEVISION: f32 = 0.012;
+    if font == family::PRINT { size * LIKE_A_CAPTION_ON_TELEVISION } else { 0.0 }
+}
+
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
-    // Print is a little narrow, like a caption on television, with some air between the letters. How
-    // narrow is up to `tools/fonts.py`.
-    let tracking = if font == family::PRINT { size * 0.012 } else { 0.0 };
     TextStyle {
         size,
         weight,
         family: Family::Named(font),
         line_height: size * 1.3,
-        tracking,
+        tracking: letter_spacing(font, size),
         variations: "",
         features: "",
         optical_size: rune::tok::OpticalSize::Auto,
@@ -32,20 +31,16 @@ pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
     }
 }
 
-/// Printed text.
 pub fn print(words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
     text(words.into()).font(style(family::PRINT, size, weight)).color(color.into())
 }
 
-/// Presses that can be felt. Everything that takes a press goes through one of these.
-pub trait Press {
-    /// For what opens, closes or does something.
+pub trait FeltPress {
     fn tap(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> Self;
-    /// For what chooses one of several.
     fn pick(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> Self;
 }
 
-impl Press for El {
+impl FeltPress for El {
     fn tap(self, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         felt(self, Haptic::Impact(ImpactStrength::Light), press)
     }
@@ -55,9 +50,7 @@ impl Press for El {
     }
 }
 
-/// How panels come and go.
 pub trait Slides {
-    /// From and to a side of the screen.
     fn slides(self, from: Edge) -> Self;
 }
 
@@ -75,7 +68,8 @@ fn felt(el: El, haptic: Haptic, press: impl Fn(&mut State, &mut Tx) + 'static) -
     })
 }
 
-/// Line icons, drawn on a 24 by 24 grid.
+const GRID: f32 = 24.0;
+
 #[derive(Clone, Copy)]
 pub enum Icon {
     Sliders,
@@ -161,50 +155,46 @@ impl Icon {
     }
 
     pub fn draw(self, size: f32, color: impl Into<Color>) -> El {
-        let shape = Shape::new().stroke_svg(self.path(), 1.9, LineCap::Round, color.into()).view_box(24.0, 24.0);
+        let shape = Shape::new().stroke_svg(self.path(), 1.9, LineCap::Round, color.into()).view_box(GRID, GRID);
         canvas(shape).size(size, size)
     }
 }
 
-/// The mark of a tropical storm on the map. Its arms turn as the storm does, which is the other way
-/// round in the south.
 pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
     let path = rune::Path::from_svg(Icon::Storm.path());
     let mut shape = Shape::new();
     for (width, color) in [(5.4, around.alpha(0.75)), (2.5, ink.alpha(1.0))] {
         for part in &path.subpaths {
-            let turn = |&[x, y]: &[f32; 2]| [if is_south { 24.0 - x } else { x }, y];
-            let points: Vec<[f32; 2]> = part.points.iter().map(turn).collect();
+            let turning_with_the_storm = |&[x, y]: &[f32; 2]| [if is_south { GRID - x } else { x }, y];
+            let points: Vec<[f32; 2]> = part.points.iter().map(turning_with_the_storm).collect();
             shape = shape.stroke_with(points, part.closed, width, LineCap::Round, color);
         }
     }
-    canvas(shape.view_box(24.0, 24.0)).size(size, size)
+    canvas(shape.view_box(GRID, GRID)).size(size, size)
 }
 
-/// Points where the wind is going.
-pub fn wind_arrow(from: f32, color: Rgb) -> El {
-    let (sin, cos) = (from + 180.0).to_radians().sin_cos();
+pub fn wind_arrow(from: DegreesFromNorth, color: Rgb) -> El {
+    let towards = from + 180.0;
+    let (sin, cos) = towards.to_radians().sin_cos();
     let turn = |[x, y]: [f32; 2]| [6.5 + x * cos - y * sin, 6.5 + x * sin + y * cos];
     let points = [[0.0, -6.0], [4.0, 5.0], [0.0, 2.5], [-4.0, 5.0]].map(turn).to_vec();
     canvas(Shape::new().fill(points, color.into())).size(13.0, 13.0)
 }
 
-/// A small picture of the weather, on a 20 by 20 grid, with clouds in `ink`. A clear sky has a moon in
-/// it when `dark`.
-pub fn sky_icon(sky: Sky, dark: bool, size: f32, ink: Rgb) -> El {
+pub fn sky_icon(sky: Sky, is_dark: bool, size: f32, ink: Rgb) -> El {
     const CLOUD: &str = "M5 11A3.6 3.6 0 0 1 5.3 4A4.6 4.6 0 0 1 14.1 5A3.1 3.1 0 0 1 14 11Z";
     const LOW_CLOUD: &str = "M4.5 16A3.3 3.3 0 0 1 4.8 9.6A4.2 4.2 0 0 1 12.8 10.5A2.8 2.8 0 0 1 12.8 16Z";
-    // Rain that shows on what the ink is for.
-    let blue = if ink == WHITE { rgb(0xBFE2FF) } else { rgb(0x3B7FC0) };
-    let (white, blue, gold) = (ink.into(), blue.into(), rgb(0xFFD27A).into());
-    let dot = |shape: Shape, x: f32, y: f32| shape.line([x, y], [x, y + 0.01], 2.6, LineCap::Round, white);
+    let is_on_something_dark = ink == WHITE;
+    let rain = if is_on_something_dark { rgb(0xBFE2FF) } else { rgb(0x3B7FC0) };
+    let (cloud, rain, gold) = (ink.into(), rain.into(), rgb(0xFFD27A).into());
+    let dot = |shape: Shape, x: f32, y: f32| shape.line([x, y], [x, y + 0.01], 2.6, LineCap::Round, cloud);
     let shape = Shape::new();
     let shape = match sky {
-        Sky::Clear if dark => {
+        Sky::Clear if is_dark => {
             shape.fill_svg("M12.500 2.500A7.600 7.600 0 1 0 17.500 13A6.400 6.400 0 0 1 12.500 2.500Z", gold)
         }
-        Sky::Partly if dark => {
-            shape.fill_svg("M13 2A5 5 0 1 0 18.300 9.500A4.300 4.300 0 0 1 13 2Z", gold).fill_svg(LOW_CLOUD, white)
+        Sky::Partly if is_dark => {
+            shape.fill_svg("M13 2A5 5 0 1 0 18.300 9.500A4.300 4.300 0 0 1 13 2Z", gold).fill_svg(LOW_CLOUD, cloud)
         }
         Sky::Clear => shape.line([10.0, 10.0], [10.0, 10.01], 9.2, LineCap::Round, gold).stroke_svg(
             "M10 1.5V3M10 17V18.5M1.5 10H3M17 10H18.5M4 4L5 5M15 15L16 16M4 16L5 15M15 5L16 4",
@@ -212,28 +202,28 @@ pub fn sky_icon(sky: Sky, dark: bool, size: f32, ink: Rgb) -> El {
             LineCap::Round,
             gold,
         ),
-        Sky::Partly => shape.line([13.0, 7.0], [13.0, 7.01], 7.6, LineCap::Round, gold).fill_svg(LOW_CLOUD, white),
+        Sky::Partly => shape.line([13.0, 7.0], [13.0, 7.01], 7.6, LineCap::Round, gold).fill_svg(LOW_CLOUD, cloud),
         Sky::Cloudy => {
-            shape.fill_svg("M5 14.5A3.6 3.6 0 0 1 5.3 7.5A4.6 4.6 0 0 1 14.1 8.5A3.1 3.1 0 0 1 14 14.5Z", white)
+            shape.fill_svg("M5 14.5A3.6 3.6 0 0 1 5.3 7.5A4.6 4.6 0 0 1 14.1 8.5A3.1 3.1 0 0 1 14 14.5Z", cloud)
         }
-        Sky::Fog => shape.stroke_svg("M3 6H15M5 10H17M3 14H13", 2.0, LineCap::Round, white),
-        Sky::Drizzle => shape.fill_svg(CLOUD, white).stroke_svg(
+        Sky::Fog => shape.stroke_svg("M3 6H15M5 10H17M3 14H13", 2.0, LineCap::Round, cloud),
+        Sky::Drizzle => shape.fill_svg(CLOUD, cloud).stroke_svg(
             "M8 13.500L7.300 16.300M12.500 13.500L11.800 16.300",
             1.7,
             LineCap::Round,
-            blue,
+            rain,
         ),
         Sky::Rain => {
-            shape.fill_svg(CLOUD, white).stroke_svg("M6 13L5 17M10.5 13L9.5 17M15 13L14 17", 1.7, LineCap::Round, blue)
+            shape.fill_svg(CLOUD, cloud).stroke_svg("M6 13L5 17M10.5 13L9.5 17M15 13L14 17", 1.7, LineCap::Round, rain)
         }
         Sky::Ice => dot(
-            shape.fill_svg(CLOUD, white).stroke_svg("M6 13L5 17M14.5 13L13.5 17", 1.7, LineCap::Round, blue),
+            shape.fill_svg(CLOUD, cloud).stroke_svg("M6 13L5 17M14.5 13L13.5 17", 1.7, LineCap::Round, rain),
             10.0,
             15.0,
         ),
-        Sky::Snow => dot(dot(dot(shape.fill_svg(CLOUD, white), 6.0, 14.6), 10.0, 17.0), 14.0, 14.6),
+        Sky::Snow => dot(dot(dot(shape.fill_svg(CLOUD, cloud), 6.0, 14.6), 10.0, 17.0), 14.0, 14.6),
         Sky::Thunder => {
-            shape.fill_svg(CLOUD, white).fill_svg("M10.5 11.5L6.500 16.500H9.500L8.500 19.800L13 14.500H10Z", gold)
+            shape.fill_svg(CLOUD, cloud).fill_svg("M10.5 11.5L6.500 16.500H9.500L8.500 19.800L13 14.500H10Z", gold)
         }
     };
     canvas(shape.view_box(20.0, 20.0)).size(size, size)

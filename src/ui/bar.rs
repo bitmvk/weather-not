@@ -1,21 +1,19 @@
-//! The bottom bar, and the city list that opens from it.
-
-use super::app::{Locating, Page, State};
+use super::app::{Found, Locating, Page, State};
 use super::palette::rgb;
-use super::parts::{Icon, Press};
-use crate::barry::{self, Random};
+use super::parts::{FeltPress, Icon};
+use crate::barry::{Briefing, SplitMix64};
 use crate::place::Place;
+use crate::units::UnixSeconds;
+use crate::weather::HOUR;
 use rune::{Cx, Drag, Edge, El, Phase, ScrollSpec, Transition, Tx, col, el, row};
 
-/// Height of the bar.
 const HEIGHT: f32 = 56.0;
+const FARTHEST_SWIPE_THAT_CHANGES_NOTHING: f32 = 48.0;
 
-/// How much of the bottom of the screen the bar takes, with `safe` the phone's own part.
-pub fn reach(safe: f32) -> f32 {
-    safe.max(6.0) + 8.0 + HEIGHT
+pub fn reach(safe_area_at_the_bottom: f32) -> f32 {
+    safe_area_at_the_bottom.max(6.0) + 8.0 + HEIGHT
 }
 
-/// Settings on the left, the city in the middle, the map on the right.
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let t = s.theme();
     let bottom = cx.safe_area()[2];
@@ -38,7 +36,7 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .pin(Some(14.0), None, Some(14.0), Some(reach(bottom) - HEIGHT))
         .h(HEIGHT)
         .radius(t.corner(28.0))
-        .fill(t.bar.into())
+        .fill(t.bar_and_cities.into())
         .shadow(6.0, 24.0, rgb(0).alpha(0.28))
         .claims_drag_axis(true)
         .on_drag(State::swipe_bar)
@@ -48,15 +46,15 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
 }
 
 impl State {
-    /// Swiping the bar changes the city.
     pub fn swipe_bar(&mut self, drag: &mut Drag, tx: &mut Tx) {
-        if drag.phase == Phase::Up && !drag.cancelled() && drag.dx.abs() > 48.0 && drag.dx.abs() > drag.dy.abs() {
+        let is_sideways = drag.dx.abs() > drag.dy.abs();
+        let is_swipe = is_sideways && drag.dx.abs() > FARTHEST_SWIPE_THAT_CHANGES_NOTHING;
+        if drag.phase == Phase::Up && !drag.cancelled() && is_swipe {
             self.step_place(if drag.dx < 0.0 { 1 } else { -1 }, tx);
         }
     }
 }
 
-/// The dimmed page and the city list over it.
 pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
     if !s.cities_open {
         return Vec::new();
@@ -69,30 +67,24 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
         .fill(rgb(0x060A18).alpha(0.5))
         .label("Close the city list")
         .tap(|s, _| s.close_cities());
-    let typing = !s.search.text.text.trim().is_empty();
-    let list = if typing { found(s, State::add_place) } else { saved(s) };
+    let list = if s.search.is_typing() { found(s, State::add_place) } else { saved(s) };
     let sheet = col()
         .key("cities")
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
         .max_h(cx.window_size().1 - top - 24.0)
         .radius(t.corner(28.0))
-        .fill(t.bar.into())
+        .fill(t.bar_and_cities.into())
         .px(20.0)
         .pt(20.0)
         .pb(bottom.max(cx.keyboard_inset()) + 14.0)
         .gap(10.0)
         .transition(Transition::move_edge(Edge::Bottom))
-        // Takes the taps that would otherwise fall through to the veil.
-        .on_press(|_: &mut State| {})
-        .child(
-            t.field(&s.search.text, "Find a city", |s| &mut s.search.text)
-                .on_submit(|s: &mut State, _: &mut Tx| s.search_now()),
-        )
+        .on_press(keep_taps_from_the_veil)
+        .child(search_field(s))
         .child(col().key("list").w_full().shrink().min_h(0.0).scroll(ScrollSpec::default()).child(list));
     vec![veil, sheet]
 }
 
-/// A button that asks the phone where it is, with what came of it.
 pub fn locate_button(s: &State) -> El {
     let t = s.theme();
     let words = match s.locating {
@@ -113,17 +105,18 @@ pub fn locate_button(s: &State) -> El {
         .child(t.print(words, 16.0, 600.0, t.ink).wrap().grow(1.0).shrink())
 }
 
+fn keep_taps_from_the_veil(_: &mut State) {}
+
 fn saved(s: &State) -> El {
     let t = s.theme();
     let rows = s.settings.places.iter().enumerate().map(|(i, place)| {
-        let conditions = s.conditions(place);
-        let line = conditions.as_ref().map_or_else(|| place.area.clone(), |_| glance(s, place));
-        let temp = conditions.map_or(String::new(), |(now, _)| s.units().temp(now.temp));
+        let line = glance(s, place).unwrap_or_else(|| place.area.clone());
+        let temp = s.weather_now(place).map_or(String::new(), |now| s.units().temp(now.temp));
         let name = row()
             .gap(6.0)
             .items_center()
             .child(t.print(&place.name, 18.0, 800.0, t.ink).shrink().truncate())
-            .children(place.here.then(|| Icon::Pin.draw(16.0, t.ink)));
+            .children(place.follows_the_phone.then(|| Icon::Pin.draw(16.0, t.ink)));
         let mut item = row()
             .key(format!("place{i}"))
             .w_full()
@@ -139,7 +132,7 @@ fn saved(s: &State) -> El {
                     .shrink()
                     .min_w(0.0)
                     .child(name)
-                    .child(t.print(line, 14.5, 400.0, t.soft(0.8)).wrap().w_full()),
+                    .child(t.print(line, 14.5, 400.0, t.soft_ink(0.8)).wrap().w_full()),
             )
             .child(t.print(temp, 30.0, 600.0, t.ink));
         if s.settings.places.len() > 1 {
@@ -149,41 +142,47 @@ fn saved(s: &State) -> El {
                     .role("button")
                     .label(format!("Remove {}", place.name))
                     .tap(move |s, _| s.remove_place(i))
-                    .child(Icon::Close.draw(18.0, t.soft(0.6))),
+                    .child(Icon::Close.draw(18.0, t.soft_ink(0.6))),
             );
         }
         item
     });
-    let follows = s.settings.places.iter().any(|p| p.here);
+    let follows = s.settings.places.iter().any(|p| p.follows_the_phone);
     col().w_full().gap(4.0).children(rows).children((!follows).then(|| locate_button(s)))
 }
 
-/// Barry's few words about a city in the list. The same city keeps the same words for an hour.
-fn glance(s: &State, place: &Place) -> String {
-    let Some(forecast) = s.forecast_for(place) else { return String::new() };
-    // No jokes about a place with a severe warning.
-    if let Some(alert) = forecast.alerts.iter().find(|a| a.severe) {
-        return alert.title.clone();
+fn glance(s: &State, place: &Place) -> Option<String> {
+    let forecast = s.forecast_for(place)?;
+    if let Some(alert) = forecast.severe_warning() {
+        return Some(alert.title.clone());
     }
-    let briefing = barry::Briefing::new(forecast, place, s.units(), s.now);
-    let seed = place.key().bytes().fold(s.now as u64 / 3600, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
-    let (head, _) = barry::hero(briefing.scene, s.level(), briefing.facts(), &[], &mut Random(seed));
-    head.join(" ")
+    let briefing = Briefing::new(forecast, place, s.units(), s.now);
+    let mut random = SplitMix64(seed_for_an_hour(place, s.now));
+    Some(briefing.headline(s.level(), &[], &mut random).head.join(" "))
 }
 
-/// Search results. `pick` gets the one that is tapped.
-pub fn found(s: &State, pick: impl Fn(&mut State, Place) + Copy + 'static) -> El {
+fn seed_for_an_hour(place: &Place, now: UnixSeconds) -> u64 {
+    let hour = (now / HOUR) as u64;
+    place.key().bytes().fold(hour, |seed, byte| seed.wrapping_mul(31).wrapping_add(u64::from(byte)))
+}
+
+pub fn search_field(s: &State) -> El {
+    s.theme()
+        .field(&s.search.text, "Find a city", |s| &mut s.search.text)
+        .on_submit(|s: &mut State, _: &mut Tx| s.search_now())
+}
+
+pub fn found(s: &State, on_pick: impl Fn(&mut State, Place) + Copy + 'static) -> El {
     let t = s.theme();
-    let search = &s.search;
-    let note = |words: &str| el().h(52.0).items_center().child(t.print(words, 16.0, 400.0, t.soft(0.8)));
-    if search.is_waiting() && search.results.is_empty() {
-        return note("Searching");
-    } else if search.failed {
-        return note("The search could not be reached. Are you online?");
-    } else if search.results.is_empty() {
-        return note(if search.text.text.trim().chars().count() < 2 { "Keep typing" } else { "No such place" });
-    }
-    let rows = search.results.iter().enumerate().map(|(i, place)| {
+    let note = |words: &str| el().h(52.0).items_center().child(t.print(words, 16.0, 400.0, t.soft_ink(0.8)));
+    let places = match s.search.found() {
+        Found::TooFewLetters => return note("Keep typing"),
+        Found::Searching => return note("Searching"),
+        Found::Unreachable => return note("The search could not be reached. Are you online?"),
+        Found::Nothing => return note("No such place"),
+        Found::Places(places) => places,
+    };
+    let rows = places.iter().enumerate().map(|(i, place)| {
         col()
             .key(format!("found{i}"))
             .w_full()
@@ -191,13 +190,12 @@ pub fn found(s: &State, pick: impl Fn(&mut State, Place) + Copy + 'static) -> El
             .justify_center()
             .role("button")
             .pick(move |s, _| {
-                if let Some(place) = s.search.results.get(i).cloned() {
-                    s.search = Default::default();
-                    pick(s, place);
+                if let Some(place) = s.search.take_result(i) {
+                    on_pick(s, place);
                 }
             })
             .child(t.print(&place.name, 17.0, 700.0, t.ink).w_full().truncate())
-            .child(t.print(&place.area, 14.0, 400.0, t.soft(0.75)).w_full().truncate())
+            .child(t.print(&place.area, 14.0, 400.0, t.soft_ink(0.75)).w_full().truncate())
     });
     col().w_full().children(rows)
 }

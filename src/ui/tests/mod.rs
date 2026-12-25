@@ -1,0 +1,111 @@
+mod bubble;
+mod from_the_home_screen;
+mod map;
+mod pages;
+
+use super::design::DESIGNS;
+use super::*;
+use crate::weather::HOUR;
+use rune::{Env, Runtime, TouchPhase};
+
+const FRAME: f64 = 1.0 / 60.0;
+
+fn open(scene: &str) -> Runtime<State> {
+    open_in("classic", scene)
+}
+
+fn open_in(design: &str, scene: &str) -> Runtime<State> {
+    let mut state = State::new(None, Settings { design_id: design.into(), ..Settings::default() });
+    let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
+    set(&mut state);
+    let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+    rt.core_mut().enable_motion_needs_cause();
+    wait(&mut rt, 90);
+    rt
+}
+
+fn wait(rt: &mut Runtime<State>, frames: usize) {
+    for _ in 0..frames {
+        rt.frame(FRAME);
+    }
+}
+
+fn swipe(rt: &mut Runtime<State>, x: f32, from: f32, to: f32) {
+    rt.touch(1, TouchPhase::Started, x, from, 0.0);
+    rt.frame(FRAME);
+    for k in 1..=12 {
+        let t = k as f32 / 12.0;
+        rt.touch(1, TouchPhase::Moved, x, from + (to - from) * t, k as f64 * FRAME);
+        rt.frame(FRAME);
+    }
+    rt.touch(1, TouchPhase::Ended, x, to, 13.0 * FRAME);
+    rt.frame(FRAME);
+}
+
+fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
+    rt.touch(1, TouchPhase::Started, x, y, 0.0);
+    rt.frame(FRAME);
+    rt.touch(1, TouchPhase::Ended, x, y, 0.05);
+    rt.frame(FRAME);
+}
+
+fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
+    rt.elements().iter().filter(|e| e.key.as_deref() == Some(key)).map(|e| e.rect[1]).collect()
+}
+
+fn tap_on_the_home_screen(rt: &mut Runtime<State>, tap: widget::Tap) {
+    rt.poll = Some(State::before_every_frame);
+    rt.update(move |s, tx| s.on_link(&tap.link(), tx));
+    wait(rt, 60);
+}
+
+fn what_a_stray_press_on_the_forecast_changes(rt: &Runtime<State>) -> (Option<i64>, u64, bool, Vec<f32>) {
+    let s = &rt.state;
+    (s.hour, s.desk.writing, s.cities_open, tops(rt, "strip"))
+}
+
+#[test]
+fn every_design_draws_every_scene() {
+    for design in DESIGNS {
+        assert!(DESIGNS.iter().filter(|other| other.id == design.id).count() == 1);
+        for (scene, _) in demo::SCENES.iter().filter(|(name, _)| !name.starts_with("map-")) {
+            let mut rt = open_in(design.id, scene);
+            let words = rt.state.desk.script.head.join(" ");
+            let is_home = rt.state.pages.is_empty() && rt.state.step.is_none() && rt.state.ad.is_none();
+            let labels = |rt: &Runtime<State>| rt.elements().into_iter().filter_map(|e| e.label);
+            if is_home && !rt.state.is_serious() {
+                assert!(labels(&rt).any(|label| label.contains(&words)), "{} {scene} does not say {words}", design.id);
+            }
+            swipe(&mut rt, 180.0, 700.0, 100.0);
+            wait(&mut rt, 30);
+            assert!(rt.elements().len() > 10, "{} {scene}", design.id);
+        }
+    }
+}
+
+#[test]
+fn every_design_opens_an_hour_and_a_day() {
+    for design in DESIGNS {
+        for scene in ["rain", "settings", "rain-day"] {
+            let mut rt = open_in(design.id, scene);
+            let time = rt.state.now / HOUR * HOUR + 12 * HOUR;
+            tap_on_the_home_screen(&mut rt, widget::Tap::Hour(time));
+            assert_eq!((rt.state.hour, rt.state.pages.len()), (Some(time), 0), "{} {scene}", design.id);
+            let row = tops(&rt, &format!("hour{time}"))[0];
+            assert!((0.0..700.0).contains(&row), "{} {scene}: the hour is out of sight, at {row}", design.id);
+            rt.update(|s, _| assert!(s.back() && s.hour.is_none(), "back closes the hour first"));
+        }
+    }
+}
+
+#[test]
+fn a_design_is_picked_and_an_unknown_one_costs_nothing() {
+    let mut rt = open("rain");
+    rt.update(|s, _| s.settings.design_id = "teletext".into());
+    wait(&mut rt, 10);
+    assert_eq!((rt.state.design().id, rt.state.theme().roundness), ("teletext", 0.0));
+    let old: Settings = serde_json::from_str(r#"{"design":"from the future","always_print":true}"#).unwrap();
+    assert!(old.always_print);
+    assert_eq!(design::find_or_first(&old.design_id).id, "classic");
+    assert_eq!(design::find_or_first("").id, "classic");
+}

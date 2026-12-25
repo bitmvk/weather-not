@@ -1,0 +1,441 @@
+mod ad_break;
+mod forecasts;
+mod navigation;
+mod places;
+mod search;
+mod widgets;
+
+pub use ad_break::AdBreak;
+pub use search::{Found, Search};
+
+use super::design::classic;
+use super::desk::{self, Desk};
+use super::hand::Hand;
+use super::map::Map;
+use super::sky::Look;
+use super::widget::{self, Placed};
+use crate::barry::{Briefing, Level, Scene};
+use crate::net::Error;
+use crate::place::Place;
+use crate::store::Settings;
+use crate::units::{Units, UnixSeconds};
+use crate::weather::{Forecast, HOUR, Hour, MINUTE};
+use rune::{AppHandle, TextEdit, Tx};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::time::Duration;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Page {
+    Map,
+    Day(UnixSeconds),
+    Settings,
+    Lines,
+    Preview(Scene, usize),
+    Alerts,
+    About,
+    Widget(i32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Level,
+    Place,
+    Source,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Locating {
+    #[default]
+    Idle,
+    Busy,
+    Denied,
+    Unavailable,
+}
+
+pub struct State {
+    handle: Option<AppHandle<State>>,
+    pub settings: Settings,
+    pub now: UnixSeconds,
+    pub frozen: bool,
+
+    pub step: Option<Step>,
+    pub pages: Vec<Page>,
+    pub cities_open: bool,
+
+    forecasts: HashMap<String, Rc<Forecast>>,
+    fetching: HashSet<String>,
+    pub error: Option<Error>,
+    pub ad: Option<AdBreak>,
+
+    pub desk: Desk,
+
+    pub hour: Option<UnixSeconds>,
+    hour_to_open: Option<UnixSeconds>,
+    pub classic: classic::Own,
+    pub map: Map,
+
+    pub search: Search,
+    pub locating: Locating,
+    pub server: TextEdit,
+    pub level_of_all_lines: Option<Level>,
+    pub scene_of_all_lines: Option<Scene>,
+    pub widgets: Vec<Placed>,
+}
+
+impl State {
+    pub fn new(handle: Option<AppHandle<State>>, settings: Settings) -> State {
+        let mut state = State {
+            handle,
+            now: jiff::Timestamp::now().as_second(),
+            frozen: false,
+            step: (!settings.onboarded).then_some(Step::Level),
+            pages: Vec::new(),
+            cities_open: false,
+            forecasts: HashMap::new(),
+            fetching: HashSet::new(),
+            error: None,
+            ad: None,
+            desk: Desk::default(),
+            hour: None,
+            hour_to_open: None,
+            classic: classic::Own::new(),
+            map: Map::new(settings.map_style, settings.map_layers),
+            search: Search::default(),
+            locating: Locating::Idle,
+            server: TextEdit::new(settings.open_meteo_server.clone()),
+            level_of_all_lines: None,
+            scene_of_all_lines: None,
+            widgets: widget::placed(),
+            settings,
+        };
+        state.load_forecasts_that_a_widget_updated();
+        state.brief();
+        state.hide_a_stale_forecast_behind_an_ad_break();
+        state
+    }
+
+    pub fn handle(&self) -> Option<AppHandle<State>> {
+        self.handle.clone().filter(|_| !self.frozen)
+    }
+
+    pub(super) fn in_background<T: Send + 'static>(
+        &self,
+        name: &str,
+        work: impl FnOnce() -> T + Send + 'static,
+        then: impl FnOnce(&mut State, T) + Send + 'static,
+    ) -> bool {
+        let Some(handle) = self.handle() else { return false };
+        let task = move || {
+            let result = work();
+            handle.update(move |s: &mut State, _| then(s, result));
+        };
+        rune::task::spawn(name, task).is_ok()
+    }
+
+    pub fn hand(&self) -> &'static Hand {
+        self.hand_of(self.desk.hand)
+    }
+
+    pub fn hand_of(&self, index: usize) -> &'static Hand {
+        desk::hand(index, self.settings.always_print)
+    }
+
+    pub fn units(&self) -> Units {
+        self.settings.units
+    }
+
+    pub fn level(&self) -> Level {
+        self.settings.level
+    }
+
+    pub fn level_of_all_lines(&self) -> Level {
+        self.level_of_all_lines.unwrap_or(self.level())
+    }
+
+    pub fn place(&self) -> Option<&Place> {
+        self.settings.place()
+    }
+
+    pub fn forecast(&self) -> Option<&Rc<Forecast>> {
+        self.forecast_for(self.place()?)
+    }
+
+    pub fn forecast_for(&self, place: &Place) -> Option<&Rc<Forecast>> {
+        self.forecasts.get(&place.key()).filter(|f| f.source == self.settings.source)
+    }
+
+    pub fn is_serious(&self) -> bool {
+        self.forecast().is_some_and(|f| f.severe_warning().is_some())
+    }
+
+    pub fn is_fetching(&self) -> bool {
+        self.place().is_some_and(|p| self.fetching.contains(&p.key()))
+    }
+
+    pub fn look(&self) -> Option<Look> {
+        let place = self.place()?;
+        Some(Look::over(place, self.forecast()?, self.now).1)
+    }
+
+    pub fn weather_now(&self, place: &Place) -> Option<Hour> {
+        Some(self.forecast_for(place)?.at(self.now))
+    }
+
+    fn briefing(&self) -> Option<Briefing> {
+        Some(Briefing::new(self.forecast()?, self.place()?, self.units(), self.now))
+    }
+
+    fn brief(&mut self) {
+        self.desk.briefing = self.briefing();
+        self.write();
+    }
+
+    fn rebrief(&mut self) {
+        let fresh = self.briefing();
+        if fresh.is_some() && fresh != self.desk.briefing {
+            self.desk.briefing = fresh;
+            self.write();
+        }
+    }
+
+    fn write(&mut self) {
+        self.desk.write(self.settings.level, self.error.as_ref());
+    }
+
+    pub fn set_level(&mut self, level: Level) {
+        self.settings.level = level;
+        self.level_of_all_lines = None;
+        self.settings.save();
+        self.write();
+    }
+
+    pub fn set_print(&mut self, on: bool) {
+        self.settings.always_print = on;
+        self.settings.save();
+        self.desk.writing += 1;
+    }
+
+    pub fn set_design(&mut self, id: &str) {
+        self.settings.design_id = id.to_owned();
+        self.settings.save();
+        (self.hour, self.classic) = (None, classic::Own::new());
+    }
+
+    pub fn set_units(&mut self, units: Units) {
+        self.settings.units = units;
+        self.settings.save();
+        self.brief();
+    }
+
+    pub fn finish_onboarding(&mut self) {
+        self.step = None;
+        self.settings.onboarded = true;
+        self.settings.save();
+        self.write();
+        self.refresh(false);
+        self.hide_a_stale_forecast_behind_an_ad_break();
+    }
+
+    pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        self.tick(clock, tx)
+            | self.open_the_hour_tapped_on_the_home_screen(tx)
+            | self.find_a_widget_whose_settings_open_before_it_is_drawn(tx)
+    }
+
+    fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let has_moved =
+            self.search_when_typing_stops(clock, tx) | self.move_map(clock, tx) | self.time_the_ad_break(clock, tx);
+        self.blend_the_card_without_building_the_page(clock, tx);
+        let has_a_new_minute = !self.frozen && self.start_a_new_minute();
+        tx.wake_after(Duration::from_secs((MINUTE - unix_time().rem_euclid(MINUTE)) as u64));
+        has_moved | has_a_new_minute
+    }
+
+    fn blend_the_card_without_building_the_page(&mut self, clock: f64, tx: &mut Tx) {
+        if self.classic.marks.blend.get_mut().step(clock) {
+            self.classic.marks.show_card();
+            tx.wake_after(Duration::ZERO);
+        }
+    }
+
+    fn start_a_new_minute(&mut self) -> bool {
+        let now = unix_time();
+        if now / MINUTE == self.now / MINUTE {
+            return false;
+        }
+        let hour_passed = now / HOUR != self.now / HOUR;
+        self.now = now;
+        if hour_passed {
+            self.hour = None;
+            self.rebrief();
+        }
+        self.refresh(false);
+        self.tend_map();
+        true
+    }
+
+    pub fn on_visible(&mut self, visible: bool, tx: &mut Tx) {
+        if !visible {
+            return;
+        }
+        self.widgets = widget::placed();
+        self.tick(tx.clock(), tx);
+        self.refresh(false);
+        self.hide_a_stale_forecast_behind_an_ad_break();
+        self.follow_the_phone_if_it_is_on_screen();
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn show_sample(&mut self, place: Place, forecast: Forecast, now: UnixSeconds, hand: usize) {
+        self.now = now;
+        self.frozen = true;
+        self.desk.random = crate::barry::SplitMix64(3);
+        self.step = None;
+        self.settings.source = forecast.source;
+        self.forecasts.insert(place.key(), Rc::new(forecast));
+        self.settings.places = vec![place];
+        self.settings.current = 0;
+        self.brief();
+        self.desk.hand = hand;
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn forget(&mut self) {
+        self.forecasts.clear();
+        self.error = Some(Error::Offline("not asked".into()));
+        self.brief();
+    }
+}
+
+fn unix_time() -> UnixSeconds {
+    jiff::Timestamp::now().as_second()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store;
+    use crate::ui::{demo, view};
+    use crate::weather::{FORECAST_GETS_STALE_AFTER as STALE, Source};
+    use rune::{Env, Runtime};
+
+    fn aged(age: i64) -> Runtime<State> {
+        let mut state = State::new(None, Settings::default());
+        let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == "rain").unwrap();
+        set(&mut state);
+        let key = state.place().unwrap().key();
+        let forecast = Rc::make_mut(state.forecasts.get_mut(&key).unwrap());
+        (forecast.fetched, forecast.expires) = (state.now - age, None);
+        let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+        rt.poll = Some(State::before_every_frame);
+        rt
+    }
+
+    fn wait(rt: &mut Runtime<State>, seconds: f64) {
+        for _ in 0..(seconds * 60.0) as usize {
+            rt.frame(1.0 / 60.0);
+        }
+    }
+
+    fn reopen(rt: &mut Runtime<State>, fetching: bool) {
+        rt.update(|s, tx| {
+            s.on_visible(true, tx);
+            if fetching {
+                s.fetching.insert(s.place().unwrap().key());
+            }
+        });
+    }
+
+    fn arrive(rt: &mut Runtime<State>) {
+        rt.update(|s, _| {
+            let place = s.place().unwrap().clone();
+            let mut forecast = Forecast::clone(s.forecast().unwrap());
+            forecast.fetched = s.now;
+            s.on_fetched(&place, s.settings.source, Ok(forecast));
+        });
+    }
+
+    #[test]
+    fn an_old_forecast_waits_behind_the_ad_break_for_the_new_one() {
+        let mut rt = aged(STALE + 60);
+        reopen(&mut rt, true);
+        assert!(rt.state.ad.is_some());
+        wait(&mut rt, 5.0);
+        assert!(rt.state.ad.is_some(), "ended with the download still out");
+        arrive(&mut rt);
+        wait(&mut rt, 0.1);
+        assert!(rt.state.ad.is_none());
+    }
+
+    #[test]
+    fn a_forecast_that_a_widget_updated_is_used_without_an_ad_break() {
+        let mut rt = aged(0);
+        rt.update(|s, _| {
+            (s.settings.places[0].lat, s.settings.places[0].lon) = (-48.88, -123.39);
+            let place = s.place().unwrap().clone();
+            let mut forecast = Forecast::clone(s.forecasts.values().next().unwrap());
+            let now = jiff::Timestamp::now().as_second();
+            let later = (now - s.now) / HOUR * HOUR;
+            forecast.hours.iter_mut().chain(&mut forecast.current).for_each(|hour| hour.time += later);
+            (s.frozen, s.now) = (false, now);
+            (forecast.source, s.settings.source) = (Source::OpenMeteo, Source::OpenMeteo);
+
+            forecast.fetched = now - 2 * STALE;
+            s.forecasts = HashMap::from([(place.key(), Rc::new(forecast.clone()))]);
+            forecast.fetched = now - 60;
+            store::save_forecast(&place, &forecast);
+        });
+        reopen(&mut rt, false);
+        let age = rt.state.now - rt.state.forecast().unwrap().fetched;
+        assert!(age < STALE, "still the one from {age} seconds ago");
+        assert!(rt.state.ad.is_none());
+        let nobody = "http://127.0.0.1:9";
+        let update = |s: &State| store::update_forecast_blocking(s.place().unwrap(), s.settings.source, nobody, STALE);
+        assert!(update(&rt.state).is_ok(), "downloaded what is already there");
+
+        rt.update(|s, _| {
+            let place = s.place().unwrap().clone();
+            let mut forecast = Forecast::clone(s.forecast().unwrap());
+            forecast.fetched = s.now - 3 * STALE;
+            store::save_forecast(&place, &forecast);
+            forecast.fetched = s.now - 2 * STALE;
+            s.forecasts.insert(place.key(), Rc::new(forecast));
+        });
+        reopen(&mut rt, false);
+        assert_eq!(rt.state.now - rt.state.forecast().unwrap().fetched, 2 * STALE);
+        assert!(update(&rt.state).is_err(), "took an old one for a new one");
+        rt.state.settings.places.clear();
+        store::delete_forecasts_nobody_shows(&rt.state.settings);
+    }
+
+    #[test]
+    fn the_ad_break_holds_for_two_seconds() {
+        let mut rt = aged(STALE + 60);
+        reopen(&mut rt, true);
+        wait(&mut rt, 0.1);
+        arrive(&mut rt);
+        wait(&mut rt, 1.6);
+        assert!(rt.state.ad.is_some(), "cut short");
+        wait(&mut rt, 0.6);
+        assert!(rt.state.ad.is_none(), "overran");
+    }
+
+    #[test]
+    fn a_current_forecast_or_a_warning_gets_no_ad_break() {
+        let mut rt = aged(STALE - 60);
+        reopen(&mut rt, false);
+        assert!(rt.state.ad.is_none());
+
+        let mut rt = aged(STALE + 60);
+        rt.update(|s, _| {
+            let key = s.place().unwrap().key();
+            let forecast = Rc::make_mut(s.forecasts.get_mut(&key).unwrap());
+            let words = String::new;
+            let (title, text, advice, sender) = (words(), words(), words(), words());
+            forecast.alerts.push(crate::weather::Alert { title, text, advice, sender, severe: true });
+        });
+        reopen(&mut rt, false);
+        assert!(rt.state.ad.is_none());
+    }
+}

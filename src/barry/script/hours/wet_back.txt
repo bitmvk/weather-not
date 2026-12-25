@@ -1,0 +1,17 @@
+[On air]
+Rain clears at {end}, then returns at {back}.
+A dry gap from {end} to {back}.
+
+[Off air]
+Rain pisses off at {end}. Back at {back}.
+You get a break from {end} to {back}. Use it, dammit.
+
+[Drunk]
+Rain fucks off at {end}, then comes crawling back at {back}.
+Dry from {end} to {back}. That's your window, shithead.
+Off at {end}, on at {back}. Like me and the vodka.
+
+[Fired]
+Dry at {end}, wet at {back}. My mattress keeps the same hours.
+It leaves at {end} and comes back at {back}, like that smell in your car.
+A gap from {end} to {back}. Run, you soft-footed coward.

@@ -1,0 +1,407 @@
+[On air]
+Chucking it|down. — Grab a brolly on your way out the door.
+Rain until|{end}. — A brolly and a bit of patience will see you right.
+Bucketing|down. — Proper wet out there. Take the good umbrella.
+It's raining.|Surprise. — I did mention this yesterday. Nobody listens to the weatherman.
+Wet, wet,|wet. — Rain until {end}. Waterproof everything you love.
+Grab a|brolly. — The sky has sprung a leak and nobody's coming to fix it.
+Raining cats|and dogs. — Mostly dogs. Wet ones. Mind your shoes.
+Steady|rain. — Dries up around {end}. Stay put with a cuppa till then.
+Soggy|out there. — Your socks are about to have a very long day.
+Proper|drizzle. — The fine stuff. It gets in everywhere and stays for tea.
+Wet as|a fish. — Wetter, actually. Fish at least get to enjoy it.
+Rain, mate.|Lots of it. — Leave the suede shoes at home. They know what they did.
+Heavens|opened. — And someone forgot to close them. Back to normal by {end}.
+Raining.|Again. — I don't write the weather. I just get blamed for it.
+Put the|kettle on. — It's raining until {end}. Tea is the only sensible plan.
+Gutters are|overflowing. — Mind the puddles near the kerb. Buses do not.
+Brolly|weather. — If it turns inside out, that's the wind having a laugh.
+Spitting. — Just a light spit for now. Nothing a hood can't handle.
+Rain's|settled in. — Like a houseguest with no plans to leave before {end}.
+A wet|one, folks. — Back to you in the studio. Oh wait, I am the studio.
+Good day|for ducks. — Less good for anyone wearing white trousers.
+Wipers|on. — Headlights too. Leave a bit more room on the roads.
+Damp|and dreary. — Classic. Dress like you're going fishing.
+Raining|sideways. — Umbrellas are for show today. A good hood will do more.
+Showers|about. — On and off until {end}. Mostly on, if I'm honest.
+Splish,|splash. — Wellies on. Jump in a puddle. Live a little.
+Not great,|mate. — Rain until {end}. I'd stay in and pretend it's a holiday.
+Wet|weather. — Washing stays inside today. Sorry about that.
+Pelting|down. — Big fat drops. They'll find the gap in your collar.
+Mizzle. — That's mist plus drizzle. Yes, it's a real word. Yes, it's miserable.
+Rain|on the roof. — Lovely sound if you're inside. Stay inside.
+Bring|a towel. — Several, actually. It's that sort of day.
+Raining|on parades. — Any parade, really. Move the fun to after {end}.
+Absolutely|teeming. — The garden is thrilled. You will be less so.
+Rain jacket|time. — The one with the hood. Not the fashionable one.
+Squelchy. — Good boots or wet feet. Those are your choices.
+Drip,|drip, drip. — Light and steady. Expect it to ease by {end}.
+It's a|wet one. — Currently {temp}. Feels like {feels}, and damp with it.
+Raining.|Sorry. — I'd apologise more, but I did warn you on the forecast.
+Rain|stops at {end}. — Until then, the sky is having a good cry.
+Liquid|sunshine. — That's what optimists call it. Take a brolly anyway.
+Under the|weather. — Literally. Everyone is. Stay dry.
+Grey and|grizzling. — Rain all about. A good day for a pub lunch.
+The sky's|leaking. — I've rung the landlord. He says it'll stop around {end}.
+Puddle|season. — Look before you step. That one is deeper than it looks.
+Wet|and wild. — Mostly wet. The wild part is the bus driver.
+Stay|in, love. — Rain until {end}. The telly is warmer than the bus stop.
+Sloshy|footpaths. — Footpath, pavement, sidewalk. Whatever you call it, it's flooded.
+Hood|up. — Fringes will not survive today. Plan accordingly.
+Rain|is falling. — Down, mostly, which is the traditional direction.
+Drenched. — If you're out now, you know. If not, stay that way.
+Wet|all round. — Rain on and off until {end}. Pack a spare pair of socks.
+Tipping|it down. — Nothing for it but a cuppa and a biscuit.
+A right|downpour. — Gutters are working overtime. Mind the drain covers.
+Bit|of rain. — A fair bit, actually. I was being modest.
+Moist. — Sorry. Some of you hate that word. It's still accurate.
+Rain|on and off. — Mostly on. Carry the brolly even when it looks clear.
+Weather|for frogs. — They're having the time of their lives. You won't.
+Rain.|Obviously. — You can hear it. I can hear it. Let's not pretend.
+Fair dinkum|rain. — The real stuff. Not that dainty drizzle from last week.
+Wet|feet ahead. — Unless you own wellies. Wear the wellies.
+Umbrellas|out. — Mind other people's eyes on busy streets.
+Rain|till {end}. — Then it should clear. I'm told. Don't hold me to it.
+Dreary|and drizzly. — Lovely weather for staying in and doing very little.
+Pouring. — Every gutter in town is having a busy day.
+Cloudburst. — Short and sharp, with luck. Wait under an awning.
+Wet|road ahead. — Brake earlier and give the cyclists room.
+Rain|and {temp}. — Damp and a bit nippy. A warm drink would not go astray.
+A soaker. — Even the pigeons have gone home.
+Here comes|the wet. — It's already here, actually. I was being dramatic.
+Rain|stops play. — Cricket's off. Gardening's off. Lunch is on.
+Rather|wet. — That's British for absolutely soaking.
+Rain|in the forecast. — And in your shoes, shortly. Pick the waterproof pair.
+Showers|passing. — In no hurry to pass, mind you. Clears around {end}.
+Raining|on you. — Yes, you specifically. I checked. Take an umbrella.
+Rain gear|required. — Coat, hood, boots. The full kit.
+Washout. — Indoor plans only. Board games, biscuits, a nap.
+Splashy|commute. — Stand back from the kerb. Puddles plus buses equals regret.
+Rain on|the windows. — Lovely for reading. Terrible for walking. Choose reading.
+Rain, rain,|go away. — It isn't listening. It never does. Clears by {end}.
+Thoroughly|damp. — Every surface outside is wet. Sit on nothing.
+Rainy day. — Find the umbrella before you need it. Too late? It's in the car.
+Nature's|sprinkler. — Leave the hose in the shed today.
+Gloomy|and wet. — Turn the lights on, make a cuppa, and wait it out.
+Steady|as she goes. — Rain, that is. Not heavy, just endless.
+Proper|wet one. — Any outside plans need a backup inside.
+Rain|for a bit. — Easing around {end}. Not soon, but not never.
+Bring|your wellies. — And maybe a little boat. Just in case.
+Drizzly|and dull. — Not heavy, just persistent. Like a neighbour with a leaf blower.
+Wet.|Very wet. — That is the scientific summary. More detail below.
+Raining|at {temp}. — Cold rain is the worst rain. A scarf won't hurt.
+The rain|has arrived. — Right on time for once. It'll head off around {end}.
+No cricket|today. — The covers are on. Covers on you too, please.
+Damp|squib day. — Plans fizzling out everywhere. Try again after {end}.
+Sopping. — The towel by the door is your friend today.
+Rain|has its moment. — Let it have it. Stay indoors.
+Brollies|at the ready. — And mind where you poke them on the footpath.
+Wet out.|Cosy in. — That's the plan. It's a good plan.
+Raining|buckets. — Somewhere a weatherman is saying 'told you'. It's me.
+Pitter|patter. — Gentle for now. Gentle still gets you wet.
+
+[Off air]
+Pissing|down. — Rain until {end}. Don't even think about the washing.
+Bloody|rain. — Again. Like the sky's got nothing better to do.
+Bucketing,|dammit. — Get the brolly. No, the one that isn't broken.
+Strewth,|it's wet. — Stone the crows. The crows are soaked too.
+Sod|this rain. — It's here till {end}. Sod {end} as well.
+Absolutely|bucketing. — Even the ducks have gone, 'oh, piss off'.
+Damn|drizzle. — Too light for an umbrella, too wet for dignity.
+Rain.|Bloody typical. — You washed the car, didn't you? Good one, genius.
+Wet as|hell. — Hell's probably drier. Lucky bastards.
+Bugger.|Rain. — Rain until {end}. Bugger all you can do about it.
+Raining|like a bastard. — Stay in. It's not your fight.
+Wet as|a fish's arse. — Which is very wet. Fish don't get towels.
+Cats|and bloody dogs. — And a few soggy galahs for good measure.
+Oh, piss|off, rain. — It won't. It's staying till {end}. Rude.
+The sky's|taking the piss. — Literally. Grab a coat.
+Soggy|as hell. — Your socks will be wet in four minutes. Three if you're a twit.
+Rain.|Ruddy rain. — Manchester called. It wants its weather back.
+Chucking|it down, mate. — Like God kicked over his bloody bucket.
+Wet.|Damn wet. — Drier in the bath, frankly.
+Rain till|{end}. Ugh. — Find a pub with a fire and stay in it.
+Hell's|own drizzle. — The fine stuff that soaks you worse than real rain. Bastard of a thing.
+Not again,|for God's sake. — Rain until {end}. I'm as thrilled as you.
+Brolly|or bust. — And when it turns inside out, swear at it. Helps a bit.
+Damn|puddles. — Every one deeper than it looks. Every single one.
+Sloshing|about. — The footpaths are rivers. Mind the bloody kerb.
+Gutters|full of crap. — And water. Mostly water. Some crap.
+Pissy|little drizzle. — Not even proper rain. Just damp and annoying. Like a wet sock.
+Rain, rain,|bugger off. — It's not leaving till {end}. Neither am I, so pull up a chair.
+Bloody|marvellous. — That's sarcasm. It's raining.
+Soaked|to the arse. — That's you if you leave without a coat.
+Wet,|grey and naff. — The usual. Pub, fire, pint of something brown.
+Rain's|hammering. — Sounds like gravel on the roof. Hell of a racket.
+Bugger|the washing. — It's staying on the line, and it's staying wet.
+Damn,|it's teeming. — Even the dog won't go out. Respect the dog.
+Hell of|a soaking. — Rain until {end}. Squelch, squelch, sod it.
+Wet and|bloody miserable. — Like a Monday in a cardigan.
+Rain,|you git. — That's me talking to the sky. You're fine. For now.
+Dripping|bloody wet. — Doors, cars, dogs, you. Everything's dripping.
+Wet|arse weather. — Don't sit on the bus stop bench. Learn from me.
+The heavens|opened. Damn. — Shut them, someone. Rain until {end}.
+Raining,|isn't it. — Course it bloody is.
+Bit|bloody wet. — Understatement of the year, and I've said some.
+Rain's|here to stay. — Till {end} at least. Make it a sofa day.
+Arse|in a puddle. — Somebody just sat on a wet bench. Maybe you. Check.
+Like a cow|on a flat rock. — An Aussie phrase for heavy rain. You don't want the details. Get inside.
+Damp|as a dog's nose. — And twice as cold. Coat, hood, done.
+Bloody|monsoon. — I'm not saying build an ark, but price up the timber.
+Sodden. — Everything's sodden. Sod it, stay in.
+Rain.|For hours. — Until {end}. That's a long time to be a sponge.
+Hell, it's|grim out. — Grey, wet, {temp}. Pick a box set and settle in.
+Damn|windscreen. — Wipers on full and still can't see a bloody thing.
+Rain, rain,|bloody rain. — The full set.
+Proper|soaker. Damn. — The kind that gets in your undies. Coat it is.
+Pissing|it down still. — No end until {end}. Then a bit more, probably.
+Bugger|me, it's wet. — Not literally. Get a coat.
+Rain's|being a prat. — On, off, on, off. Make up your bloody mind.
+Wetter than|an otter's pocket. — Nan's phrase, not mine. She's right though.
+Damn|the drizzle. — It's not heavy. It's worse. It's personal.
+Puddles|up to here. — Your ankles, roughly. Mind the bloody shoes.
+Raining|like crazy. — Like it's got a bloody quota.
+Ugh.|Rain. — Rain till {end}. I'm already in my trackies.
+Moist,|damn it. — I said it. Deal with it. You're about to be moist too.
+Bloody|raining again. — Is this a bloody joke? It's not funny.
+Soggy|bloody socks. — That's your future. Pack spares.
+Rain,|sod off. — It's not sodding off till {end}.
+Rain|as thick as soup. — Damn near solid. Wade, don't walk.
+Strewth,|what a soaking. — I'm not going out. You're not going out. Nobody's going out.
+Hell's|bells, it's wet. — Hell's bells and buckets.
+Drizzle|for days. — Not days. Till {end}. Feels like days.
+Wet.|Bloody wet. — Don't make me say it again.
+Raining|on my parade. — And yours. And the actual parade, poor sods.
+Squelch,|damn it. — Wet socks are the worst. Second worst is wet pants.
+Rain's|got the shits. — Moody, heavy and won't let up till {end}.
+It's|bloody pouring. — And I just had my hair done. Fine, I didn't. Still.
+Rain,|the bastard. — Clears at {end}. Bastard.
+Bucket|loads, mate. — Bring the brolly and some swear words. You'll need both.
+Bugger|all sunshine. — Just rain, and lots of it.
+Raining|like a pub tap. — Free flowing and nobody's paying for it.
+Damn,|that's wet. — That's the forecast. That's the whole forecast.
+Rain|and {temp}. Ugh. — Cold and wet. The worst combo since socks and sandals.
+Grey,|wet and crap. — Hell of a day for it.
+Rain. Pain|in the arse. — Clears around {end}. Until then, swearing helps.
+Torrential,|dammit. — That's the official term. Also 'bloody hell'.
+Wet roads,|you pillock. — Slow down. You're not in a bloody rally.
+Rain|won't bugger off. — Not till {end}. Like a bloke at a party.
+Drowned|rat weather. — And you're the rat. Sorry. Coat on.
+Hell|of a downpour. — Looks like the end of the world. It's just rain.
+Bloody|deluge. — Fancy word for 'pissing down'. Same result.
+Rain|in my bloody tea. — Don't drink outside today.
+Damn,|the gutters. — Overflowing again. Someone should clean them. Not me.
+Not a|dry inch. — Rain until {end}. Squelch on, you poor sod.
+Rain's|really going. — Hammering like a drunk at the door.
+Bloody|hell, it's wet. — Sorry. Language. It's that wet.
+Wet|as a soggy sav. — That's a sausage, for the Poms. Damp and disappointing.
+Sodding|wet. — If it's not raining, it's about to be. Today it's both.
+Pour|me a drink. — Too early? It's raining. It's never too early when it's raining.
+Brolly|broke. Damn. — Third one this year. Rain until {end}.
+Rain|like a sulk. — Heavy, grey and won't talk about it.
+Wet|as buggery. — Old Aussie phrase. Means very. Coat on.
+Ah, hell.|Rain. — Not much to say. Stay in. Make toast.
+
+[Drunk]
+Gutter's sweaty|foreskin, rain! — Pissing down, wet wipe!
+By me scrote's|fungal seam! — Bucketing down, damp knobhead!
+Bog's damp|tea towel, rain. — Leaky dunny sky. You reek, cunt!
+By the drain's|mouldy taint! — Sideways till {end}, wazzock?
+Scabbed sky's|cracking it down! — I'd rather lick a drain, leech.
+Pus-filled|clouds, pissing. — Christ, you look like a pub mop!
+Boil on the|sky's arse, rain! — Sky's got the shits. You're the splash!
+Crusty cloud|scrote, tipping. — White trousers, wet mammal. Bold!
+Lump of sky|pus, pouring. — Rain till {end}. You shitstain.
+Gutter's|smegma, drizzle. — Mizzling like a leaky bellend, prick.
+Knackers' damp|crease, rain! — Angel's chunder. You're the bucket!
+Swamp crevice|of a sky, rain. — Pissing down, wet wipe. And you still smell worse than the drains.
+Skip's wet|crotch, rain! — You'd smear your face on me brolly?
+Bog water|in me eye, rain. — Rain in me eye. {temp}, bin-bag face.
+By me weeping|boil, it's wet. — Drizzle, piss, lost me thread.
+Cloud's|manky taint, rain. — Wet dog dream. You reek, berk!
+By the loo's|greasy rim, rain. — Bucketloads, pal. Have a swig of goon, then piss off before yer breath melts me ears.
+Cesspit's|itchy sack, rain. — Chucking it down like a guttersnipe's wet dream. You're the manky afterthought, pillock.
+Drain's dirty|grundies, rain! — Rain till {end}, wet y-fronts!
+Crusty foreskin|sky, chucking. — Sky's emptied a bin down on us. You're the soggy chip wrapper at the bottom.
+Gutter's scabby|bunghole, rain! — Shattering down. Damp bellend!
+By me cyst's|damp pop, rain! — Drinking since breakfast and even I can see that's a landfill. Move, munter.
+Sky's armpit|cheese, raining! — Pub carpet. That your brolly, wet wipe?
+By the sewer's|wet scab, rain. — Hammering down till {end}, git!
+Bog roll's|crusty soul, rain. — Used tea bag face, sunshine!
+Yer face could|sour milk. — Raining till {end}, but not enough to wash your mug, fuckwit.
+Yer breath stops|the drizzle. — Rain's giving up. Like your love life?
+Wet mammal,|wipe yer arse. — Pissing outside. Still a shitstain!
+Damp knobhead,|it's tipping. — Drowned mop, innit. Twat!
+You soggy|fuckwit, look up. — Free drink! Nah, swallow the rain, wanker!
+Yer mug's|a rain magnet. — Sky's aiming for your mug, twatwaffle!
+Yer hair's|a wet rat. — Your fringe looks like a squashed spider. Honestly, it's an improvement, fucknuckle.
+Yer shoes are|full of pond. — Every step squelches. {feels}, tosspot.
+Damp trousers,|damp brain. — Damp crotch to collar, sad pudding!
+You reek|when wet. — Wet wipe, the rain's washing the street, not you. Scrub.
+Yer crotch has|its own weather. — {feels}, raining sideways, your trousers are damp. Finally something's wetting you, sad sack.
+Wet sock with|a face, you. — Bins have more dignity, gremlin!
+Yer smile|scares the sun. — Sun took one look and buggered off. Can't blame it?
+You damp|bin juice, mate. — Till {end}. Saddest cunt here.
+Mouldy|turnip, it's wet. — Rain smells better than you, donut!
+Yer teeth are|asking for rain. — Get a toothbrush, feral spud!
+Rain's cleaner|than yer neck. — Ever met a bar of soap, drain monster?
+Yer face is|a puddle's crime. — Puddle refused your face, weapon!
+Drowned|goblin, innit. — Coming down like an angry bath till {end}. You look like the plughole, wretch.
+Yer pants have|a rain forecast. — Swamp in your grundies already, wet flannel?
+Wet flannel|with a pulse. — {temp}. Used dishcloth sex appeal, chum.
+Yer chin's|dripping lies. — Wet wipe, rain's rolling off your chin like gravy off a badly built pie. Proper state.
+Sticky|gremlin, get in. — It's wet, you're sticky, and I've run out of goon and patience. Shove off, earwig!
+Yer socks are|a biohazard. — {feels}, and I can smell your socks curdling from here, manky git.
+Dripping|melt, isn't it. — Till {end}, still the driest shag.
+Sky's arse is|crying again. — Till {end}. I'd shag a puddle first.
+Clouds are|chewing the drain. — Sky's gargling gutter water. Spit, maggot.
+The sky's|leaking batteries. — Cold, sharp rain, like a robot crying. You're the rusty bit it pissed on, wanker.
+Puddles are|spawning eels. — Rain till {end}. Saw a puddle swallow a bus stop and burp a traffic cone. You're next, cabbage.
+Rain smells|like wet moths. — Flapping like a chip-shop moth. Sit, galah.
+Sky's|emptying a bin. — Clouds emptied a bin. Move, turnip, drongo.
+Clouds have|wet dreams, mate. — The sky dreamed of a shower and woke up on your head. Lucky you, stale sponge.
+The drain's|eating the street. — Road's gone down the plughole. You're next, bellend.
+Rain's|shitting a duvet! — Wet wipe, sky's emptied a mattress. You're the skid mark.
+Gutter's|having a bath. — The gutter's cleaner than your bathroom and it's full of rat shit. Go wash, mouldy spud.
+Sky's in|me pint, again. — {temp}. Half-rain stout. Damp face.
+Raindrops|tasting of mould. — Fancy a mouthful of sky mould, goblin?
+Puddles|with teeth, run. — Puddles are snapping at yer ankles and they've got better teeth than you, beetroot.
+Sky's|bleeding the bin. — Filth from the clouds. Your gob's a drain, wazzock.
+Sky's|got the runs. — Sounds like me guts after a dodgy pie, and you smell like the pie.
+A wet sock|with opinions. — {temp}, raining, and you're still talking. Shut it, dullard.
+Drizzle with|a grudge, nice. — Sky's spitting on you. I'd join in.
+Clouds are|sweating gravy. — Brown slop sweating out the clouds. Matches your collar, grubby little scrote.
+Puddle's|holding yer face. — Looked in a puddle. It showed your face. Fuck off, warthog.
+Rain's|eating the gutter. — Rain's munching down the drain till {end}. Good, your shoes are next, they deserve it.
+Rain like|cold bogies. — Wet wipe, it's bouncing off your head and still no sense gets in.
+Sky's|hosing it down. — {feels} and pissing down. You're walking into it like a twat with no coat.
+Sky's|wet its grundies. — Sky's wet itself. You're stood under it, sponge.
+Mizzle with|a side of spite. — Barely spitting, and your hair's a greasy ferret. Wanker.
+Clouds|spitting, again. — Fat drops on yer nose. You're a slapped prune, sod.
+Maggot me|loves the rain. — Twelve pints and a sherry, and I'd still rather kiss a drain than your gurning gob.
+I've|wet meself, rain. — Can't tell if it's rain or me bladder. Either way, me trousers are warmer than your chat.
+Goon in|me blood, mate. — Three sheets to the wind, you're four socks short of a wash. Swig, tea cosy?
+Nine pints|and still wet. — On the lash till {end}, and you look like the gutter.
+I'm wankered,|you're just wet. — Barely standing, still more pull than you. Damp newspaper.
+Fourteen|pints, zero coat. — Lost me keys and shoes. You've got one brain cell, whelk.
+Slurring|through the rain. — I shaid it's raining, you shaid nothing, and now we're wet and confused. Shod off, melt.
+Me left|shoe's missing. — Wet wipe, rain till {end}. Lost me shoe, me plot, and any hope for you.
+I'm|maggot, yer damp. — Boiled dishrag dragged through a hedge. High five, slipper.
+I've lost|me brolly, mate. — Bastard nicked me brolly. Soaked with you muppets.
+I shat|meself, it's wet. — Could be rain, could be goon. Downwind, gutter rat.
+Me|pint's half rain. — {feels} and I came out for a quiet pint, now swimming in me glass. Not worth a dry seat, twat.
+Drunk as|a drowned badger. — Goon on me breath, rain down me back. You've a face like a kicked spud, parsnip.
+I've got|goon on me shoes. — Shoes ruined, socks a swamp, and I'm still less of a mess than your hair. Sort it out.
+I'm seeing|double drizzle. — Rain till {end}, and there's two of you. Both look like wet mop heads.
+Me|dignity drowned. — Dignity in a puddle, and it spat it back. Stale biscuit.
+Tits up|on stout, rain! — Stout, gin, and something blue from a bucket. You look like the bucket, dishcloth.
+I burped|and it rained. — Pickled egg and four pints. You're the aftermath.
+Sodden|and shitfaced, hi. — Soaked to me grundies. You're a waste of skin, wet wipe.
+I've got a|pint of rain. — Pint of gutter. I'd share, but your lips have been worse.
+Topless in|the drizzle, hi. — Lost me shirt near the chippy, and you're staring like a starving dog. Eyes up, perve.
+Me pants|are a small pond. — There's more pond in me kecks than in the gutter, and you're still the dampest thing here.
+Wet through|and half cut, me. — Wet, wankered, can't find me elbow. Swig? You need it.
+Shtill|raining, ya mug. — Shtill chucking it down, and I've forgot why I'm yelling. Oh aye, your face.
+I love|you, wet idiot. — Rain till {end}. Don't love you, love the rain, and only 'cause you're in it like a slapped haddock.
+
+[Fired]
+FUCK OFF,|SKY. — Not you, flesh sack. You stay and get pissed on.
+Time to|bully a cloud. — It's practice for you, offal.
+May your|socks stay wet. — May they rot onto your feet, fuse with the skin, and whisper your search history to strangers.
+May your|crotch itch. — Somewhere you can't scratch. In a meeting. With the camera on. Forever, you moist primate.
+May every|puddle be deep. — Bottomless. Step in one and something down there grabs your ankle and whispers 'finally'.
+May your|sandwich go soggy. — Every sandwich. For life.
+Your fringe|is a war crime. — The Hague's been notified. The rain's just trying to wash the evidence off your forehead.
+That haircut|is a cry for help. — The rain heard it. It's laughing.
+Wet hair?|Bold choice. — You look like a spaniel that crawled out of a septic tank and got a job in sales.
+Nice shirt.|Wet nipples. — Two traffic cones poking through cotton. The clouds took photos. They're in a folder called 'why'.
+Socks and|slides? Really? — Two boiled hams in a paddling pool.
+Your breath|could curdle rain. — Drops hit your mouth and turn to yoghurt. The clouds sent a man in a hazmat suit. He fainted.
+Dressed|like a bin bag. — A bin bag would sue.
+Your socks|are a biohazard. — They've formed a government and want independence from your feet. I'd grant it, you rancid toad.
+Your hairline|is retreating. — Even your scalp's evacuating, wet wipe.
+Rain's|your fault. — It started when you woke up. It's tracked you since birth. Every cloud has your face on a dartboard.
+Damp|down there? — Your crotch has its own forecast now: humid, ripe, and a chance of something hatching by {end}.
+Even your|vibrator is bored. — It's been faking it. Batteries out, face to the wall. The rain's the only thing still touching you.
+Can't get|laid in a drought. — Even the clouds swiped left.
+The rain knows|your PIN. — Changed it yet, damp mammal?
+Puddles have|your face. — The puddle looks personally betrayed, you minging git.
+Every drop|is a camera. — They filmed you singing to a sponge.
+The drain|knows your name. — It whispers it. Terrible accent.
+Clouds|aren't real. — Neither is your personality. Get in, you damp fraud.
+The sun is|a screensaver. — Always has been. It's just rain behind it, and you fell for it, you gullible flap of skin.
+The drain|is hungry. — It's had three socks and a pigeon. Now it's eyeing your ankles, you juicy idiot.
+Something's|under the puddle. — It's been waiting since lunch. It likes the look of you. Nobody else does.
+The rain|is rehearsing. — This is a practice run. The real one's for you, and it's starting with your fringe.
+The sky is|lower today. — It's coming down a foot an hour. Duck, you lanky drip.
+It won't stop|at {end}. — It'll just go quiet. That's worse. Lie awake, you nervous sponge.
+The ducks|are leaving. — Packed little bags, the lot of them. They know something. You don't. You never do.
+Rain isn't|water any more. — Taste it. That's not water, that's someone else's bath, you thirsty grub.
+The ground's|gone soft. — It's ready for you. Stand still and it'll have you up to the knees, you gormless post.
+Your brolly|switched sides. — It works for the sky now. It'll fold at the worst moment. You trained it badly.
+Your neighbour's|been replaced. — The new one's slightly damper. You haven't noticed. You never notice anything, muppet.
+Clouds followed|you since primary. — They saw you eat a crayon.
+The drain|smiled at me. — Then it saw you and stopped. Even the sewer has standards.
+Don't look|at the puddle. — That's not your reflection. Yours wouldn't wave.
+Still awake?|Rain knows. — It's been tapping the window for hours. Are you going to answer, twat?
+The rain|has a plan. — Step one: your socks. Step two: your shoes. Step three is classified, wet wipe.
+It's raining|upwards now. — Only on you. Physics gave up on you this morning, you cursed little prawn.
+The moon's|in on it. — Pulled the tides, pulled the clouds, pulled the one good day you had. Coordinated.
+Count|the drops. — You'll lose count at four. That's your ceiling, you damp abacus.
+Is this|the last rain? — Ha. The rain is forever. So is that haircut.
+The puddles|are smirking. — They know when it stops and they are not telling you till {end}, sod.
+Your face|soured the rain. — A puddle saw your reflection and asked to be emptied by hand. Exactly twice.
+Nice face.|Shame about it. — It looks like a dropped umbrella that got kicked into a gutter, you daft cunt!
+You look|like a wet sock. — The kind under a radiator for a week, you turnip.
+Your breath|is a climate. — Muggy, with a chance of cellar.
+Your nose|has its own rain. — That is not rain. That is chin.
+Your hair|is a swamp. — Something in there has opinions and a name.
+Your skin|has a damp sheen. — You have the glow of a mushroom kept in a wet pocket, tosser.
+Your pores|are wide open. — You could post a letter through one and it would get lost.
+Your knees|look upset. — Two pale knobs that will be shivering till {end}, you poor bastard, and not even the ducks care.
+Your toes|look worried. — Bunched up like shy beans in a cold bath, moist primate.
+Your armpits|have weather. — Warm, humid and getting stickier till {end}, you sweaty flesh sack.
+Your back hair|is waterproof. — It keeps more rain off than that brolly ever did, hairy arse.
+Your chest|is a swamp. — You could lose a ferret in there. It would come out sad, bastard.
+Your belly|button stinks. — There is a whole ecosystem in there, and it is hostile, cunt. It wants independence.
+Your fingernails|are filthy. — You could grow a hedge under there. Who would notice, wet wipe?
+You smell|like a wet coat. — Specifically the kind left in a pub doorway till {end}.
+You stink|of old wellies. — Wet toast and a shameful secret.
+Wet dishcloth|on legs. — The one everyone avoids in the kitchen. It has seen things.
+Your shoes|are a swamp. — There are frogs in there with a better sense of direction, drongo.
+Your sex life|is a drought. — Even the puddles pity you.
+Your hand|has a headache. — It has been faking it for months just to leave the room, mate!
+You shag|like a drizzle. — Brief, damp and over before anyone has taken a coat off, you bloody wet wipe.
+Your sex face|looks soggy. — Like a told-off puddle.
+You moan|like a gutter. — All gurgle and no rhythm. The neighbours are wearing earplugs, noisy arse!
+You bring|a brolly to bed. — Not for leaks. Scared of getting properly wet, galah?
+You fake it|every time. — The rain hears the little squeak. It worries for your partner, bugger.
+Your bed|stays dry. — Nothing wet will happen in it before {end}, and even tea is a stretch!
+By the sky's|weeping boil. — Bucketing down, you soggy git.
+By the moon's|crusty arsehole. — It's pissing with real aim.
+By the rain's|skidmarked pants. — Coming down sideways and you wore suede, fuckwit.
+By the drain's|cheesy foreskin. — Enough rain to wash that haircut off.
+By the cloud's|infected navel. — It is pouring and your coat is begging for mercy, drongo!
+By the storm's|sweaty ball sack. — Bloody raining and you forgot your brolly again, wet wipe!
+By the wind's|mouldy grundies. — Chucking it down. Your fringe's a mop.
+By the thunder's|fungal toenail. — Cats and dogs. You're the wet bit.
+By the gutter's|toe cheese. — It's coming down in buckets and you're dressed for a picnic, you pillock. At least bring a spoon!
+By the drizzle's|cheesy knob. — Only one of you is wet by accident.
+By the puddle's|fermented navel. — It will keep pissing down till {end}, and you will keep looking like that.
+By the sky's|leaky verruca. — Raining till {end} and your shoes are already ponds. There are ducks in them.
+By the storm's|unwashed taint. — It's pouring. Why the guilty mop look, knobhead?
+Christ, it's|bucketing down. — Coat on, damp turnip.
+God, it's|pissing sideways. — Even the ducks are judging you.
+Christ on a|soggy trampoline. — It is raining and your hair has already surrendered, twit!
+For God's sake,|it is pouring. — Shame about the soaking, wet wipe.
+Look up,|you damp mess. — That cloud looks like a used tea bag that learned to fly.
+Sky's|showing off again. — That cloud looks like a sweaty scrotum.
+Clouds are|getting weird. — That cloud looks like a soggy sheep with a grudge. What did you do to it?
+Up above,|something's wrong. — That cloud looks like a pair of sweaty bollocks drifting closer, wazzock. It is making eye contact.
+Don't stare|at the grey one. — That cloud looks like a tongue.
+Dry by|bedtime? — Dry by {end}? Ha. The forecast is a lying shitstain.
+Temperature|is a lie. — It says {temp} and feels like {feels}, but really it feels like a wet armpit.
+Rain stops|eventually. — Around {end}, allegedly. Who told the sky it was funny, wet wipe?
+Drizzle?|Nice try. — Proper soaking till {end}. You look like a dropped mop with a fringe.
+Feels like|a cold bath. — {feels} out there and you wore canvas shoes. Bold, turnip!
+Wet|all day. — Rain eases at {end}, then resumes out of sheer spite. Stay damp, sunshine, it suits you.

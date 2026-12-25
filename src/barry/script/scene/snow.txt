@@ -1,0 +1,407 @@
+[On air]
+Snow day! — It's properly coming down out there. Build a snowman, or at least watch.
+Snowing!|Finally. — Grab the good coat and a scarf. It's proper snow out there.
+Big, fat|flakes. — The slow, lazy kind. Lovely to watch from the warm side of a window.
+Snow to|{end}. — Then it should ease. Rug up and mind the icy steps.
+White|blanket. — Everything looks cleaner for about ten minutes. Then slush.
+Snuggle|up. — It's snowing. The sofa and a cuppa are calling your name.
+Snowman|weather. — Perfect packing snow. Carrot optional, enthusiasm essential.
+Sledding|conditions. — Find a gentle hill and a brave friend. Mind the fence.
+Brrr.|Chilly. — Currently {temp}, feels like {feels}. Thermals are your friend.
+Snowflakes|everywhere. — They're landing on your nose. You look delighted. Good.
+Snowed|in? — Not quite. Clears around {end}. Hot chocolate in the meantime.
+Slush|alert. — Snow now, puddles later. Wear the boots that forgive you.
+Frosty|morning. — Snow on everything and a chill in your bones. Scarf up.
+Snow|boots on. — The pavement is a trap. Walk like a penguin, it helps.
+Whiteout|warning. — Maybe don't drive unless you must. And if you must, slow right down.
+Icicles|hanging. — Pretty from afar, pointy up close. Mind your head.
+Snowplough|sounds. — That scraping noise means someone's clearing the road. Give them a wave.
+Snow's|falling. — Steady and soft. It'll ease around {end}. Keep the boots by the door.
+Flurries|about. — Light little bits drifting through the air. Nothing too serious.
+Snow's|here. — Currently {temp} and coming down steady. Scarf, gloves, sensible shoes.
+Grab|a cuppa. — Snow's settled in for a bit. It should ease around {end}.
+Slippery|out. — Black ice under the snow. Short steps, slow pace. You'll be fine.
+Snowman|army. — They're multiplying on every lawn. Carrot shortage reported.
+Winter's|showing off. — Snow, chill and a bit of sparkle. Dress for it.
+Snow|for days! — Not quite days. More like until {end}. It feels longer.
+Cold|and white. — {temp} out there. Feels like {feels}. Gloves, hat, done.
+Snowflake|season. — Every one is different. Unlike your excuses for being late.
+Snowball|weather. — Pack it tight, throw it gently. Or just watch. We're civilised.
+Slippery|pavement. — Grit's down in patches. Walk on the crunchy bits, not the shiny ones.
+Snow on|the roof. — Lovely soft sound as it slides off. Stand back from the eaves.
+Brass|monkeys. — It's that sort of cold. {feels} on the nose, so wrap up.
+Crisp|and white. — The pretty kind of snow. Fresh, quiet and best seen through glass.
+Snow like|shredded cloud. — Soft flakes drifting down. Catch one on your tongue, go on.
+Flake|forecast. — Snow all about today. It won't be heavy, just persistent.
+Snow|and chill. — That's the entire plan. Cancel anything outdoors and mean it.
+Snow's|kicked off. — First flakes of the day. It should clear around {end}.
+Frozen|door handles. — Warm water on them, not hot. And thank yourself for gloves.
+Snow|shovel day. — Dig out the path if you must. The rest of the street can wait.
+Scrape|the car. — Give yourself ten extra minutes and don't forget the mirrors.
+Snow|has landed. — It's here, it's white and it's settling on everything. Lovely.
+Icy|out there. — Watch your step near the drains. They're hiding under the snow.
+Cold|cuppa day. — Wait, cuppa days are all days. This one is a hot chocolate day.
+Snow much|fun. — Sorry. I couldn't resist. It is very pretty though.
+Snow|problem. — Oh no, another one. Seriously, it's snowing and it's cold.
+Let it|snow. — The song says it best. Just don't sing it at me.
+Snow|globe town. — Everything's been given a shake. Mind the drifts on the corners.
+Powder|day. — Fluffy snow for the hills. If you can't ski, a sledge will do.
+Snowed|under. — Not yet, but it's working on it. Clears around {end}.
+White|walking. — The footpaths are tricky. Take it slow and wear the grippy boots.
+Snow's|tipped down. — A fresh layer overnight. Go look before everyone tramples it.
+Snowflakes|are winning. — They're covering the lawn, the car and the dog. The dog looks thrilled.
+Winter|wonderland. — Careful, it's more slush and grit underneath. Still lovely though.
+Snow|stops traffic. — The buses are crawling. Give yourself some extra time today.
+Clears by|{end}. — A decent window to get out. Then rug up for the cold.
+Heaviest|at {heavy}. — That's when to stay in if you can. It's brisk otherwise.
+Snow's|coming down. — Big soft flakes, currently {temp}. A scarf is essential.
+Rug up,|folks. — Snow and a sharp chill. Currently {temp}, feels like {feels}.
+Frosty|flakes. — It's snowing and the cold has teeth. Hat on, ears covered.
+Snow on|the way. — Grab a cuppa and watch it arrive. It'll be here by {end}.
+Snow|settling. — It's starting to lie on the grass and roofs. Roads still mostly clear.
+Toboggan|time. — Find a hill, keep clear of trees. Laughing is mandatory.
+Snowman|noses. — One carrot per snowman. That's the law. I don't make it.
+Snow|everywhere. — In your hair, on your coat, down your collar. Good luck.
+Freeze|warning. — It's {low} overnight. Bring the plants in and the washing too.
+Chilly|highs. — Top of {high} today. Snow or no snow, it's a coat day.
+Snow|first thing. — It'll be gone by {end} if it stops. Enjoy the white while it lasts.
+Mittens|on. — Snow settles on bare fingers fast. A scarf wouldn't go astray either.
+Snow|in fistfuls. — Coming down thick and fast. Eases off around {heavy}.
+Proper|snowman snow. — The heavy, sticky kind. Perfect for rolling into big spheres.
+Sledges|out. — The good hills are filling up. Mind the faster sledgers, they're fearless.
+Snow|squelch. — Wet snow underfoot. Two pairs of socks is not silly today.
+Spare|socks. — Tuck a pair in your bag. Snow finds its way into boots, always.
+Snow on|your boots. — Stamp it off at the door, not all over the hallway.
+Frozen|eyelashes. — The wind has bite. Currently {feels}, and that's the nice bit.
+Snow|tipping it. — Not quite. But it's coming down properly now. Coat on.
+Snow's|kind of a lot. — Settling fast. Stay off the roads unless you really must.
+Cold,|clean air. — Crisp and white. Take a deep breath, then cough. It's icy.
+Snow|in the air. — Can you smell it? That crisp, clean, freezing smell. Lovely.
+Snow|for arvo. — It's settling in for the afternoon. Eases around {end}.
+Boots|by the door. — Snow's here for a bit. A cuppa and a biscuit won't hurt.
+Snow|down low. — It's reaching the low ground now. Hills got it first, the show-offs.
+Flakes|like feathers. — Drifting down slowly. Watch one land on your sleeve. Beautiful.
+Snow|bitter cold. — Currently {temp}. Feels like {feels}. Layer up properly.
+Snow|and ice. — A dusting on top of frozen ground. Walk carefully, not fast.
+Snowy|and still. — The world's gone quiet under a white blanket. Enjoy the hush.
+Heavy|coat day. — Snow is falling steadily and it's {feels}. Hide in a scarf.
+Heavy at|{heavy}. — That's the worst of it. A good excuse to stay in until then.
+Snow|in flurries. — On and off in little bursts. Nothing that'll stop your day.
+Flakes|on your coat. — Each one a tiny masterpiece. Then they melt. Poetic, really.
+Snow|stomp home. — The walk is slow and crunchy. Warm socks are waiting, remember?
+Snow|with sparkle. — The sun's out and the snow is glittering. Wear sunglasses, honestly.
+Snowy|rooftops. — Pretty as a postcard. Just don't sit under the icicles.
+Snow's|easing off. — Like I said. It'll be done around {end}. Then just cold.
+Shovel|and chill. — Clear the path, then reward yourself with a cuppa.
+Snow|softly. — Barely a flurry. A light dusting on the car and that's your lot.
+Snow|loud and clear. — Well, quiet and clear. It's snowing, that's the forecast.
+Snow|on the hill. — Grab the sledge if you've got one. If not, improvise a bin lid.
+Snow's|made it. — {temp}, a sharp chill and flakes in the air. Rug up out there.
+Snow|day vibes. — Even if you're working, it's nice to look at. Stay warm.
+Snow|one and all. — Currently {temp}. Flakes are falling. Go enjoy it, or don't.
+
+[Off air]
+Bloody|snow. — Of course. Right when I had things to do. Bugger this.
+Sodding|white stuff. — Everywhere. On the car, on the step, on my good shoes.
+Damn|whiteout. — Can't see past the fence. Bloody ridiculous out there.
+Snow till|{end}. — Bugger that. I'm not going anywhere till it's done.
+Pissing|flakes. — Coming down sideways now. Hell of a mess on the roads.
+Bloody|freezing. — Snow and {feels}. My face has packed it in.
+Hell, it's|cold. — Snow on the ground and {temp}. Sod this for a game of soldiers.
+Bugger|off, snow. — It's not sodding off. It's settling in until {end}.
+Snowing|sideways. — Bloody typical. The wind is doing it on purpose.
+Arse|cold out. — Snow to the knees and more coming. Bloody marvellous, not.
+Damn|ice. — Hidden under the snow. I nearly went arse over tit.
+Grit's not|working. — Snow 1, council 0. Bloody shambles on the pavement.
+Snow|on the car. — Again. Ice scraper's gone missing. Probably froze.
+Bollocks|to this. — Snow, cold, {temp}. Absolute bollocks.
+Bloody|blizzard. — Can't see my own hands. Sod driving in this.
+Strewth,|it's freezing. — Snow everywhere and a wind with a grudge. Bugger me sideways.
+Snow up|to here. — Where's here? Roughly my arse. Not going out.
+Damn|slippery. — The path's a skating rink. A proper bloody menace.
+Snow|in my boots. — Every single time. Damn it to hell.
+Bugger|this weather. — Snow till {end}, then more cold. Wonderful.
+Sodding|sledders. — Blocking the hill. Fair play to them, the little galahs.
+Hell of|a dump. — Of snow, that is. Came down in an hour. Roads are chaos.
+Bloody|snowplough. — Woke me up at dawn and buried the driveway. Cheers for that.
+Snow's|a joke. — Not a funny one. More of a bloody shambles.
+Damn|flakes. — Little white menaces. Millions of them, all going for my face.
+Snowed|in, sort of. — The door's stuck. The car's stuck. I'm stuck. Bloody great.
+Bugger|the cold. — It's {feels} with the wind. Snow or not, I'm staying in.
+Snow|again? — Bloody hell. I've had enough of the white stuff for one winter.
+Piss off,|snow. — It won't. Stays till {end}. Rude little flakes.
+Snow|and slush. — Wet feet and grey sludge. An absolute arse of a day.
+Icy|bloody paths. — One wrong step and you're on your backside. Cheers, weather.
+Snow|on the roof. — Hope it stays there. Bloody heavy is what it is.
+Hell's|icicles. — Pointy buggers hanging over the door. Mind your noggin.
+Damn|shovel. — Handle snapped. Snow wins again, the smug bastard.
+Snow's|hammering. — Like a thousand tiny slaps from a vindictive sky.
+Bloody|white stuff. — It's everywhere. Even the dog's gone off it.
+Sod|sleds. — Drags of wet snow in the hall. My floor's a swamp.
+Snow|on the bus. — Standing room only and wet coats. Bloody marvellous.
+Bloody|snowman. — Someone built one in the middle of the pavement. Arseholes.
+Damn|blowing snow. — Drifts everywhere. Driveway's got a new hill in it.
+Bugger|my toes. — Gone. Frozen. Snow does that. I can't feel the bastards.
+Peak snow|at {heavy}. — So stay in and swear at it before then. Bloody nightmare.
+Bloody|car frozen. — Doors sealed shut with ice. Ten minutes of buggering about.
+Damn|windscreen. — One scraper's worth of clear glass and a lot of snow.
+Snow,|then ice. — The full package from hell. Get the grippy boots on.
+Sod this|weather. — Snow on, off, then sideways. Make your bloody mind up.
+Bloody|flurries. — An endless parade of tiny cold things. Each one a nuisance.
+Snow's|sticking. — Of course it is. Right on the pavement I just cleared.
+Hell of|a chill. — Currently {temp} and feels like {feels}. The wind's a menace.
+Bugger|all sun. — Just white sky and flakes falling. Not a scrap of warmth anywhere.
+Snow's|ankle high. — Wet socks already. Damn the white stuff.
+Arse-freezing|out. — I don't care if it's not a word. That's what it is.
+Damn|it's cold. — Snow in the air and the boiler's acting up. Typical timing.
+Snow|in my tea. — Took one sip. Bloody snow. Never drink outside in this.
+Pissing|freezing. — That's the scientific term for this level of cold. Bugger me.
+Bloody|icicles. — The gutter's got teeth. Watch them when the sun comes out.
+Snow|spoils plans. — Everything's off, cancelled or miserable. Bloody typical winter chaos.
+Sodding|frost. — Every window's got a fern garden on it. Can't see a thing.
+Snow|like gravel. — Hard little pellets bouncing off the bins. Hell of a racket.
+Damn|drifting. — Snow piling against the door. Like it's trying to get in.
+Snow's|a git. — Slushy, cold and in my shoes. Bugger off, weather.
+I've had|enough. — Of snow, of cold, of {feels}. I want my coat to dry out.
+Flakes like|spit. — Bloody cold spit from the sky. Lovely. Not.
+Snow|on the line. — Washing's stiff as boards. Bloody daft leaving it out.
+Bugger|the hill. — Sled's got a flat bottom and the snow's turned to ice. Sod it.
+Damn|fluffy sky. — Dumping its load on us. Could have picked a better day.
+Snow|in the forecast. — And in my collar, down my back. Bloody brilliant.
+Hell|cold out. — Snow to the ankles. {low} overnight. I'm not built for this.
+Snow|at {temp}. — Balmy. Not. It's bloody freezing and coming down steady.
+Bloody|snowbound. — Not quite. But the roads are a mess. Best sit this one out.
+Sod|the shovel. — Snow can stay on the path. I'm going back to bed.
+Damn|the icicles. — One nearly took my eye out. Pointy white buggers.
+Snow|on the bins. — Lid's frozen solid. Had to kick it. In sandals. Idiot.
+Crisp|bloody cold. — Pretty to look at, agony to walk in. Typical.
+Snow's|easing up. — About bloody time. Still cold as hell out there though.
+Clears around|{end}. — Then it'll just be freezing. Bloody brilliant. Rug up.
+Bugger|the roads. — Ploughed, then iced, then snowed on again. The works.
+Snow|in my hair. — Hat's at home. Hair's a wet mop. Damn it.
+Sodding|snowflakes. — Pretty until one hits your eye. Then it's personal.
+Hell of|a dump, this. — Half a foot overnight. The car's a white lump.
+Bloody|snow boots. — One's leaking, the other smells. A great start to the day.
+Snow's|in the air. — You can feel it. That cold itch in your nose. Bugger.
+Damn|slush. — Grey, wet and everywhere. The footpaths are a disgrace.
+Snow|on the steps. — Treacherous buggers. Hold the rail and take your time.
+Pissing|snow again. — It was clear ten minutes ago. Make your mind up, sky.
+Hell of|a whiteout. — Can't find the car. Can't find the path. Bloody brilliant.
+Bugger|this cold. — {feels} out there. Snow or no snow, it bites right through you.
+Snow's|settled in. — Lovely. It can sit there and sulk all day for all I care. Bugger it.
+Damn|snowplough. — Left a wall of slush across the drive. Thanks a bloody bunch.
+Snow|for hours. — And cold with it. {high} at best. That's not a high, that's a fridge.
+Bloody|blowing a gale. — Snow sideways, hat gone, dignity gone. Sod the lot of it.
+Bugger|the forecast. — Says snow till {end}. I believe it. I hate it.
+Snow|in my ear. — How? No idea. But it's there and it's bloody cold.
+Damn|de-icer. — Ran out. Now using a bank card and rage.
+Snow's|a mess. — Roads, paths, driveways. The whole place has gone pear-shaped.
+Icy|windscreen. — Inside and out. Ten minutes of scraping and swearing. Bloody joy.
+Snow|again, hell. — Every time I step out. I'm being targeted, clearly.
+Sod|this winter. — Snow, ice and {temp}. Enough is enough, weather.
+Snow's|on the way. — And it's already bloody late. Typical. Always on its own schedule.
+Snow till|{end}, ugh. — Give me a blanket, a fire and absolutely no errands.
+
+[Drunk]
+Shnowing,|hic. — Coming down like a drunk angel's dandruff. You look like a dropped ice lolly, wet wipe!
+Fucking|snow. — Bloody everywhere. Me coat's soaked and me brain's full of goon.
+Me toes|are gone. — Can't feel 'em. Probably in the snow somewhere. Shod off, cold.
+Snow in|me pint. — Free refill! Tastes like frozen gutter. You'd drink it, you grubby little turnip.
+I fell|on me arse. — Snow's got a mean streak and me legs have retired. Bloody ice.
+Frozen|snot, mate. — Me nose is a bloody icicle. You look like one too, just less shiny.
+Snow's|a bastard. — Piling up like a stubborn stain. Wet wipe, my socks are swimming, and so are yours.
+Yellow|snow, innit. — Don't eat it. I know what I did. So do you, you filthy little goblin.
+I shat|in a drift. — Warm for a second. Then the cold got me. Snow's a cunt like that.
+Wankered|in snow. — Sat down for a rest and now me arse is frozen to the kerb. A pigeon's judging me.
+Me bellend|is frozen. — Shrinkage, mate. Snow does that to a man. You wouldn't know, tiny prick.
+Snow up|me arse. — Somehow. Don't ask. Wind's a proper perv today and the snow's no better.
+I licked|the rail. — Tongue's stuck. Don't help me, just stand there and look stupid. Like you do.
+Snowball|to the gob. — Cold, hard and bloody accurate. You threw it, you soggy cabbage? No? Still your fault.
+Ice|pellets, mate. — Neither snow nor proper ice, just the sky clearing its throat on us. Bloody grim.
+Snow's|up me nose. — Snorted a flake. Brain's frozen and it's still smarter than yours, knobhead.
+Cold as|a witch's tit. — Colder. Me teeth are chattering in a different key. You look like a frozen parsnip.
+Slush|in me shoes. — Squelch. That's me. And it's your fault, you walking damp mop.
+Snowman's|got a stiffy. — Built one with a carrot and everything. That's the only stiff thing round here.
+I'm|maggot, me. — Ten pints and a snow shower. I've forgotten where me coat is but I remember your face. Unlucky.
+Hic, bloody|snow. — Can't see straight anyway. Is that two snowflakes or one big one? Is that two of you? Fuck.
+Me|knees are wet. — Slipped on the ice and skidded through slush. Bloody graceful. Like a swan that's had twelve pints.
+Me|whisky's slush. — Frozen solid in the glass. I'm chewing it. You'd chew it too, you desperate little ogre.
+Snow|in me ear. — Can't hear meself think. Can't hear you either. That's a blessing, you dreary little shit.
+Built|a snowman. — Gave it your face. Fell over laughing. Then the snowman offered to buy me a drink.
+Frozen|puddle arse. — Slipped, sat down, now I'm part of the scenery. Cunt of a path.
+Snow's|fucking cold. — Obviously. But it's also in me pants. More in mine than yours, wet wipe.
+Ten pints,|no gloves. — Fingers are blue. Nose is worse. You look like a dropped lollipop, sunshine.
+Snowflakes|are drunk. — Wobbling all over the shop. Like me. Like you after half a shandy, lightweight.
+Me socks|are frozen. — They could stand up on their own. They've got more backbone than you, slug breath.
+Blizzard's|a bastard. — Can't see me own arse. Probably for the best. You've seen it? Course you have, you damp pervert.
+Ice|in me gob. — Bit down on a frozen slush lump. Tastes like alley. You'd know, you mucky sod.
+Me|eyebrows froze. — They've gone white and crunchy. I look surprised and pickled. Still better than your resting smug face.
+Snowballs|are ace. — Throw one at me and I'll cry. Throw one at your face, it's an improvement, cheeky cunt.
+Shnow till|{end}. — Thash what the sky shays. I shay bloody knob off. You shay nothing, you've no brain, you daft bellend.
+Me|pint's frozen. — What kind of pub is this? Snow in the glass and ice in me pants. Bloody disgrace.
+Cold|cunt of a day. — Snow, ice and a wind up me arse. I'm going to fight a snowbank and lose.
+Ate|yellow snow. — Wasn't mine. Wasn't anyone's. Wasn't even yellow, it was brown. Worth it for the story.
+Snow|in me pub. — Door won't shut. Flakes in the ale. Barman's shouting, I'm shouting back. All wet, cunt.
+Froze|me tits off. — Literally. Can't find 'em. Snow's claimed 'em. You look like you never had any, to be fair.
+Me|eyelashes froze. — Blinked and they stuck together. Now I'm winking at a lamppost. It's not interested, you wouldn't know.
+Stuck|to the bin. — Licked it, obviously. Now me tongue's frozen to the lid and I've nowhere to be.
+Snow's|up to me knees. — That's me knees, not yours. Yours are knobbly little twigs, wet wipe. Put some trousers on.
+Me|goon's gone icy. — Slipped on the step, cracked the can. Still drank it. Snow's not ruining me night, soggy sock.
+Frost|on me balls. — Bloody snow nipped in through the fly. That's what happens in trackies in a blizzard, pillock.
+Snowflakes|taste nice. — Caught a few on me tongue. Then a bus flew past and I ate a gutter. Cunt of a world.
+Frozen|dog turd. — Kicked it, thought it was a rock. Now there's a brown icicle stuck to me boot. You'd sniff it.
+Slush|in me coat. — Some bastard shook a tree on me. Or it was the wind. Either way I'm wet through, you mangy git.
+Cold|cuts through. — Right through the coat, the jumper, the beer belly. Currently {feels} and I've lost me hat. Cunt.
+Snow's|got your face. — Same expression as you: blank, damp and slightly disappointed. No offence, wet wipe.
+I've|soaked me kecks. — Can't tell if snow melted or I did. Warm though. You'd never be that warm, cold fish.
+Snow|down me back. — From a passing branch. There's snow down me arse and beer down me shirt. I'm a weather sandwich.
+Fucking|icicles. — Hanging off the roof like frozen snot. One nearly got me nose. Missed, more's the pity.
+Snow's|a shit. — Piles on the doorstep then freezes solid. Like a bad mate. You know the type, you are the type.
+Me|teeth are cold. — Even me teeth! Can't drink with cold teeth. Snow's really testing me tonight, the icy prick.
+Snowball|in me ear. — Cold goes right through to the brain. Still nothing in there to freeze, eh wet wipe?
+Drunk|in a drift. — Lying here watching flakes fall. One looks like your face. Gonna eat it, show it who's boss.
+Me|beard's a brick. — Froze solid in the wind. Can't open me gob. First time in years I've been quiet. Enjoy the peace.
+Snow|covers all. — Even the vomit. Even the bins. Even you, when you finally pass out. Nighty night, lightweights.
+I've|got goon. — And a snowball chaser. The daft bit is I tried to light a fag off an icicle. Wankered.
+Pissing|ice cubes. — The sky's chucking ice cubes now. Frozen, hard, out for blood. Threw one at a pigeon. Pigeon won.
+Cold|in me kneecaps. — How do knees get cold? Snow found a way in. I'm walking like a crab. A drunk crab.
+Shtill|snowing, hic. — Big bloody flakes. One's on me nose. One's on your lip. It's better than you deserve, you toerag.
+Snow's|easing off? — Couldn't care less. I'm off me face. If it stops at {end}, I'll be somewhere on the floor.
+Me|hands are blue. — Like a frozen ghost. Don't laugh, you'll make me fight. Bloody snow's turned me weird.
+Snow|in me drawers. — Wind blew a handful up me trouser leg. Now I've got a frozen gusset and a new walk.
+Bollocks|to sleds. — Fell off one as a lad. Never again. Snow's just trying to finish the job, the ruthless bastard.
+Slush|on me shirt. — Some plonker splashed me. It was me. I am the plonker. You're the one with the face, so be quiet.
+Fuck me,|it's cold. — Nipples like bottle caps. Nose like a strawberry. You look like a root veg that gave up, wet wipe.
+Hot|soup? No. — Snow's melted in me pint. Cold stout with a floating scoop of slush. Bloody awful, delicious.
+Snow's|a cold bitch. — Settled in till {heavy}. Good. I'm in the gutter with me goon. Fetch a blanket, you stingy sod.
+One|boot, mate. — Left it in a snowdrift. One frozen foot, one warm one. Half a man's luck and all of your bad breath.
+Cold|nips hard. — Snow's landing on me tongue and I'm too drunk to close me mouth. Probably looks like your sex face, aye.
+I've|wet meself. — Warm. Honest. Then the cold got it. Snow's biting me crotch and I'm calling it romance.
+Shnowflakes|like dandruff. — Big fat ones. Like the ones on your collar, only cleaner. Fucking rank, you grubby little bulb.
+Snow's|in me drinks. — Everything's watered down and freezing. Me goon, me tea, me whisky. You look watered down too.
+Staggering|home, me. — In a whiteout. Tripped over a bin bag and apologised to it. It was more pleasant than you, wet wipe.
+Me|goon's frozen. — A wine slushie. Not bad actually. Tastes like a wet night and bad decisions. Tastes like you.
+Snow|in me gob. — Wind blew it straight in. Fucking freezing. I spat it back at the sky and fell over.
+I'm|seeing white. — Not the good kind of seeing white. Snow's everywhere. And I'm wankered. And you're still ugly.
+Snow|on me arse. — Sat down in a drift for a breather. Can't get up. This is me now. A damp hill with trousers.
+Pissed|on the snow. — Made a heart shape. Then a wobbly line. Then I missed me boot. You'd like that, you dirty little ferret.
+Cold|goes deep. — Right through the coat and straight to the goon. {temp} out there and I've forgotten me own name. Fuck it.
+Wanked|in a drift. — No I didn't. Well, maybe. Look, the snow was there and I was lonely. You'd do the same, soggy toast.
+Snow's|too quiet. — Somebody's got to make a racket. I've burped the alphabet at a hedge. You're welcome, wet wipe.
+Me|shoes are ponds. — I can hear them sloshing. I can feel them freezing. I've got a pint and a problem. Priorities.
+Fucking|snowed in. — Door's blocked. Windows are white. Good job I'm wankered and I've got a sofa and no plans.
+Me|zips are frozen. — Jacket's stuck open, fly's stuck down, and I'm waddling home like a frozen penguin. Bloody snow.
+Icicles|in me hair. — Got me head in a snowdrift. Looks like I've got one of those hats. Fucking cold one though.
+Snow|till {end}. — The sky shays it'll shnow till then. I shay it does what it wants. You shay nothing, you useless turnip.
+Two|coats on. — And no trousers. Don't ask. Snow's cold on the old legs. Bloody liberating. You should try it, prude.
+Slush|in the bins. — Lid froze shut, put me hand in anyway. Found a cold pie. Lunch, and it's better than your breath.
+Snow's|a rotter. — It's got in me collar, me pants and me pint. It's like a slush goblin with better manners than you.
+Bloody|frozen peas. — Fell out of a shopping bag. Or the sky. Either way I'm eating them. Snow's a soup now.
+Me|lip's stuck. — Chapped and frozen to me glass. Licked it, bled a bit, kept drinking. That's the spirit, soggy sock.
+Snow|ate me hat. — Wind took it and the drift swallowed it. Now me ears are cold and the snow's wearing me hat like a cunt.
+Frozen|piss puddle. — Walked on it, slid across the car park, landed by a bin. Yours, probably. Know your work, you animal.
+Snow's|a bastard, still. — Civil of it to keep going till {heavy}, the sadistic sky. I'll be under the table by then. Night, sky.
+Wankered|as ever. — Snow down me neck, goon in me blood, and a face like a frozen mop. That's yours, by the way.
+Shnow|in me eye. — Fuck. Right in the eye. You're laughing. You've a snotcicle on your nose, wet wipe. Sort yourself out.
+
+[Fired]
+FUCK|THE SKY. — Snowing again. It's doing it on purpose. I'm going to headbutt a cloud.
+I will|fight snow. — Me versus every flake. I'll lose, but I'll lose loudly. You watch, you soggy spectator.
+Snow's|a cover-up. — They don't want you to know what's under all that white. It's more snow, wet wipe.
+Shovel's|a weapon. — I'm going out there to duel a drift. If I don't come back, avenge me on the snowplough.
+Fucking|whiteout. — Can't see the road, can't see the sky, can't see my own feet. The flakes took them. The bastards.
+Ordered|snow? No. — Nobody ordered snow. It arrived anyway, like a smell. Your smell, specifically, you warm bin.
+Snow is|fake news. — Look at it. Falling in a suspicious pattern. Spelling something. Probably your name, spelled wrong.
+Fuck|a snowman. — Not like that, you filthy creature. With a shovel. Repeatedly. He knows what he did.
+I punched|a flake. — It exploded into six smaller flakes. I'm surrounded. They're breeding. Fucking hell.
+Cold's|in me bones. — And in me teeth and me left knee. Currently {feels}. The snow's hiding in me joints, the crafty sods.
+Worst snow|at {heavy}. — That's when the sky launches the main assault. Brace yourself, you damp little turnip.
+Snow's|after you. — It's been following you since Tuesday. It knows your route. It knows you skip the gym, wet wipe.
+Grit's|a lie. — They scatter it and call it a road. It's a suggestion. The ice does what it wants. I respect the ice.
+Snow in|your hair? — You look like a dandruff experiment with a fringe. The flakes are trying to blend in with you.
+That snowman|saw you. — He's got coal eyes and he's been staring since lunch. Smile back. He's got a carrot and no shame.
+Your coat's|a joke. — It's wet through and you're shivering like a chihuahua in a freezer. Pathetic, you soggy little straw.
+Your boots|are soaked. — You could breed koi in there. The snow's moving in with your toes and they've brought a tent. Fuck off.
+Snow's|winning. — It's got high ground, cold and wind. You've only got that face. No wonder it's smug, wet wipe.
+I salted|the road. — With tears and rage and a bag of crisps. The snow ate it and wanted more. Ungrateful white bastard.
+Snowflakes|are acid. — Frozen acid, eating your coat, your hair, your shoes. Mostly your pride. Look at that fringe.
+Blizzard's|a bully. — Beating up the hedges and the bins. I'd report it, but the police are snowmen too.
+I kicked|an icicle. — It broke. I broke. We broke together. The snow's got a sense of humour, the cold-blooded prick.
+Snow's|knee-deep. — And climbing. It's eyeing your shoes. It knows your socks are already wet. It's got plans for you.
+Fuck|this forecast. — Snow till {end}, they say. The forecast is written by the snow. It's a confession, you soggy muggins.
+Your nose|is a leak. — Running and freezing at the same time. The snow's building a glacier on your lip, you drippy cabbage.
+Cold|in your wall. — Hear it creaking? The snow's sending tendrils through the bricks. It's inside now. It's in your kettle.
+Snow|on your car. — Under it, something's moved in. A snowman with your keys. He's not giving them back, you soggy muggins.
+I aimed|a hairdryer. — At a blizzard. 2000 watts versus the sky. The sky won. The snow laughed, the bastard.
+Snow's|in your ears. — It's whispering. It says you believe anything. It's right, isn't it. You trust a weatherman.
+I threw|a snowball. — It came back with a rock in it. The snow's armed now. Get behind me, you useless wet coat.
+Frostbite|coming. — It'll start on your toes and work up to your ego. Toes are gone. The ego's next, wet wipe.
+The snow|is organised. — Flakes on the roof, the car, the dog. This is a siege. Surrender the toast, you butter-fingered sponge.
+Snow's|a liar. — It looks fluffy and it's ice shrapnel. Lulls you in, bites your fingers. Respect, you gullible prune.
+My spade|is blunt. — The snow is mocking me. I can hear it, the smug little crystals, all crunching together in a conspiracy.
+You look|like a yeti. — A yeti that lost a fight with a tumble dryer. The dryer won by default. You smell like its filter too.
+Fucking|snow angel. — I lay down in it and the snow tried to swallow me. The ground's hungry. It's got a taste for you next.
+Snow's|in the post. — Falling through the letterbox. It's a message. You forgot to heat your house, you damp turnip.
+I stared|down a cloud. — It blinked first, then dropped six inches of snow on me. Coward. Cheat. Fucking white lump of coward.
+Ice on|your path. — Wait, that's not ice. That's the snow's trap. It's got your name on it and a sense of drama. Wet wipe.
+The moon's|shovelling. — That's why it's white. Piling it up out of spite. The moon's in on it with the snow. Look at it smirk.
+Your scarf|is a lie. — It's not keeping you warm. It's a lint farm. The snow's growing mushrooms on it. You walking terrarium.
+Snow's|a drug. — One sniff and you're hooked on shivering. I've been clean a day and I crave the cold. Sick thrill.
+I nuked|a snowdrift. — It melted, then refroze bigger. You can't win. The snow's got physics on its side, the cheat.
+Your breath|smells cold. — Like a fridge with a secret. A fridge with something growing in it. The snow's drifting away from you.
+Snow's|in your tea. — A tiny iceberg. An iceberg had better luck than your love life. At least it got hit by something.
+I'll|shovel the sky. — Not the drive, the sky. Big ladder, bigger spade. I'll blade a cloud till it apologises, prick.
+Cold|like a slap. — Sharp, rude, right across the face. The wind's been training. The snow's holding its coat, coward.
+Every flake|is laughing. — They land on your head and hold a meeting. They're discussing your hairline. Not impressed. Me neither.
+Snow|in your shoe. — A frozen lake. Something's swimming in it. It's a sock. Been there days. Better life than yours.
+The sky's|a cheat. — Promised crisp, gave slush. Giggling behind that cloud, shedding dandruff on your head, wet wipe.
+Frost|on the glass. — Looks like ferns. Really the snow drawing maps to your house. It's coming for your kettle, turnip.
+I bit|a snowflake. — It tasted of metal and sky. Now my teeth are cold and I feel watched. It's in me now. Fuck.
+Snow's|in your bed. — No, not really. Nothing else is either. Cold, empty and it knows your name. Wait, that's just your bed.
+Your|eyebrows froze. — White and crunchy. You look like a startled badger with a secret. The secret is you smell of wet wool.
+Snow's|building walls. — Drifts to the windows. It's fencing you in. Clear the door or they'll find you in spring with a spoon.
+I aimed|a heater. — At a blizzard. It coughed, quit, and the snow cheered. All those tiny frozen biddies laughing. Fuckers.
+Heaviest|snow yet. — At {heavy}, they reckon. They. Who are they? Snowmen. I told you. The whole thing reeks of carrot.
+Snow's|a warning. — A white blanket over the world. Hiding what's under the ice. Don't look. Too late. It's waving. Wave.
+Your sex life|froze. — Last seen under a drift. The snow's got it in a box. Says it's too cold to play with. It's been years.
+Fuck|a blizzard. — Not like that. With a flamethrower and a grudge. I'd melt every flake and drink the puddle.
+Snow's|got a plan. — I've seen the diagrams. Step one is your socks. Step two is worse. It's drawn in the slush by the gate.
+Cold's|a pest. — It gets under your coat and into your bones. Not weather, a pest with teeth. Snow's got your fingers.
+Snow's|on the roof. — It's massing for a jump. One warm afternoon and a slab comes down on your head like a frozen anvil.
+The snow|is watching. — Through every window, every gap in the blinds. It doesn't blink or sleep. Unlike you, tired slug.
+Slush|is a lie. — Looks like snow, tastes like road. Melts and leaves what it ate. Eats roads. Road breath. Like you.
+Snow's|in the drains. — Freezing the pipes, setting traps. Your kitchen tap's next. Then the toilet. Then your last dignity.
+I threw|a punch. — At a flurry. Missed. Hit a lamp post. The snow won on points. The lamp post's got a better chin.
+Snow's|a stalker. — It knows where you walk, where you sleep and what you ate. Not subtle. A footprint outside your door.
+Frost|bites hard. — It's chewing your fingers. Little nibbles. You're a snack bar with a haircut. A disappointing snack bar.
+Snow's|a disease. — World's gone white and spotty. It's catching. One flake and you'll start sharing your feelings. Stop.
+Cloud's|got a cough. — Big white phlegm everywhere. It spat a gob in your ear. It's warmer than your personality.
+Your gloves|are damp. — Wet since the last snow and smelling like a pond. You're marinating in your own weather, pond creature.
+Snow's|on my nerves. — All white, all cold, all the time. I'm plotting against it from the bath. It's on the window, smiling.
+I buried|a sledge. — It tried to bury me first. Now it's under snow and I tell everyone it ran off. The snow's got witnesses.
+Too damn|quiet out. — No birds, no cars, no noise. Just crunching boots. The snow's holding its breath. Waiting for you.
+Cold|creeps in. — Finds gaps in your coat, under the door. Thorough. Got a clipboard. Ticks you off as "insufficient".
+The wind's|on their side. — Snow and wind, thick as thieves. Wind throws flakes in your face. You look like a floured slug. Ha.
+Snow's|a con. — Just frozen sky-junk. All sparkle and lies. Gone by tomorrow, and so is your good mood. Not fooled.
+Fuck|the snowman. — He's been smiling for hours. I'll knock his carrot off and see if he's still smiling. He knows.
+Ice|in your lungs. — Every breath is a tiny knife. The air's stabbing you from inside. The snow's watching. It's got popcorn.
+Gravity's|on strike. — Flakes just hanging there, judging you. Defying physics. Except the law of you being a plonker.
+Snow's|in your hair. — Set up camp. Little flag and all. Claiming your scalp for the cold. Bye bye, parting, wet wipe.
+I'm|snowblind. — Everything's white. Or I've gone blind from rage. Either way I can see your face. Not happy about it.
+The icicles|are teeth. — House is biting back. Frozen so long it's feral. It's hungry and you look like a snack. A damp snack.
+Snow's|a warning shot. — The next one's bigger. Sky's sighting in. It's got your postcode and a pile of white with your name.
+Your hands|are claws. — Frozen into little hooks. Can't hold a mug or a spoon. The snow's made you useless. Impressively so.
+Snow's|a breakup. — It came in cold and left you freezing on the doorstep. You keep looking at the sky like a spaniel.
+Every snowman|is a snitch. — They stand there, smiling with coal eyes. They've seen you pick your nose in a blizzard. Got photos.
+Fuck|frost. — Little white shards on everything. Claws at the windows. Let it in? No. It's got a list. You're on it.
+Snow's|everywhere. — In your coat, your ear, your tea. Inescapable. Like a thought you can't shake. Colder, wetter. Like you.
+You look|half drowned. — Snow's melted all over you. Dripping. You smell like a bin bag that holidayed in a freezer.
+Cold's|a monster. — It creeps through cracks and eats your toes. It's got a taste for you. They'll find your empty shoes.
+I'm|building an ark. — For snow. Gather every flake, jar it, throw the jar in a volcano. That'll show them, the snowy bastards.
+Snow's|in your car. — It's got the keys, learning to drive. Practising the handbrake. You'll hear it at midnight, wet wipe.
+Frost's|on the inside. — The cold's moved in. On the glass, the sill, your pillow. It's spooning you, cold feet, mate.
+Snow's|an omen. — Three flakes on a windowsill and a pigeon facing north. A sign of what? Snow, you twit. Always snow.
+Screw|the plough. — Came, scraped, left a wall. A slush moat between me and the road. Snow planned it. Plough's in on it.
+Cold|gets personal. — It knows the gap in your coat. Every time. Snow trained it. A sniper in white, you're a slow duck.
+Snow's|still here. — Still falling, still cold. I've given up. Lying in it to become the problem. Join me. Bring a spoon.
+Fuck|snow. — Every flake, every smug heap. It'll melt and leave a mess. So will you. At least the snow's pretty.

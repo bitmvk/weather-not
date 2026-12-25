@@ -1,0 +1,407 @@
+[On air]
+Hold onto|yer hat. — Strong wind and buckling trees. Leave the brolly at home.
+Blowing|a hooley. — Proper gale energy out there. Dry, at least.
+Gusts up|to {gust}. — No rain. Mind the car door.
+Hairdo|alert. — The wind's undoing a whole can of hairspray. You look thrilled.
+Brolly?|Not today. — It's dry, but this lot would turn an umbrella into modern art.
+Wind: 10,|Hats: 0. — Strong gusts. Pick a hat that fits.
+Who ordered|the gale? — Nobody, apparently. It's still arriving, and it's brought friends.
+Trees are|dancing. — Proper swaying out there. Watch for falling twigs.
+Bins are|rolling. — Bin day plus this wind equals rogue wheelie bins on tour.
+Gale|force grin. — It's dry, it's windy, and your fringe has chosen violence.
+Don't fight|the wind. — You'll lose. Ask any leaf.
+A windy|arvo. — Batten down the picnic. The breeze has bigger plans.
+Windy|walkies. — The dog is getting a free perm. You're getting a workout.
+Hold onto|the sausage. — Barbecue weather, except the wind keeps stealing lunch.
+Gust|gallery. — Gusts around {gust}. Not a day for a long scarf.
+Breeze|with beef. — Hold the pram and the shopping.
+Kite|weather. — Perfect for kites, terrible for wigs. Choose your adventure.
+Blowing|up a treat. — Strong gusts, dry skies. The washing line's having a rough day.
+Hold onto|the dog. — Small dogs are airborne today. Keep that lead short.
+Proper|blowy. — The sort of wind that slams doors in your face. Dry, mind.
+The sky's|showing off. — Dry and windy. Clouds are sprinting past at a rate of knots.
+Tie down|the trampoline. — It's dry and blustery. Neighbours don't need a fence ornament.
+Choppy|conditions. — Lots of air moving about. Nobody told the garden furniture.
+Gusty|and dry. — Nippy in the wind, warm out of it. Layer up and hold on.
+Windy,|innit. — Very. Hold your coffee and your hat.
+The wind's|got a plan. — Looks like it's rearranging your garden and your hairstyle.
+A dry|hoolie. — Strong wind, no rain. Strange but true. Hold onto something.
+Blustery|but nice. — Sheltered, it's actually lovely.
+Batten down|the picnic. — Strong gusty winds and not a cloud crying. Hold on.
+Door|weather. — Open carefully. The wind's keen to review your hallway.
+Tumbleweed|weather. — Dry and gusty. Something's rolling past. Probably a gnome.
+Strong|breeze. — Walk at an angle. Dry out there.
+Windy|as a kite. — Literally. Kites are having the best day of their lives.
+Gusty|and bright. — Good weather for a walk, if you don't mind a windswept look.
+A dry|gale. — All huff and puff, no rain. The big bad wolf would approve.
+Loose|leaves fly. — Gusts near {gust}. Keep the favourite cap indoors.
+Windy|with feeling. — Blustery and dry. The trees are applauding.
+Salad|in peril. — Dry and breezy. Eat indoors.
+A blowy|one, folks. — Windy and dry. Tie down everything, including your fringe.
+Weather vane|spin day. — Your hair's pointing north-east and refusing to discuss it.
+Windy|and nippy. — It's {temp}, feels like {feels}. Hold your coat shut.
+Bright and|blowy. — A nice day if you're tethered. Dry out there.
+Hold the|wheel. — Crosswinds. Both hands, please.
+Brolly gone|rogue. — It's dry, but your umbrella's already inside out and pointing at you.
+Windy|work of art. — Your hair's now an abstract sculpture. Dry weather at least.
+A salty|breeze. — Minus the sea. Just dry gusts with a lot of attitude.
+Gusts near|{gust}. — Hold the door. Seriously.
+Gate's|swinging. — It's dry and breezy. Gates are swinging like they're at a concert.
+Bluster|and bother. — Plenty of wind, not a drop of rain.
+Wind|with intent. — Strong gusts with {gust} in them. Mind your recycling.
+Windy|old day. — Gusts strong enough to make you walk like a crab.
+Airborne|laundry. — Several socks have moved postcode. Dry and breezy out there.
+Blowing|a gale. — Slight exaggeration. But only slight. It's very windy.
+Hold your|coffee. — Extra foam, delivered to your lap.
+Breezy|business. — Trees are doing the hula. You're doing a wide-eyed shuffle.
+Fair dinkum|gusty. — The sky's in a mood and it's taking it out on your flowerpots.
+Gusty|galah. — Chatty, chaotic and strong. Hold onto your best wig.
+Bright and|breezy. — Lovely out, if you don't mind arriving sideways.
+Windy|and wild. — No rain, just drama. The clouds are loving the attention.
+Windy|forecast. — Gusts to {gust}. No rain, which is something to hold onto.
+Blowy but|dry. — A rare combo. Your hair's ruined, your shoes are fine.
+Awning|wants out. — Not rain, just wind. Your awning wants to leave home.
+A proper|southerly. — Strong gusts and dry skies. It's rearranging your parting.
+Windy|and dry. — No rain in sight, just wind with a lot of confidence.
+Batten down|the garden. — Gusts to {gust} are playing bowls with your flowerpots.
+Windy|conditions. — Strong airflow with a side of dry. Good day for a windmill.
+Gust|alert. — Gusts up to {gust}. Recycle bins are roaming free.
+Hood up|or forfeit. — The wind's got a personal grudge against your parting.
+Much ado|about wind. — Strong gusty winds, no rain. A lot of noise for dry weather.
+Windy|one, folks. — Gusts to {gust}. I'd still bring a jacket.
+Windy|and bright. — The sun's out and the breeze is taking full credit for your fringe.
+Picnic|peril. — Dry and blustery. Your paper plates are about to become frisbees.
+Manners|off. — The wind's behaviour is terrible. It's {temp} and very breezy.
+A windy|morning. — The birds are flying backwards and pretending they meant to.
+Wind|plus dry. — Hair dries, then relocates.
+Blowy|and bright. — The wind's in fine form. Your fringe is not.
+Windy|as. — Aussie for very. Hold yer skirt.
+Gusts with|attitude. — Up to {gust}. Not a drop of rain, but plenty of swagger.
+Loose|twigs about. — Stay clear of the big trees. They're waving, not greeting you.
+Windy|afternoon. — Blowy and dry. Best place for a hairdo is indoors.
+A dry|blow. — All wind, no wet. Your garden will at least get a good shake.
+Hold tight,|mate. — Gusts near {gust}. The birds are having a meeting about it.
+Dry|and gusty. — Strong winds, no rain. Good for kites, bad for toupees.
+Blowing|about. — A proper bluster. Secure the loose stuff on the balcony.
+Windy|out there. — Hold onto the door frame.
+Cloud|expressway. — Dry and blustery. The clouds are doing a relay race overhead.
+Windy|warning. — Not a day for loose skirts, flappy coats or ambitious hairdos.
+Gusty|start. — It's {temp}, feels like {feels}, and howls like a brass band.
+Windy|by name. — Blowy by nature. Dry by miracle.
+Parasol|problems. — Dry, gusty and no friend to patio shade.
+A breezy|bit of kit. — Your jacket's flapping like it's trying to fly you to the shops.
+Windy|as a bell. — Strong gusts and dry skies. The wind chimes are having a breakdown.
+Gusts to|watch. — Up to {gust}. Best keep the recycling inside.
+Blowy|day out. — The wind's rearranging everyone's parting. You included, sunshine.
+Windy|and fresh. — High of {high}, low of {low}. Strong gusts and no rain.
+Gale|energy. — All the drama of a storm, none of the wet. Hold your skirt.
+Windy|with dry wit. — Strong gusts, dry skies. The forecast has a sense of humour.
+Fresh|and feisty. — Strong wind and dry skies. Perfect weather for a brisk argument.
+A gusty|arvo. — Dry and windy. Your hat's already halfway down the street.
+Windy|send-off. — Dry and breezy. Your fringe waves goodbye, relieved.
+
+[Off air]
+Windy as|hell. — Strong gusts and no rain at all. Bloody typical.
+Blowing|a gale, damn it. — Hold the bloody car door.
+This wind|can sod off. — Gusts to {gust}. Dry skies, rude breeze.
+Pissing|wind. — Dry, and it still ruins yer hair.
+Bugger|this breeze. — Hold yer temper, then.
+Hell's|bellows. — Lovely. Best coat flapping like a sail.
+Not a drop|of rain, damn it. — Just wind. Lots of bloody wind.
+Bloody|gusty. — Strong breeze, zero cooperation.
+Windy|bollocks. — Gusts to {gust}. Kiss yer hat goodbye.
+Sod|the forecast. — It says dry and windy. Dry and bloody annoying, more like.
+Arse|of a breeze. — Chasing bins down the street. Piss off.
+Gale|warning, hell. — Every tree and gate thrashing. Cheers.
+Damn|this wind. — Stole my recycling and my patience.
+Bloody|windscreen. — Both hands, pillock. Crosswinds.
+Bugger me|sideways. — Same way as the wind. Hold yer coat.
+Piss off,|breeze. — Dry, blowing a hoolie. Sodding rude.
+Hell of|a draft. — Gusts to {gust}. Doors are slamming.
+Wind's|having a laugh. — Dry skies. My hair's the punchline.
+Gusty|as buggery. — Bloody strong. Tie the bins down.
+Breeze?|Bollocks. — This is a full-blooded gale with a grudge. Dry with it, too.
+Sodding|windy. — Strong gusts. Trees are furious.
+Wind can|get stuffed. — Gusts to {gust}. Hat's gone. Great.
+Bloody|blustery. — Dry, windy, and it hates my washing.
+Damn|bins. — Recycling's on tour. Piss off.
+Arse over|kettle. — That's you in this wind if you're not careful. Steady on.
+Hell, it's|windy. — Even the pigeons are walking.
+Brolly?|Pointless. — Dry, but it'd shred it anyway.
+Windy|devil. — No rain at all. Makes you swear.
+Pissing|gale. — Dry as a desert, twice as loud.
+Not|impressed. — Dry, gusty, sodding annoying. That's it.
+Gusts at|{gust}, hell. — Bloody hell. Mind the car door.
+Wind|with a grudge. — Strong gusts. Trees have had enough too.
+Washing's|gone to town. — Your sheets are in another town now.
+A proper|pain. — Furniture rearranged without permission.
+Damn|door. — Slammed in my face. Cheeky dry sod.
+Bloody|gale. — Gusts up to {gust}. Hat's in a hedge.
+Hell of|a breeze. — Not a breeze. A bloody dry assault.
+Piss|off, wind. — Strong gusts. Hair's given up.
+Gusty|and grim. — Dry, loud, and every fence rattles.
+Rubbish|old day. — No rain. Small mercies, I suppose.
+Batten|the hatches. — Dry gale. Batten down everything else.
+Windy|at the edges. — Strong gusts making a nuisance of themselves. Sod off.
+No rain,|just wind. — At least the sky's dry, I suppose. Still a bloody nuisance.
+Damn|gusts. — Up to {gust}. The wheelie bins are staging a break.
+Bollocks|to this. — Strong breeze and dry skies. I've had enough of it already.
+Wind's|taking the piss. — Strong gusts from nowhere and no rain to blame it on.
+A dry|sodding gale. — It's not raining, which is bloody strange. Still blowing a hooley.
+Fence is|leaning. — One gust and it's had a few. Dry and breezy, the bugger.
+Hell, my|hair. — Strong winds and no rain. My fringe looks like a crime scene.
+Gusty|bugger. — Gusts to {gust}. Piss off, wind. Nobody invited you.
+Bloody|trampoline. — Dry and blustery. It is bouncing down the street.
+Wind's|bloody rude. — Strong gusts, dry skies, and it keeps slamming my doors.
+Bins on|tour. — They're rolling down the road like they've got places to be. Bloody wind.
+Pissing|sideways. — The wind, not the rain. It's dry and determined to make that known.
+Damned|weather vane. — It's been spinning like mad all afternoon. Strong gusts, dry skies.
+Blowy|as hell. — No rain, just a proper gale with a bad attitude. Hold your hat.
+Gale|with no rain. — What a bloody swizz. All the wind and none of the wet.
+Awning's|flamenco. — It's dry and breezy, and the awning's showing off. Piss off.
+Bloody|gusts. — Near {gust}. Hold the door or it'll take it off the hinges. Arse.
+Wind|without rain. — Bloody strange. Gusty, loud and dry as a bone.
+Pissed off|with wind. — It's blowing a gale and there's no rain to justify it. Bollocks.
+Gust|thief. — It's just taken my washing and half the hedge. Bloody marvellous.
+Hell|of a blow. — Blowing a gale, dry as a bone. The trees are showing off.
+Right|old gale. — Dry and gusty. It's blown the smile right off my face.
+Wind's|in a mood. — Strong gusts and no rain. Bloody drama queen of a sky.
+Bugger|this gale. — Gusts to {gust}. My hat's halfway to the coast, the sod.
+Bloody|blow hard. — Cheeky sod, doing this on a dry day. Where's the rain when you need an excuse?
+Sod it,|it's windy. — Very. Strong wind, dry skies. Hold onto your lunch.
+Damn|wheelie bin. — It's having a race down the street. Bloody wind.
+Gusty|again. — Strong breeze and no rain. Piss off, weather.
+Hell of a|draft. — Gusts near {gust}. My ears are being violated by air.
+Pissing|breeze. — It's dry, it's strong and it's ruined my newspaper. Bollocks.
+Bollocks|to this gale. — Dry, windy and generally a pain in the arse.
+Windy|and dry, ugh. — Strong gusts all day. No rain to make it worth it.
+Arse|of a wind. — It's got the bins, the gate and my hat. Strong gusts as well.
+Bloody|elbows out. — The wind's practically shoving you down the street. Dry and bloody rude.
+Gusts with|no mercy. — Up to {gust}. No rain to soften the blow, the buggers.
+Garden's|migrating. — It's dry and howling. My flowers are somewhere near the shops.
+Bugger|the washing. — It's dry and windy, and it's all over the back fence. Typical.
+Wind|on the loose. — Gusty and dry. Nobody's safe, especially not your hair.
+Hell's|teeth. — Dry and blowing a gale. Hold your coat shut, mate.
+Piss off,|weather. — It's dry and blowing a gale. Bloody show-off.
+Damn|draft. — The window's rattling and the curtains are pointing at me. Strong gusts.
+Bollocks|to the bins. — Strong gusts have scattered them down the road. Dry and annoying.
+Bloody|good hair day. — Actually it's a dry gale, so no. Your hair's a lost cause.
+Brolly's|dead. — It's dry, but the wind's bloody well turned it inside out anyway. How?
+Windy|as a galah. — Mad as one too. Strong, dry gusts. Piss off.
+Gusts to|{gust}, hell. — Bloody hell, hold onto the garden gate. No rain, just noise.
+Gust with|a grudge. — It's just whipped my sandwich out of my hand. Dry as a bone, too.
+Flags are|flapping. — Dry and windy. They've got a grudge, I swear.
+Windy|and foul-tempered. — Dry and gusty. The whole street's getting shoved.
+Hell of a|wind. — Gusts up to {gust}. My fence is hanging on by one nail. Bugger.
+Pissing|windy. — Dry and breezy. Everything's flapping and I'm sick of it already.
+Damned|if it's dry. — It is dry. Bloody windy, but dry. Take the win, I suppose.
+Hairspray|surrenders. — Strong gusts have defeated it in seconds. No rain, just humiliation.
+Bloody|skirt weather. — Dry and blowy. Hold it down, drongo, or give the street a show.
+Breeze|my arse. — That's a full gale with strong gusts. Dry with it, the sod.
+Bugger|the roof. — Dry and blowy. The tiles are clicking like castanets up there. Bloody hell.
+Gusty|old sod. — Strong wind and no rain. It's even blown the clouds out of shape.
+Wind can|go boil its head. — Dry, gusty and thoroughly bloody annoying. That's the lot.
+
+[Drunk]
+Wind's|wankered. — Blew me hat off and me last brain cell. Gusts to {gust}, ya damp sock.
+Nine pints|and counting. — Sky's farting sideways. Move, turnip.
+Hold me|kebab. — Dry, strong and one gust ate me kebab, wet wipe.
+The breeze|is steamy. — Me trousers are flapping like a nun's knickers. Hic.
+Who shat|the wind? — Whole sky's got the runs and you're wearing a comb-over. Bold.
+Blowing a|gale, hic. — You look like me foam, cunt.
+I'm|maggot, mate. — Wind's dry, I'm soaked in goon, and you're still the dampest thing here.
+Gusts to|{gust}! — Blew me skirt up and I'm not even wearing one. You'd pay to see that, cunt.
+Lost me|shoe again. — Wind took me shoe. Chip butty head.
+Wind's|got no rain. — Just dry gusts and yer greasy fringe flapping. Wash it.
+Bloody|hurricane, hic. — Or a stiff breeze. Hard to tell after twelve pints. You look blurry, wanker.
+Sky's|pissing air. — Yer last brain cell just left town, mate.
+Me coat's|inside out. — Wind's done me up like a pasty. You look like the filling, cunt.
+Hold onto|me pint! — It's {feels}. Me pint's a milkshake.
+I burped|and it blew. — Sorry. Might've been me. You're downwind, wet wipe.
+Windy|wankered. — I've wet meself laughing at yer shoes.
+What's|that smell? — It's either the wind or you. Wind's dry, so it's you. Stinky cunt.
+Cloud's|knackered. — Coat dragged through a hedge. Bold.
+Oi, wind!|I'm talking. — Gusts to {gust}. You're quiet though. First time, pal?
+Ten pints|of lager. — Dry breeze, no rain, and I still can't find me own arse. Can't find yours either, pillock?
+Swaying|with wind. — Gale or goon? You're swaying too.
+Blowing|a hoolie. — Drank fourteen pints and the sky's still standing. You're not, wet wipe.
+Gale|in me gob. — Yer teeth look like a used plaster, mate.
+Bins|are flying! — Strong gusts and no rain. Yer underpants are on the washing line, ya skidmark.
+I've forgotten|me name. — I remember you: wet wipe.
+Look at|me hair. — Wind did both. Nice mouldy tea cosy.
+Dry|as me throat. — Yer chat's drier than the drought.
+Who shook|the sky? — Sodding gale took me kebab. Still here?
+Wind's|slurring too. — Shtrong gusts, dry night. Ya look like a sock that crawled out of a skip, cunt.
+Come here|often? — Don't answer. Yer breath already did.
+Me legs|have gone. — Strong gusts held me up. Nobody's ever held you, wet wipe.
+I'll fight|the wind. — It's dry and it's winning. Yer face is losing too, and it didn't even enter.
+Wind's|got teeth. — Nippy as hell, {temp} out. Yer trousers are thin, yer brain thinner.
+Parked me|car in a tree. — Wind parked it in a tree. Smug prune.
+Breeze|up me arse. — Strong gusts and not a drop of rain. Yer coat reeks like a wet dog's arse, ya grubby sock.
+Shky's|angry. — Bin's cleaner than you, cunt.
+Gusts|like me burps. — Yer cologne's not working, mate.
+Fourteen pints|and counting. — Wind's blowing a gale, dry as a nun's. Yer sex life's drier, wet wipe.
+Holding|me hat on. — Even yer shadow wants to leave you.
+Where's|me trousers? — Blew off. Shame you're still here.
+Dry|dry night. — Me pint's down me front. You dress like me front, mate.
+Gale|in me knickers. — You walk like a dropped deckchair.
+Top me up,|sky. — Empty glass, empty head, galah.
+I love|this breeze. — It's drying me goon stain. Yer coat's got a stain older than you, cunt.
+Wind's|had a few. — Staggering about. Yer dancing's got two left feet and no rhythm, ya plank.
+Who left|the fan on? — Strong gusts. Hold yer false teeth in.
+Blowing|me nose. — Yer shoes smell like a drain, drongo.
+Me pint's|got a head. — Yer head's an empty crisp packet.
+Gusts|rocking me. — Near {gust}. Bin-bag look, cunt.
+Sip|and stagger. — It's dry and windy, and I've lost me shoes. Yer socks are a hazard, pal.
+Hair's|a bird's nest. — Yours is greasy twigs, wet wipe.
+Wind's|a bastard. — Strong dry wind, me umbrella's in orbit. Did it land on you?
+I've wet|meself. — Not from the rain, it's dry. It's the goon. Yer singing's got that effect on people.
+Gusts near|{gust}, ugh. — Skirt's over me head. Bold look, sod.
+Sky's|belching. — Deep fryer's armpit? That's you.
+Three sheets|to the wind. — Literally. Literally? I'm wankered. Yer shoes look like two burnt pasties, cunt.
+Turn yer|face away. — Yer breath's curdling me pint, pal.
+Me taxi's|a kite. — Blown away? Be nice if you were, cunt.
+I'm|sweet as pie. — You're sour as a pickled onion's armpit. Wind's dry, gusty, and the only thing not offended by you.
+Shove over,|wind. — Me kebab's in me ear. Shift, git.
+Gale|force hiccups. — Yer ears look like two taxi doors.
+Yer hair|looks sticky. — Yer fringe's a greasy windsock, turnip.
+Two pints|of breeze. — Strong gusts with {gust}. Even yer hand's seeing other people, pal.
+Clouds are|shagging. — All that wind and no rain. You've clearly never been shagged, pal.
+Whoa,|sideways. — Dry gale's got me walking like a crab. You've got the walk of a guilty prawn, mate.
+Me hat's|on the moon. — Yer tie's foul, and yer shoes agree.
+Windy|bag of farts. — Dry, gusty and strong. Were you raised on blue cheese?
+Gusts|in me goolies. — Up to {gust} and it's dry. Yer trousers are on backwards, ya turnip.
+I'm seeing|two skies. — Both dry, both windy. I'm seeing two of you too. Double the disappointment, wet wipe.
+Slurp|me lager. — It's {temp}, feels like {feels}. Yer dancing looks like a slapped arse, and that's being kind.
+Wind's|doing me head. — Strong gusts and dry out. Yer head's a shed with the doors off, mate.
+Whose|shopping is this? — Wind's blown it down the road. You eat out of bins, cunt.
+Gusts|at {gust}. — Dry as a witch's tit. Yer hygiene's drier than that, ya minging galah.
+Me shoes|are gone. — One's in a tree. Yer feet smell like they're looking for it, soak.
+Stuck|in a gust. — Wind's holding me up like a scarecrow. Even crows reject you, galah.
+I'm|wankered, hic. — Strong breeze, dry sky, and me shirt's inside out. Yer life's inside out and nobody told you, mate.
+Wind's|pulling hair. — Dry and gusty. Yer wig's on sideways, ya melted gnome.
+Oi,|tree! — Throw another branch at me and I'll fight you. Strong gusts, dry night. You're no looker either, twig.
+Me pint's|blown over. — Dry gale, strong gusts, and I'm crying. You have that effect too, cunt.
+Gusts|like fists. — Yer chat-up lines scare the birds off.
+Kebab's|airborne. — Yer socks are so bad the wind's packed up and left, wet wipe. Even it has limits.
+I'm|magnificent. — You're not. Wind's dry, strong and honest. That's why it blew yer comb-over off, ya ugly mug.
+Gale's|got me nose. — Running like a tap. Dry wind, strong gusts. Yer nose has its own weather system, cunt.
+Hug me,|wind. — Dry and breezy, and I need someone. Not you, shampoo dodger.
+I've|forgot me PIN. — Never mind. Strong dry gusts and yer head's like a sieve with a hole in it, mate.
+Wind's|in me hair. — What's left of it. Yer hair's been missing for years, ya chrome dome.
+Gusts|and goon. — Strong dry wind and six pints of lager. Mirrors come with warranties for a reason, mate.
+Shattered|and windy. — {feels} out and me flies undone. Yer flies are undone too, cunt. No one wanted to see that.
+Wind's|like a fart. — Sudden, strong and dry. You're like a wet fart in a crowded lift, mate.
+Who's|the wanker? — Blowing me backwards down the high street? Oh, it's the wind. You're just a wanker stood there, pal.
+Gusts to|{gust}, hic. — Blowing me shirt over me head. Yer chest looks like a used ironing board, cunt.
+Shky's|empty. — Dry gusts, strong wind, no rain. Like yer pockets and yer personality, mate.
+Sway|one way. — Wind's blowing the other. You could make a train take a dirt road, wet wipe.
+Me|beer's flat. — So's the wind. Dry and strong, just loud. Yer chest is flatter than me pint, mate.
+Gale's|got me fags. — Yer coat smells like that hedge caught fire, mate. Even the wind's holding its nose.
+Fifteen|pints, pal. — Strong wind, dry sky, and I can still smell you from here. Have a wash, ya ditch.
+Wind's|shoving me. — Strong gusts, dry night. Shove over, ya soggy chip wrapper.
+Gusts|like me arse. — Loud, strong and dry. Speaking of which, you're downwind, you poor sod.
+I'm|pissed as a fart. — Wind's dry, strong and steady. Three things you'll never be, ya soggy paper straw.
+Night,|wind. — Strong gusts, dry sky, and I'm off to pass out in a bin. You're not invited, pal.
+
+[Fired]
+The wind|is hunting. — It's dry, it's strong, and it's got yer scent. Run, wet wipe.
+Gusts at|{gust}. — Not weather. It hates yer haircut.
+Fuck|this gale. — Strong wind, aiming at yer parting.
+Punch|a gust. — Go on. It's dry and windy and it insulted you first. Cartoon rules.
+The sky's|holding back. — No rain yet. That's timing, trapdoor.
+Wind's|got a list. — You're on it. So's yer umbrella.
+Clouds are|marching. — Dry and marching in step. Drilled.
+The breeze|blinked. — Dry gusts. One just ate yer sandwich.
+Tie down|yer soul. — Gusts near {gust}. It wants you, pal.
+Throw a|brick at it. — Dry and laughing. Brick it in the teeth.
+Wind isn't|real. — The sky's sniffing yer coat. Dry-heaving.
+Christ, it's|blowing. — Gusts to {gust}, no rain, and the atmosphere's had a pint and picked a fight.
+Something's|pushing back. — It's blowing sideways. The wind's trying to shove you into traffic, you oblivious sock, wet wipe.
+Gale's|on the prowl. — Dry, strong, wearing yer washing.
+Don't open|that door. — The wind's been waiting outside all night. It brought friends. All dry, all furious.
+By the wind's|swampy colon. — Blowing a bastard. Yer coat's the joke.
+Incoming,|mate! — Gusts to {gust} and a flying bin. The bin's got better reflexes than you.
+Yer coat's|a wind sock. — Flapping like a distress signal.
+Gusts are|playing dirty. — Strong wind, dry skies, and one just looked through yer pockets and found nothing.
+The wind's|seen you naked. — It's been telling everyone. It's dry, it's windy, and it's got a big mouth.
+May yer|shoelaces fail. — Permanently. On a busy crossing, pal.
+That cloud looks|like yer history. — We've all seen it, cunt. Every bit.
+I kicked|a gust. — Dry bastard. Sneaking up on me knees.
+Wind has|no rain. — Strong gusts, aimed at yer face.
+Yer breath|is a gale. — The wind's dry and strong. It's judging you, fetid sock.
+Hold onto|yer teeth. — Dry, gusty weather. The wind's collecting teeth, wet wipe.
+Wrong|way round. — Laughing at yer trousers and face.
+Hat has|left town. — Strong gusts, no rain. Yer hat's been sighted over three counties. It's sending postcards.
+Gusts|like a grudge. — Strong, dry and always back. It remembers that kite.
+Upset|the wind. — It's after yer bins and self-esteem.
+A dry|bloody gale. — Awning's off. It wants a word, pal.
+By the sky's|mouldy balls. — Hair's gone. Fucking hell, comb it.
+Duck,|ya turnip! — A pigeon's incoming and it's not sorry.
+It's not|windy. — Wind's talking. It's behind you, liar.
+Yer shoes are|screaming. — The wind's blowing yer smell straight back at us. Nobody's coming, you ripe slipper.
+The gusts are|rehearsing. — Every dry blast is a dress rehearsal for the one aimed at you.
+The sun's|a cover. — Everybody's in on it except you, pal.
+Sneeze on|the wind. — Dry, gusty and relentless, and it's been trying to blow you over for years, you cockroach.
+Near {gust}|gusts. — Yer car door's screaming. It's not done.
+There's no|rain coming. — Something's been left out for you.
+I bit|the breeze. — It's dry, strong and tastes of yer jacket. I've got yer flavour.
+Wind's|on speaker. — It's dry, it's loud, and it's been introducing you to the whole street, wet wipe.
+Fence|panels down. — Wind owns that fence now, cunt.
+Gusts|are sentient. — And they've chosen yer face for their art project. Dry skies, strong wind, poor you.
+Your|parting's off. — Gone east. Strong dry gale's taking yer head with it, turnip.
+Dry gale,|run. — Gusts to {gust}. It's after yer legs, pint of dregs.
+Don't look|up. — Strong gusts and dry skies. That cloud's been circling you for an hour. It's wearing a bib.
+Surrounded|by wind. — Closed in on all sides. Dry, strong. Nowhere to go, wet wipe.
+The gale|swore at me. — It's dry, strong, filthy-mouthed. It called you something worse.
+Yer shoes|are a lie. — The dry gale has revealed they're held together with tape and hope.
+Gusts are|sniffing. — Up to {gust}. They're dry, strong and circling your armpits. They've filed a complaint.
+The wind's|on sticks. — Strong gusts. It stumbles too, pal.
+Kick a|tornado. — Not a tornado, just a dry gale. Kick it anyway.
+Your sex|life's calm. — Even the wind skips yer bed, cunt.
+Wind's|got a key. — This dry gale's got your locks beaten. It's already in your kitchen. It's judging the dishes.
+Gusts|near {gust}. — It's dry and just slapped yer sunburn, poorly covered.
+The air|is salty. — Not sea air. Strong gusts blew yer smell back at you.
+Yer bedroom's|a mess. — Wind complained about yer sheets.
+Cloud's|got a knife. — It's only cutting cheese, cunt. Relax.
+Wind's|in yer loft. — Strong, dry and nosy. It's trying on yer old coats, wet wipe.
+Yer name's|in the hedge. — Strong gusts have spelled it out in next door's hedge. Nobody knows what you did.
+Gusts to|{gust}. Duck. — Not from the wind. From whatever the wind is throwing at your head, pal.
+Barricade|the cat flap. — This dry gust is squeezing through, and it's got a grudge against your ankles.
+Ye Gods,|it's windy. — It's dry and blowing a bastard. The trees are bowing, turnip.
+The wind|is honest. — Dry, gusty and honest, with no rain. It hates you openly, unlike everyone else.
+Wind's|eating lawn. — Dry, strong and hungry, and yer lawn's going down in bites. It's got a taste for you now.
+Wrestle|the wind. — Dry, strong, longer reach. Pants on first, aye?
+Yer plants|hate you. — The wind's flattening them, and they're leaning away from you too. Even the weeds are backing off, pal.
+A dry|hurricane. — Strong gusts, no rain, gnome in orbit. Happier up there.
+Grudge|with gusts. — Dry and gusty. It's been waiting for you to peg out the washing, wet wipe.
+Slap|the breeze. — Dry, strong gusts. It's grimacing at yer trainers.
+Gusts|with a plan. — First yer hat, then keys, then dignity. Organised, cunt.
+Yer hairline's|retreating. — The dry gale is just making it official. Wave goodbye, you damp turnip.
+Something|in the wind. — Not rain. Just wind with a bad intention aimed at your kidneys.
+Wind found|the gap. — The wind's found the hole in your trousers, you poor sod.
+Gusts|like doom. — Strong wind, dry skies, and it's getting closer to your face by the second.
+Duck tape|the bins. — The dry wind has turned them into projectiles. It's coming for everything you love, cunt.
+The gale|is humming. — Strong gusts, no rain, and it's the tune of your least favourite song. It's getting louder.
+Spit at|the sky. — Go on. It's dry and windy and it's already stolen your saliva, you muppet.
+Gusts|out of hell. — Dry, strong and screaming. Even hell's got a windchill warning, pal.
+The wind's|a pervert. — It looked up yer coat and said 'you need a wash', wet wipe.
+Your shadow|flapped. — Strong wind, dry skies. Even it's trying to leave you, you damp nightmare.
+Gusts hit|{gust}. — The wind's dry, strong and it just knocked your pint over. It's got taste, you sodden lump.
+The sky's|broadcasting. — Dry, gusty and telling the whole street what you did behind the bins. It's got witnesses.
+Throw a|shoe at it. — Dry wind. A shoe's fair warning. It's got yer other one, twat.
+A dry|apocalypse. — Strong gusty wind and no rain. Everything's blowing away except your bad habits, cunt.
+Wind's|counting hairs. — It's up to twelve and laughing itself dry. You need a hat, pal.
+Yer socks|have views. — Gusts blew yer smell into a decent restaurant. They've closed.
+The breeze|is armed. — With strong gusts and dry air. Put your hands up and apologise for the coat.
+Gusts|have hands. — Up to {gust}, dry skies, and one just took yer hat. It's wearing it now, and it's laughing, cunt.
+Wind's|writing poems. — Every verse is about yer hygiene. It's a long one, pal.
+Wind wants|a fight. — Dry, windy and rude, and it's already got your hat in a headlock. Help it or join it.
+Gusts are|hiding. — Dry and strong, and they've gone quiet. That's how they get you. Behind the knee, cunt.
+Cloud has|a clipboard. — It's dry, strong and ticking boxes. 'Smells bad', 'hair worse', 'unaware'. That's you, wet wipe.
+The wind|just spat. — Dry wind and a face full of grit. It's not sorry, pal.
+Put a|coat on. — Dry gale. Yer nipples are giving a presentation. Seen the slides.
+Gusts|for years. — Strong dry wind and no rain, and it's not stopping. It's dug in for the long haul, pal, flask and all.
+Yer knees|knock. — Dry gusts. Yer knees are duetting. Shaky bag of bones.
+I warned|you. — Strong gusty wind, dry skies, and that coat. You absolute turnip.
+Goodnight,|cunt. — Dry gales all night. The wind's found yer window. Sweet dreams, wet wipe. It's already inside yer room.

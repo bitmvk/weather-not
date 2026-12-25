@@ -1,7 +1,3 @@
-//! Made-up forecasts for checking screens without a phone or a network, for example
-//! `cargo run -- --scene rain --snap rain.png --size 360x800 --scale 2 --settle`.
-//! Debug builds only.
-
 use super::app::{Page, State, Step};
 use super::map::{Map, Panel};
 use super::widget::{self, Placed};
@@ -9,13 +5,12 @@ use crate::barry::{Level, Scene};
 use crate::map::{Kind, Layers, Lines, Style};
 use crate::place::Place;
 use crate::units::Units;
-use crate::weather::{Air, Alert, Forecast, HOUR, Hour, Sky, Source};
+use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
 use std::f32::consts::PI;
 
-/// A name, and what puts it on screen.
-type Sample = (&'static str, fn(&mut State));
+type NameAndSetup = (&'static str, fn(&mut State));
 
-pub const SCENES: &[Sample] = &[
+pub const SCENES: &[NameAndSetup] = &[
     ("welcome", |s| s.step = Some(Step::Level)),
     ("where", |s| s.step = Some(Step::Place)),
     ("source", |s| {
@@ -32,7 +27,7 @@ pub const SCENES: &[Sample] = &[
         open_day(s, 2);
     }),
     ("mild-day", |s| {
-        mild(s, 1);
+        mild_with_uneven_steps(s, 1);
         open_day(s, 3);
     }),
     ("snow-day", |s| {
@@ -47,7 +42,7 @@ pub const SCENES: &[Sample] = &[
         s.settings.level = Level::OnAir;
         hot(s, 0);
     }),
-    ("mild", |s| mild(s, 1)),
+    ("mild", |s| mild_with_uneven_steps(s, 1)),
     ("snow", |s| {
         s.settings.level = Level::Drunk;
         snow(s, 4);
@@ -76,7 +71,6 @@ pub const SCENES: &[Sample] = &[
         rain(s, 2);
         s.show_map(Kind::Rain);
     }),
-    // Everything on at once.
     ("map-layers", |s| {
         rain(s, 2);
         let over_rain = crate::map::Over { clouds: true, lines: Lines::Still };
@@ -96,10 +90,9 @@ pub const SCENES: &[Sample] = &[
     }),
     ("map-wind", |s| {
         s.settings.level = Level::Fired;
-        mild(s, 0);
+        mild_with_uneven_steps(s, 0);
         s.show_map(Kind::Wind);
     }),
-    // These download in the background, as on a phone: try them in a window, or with `--realtime`.
     ("map-live", |s| live_map(s, Style::Night)),
     ("map-street", |s| live_map(s, Style::Street)),
     ("map-satellite", |s| live_map(s, Style::Satellite)),
@@ -108,17 +101,17 @@ pub const SCENES: &[Sample] = &[
         s.open(Page::Settings);
     }),
     ("widget", |s| {
-        changing(s, 2);
+        spring_week_with_some_of_everything(s, 2);
         s.widgets = vec![
-            Placed { id: 4, kind: widget::Kind::Week, size: [360.0, 180.0] },
-            Placed { id: 7, kind: widget::Kind::Small, size: [170.0, 180.0] },
+            Placed { id: 4, kind: widget::Kind::Week, size_in_points: [360.0, 180.0] },
+            Placed { id: 7, kind: widget::Kind::Small, size_in_points: [170.0, 180.0] },
         ];
         s.open(Page::Settings);
         s.open_widget(4);
     }),
     ("lines", |s| {
         rain(s, 2);
-        s.lines_level = Level::Fired;
+        s.level_of_all_lines = Some(Level::Fired);
         s.open(Page::Lines);
     }),
     ("about", |s| {
@@ -127,10 +120,10 @@ pub const SCENES: &[Sample] = &[
     }),
     ("preview", |s| {
         rain(s, 2);
-        s.lines_level = Level::Fired;
+        s.level_of_all_lines = Some(Level::Fired);
         s.open(Page::Preview(Scene::Storm, 2));
     }),
-    ("week", |s| changing(s, 2)),
+    ("week", |s| spring_week_with_some_of_everything(s, 2)),
     ("loading", |s| {
         rain(s, 2);
         s.forget();
@@ -140,39 +133,36 @@ pub const SCENES: &[Sample] = &[
         teletext(s, |s| rain(s, 2));
         s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
     }),
-    ("teletext-week", |s| teletext(s, |s| changing(s, 2))),
+    ("teletext-week", |s| teletext(s, |s| spring_week_with_some_of_everything(s, 2))),
     ("teletext-warning", |s| {
         teletext(s, |s| snow(s, 4));
         warn(s, true);
     }),
     ("teletext-day", |s| {
-        teletext(s, |s| changing(s, 3));
+        teletext(s, |s| spring_week_with_some_of_everything(s, 3));
         open_day(s, 3);
     }),
     ("teletext-settings", |s| {
         teletext(s, |s| rain(s, 2));
         s.open(Page::Settings);
     }),
-    // Ends after its two seconds, as nothing is being downloaded.
     ("break", |s| {
         rain(s, 2);
         s.forget();
-        s.take_break();
+        s.hide_a_stale_forecast_behind_an_ad_break();
     }),
 ];
 
 fn teletext(s: &mut State, weather: fn(&mut State)) {
-    s.settings.design = "teletext".into();
+    s.settings.design_id = "teletext".into();
     weather(s);
 }
 
-/// Opens the page of a day, counted from today.
-fn open_day(s: &mut State, day: i64) {
+fn open_day(s: &mut State, days_ahead: i64) {
     let zone = s.place().expect("a sample place").zone();
-    s.open_day(zone.midnight(s.now + day * 24 * HOUR));
+    s.open_day(zone.midnight(s.now + days_ahead * DAY));
 }
 
-/// The map with the weather there is now.
 fn live_map(s: &mut State, style: Style) {
     rain(s, 2);
     s.now = jiff::Timestamp::now().as_second();
@@ -187,17 +177,24 @@ fn time(text: &str) -> i64 {
 }
 
 fn place(name: &str, lat: f64, lon: f64, country: &str, zone: &str) -> Place {
-    Place { name: name.into(), area: String::new(), country: country.into(), lat, lon, zone: zone.into(), here: false }
+    Place {
+        name: name.into(),
+        area: String::new(),
+        country_code: country.into(),
+        lat,
+        lon,
+        zone_name: zone.into(),
+        follows_the_phone: false,
+    }
 }
 
-/// Eight days of hours from midnight, each made from its number.
-fn forecast(start: i64, now: i64, hour: impl Fn(f32) -> Hour) -> Forecast {
+fn eight_days(start: i64, now: i64, hour_by_number: impl Fn(f32) -> Hour) -> Forecast {
     Forecast {
         source: Source::OpenMeteo,
         fetched: now - 300,
         expires: None,
         hours: (0..8 * 24)
-            .map(|i| Hour { time: start + i * HOUR, margin: Some(0.6 + 0.02 * i as f32), ..hour(i as f32) })
+            .map(|i| Hour { time: start + i * HOUR, margin: Some(0.6 + 0.02 * i as f32), ..hour_by_number(i as f32) })
             .collect(),
         current: None,
         soon: None,
@@ -209,7 +206,7 @@ fn forecast(start: i64, now: i64, hour: impl Fn(f32) -> Hour) -> Forecast {
 fn rain(s: &mut State, hand: usize) {
     let start = time("2026-10-13T00:00:00+01:00");
     let now = start + 14 * HOUR + 600;
-    let mut forecast = forecast(start, now, |i| {
+    let mut forecast = eight_days(start, now, |i| {
         let ahead = i - 14.0;
         let wet = match ahead {
             a if a < 0.0 => 0.6,
@@ -244,14 +241,17 @@ fn rain(s: &mut State, hand: usize) {
             ..Hour::default()
         }
     });
-    forecast.soon = Some((start + 14 * HOUR, vec![1.9, 2.0, 1.8, 1.4, 0.9, 0.5, 0.4, 0.3, 0.2]));
+    forecast.soon = Some(RainByQuarterHour {
+        start: start + 14 * HOUR,
+        amounts: vec![1.9, 2.0, 1.8, 1.4, 0.9, 0.5, 0.4, 0.3, 0.2],
+    });
     s.show_sample(place("Glasgow", 55.86, -4.25, "GB", "Europe/London"), forecast, now, hand);
 }
 
 fn hot(s: &mut State, hand: usize) {
     let start = time("2026-07-14T00:00:00+02:00");
     let now = start + 15 * HOUR + 600;
-    let forecast = forecast(start, now, |i| {
+    let forecast = eight_days(start, now, |i| {
         let temp = 29.0 + 8.0 * ((i - 16.5) / 12.0 * PI).cos();
         Hour {
             temp,
@@ -272,10 +272,8 @@ fn hot(s: &mut State, hand: usize) {
     s.show_sample(place("Seville", 37.39, -5.99, "ES", "Europe/Madrid"), forecast, now, hand);
 }
 
-/// A week in spring that has some of everything.
-fn changing(s: &mut State, hand: usize) {
-    /// The high, the low, the sky and the chance of rain of each day.
-    const DAYS: [(f32, f32, Sky, f32); 8] = [
+fn spring_week_with_some_of_everything(s: &mut State, hand: usize) {
+    const HIGH_LOW_SKY_AND_CHANCE: [(f32, f32, Sky, f32); 8] = [
         (14.0, 7.0, Sky::Partly, 0.1),
         (18.0, 8.0, Sky::Clear, 0.0),
         (23.0, 12.0, Sky::Clear, 0.0),
@@ -287,8 +285,8 @@ fn changing(s: &mut State, hand: usize) {
     ];
     let start = time("2026-04-14T00:00:00+02:00");
     let now = start + 10 * HOUR + 600;
-    let forecast = forecast(start, now, |i| {
-        let (high, low, sky, chance) = DAYS[i as usize / 24];
+    let forecast = eight_days(start, now, |i| {
+        let (high, low, sky, chance) = HIGH_LOW_SKY_AND_CHANCE[i as usize / 24];
         let bump = (((i % 24.0) - 9.0) / 12.0 * PI).sin();
         let temp = (high + low) / 2.0 + (high - low) / 2.0 * bump;
         let wet = chance * (0.55 + 0.45 * ((i % 24.0 - 8.0) / 12.0 * PI).sin());
@@ -309,15 +307,14 @@ fn changing(s: &mut State, hand: usize) {
     s.show_sample(place("Paris", 48.85, 2.35, "FR", "Europe/Paris"), forecast, now, hand);
 }
 
-/// A winter day in Mumbai, made up from rounded numbers, with the uneven steps of a forecast.
-fn mild(s: &mut State, hand: usize) {
+fn mild_with_uneven_steps(s: &mut State, hand: usize) {
     const TEMPS: [f32; 24] = [
         20.6, 20.4, 20.2, 19.9, 19.6, 19.2, 19.1, 20.1, 22.0, 24.1, 25.4, 26.3, 27.1, 27.3, 26.8, 26.1, 25.1, 24.2,
         23.9, 23.4, 23.1, 22.8, 21.9, 21.2,
     ];
     let start = time("2026-12-22T00:00:00+05:30");
     let now = start + 13 * HOUR + 1500;
-    let forecast = forecast(start, now, |i| {
+    let forecast = eight_days(start, now, |i| {
         let hour = i as usize % 24;
         Hour {
             temp: TEMPS[hour],
@@ -341,7 +338,7 @@ fn mild(s: &mut State, hand: usize) {
 fn snow(s: &mut State, hand: usize) {
     let start = time("2026-12-08T00:00:00+01:00");
     let now = start + 21 * HOUR + 600;
-    let forecast = forecast(start, now, |i| {
+    let forecast = eight_days(start, now, |i| {
         let ahead = i - 21.0;
         let wet = if (0.0..12.0).contains(&ahead) { 0.6 + 0.3 * (ahead * 0.7).sin() } else { 0.0 };
         let temp = -9.8 + 2.4 * ((i - 13.0) / 12.0 * PI).cos();

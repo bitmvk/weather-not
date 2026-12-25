@@ -31,22 +31,22 @@ pub const DESIGN: Design = Design {
     day: day::view,
     line: home::line,
     widget: widget::view,
-    by_hand: true,
+    is_handwritten: true,
 };
 
 fn theme(mood: Mood) -> Theme {
+    const A_LITTLE_LIGHTER_THAN_THE_FORECAST: f32 = 0.1;
     let page = rgb(0x1B2738);
     Theme {
         page,
-        // The forecast's own colour, a little lighter.
-        bar: mood.foot().mix(WHITE, 0.1),
-        panel: rgb(0x2B3C55),
+        bar_and_cities: mood.foot().mix(WHITE, A_LITTLE_LIGHTER_THAN_THE_FORECAST),
+        panel_over_the_map: rgb(0x2B3C55),
         ink: WHITE,
-        main: WHITE,
-        on_main: page,
+        picked: WHITE,
+        ink_on_picked: page,
         font: family::PRINT,
-        round: 1.0,
-        whole: None,
+        roundness: 1.0,
+        colours_instead_of_shades: None,
     }
 }
 

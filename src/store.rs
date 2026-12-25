@@ -1,44 +1,38 @@
-//! What the app remembers: settings and the last forecast for each place, as JSON files in the
-//! app's private folder.
-
 use crate::barry::Level;
 use crate::map::{Layers, Style};
 use crate::net::Error;
 use crate::place::Place;
-use crate::ui::widget::{Choice, Placed, Spot};
-use crate::units::Units;
-use crate::weather::{Forecast, HOUR, Source, open_meteo};
+use crate::units::{Units, UnixSeconds};
+use crate::weather::{DAY, Forecast, HOURS_IN_A_DAY, Source, open_meteo};
+use crate::widget_choice::{Choice, Placed, Spot};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
+const SETTINGS_FILE: &str = "settings.json";
+const FORECAST_FILE_PREFIX: &str = "forecast_";
+const LEAST_TIME_LEFT_IN_A_SAVED_FORECAST: i64 = DAY;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Whether the first-run questions have been answered.
     pub onboarded: bool,
     pub level: Level,
-    /// How rude he is on widgets that nothing was chosen for. From before each had its own settings.
-    pub widget_level: Option<Level>,
-    /// What was chosen for each widget, by the number Android gave it.
+    #[serde(rename = "widget_level")]
+    pub level_of_widgets_from_before_alpha_32: Option<Level>,
     pub widgets: BTreeMap<i32, Choice>,
-    /// Which design the app has, by its id. Kept as text, so that a design this version does not know
-    /// costs no one their other settings.
-    pub design: String,
-    /// Set Barry's words in print instead of handwriting.
+    #[serde(rename = "design")]
+    pub design_id: String,
     pub always_print: bool,
     pub units: Units,
     pub source: Source,
-    /// Someone running their own Open-Meteo server can point the app at it.
     pub open_meteo_server: String,
-    /// What the map's weather is painted on.
     pub map_style: Style,
-    /// What is switched on over the map.
     pub map_layers: Layers,
     pub places: Vec<Place>,
-    /// Index into `places`.
     pub current: usize,
 }
 
@@ -47,13 +41,13 @@ impl Default for Settings {
         Settings {
             onboarded: false,
             level: Level::default(),
-            widget_level: None,
+            level_of_widgets_from_before_alpha_32: None,
             widgets: BTreeMap::new(),
-            design: String::new(),
+            design_id: String::new(),
             always_print: false,
             units: Units::default(),
             source: Source::default(),
-            open_meteo_server: open_meteo::SERVER.into(),
+            open_meteo_server: open_meteo::PUBLIC_SERVER.into(),
             map_style: Style::default(),
             map_layers: Layers::default(),
             places: Vec::new(),
@@ -64,87 +58,93 @@ impl Default for Settings {
 
 impl Settings {
     pub fn load() -> Settings {
-        let mut settings: Settings = read("settings.json").unwrap_or_default();
+        let mut settings: Settings = read(SETTINGS_FILE).unwrap_or_default();
         settings.current = settings.current.min(settings.places.len().saturating_sub(1));
         settings.onboarded &= !settings.places.is_empty();
-        settings.pin_widgets();
+        settings.give_widgets_with_only_a_key_their_own_city();
         settings
     }
 
-    /// Gives a city of its own to each widget that only knows the key of one.
-    pub fn pin_widgets(&mut self) {
-        for choice in self.widgets.values_mut().filter(|choice| matches!(choice.spot, Spot::At(_))) {
+    fn give_widgets_with_only_a_key_their_own_city(&mut self) {
+        let is_only_a_key = |choice: &&mut Choice| matches!(choice.spot, Spot::KeyFromBeforeAlpha32(_));
+        for choice in self.widgets.values_mut().filter(is_only_a_key) {
             choice.spot = self.places.iter().find(|place| choice.spot.is(place)).map_or(Spot::App, Spot::of);
         }
     }
 
-    /// The cities that widgets have of their own.
-    pub fn pinned(&self) -> impl Iterator<Item = &Place> {
+    pub fn cities_of_widgets(&self) -> impl Iterator<Item = &Place> {
         self.widgets.values().filter_map(|choice| choice.spot.city())
     }
 
     pub fn save(&self) {
-        write("settings.json", self);
+        write(SETTINGS_FILE, self);
     }
 
     pub fn place(&self) -> Option<&Place> {
         self.places.get(self.current)
     }
 
-    /// What was chosen for the widget with this number.
+    pub fn place_of<'a>(&'a self, spot: &'a Spot) -> Option<&'a Place> {
+        spot.find_or_app_place(&self.places, self.place())
+    }
+
     pub fn chosen(&self, id: i32) -> Choice {
-        let fresh = || Choice { level: self.widget_level, ..Choice::default() };
+        let fresh = || Choice { level: self.level_of_widgets_from_before_alpha_32, ..Choice::default() };
         self.widgets.get(&id).cloned().unwrap_or_else(fresh)
     }
 
-    /// What a widget shows: what was chosen in its settings, or what it was in Android's list.
     pub fn widget(&self, widget: &Placed) -> Choice {
         let chosen = self.chosen(widget.id);
         Choice { kind: chosen.kind.or(Some(widget.kind)), ..chosen }
     }
 }
 
-fn forecast_file(place: &Place, source: Source) -> String {
-    format!("forecast_{}_{source:?}.json", place.key())
+fn forecast_files_of(place: &Place) -> String {
+    format!("{FORECAST_FILE_PREFIX}{}_", place.key())
 }
 
-/// The saved forecast, unless it is about to run out: one that ended long ago would only mislead.
-pub fn load_forecast(place: &Place, source: Source, now: i64) -> Option<Forecast> {
-    read(&forecast_file(place, source))
-        .filter(|f: &Forecast| f.hours.len() >= 24 && f.hours[f.hours.len() - 1].time > now + 24 * HOUR)
+fn forecast_file(place: &Place, source: Source) -> String {
+    format!("{}{source:?}.json", forecast_files_of(place))
+}
+
+pub fn load_forecast(place: &Place, source: Source, now: UnixSeconds) -> Option<Forecast> {
+    let lasts_long_enough = |forecast: &Forecast| {
+        let last = forecast.hours.last().map_or(UnixSeconds::MIN, |hour| hour.time);
+        forecast.hours.len() >= HOURS_IN_A_DAY && last > now + LEAST_TIME_LEFT_IN_A_SAVED_FORECAST
+    };
+    read(&forecast_file(place, source)).filter(lasts_long_enough)
 }
 
 pub fn save_forecast(place: &Place, forecast: &Forecast) {
     write(&forecast_file(place, forecast.source), forecast);
 }
 
-/// The only way to a newer forecast, for the app and the widgets alike: the saved one if that is not
-/// `age` seconds old yet, or else a download, which is then saved. Blocks. One goes at a time, so
-/// whoever comes second finds what the first one downloaded.
-pub fn update_forecast(place: &Place, source: Source, server: &str, age: i64) -> Result<Forecast, Error> {
-    static TURN: Mutex<()> = Mutex::new(());
-    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+pub fn update_forecast_blocking(
+    place: &Place,
+    source: Source,
+    server: &str,
+    seconds_to_keep: i64,
+) -> Result<Forecast, Error> {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let now = jiff::Timestamp::now().as_second();
-    if let Some(saved) = load_forecast(place, source, now).filter(|f| !f.is_due(now, age)) {
+    let what_someone_else_just_downloaded = load_forecast(place, source, now);
+    if let Some(saved) = what_someone_else_just_downloaded.filter(|f| !f.is_due(now, seconds_to_keep)) {
         return Ok(saved);
     }
-    let forecast = source.fetch(place, server)?;
+    let forecast = source.fetch_blocking(place, server)?;
     save_forecast(place, &forecast);
     Ok(forecast)
 }
 
-/// Deletes saved forecasts for places that neither the app nor a widget is about any more.
-pub fn tidy(settings: &Settings) {
+pub fn delete_forecasts_nobody_shows(settings: &Settings) {
     let Ok(files) = std::fs::read_dir(folder()) else { return };
+    let shown: Vec<String> =
+        settings.places.iter().chain(settings.cities_of_widgets()).map(forecast_files_of).collect();
     for file in files.flatten() {
         let name = file.file_name().to_string_lossy().into_owned();
-        let wanted = settings
-            .places
-            .iter()
-            .chain(settings.pinned())
-            .any(|p| name.starts_with(&format!("forecast_{}_", p.key())));
-        if name.starts_with("forecast_") && !wanted {
-            let _ = std::fs::remove_file(file.path());
+        if name.starts_with(FORECAST_FILE_PREFIX) && !shown.iter().any(|prefix| name.starts_with(prefix)) {
+            log_failure(&name, std::fs::remove_file(file.path()));
         }
     }
 }
@@ -158,24 +158,95 @@ fn folder() -> PathBuf {
 }
 
 pub fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
-    serde_json::from_slice(&std::fs::read(folder().join(name)).ok()?).ok()
+    let bytes = std::fs::read(folder().join(name)).map(Some);
+    let bytes = bytes.or_else(|error| if error.kind() == ErrorKind::NotFound { Ok(None) } else { Err(error) });
+    let value = log_failure(name, bytes)??;
+    log_failure(name, serde_json::from_slice(&value))
 }
 
 pub fn remove(name: &str) {
-    let _ = std::fs::remove_file(folder().join(name));
+    log_failure(name, std::fs::remove_file(folder().join(name)));
 }
 
-/// Writes to a side file first, so a crash half-way never leaves a broken one. Each has its own, as
-/// the app and the home screen can write at the same time. A full disk only costs the user their
-/// last change, so failing is not worth interrupting them.
 pub fn write(name: &str, value: &impl Serialize) {
+    log_failure(name, replace_at_once(name, value));
+}
+
+fn replace_at_once(name: &str, value: &impl Serialize) -> std::io::Result<()> {
     static DRAFTS: AtomicU64 = AtomicU64::new(0);
     let path = folder().join(name);
-    let draft = path.with_extension(format!("{}.tmp", DRAFTS.fetch_add(1, Ordering::Relaxed)));
-    let _ = std::fs::create_dir_all(folder());
-    if let Ok(json) = serde_json::to_vec(value)
-        && std::fs::write(&draft, json).is_ok()
-    {
-        let _ = std::fs::rename(&draft, &path);
+    let draft_of_this_thread_only = path.with_extension(format!("{}.tmp", DRAFTS.fetch_add(1, Ordering::Relaxed)));
+    std::fs::create_dir_all(folder())?;
+    std::fs::write(&draft_of_this_thread_only, serde_json::to_vec(value)?)?;
+    std::fs::rename(&draft_of_this_thread_only, &path)
+}
+
+fn log_failure<T, E: std::fmt::Display>(name: &str, result: Result<T, E>) -> Option<T> {
+    result.inspect_err(|error| eprintln!("{name}: {error}")).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::place;
+    use crate::widget_choice::Kind;
+
+    fn glasgow() -> Place {
+        Place { follows_the_phone: false, ..place::nearest_built_in_town(55.86, -4.25).unwrap() }
+    }
+
+    #[test]
+    fn a_widget_finds_its_city() {
+        let town = glasgow();
+        let mut settings = Settings { places: vec![town.clone()], ..Settings::default() };
+        let here = Place { name: "Here".into(), lat: 1.0, follows_the_phone: true, ..town.clone() };
+        settings.places.push(here.clone());
+        let name = |spot: Spot, settings: &Settings| settings.place_of(&spot).unwrap().name.clone();
+        assert_eq!(name(Spot::App, &settings), town.name);
+        assert_eq!(name(Spot::of(&here), &settings), "Here");
+        settings.current = 1;
+        assert_eq!(name(Spot::App, &settings), "Here");
+        assert_eq!(name(Spot::of(&town), &settings), town.name);
+        settings.places[1].lat = 2.0;
+        assert_eq!(name(Spot::of(&here), &settings), "Here", "the phone moves, and the widget goes with it");
+        settings.places.remove(0);
+        settings.current = 0;
+        assert_eq!(name(Spot::of(&town), &settings), town.name, "it stays when the app forgets the city");
+        settings.places = vec![town.clone()];
+        assert_eq!(name(Spot::Here, &settings), town.name, "the phone is not followed any more");
+    }
+
+    #[test]
+    fn widgets_that_only_had_a_key_get_a_city_of_their_own() {
+        let town = glasgow();
+        let mut settings = Settings { places: vec![town.clone()], ..Settings::default() };
+        let old = format!(r#"{{"1": {{"spot": {{"At": "{}"}}}}, "2": {{"spot": {{"At": "1.00_2.00"}}}}}}"#, town.key());
+        settings.widgets = serde_json::from_str(&old).unwrap();
+        settings.give_widgets_with_only_a_key_their_own_city();
+        assert_eq!(settings.chosen(1).spot, Spot::City(town));
+        assert_eq!(settings.chosen(2).spot, Spot::App, "a city that was removed");
+    }
+
+    #[test]
+    fn settings_saved_by_alpha_34_still_open() {
+        let saved = r#"{
+            "onboarded": true, "level": "Drunk", "widget_level": "OnAir",
+            "widgets": {"7": {"kind": "Week", "spot": "Here", "level": null, "see_through": true}},
+            "design": "teletext", "always_print": true, "units": "British", "source": "MetNorway",
+            "open_meteo_server": "https://weather.example", "current": 1,
+            "places": [
+                {"name": "Oslo", "area": "Norway", "country": "NO", "lat": 59.91, "lon": 10.75,
+                 "zone": "Europe/Oslo", "here": true},
+                {"name": "Leeds", "area": "England", "country": "GB", "lat": 53.8, "lon": -1.55, "zone": "Europe/London"}
+            ]
+        }"#;
+        let settings: Settings = serde_json::from_str(saved).unwrap();
+        let [oslo, leeds] = &settings.places[..] else { panic!("lost a city") };
+        assert!(oslo.follows_the_phone && !leeds.follows_the_phone);
+        assert_eq!((&*leeds.country_code, &*leeds.zone_name), ("GB", "Europe/London"));
+        assert_eq!(settings.design_id, "teletext");
+        let widget = Choice { kind: Some(Kind::Week), spot: Spot::Here, level: None, see_through: true };
+        assert_eq!(settings.chosen(7), widget);
+        assert_eq!(settings.chosen(8).level, Some(Level::OnAir), "one that nothing was chosen for");
     }
 }

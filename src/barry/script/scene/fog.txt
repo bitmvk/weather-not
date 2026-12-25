@@ -1,0 +1,407 @@
+[On air]
+Fog. Grey|and thick. — Visibility's down to 'good luck out there'. Leave the car if you can.
+Pea-souper|weather. — Thick as soup and twice as grey. Low beams and a bit of patience, please.
+Thick|as soup. — You can practically chew the air today. A scarf keeps the worst of it off.
+Can't see|a thing. — The garden's gone, the shed's gone and your fence is a rumour. Go slow.
+Where's the|view gone? — It was here yesterday. Now everything past the letterbox is a grey assumption.
+Grey|murk. — Low visibility, high humidity, questionable scenery. Classic fog.
+Fog's|rolled in. — One minute you're in the garden, next you're in a cloud having a bad day.
+Visibility|poor. — Slow down, lights on, leave a gap. The car in front is a guess.
+Lost|the horizon. — It's around here somewhere, hiding behind the grey. Give it till noon.
+Proper|pea-souper. — Thick, damp and very British. Even the pigeons are walking.
+Breathing|soup, mate. — Warm, damp and slightly chewy. A scarf will keep some of it out.
+Fog lights|on. — Not the bright ones. Nobody wants a hero blinding the whole street.
+Damp|grey day. — It's {temp} out there, feels like {feels}. Dress for a cloud with opinions.
+The sun's|shy today. — It sent a fuzzy glow, then hid behind the murk. Sensible sun.
+Soft|focus day. — Every street looks like a painting that ran out of paint. Watch your step.
+Everything's|fuzzy. — Even the neighbours look like pencil sketches. Nod politely anyway.
+Cloud|came down. — Not falling, just parked on the road like a nosy neighbour.
+A grey|duvet's landed. — The whole town's tucked in under it. Gentle start, mind the roads.
+Misty|morning. — Wet grass, fuzzy lamps and a sky that can't be bothered with edges.
+Hazy|out there. — Glasses fogging, windscreens fogging, optimism fogging. Wipe and carry on.
+Foggy|and damp. — Take a torch if you're walking early. The kerb is shy today.
+Bring|a scarf. — Damp air finds the neck first. Wrap up, love, it's thick out there.
+Slow down|out there. — The fog won't move faster for you. Leave ten extra minutes.
+Headlights|on, mate. — Fog lights if you've got them. Main beams bounce back and blind you.
+A grey|old day. — Mild, murky and a bit clammy. The washing stays inside today.
+Murky|and mild. — Currently {temp}, feeling like {feels}. Visibility around half a street.
+Can't see|across the road. — Wave anyway. Somebody's probably waving back. Or it's a lamp post.
+The view's|gone missing. — If found, please return to your window. Last seen looking grey.
+Damp|and foggy. — The kind of damp that settles on your coat and stays for lunch.
+Wall of|grey outside. — Not a wall, that's just thick fog. Don't try to walk through it.
+Fog's|got the town. — Swallowed the park, the bus stop and half the high street. Rude.
+Thick fog|warning. — Not a warning from me, just a chat. Take it easy on the roads.
+The air's|a bit thick. — Like a damp blanket pulled over the street. Soft edges, muddy shoes.
+Proper|murk. — Visibility's low, spirits can be too. A cuppa fixes one of them.
+Go|gently, folks. — Grey, damp and a bit eerie. Give the cyclist room out there.
+Foggy|start. — It'll ease as the morning goes on. Probably. I'm not a miracle worker.
+Soup of|the day. — Grey, damp and served in a big bowl called outside. No spoon needed.
+Wipers|on, again. — Condensation inside, fog outside. Good luck seeing anything.
+Wipe|your glasses. — Then they'll fog straight back up. Accept the blur, it's easier.
+Moody|old fog. — Damp, quiet and slightly haunted. A good day for a knit and a cuppa.
+Fog as|thick as thieves. — Thick as a woolly jumper with a dodgy washing label. Go careful.
+Can't see|your feet. — They're still there, I checked. Wear the sensible shoes anyway.
+Grey|and clammy. — Top of {high}, low of {low}, and a whole lot of murk in between.
+Fog's|sitting low. — Right down on the rooftops, tucking the town in. Lovely from indoors.
+Keep the|dog close. — One minute they're at your heels, next a fuzzy tail in the mist.
+Hold the|handrail. — Steps disappear into nothing today. Shuffle, don't stride.
+Blink and|the street's gone. — Everything past the gate is a grey smudge. Plan accordingly.
+Grey as|a wet flannel. — Soppy and soft and impossible to see through. That's the forecast.
+Fog|on the hill. — The hill's still there. It's just wearing a big grey jumper.
+Damp|old day. — It's {feels} and cloudy in the thick way. Bring the warm coat.
+Fuzzy|street lamps. — Pretty, in a gloomy way. Like a film with the lens smeared.
+Fog bank's|arrived. — Parked itself over the road and refuses to move. Take it slow.
+Halos|on the lamps. — Every street light's got a fuzzy halo. Eerie, lovely and a bit damp.
+Fog's|hiding things. — The park, the postbox, the lot. Everything's gone shy this morning.
+Grey sky|met ground fog. — And now they're inseparable. You'll be seeing grey for a while yet.
+Mist|and murk. — A bit of fog with a side of fog. Damp air, low visibility, cheerful as ever.
+Can't see|the end of it. — The street, the queue, the morning. Fog does that. Give yourself time.
+Fog's|got no edges. — It's just a soft grey everywhere. Watch the kerb, it's doing its best.
+The morning's|gone grey. — Thick and damp with it. A proper pea-souper, or near enough.
+Low|visibility. — Keep your distance and your lights low. The road's a mystery today.
+Foggy|and mild. — It's {temp} with that damp chill on top. Feels like {feels} if you ask me.
+Sea fret|inland. — The coast sent its fog to visit. It's made itself at home.
+Thick|as porridge. — You could stand a spoon in the air today. Stir it and it'll fight back.
+Nothing to|look at here. — Literally, the view's gone. Bring a book and wait for the sky to dry.
+You'll|lose the dog. — Keep the lead short, the fog's in a mood. And so is the dog, probably.
+Walks|are eerie. — Sounds carry further and everything looks like a ghost story. Mind the steps.
+Fog's|damp and thick. — The air's wet enough on its own. Hang your coat up when you're in.
+Eerie|old morning. — A quiet sort of fog, the kind that makes a pigeon sound enormous.
+Soft|edges all round. — A grey, blurry world with a damp chill. Trust nothing past ten paces.
+Can't see|the horizon. — It's not gone, it's just shy. It'll turn up once the fog lifts.
+A real|pea-souper. — Thick, damp and turning every street into a grey guess. Go careful.
+Fog's|a bit clingy. — Sticks to the windows, the car and your coat. Sweep the windscreen first.
+Grey|and still. — No wind to move it along. It'll likely sit here till the afternoon.
+Weather's|a bit soupy. — Warm enough, wet enough, blurry enough. A good day for soup, oddly.
+Wrap|up warm. — It's {temp}, feels like {feels}, with damp air in every direction.
+Slow|bus day. — Buses are crawling and so should you. Leave the house earlier than usual.
+Mind|the kerb. — It's vanished into the grey. One wrong step and you're in the gutter.
+Fog's|in the trees. — The park looks like a watercolour left out in the damp. Pretty and blurry.
+Lamps are|glowing halos. — The only landmarks worth trusting today. Follow the fuzzy lights.
+Can't see|the hills. — They're out there, probably being smug and invisible. All grey and damp.
+Fogged|windows. — Inside and out. Warm the car up a minute and wipe the glass properly.
+The sky's|down low. — It's sitting on the rooftops and the road. Damp, grey and spooky.
+Murk|and mist. — Double grey with a damp finish. Low visibility on every road.
+Pea soup|outside. — A big bowl of grey. Bring a torch, a scarf and a bit of patience.
+Quiet|and foggy. — Sound's soft and the world's blurred. Keep your wits about you on the road.
+Grey|and shrouded. — The whole town looks wrapped in damp tissue paper. Careful out there.
+Fog's|come to stay. — At least for the morning. Damp air, low cloud and a very fuzzy view.
+Can't|see the shops. — Half the high street's gone. You'll find them by the fuzzy lights.
+Damp|and muffled. — Every noise sounds like it's wearing a jumper. Calm, grey and foggy.
+A foggy|old one. — Currently {temp}, feels like {feels}, visibility down the road. Not to worry.
+Take|it slowly. — I know, I sound like a road safety poster. The fog doesn't care, though.
+Fog's|a grey blanket. — Tucked round the rooftops and the trees. Damp, quiet and a bit charming.
+Hard to|see far. — You can't, and neither can the driver. Wear something bright if walking.
+Hazy|headlights. — Glowing through the gloom like friendly ghosts. Give them room.
+Fog|with a chill. — It's {temp} and feeling like {feels}. Thick coat, warm socks, slow steps.
+The street's|a grey blur. — Don't worry, your house is still there. You just can't see it yet.
+Fog's|on the prowl. — Creeping round the houses and swallowing lampposts. A bit dramatic.
+Can't see|your shadow. — It's in hiding with the sun. Damp, grey and mild out there today.
+Low|cloud, high grump. — That's the weather, not you. A cuppa and a slow drive sorts both.
+Fog's|thick and damp. — Visibility's poor, so lights on and speed down. Then a cuppa, you've earned it.
+
+[Off air]
+Bloody|fog. — Can't see me own feet. Or anyone else's. Sodding weather.
+Damn|murky. — Visibility's gone to hell and taken the horizon with it.
+Hell of|a fog. — Grey, thick and damp. Can't see the end of the path, let alone the street.
+Sod this|fog. — Thick as a brick and twice as annoying. Barely see the kerb.
+Bugger|this murk. — Thick grey fog till it pleases. I'm not walking anywhere.
+Strewth,|what a pea-souper. — Thick, damp and daft. Can't see me hand in front of me face.
+Damn|pea-souper. — Can't see the garden gate. It's bloody soup outside.
+Bloody|soup out there. — Thick, damp and heavy, and the view's gone missing.
+Town's|swallowed whole. — Swallowed the lot, the rude grey bastard. Low beams and slow feet.
+Can't see|a bloody thing. — Not the road, not the fence, not your own fingers. Having a laugh.
+Bugger all|visibility. — Damp grey nothing as far as the eye can see, which isn't far.
+Hell, it's|thick today. — Feels like {feels}, looks like nothing at all. Damp and bloody annoying.
+Damn|mist. — Clammy, clingy and in the way. Wipe your glasses and swear.
+Sod|the fog. — Sitting on the road like it owns the place. Bugger off.
+Grey as|hell out here. — Damp, thick and endless. Can't see ten paces ahead.
+Wet,|grey and foggy. — Typical. The whole street's disappeared behind a damp grey curtain.
+The fog's|a right pain. — Low visibility, wet coat and a stinking mood. Cheers for that.
+Bloody|murky. — Can see bugger all past the bin. Take a torch, you daft pillock.
+Damn fog's|got the park. — Vanished behind grey muck. It was probably nice out there.
+Thick as|a plank out there. — The fog, not you. Though you're out in it, so who knows.
+Can't see|the road, mate. — Headlights on low, speed right down. Bloody fog's a menace.
+Hell's|own haze. — Thick, damp and grey. Wipe the windscreen inside and out, you git.
+Sodding|pea-souper. — Damp air, low cloud, zero view. Absolute bloody misery.
+Damn|low cloud. — It's on the ground, calling itself fog. Sit down, cloud.
+Bugger me,|it's thick. — Not that thick. The air, I mean. Well, a bit. Bloody fog.
+Fog's|everywhere. — Can't see the house across the road. Sodding grey soup, isn't it.
+Bloody|haze. — Glasses fogged, windscreen fogged, everything fogged. Pain in the arse.
+This fog's|taking the piss. — Damp, thick and sitting there like a smug grey blanket.
+Hell of|a murk. — Grey, wet and completely bloody useless for going outside.
+Damn|blanket. — The fog's wrapped the whole street up and gone to sleep. Rude.
+Can't|see the fence. — Not a sodding clue where the garden ends. Bloody weather.
+Piss off,|fog. — It won't. Sitting there damp and smug and blocking the view.
+Brolly's|no help here. — It's fog, you pillock. Take a torch instead.
+Bloody|clammy. — Damp air clinging to everything. The windows are sweating and so am I.
+Sod this|weather. — Grey muck from the ground to the sky. Low visibility, low patience.
+Fog's|in my lungs. — Tastes like damp wool. Hell of a thing to breathe.
+Damn|haze. — Can see bugger all and it's damp with it. Typical bloody day.
+Bugger|the fog. — It's got no edges and no manners. Just grey everywhere.
+Grey|and muffled. — Sounds like the whole world's wearing earmuffs. Damp too. Bloody lovely.
+Can't see|the street lights. — Except as fuzzy bloody blobs. Like walking through wet cotton wool.
+Hell, it's|soupy. — Thick, damp and mild with it. {temp}, feels like {feels}, looks like nothing.
+Pea soup|from hell. — Damp grey muck with extra grey on top. Can't see a dashed thing.
+Damn|thick fog. — Ten paces and the world ends. Bloody annoying and damp.
+Strewth,|it's murky. — The sun's buggered off and left a grey haze behind.
+Fog's|sitting there. — Like a damp guest who won't take a hint. Sod off.
+Bloody|grey muck. — Swallowed the street and the park. Can't see a thing.
+Low beams|only, mate. — Main beams will just blind you and everyone else, you galah.
+Damn|visibility. — Or the lack of it. Thick fog's got the town by the throat.
+The fog's|a menace. — Damp, grey and stubborn. Leave extra time for the drive.
+Hell's|own fog. — It's {temp} and feels like {feels}, with damp grey nothing all round.
+Sod|the view. — Gone. Vanished. Grey soup from window to window.
+Bugger all|to see. — Just grey on grey on grey, damp and thick. Bloody marvellous.
+Neighbour's|car has gone. — Behind the fog, probably. Can't see bugger all past the gate.
+Thick|pea-souper. — A real pea-souper. Low lights on, speed down, swear quietly.
+Damn|grey soup. — Damp, heavy and thick enough to chew. Sod it.
+Bloody|fog bank. — Parked across the road and settled in. Can't see the kerb.
+A nuisance|of a fog. — Thick, damp, grey and in the way of everything.
+Can't see|anything. — Wet air, low cloud, dodgy view. Hell of a morning for it.
+Hell|of a murk. — Damp and thick with no sign of lifting. Typical bloody luck.
+Haze|with attitude. — Claggy, grey and clinging to the road. Bugger that.
+Damn|fog lights. — Everyone's got them on and you can still see bugger all.
+Can't see|two feet ahead. — It's thick, damp and bloody rude. Slow down and give people room.
+Bloody|pea soup. — Claggy grey muck from the ground up. Shell out for a torch.
+Fog's|a grey mood. — Damp, thick and sitting on the houses. Sod it.
+Rotten|old fog. — Thick, wet and in the way. Hell of a day to be out.
+Bugger|this haze. — Damp air, no view and a clammy chill. What a treat.
+Soupy|old day. — Can't see the street for the grey. Damp and thick with it.
+Damn|clammy. — The air's wet enough to wring out. Fog's got the whole town.
+Hell of|a haze. — Looks like {temp}, feels like {feels}, sees like bugger all.
+Fog's|closing in. — Thick grey wall either side. Can't see the path, let alone the road.
+Bloody|murk. — Damp, low and everywhere. A right pain in the arse.
+Can't see|the fence posts. — Just grey soup and damp air. Thick grey soup and damp.
+Sod|this haze. — Claggy, dim and sitting tight. Bugger all to do about it.
+Bugger|me, it's grey. — Not just grey, thick grey. Damp thick grey. Right, tea's on.
+Thick fog's|a joke. — Not a funny one. Damp, grey and blocking the whole street.
+Damn|stuff's thick. — Clings to the windows and the coat. Can't see the garden path.
+Bloody|miserable. — Damp, grey and fuzzy round the edges. Fog's speciality.
+Can't see|the park. — Gone behind grey muck. The ducks are probably still there, judging.
+Cold|and clammy. — It's {temp}, feels like {feels}, and you can't see the end of the road.
+Hell|of a blanket. — The fog's tucked the town in and buggered off to sleep.
+Low cloud's|down here. — Sitting on the pavement, damp and thick. Bloody nuisance.
+Sodding|haze. — Can't see a thing and it's damp with it. Typical.
+Bugger all|to look at. — Grey, thick and clammy. The view's buggered off entirely.
+Fog's|got no shame. — Swallowing the street and the shops like a greedy grey bastard.
+Can't see|the lights. — Only fuzzy halos in the muck. Damp, dim and bloody annoying.
+Hell of|a pea-souper. — Can't see across the road. Low beams and slow feet, please.
+Damn|soup outside. — Thick enough to eat and about as cheerful. Sod it.
+Fog's|won today. — Visibility's gone, the sun's sulking and it's damp out. Cheers.
+Bloody|mucky out. — Grey thick air and a soggy chill. Keep the headlights low.
+Can't see|the road signs. — Not a buggering clue where you're going. Slow down.
+God, it's|murky. — Damp, thick and grey, and it's {feels}. Wrap up warm.
+Damn|grey wall. — Fog's standing across the road like it's waiting for something. Sod off.
+Bugger|the view. — Gone grey and thick. Can't see the fence, let alone the park.
+Bloody|fog's back. — Damp air and no visibility. Right pain in the arse.
+Can't see|the kerb, mate. — It's vanished into the grey muck. Mind your step.
+Hell, it's|clammy. — Damp, thick and warm enough to steam. Not my idea of weather.
+Sod|the horizon. — It's buggered off behind the grey again. Typical.
+Fog's|a right sod. — Thick, damp and stubborn. Can't see bugger all.
+Damn|fog's thick. — Looks like {temp}, feels like {feels}, visibility's a rumour.
+Bloody|fog, again. — Damp, grey and everywhere. Low lights on and go gently.
+
+[Drunk]
+Fog's thick|as me breath! — Can't see me feet. Damp git!
+Wet wool|in me lungs. — Breathing a sheep's armpit. Baaa.
+Can't find|me own hands. — Fog swallowed me trousers. {temp}, innit. Brrr.
+Shtreet's|gone, mate. — Road's vanished. You're still here, sadly, ya minger.
+Pea-souper|me arse. — You're a bog-roll-souper, wet wipe.
+Murk up|me nose. — Damp dog and regret. Probably you.
+Lamp post's|a fuzzy blob. — Glowing like a fairy's tit. I'd snog it before I'd snog you, and I'm wankered, turnip.
+Where's|the pavement? — Fell off twice. Fog ate the pavement. You'd know about falling, wazzock.
+Fog's|got me keys. — Or I lost them in the goon. Can't find the door, me dignity or a reason to talk to you.
+Grey soup|everywhere. — Thick as a brick shithouse. You look like a dropped sarnie, pal.
+Yer pants|are full of fog. — No, that's just damp. Clammy down there, is it, you twat?
+Claggy|old night, innit. — Air's like wet candyfloss. Sticks to yer face. You'd know all about sticky faces, sod.
+Hic. Fog.|That's it. — That's the forecast, hic. Soggy chip.
+Me pint's|gone misty. — Fog in me glass. Still better than kissing you, goblin.
+Fog ate|the bus stop. — Burped a lamp post. You're next.
+Thick as|a bog roll. — Shorter on sense. Wet wipe.
+Lost me|way home. — Lost me shoe, lost me plot, still got me pint. You've a face like a wet sock, slipper.
+Mist in|me ear hair. — Damp little ear forest. You've a swamp in your pants, chum.
+Blurry|old world. — Trees look like ghosts. You look like a ghost that gave up and climbed into a bin. Twat.
+Can't see|the moon. — It saw your face and buggered off.
+Fog's in|me goon. — Drinking grey mist and something chewy. Tastes like the back of your neck, wretch.
+Stumbling|through soup. — Stubbed me toe on a bin. Bin's got more class than your shirt, shithead.
+Everything's|gone grey. — Like me memory and your prospects. Fuck all to see, and your mug's still here, sadly.
+Foghorn's|honking, me. — That's me singing. Or coughing. You smell like wet chalk, berk.
+Fog's that|thick, mate. — Thick enough to slice. Unlike you.
+Where've|all the cars gone? — Swallowed by the grey. You'd fit right in, being a damp smear.
+Me tongue's|furry as fog. — Fog's less furry. Licked a lamppost to check. Still better than your breath, arseface.
+Damp|and wankered. — Fog's thick, me legs are thicker, me coordination's gone to the dogs. So's your face, fella.
+Fog's|like a duvet. — A damp duvet that's swallowed the street. You're the bit underneath nobody washes, wet wipe.
+Can't tell|up from down. — Hedge was kinder than your mug.
+Fog's|in me pants. — Very damp. Cold. Like your handshake, probably. Or your love life. Sad little man, honestly.
+Pea soup|and stout. — Can't see me pint but I can smell yer feet from here. Put them away, you drain monster.
+Can't see|the stars. — Fog stole the stars. Grey wall, beer stain. You're the stain.
+Grey|and soggy. — Like a wet newspaper. Like your laugh. Like the noises you make in bed, damp and brief.
+Fog's|a cock block. — Can't see a soul to flirt with. Then again I can smell you, blessing.
+Me|glasses fogged. — Took them off, still soup. You're still ugly, what a relief. Only joking, crook.
+Found a|damp bench. — Found a bench. Sitting on it. Damp, like your personality.
+Fog's|got a taste. — Wet bread and pennies. Twat.
+Thick fog|and thick head. — Thinner than a wet leaf. Bollocks.
+Can't find|the pub. — Walked past twice. Sneaky fog bastard.
+Murk's|up me nose, ugh. — Something old and damp. Probably you.
+Blurry|as buggery. — Fuzzy street. You've gone daft, drip.
+I've|fogged the bus. — Me eyes are broken. Wet wipe.
+Soup's|got me shoe. — Lost a trainer in the murk. Worth it. Had your face, turnip.
+Can't see|the road, hic. — Can't see the kerb, can't see me feet, can't see why you'd ever get laid.
+Fog's|a damp liar. — Promised me mystery, gave me grey soup and a soggy collar. You promised charm once, turnip.
+Fog's|clever, innit. — Hides the world but leaves your face in view. Cruel, damp bastard.
+Can't feel|me fingers. — Fog's cold and I dropped me chips. Chips in the fog. You'd eat them off the floor, dishcloth.
+Everything's|a silhouette. — Even me pint. Even that bloke, he's a bin. You're a bin too, a smellier one. Hic.
+Me head's|in the soup. — I fell over. Gravity's got it in for me.
+Waved|at a bush, hic. — Bush didn't wave back. Better chat than you, mop.
+Pea soup's|too posh. — Wet dust and chimney breath out there. You look like the filter, you wheezing old scrote.
+Where's|me house gone? — Fog's nicked it. Or I'm on the wrong street. Or the stout's wearing off. Fuck, help me walk, soggy sock.
+Fog's|snogged me. — Stuck to me gob like a wet flannel. Still more action than you've had since, oh, ever, you sad turnip.
+Can't see|a sodding thing. — Not that hat. Take it off, mop.
+Mist's|in me grundies. — Clammy and wrong. Like a bad dream. Like your whole aura, mate. Stinks of chips.
+Thick|night, ain't it. — You're the fuzz, damp fluff, wet wipe.
+Can't see|the stars, mate. — Sky's a grey ceiling with a leak. You're the leak. Drip, drip, tedious, soggy twat.
+Fog's|stuck to me. — Clingy as your last conversation, bore.
+Fog's|eaten the moon. — Whole thing, gone. Tastes like wet cardboard. You'd know, you eat your toenails, turnip.
+Me eyes|are swimming. — Or the fog's walking. I see three of you. All letdowns.
+Can't see|me elbow. — Waved it. Hit a bin. Bin's nicer, cunt.
+Fog's|like a hug. — A cold damp hug off a stranger, sock.
+Blurry|world, blurry me. — Fog's soft, you're nasty, gherkin.
+Fog's|a big grey fart. — Sky's been on the stout. You've its aftershave, soggy twat.
+Can't find|me way round. — Walking in circles. Fog's fault. Yours too, probably. Move, sticky bollard.
+Where's the|bloody park? — Swallowed. Trees are fuzzy ghosts. You're a fuzzy ghost with a damp stain, bog brush.
+I've|drunk the fog. — Wet ash and old pennies. Like you.
+Thick fog|and no clue. — You're just no clue, no chin, no mates.
+Fog's|making shapes. — A horse. No, a bin. No, a bench. You're a wet wipe, no shape at all.
+Can't see|the sky, mate. — Fell in the road. Like your hair, mate.
+Fog's|in me mouth. — Breathing wet wool and stale stout. Probably better than your breath, you walking drain.
+Misty|old wazzock. — That's you, wandering in the soup. I'm the one drunk, what's your excuse, you cabbage?
+Can't see|the bin bags. — Tripped over three. Bin bags have got more charm than your mug.
+Fog's|a grey whale. — Burped. You're the krill, twat.
+Me pint|tastes of fog. — Damp and mouldy. Like your teeth, definitely. Scrub, goblin.
+Can't see|a hand in front. — Greasy mitts off, damp teabag.
+Fog's|sitting on me. — Like a big damp dog, only less slobbery than your flirting.
+Everything's|grey and wet. — Air's wet, coat's wet, pants are wet. Your sense of fun stays dry.
+Thick fog's|me best mate. — Better than you, talkative vomit.
+Glass is|full of stout. — Fog's outside doing fog things. You're inside doing nothing, same as always, you damp rag.
+Murk's|in me eye. — Your love life: cold, grey, a blur.
+Fog's|got no respect. — Tickles your nose, sits on your pint, blocks the street. You'd get on well, sponge.
+Fog's|winked at me. — Or that's a lamp. Wet wipe, I'm haunted.
+Fell in|a ditch, hic. — Ditch smelled of dog. Dirty sock.
+Night's|thick as treacle. — Sticky, grey and hard to walk through. Like your charm, biscuit.
+Fog's|a wet curtain. — No show tonight. Just grey, me and you, you damp wee midden.
+Grey|blanket's down. — Can't see you. Or why you're here. Shoo.
+Slurping|through soup. — That's the air, not me. Well, both. You're squelching too, turnip.
+Can't see|me shadow. — Hiding from you too, soggy excuse.
+Fog's|a bad pint. — Thick, cloudy, should be poured away. Bit like your aftershave, ferret.
+Mist's|tied me tongue. — Laces in the puddle. Hic. Twat.
+By the sky's|mouldy armpit! — Fog's thick as me skull. You look like a used tea towel, wet wipe.
+By the gutter's|itchy scab! — Still uglier than fog, cunt. Hic.
+Can't see|me own knees. — Stood here like a lost chip. You'd know, you're a chip behind the fridge, mouldy sod.
+Slurring|in the fog. — Tried to kiss a bollard. It left. I'd leg it too, knobhead.
+Goon's|gone to me head. — Fog's gone to me eyes. You've gone to seed, you greasy turnip.
+Hic, fog's|still here. — And so are you. Unlucky for both of us. Get me a kebab, turnip.
+Me shoes|are full of damp. — Every step squelches. {feels}, ya tosspot. Fog's got me by the ankles.
+Fog's|won again. — Can't see, can't walk, can't remember why I like you. I don't. Sod off, wet wipe.
+
+[Fired]
+FUCK OFF,|FOG. — Not you, flesh bag. Get swallowed.
+Fog's|a conspiracy. — The clouds voted to hide the world from you specifically. You deserved it.
+I punched|a cloud. — It giggled and oozed off. Grey bastard.
+Something's|in the murk. — Watching you since you left. It likes your shoes. Closer now, wet wipe.
+The fog's|reading you. — It's got a damp little finger on your search history and it's appalled. Put it away, bog brush.
+Fog ate|the town. — Swallowed the shops, the park and the bus. Still hungry, and you smell of crisps. Run, biscuit.
+I headbutted|the haze. — Didn't flinch. Forehead wet. Bastard.
+Fog's|a cult. — It meets on your street and chants your name. You weren't invited.
+The fog|has a plan. — Step one: headlights. Step two: your sense of direction. Step three: your shoes. It's happening.
+Your face|fogs mirrors. — Fog saw you and thought, 'Ew, cunt.'
+Fog|steals things. — Took your dignity. Left your face.
+It's not|mist, idiot. — Sky's shed skin. Smells like you. Yours.
+Fog's|in your lungs. — It's got keys to your throat and it's redecorating. Damp grey wallpaper, very modern.
+The fog|waved back. — Not at you. At the thing behind you.
+Thick fog's|hiding something. — It's hiding how you left the house looking like a dropped mop. Bold of the fog.
+I kicked|the murk. — It kicked back and stole me sock.
+The fog|knows your PIN. — Change it, you soggy cunt.
+Don't breathe|too deep. — Listing dead things from a drain.
+Fog's|eating the sun. — Gnawing it like a damp biscuit.
+Something's|under the fog. — Been breathing through a straw since dawn. You're damp, wet wipe.
+Your hair|is a swamp. — Something in there has a name.
+The haze|is sentient. — It's got opinions and they're all about your damp trousers. It is right, as usual.
+Fog's in|tiny wet boots. — Marching down the street. You're not armed, wet wipe. Just a sarnie.
+You're|surrounded, mate. — Not by friends. By thick grey fog and your own bad decisions. Fog's closer.
+Fog's|after your mug. — Covering your face is a public service.
+I strangled|a fog bank. — Slipped through me fingers. I'll find its mates. They all look alike.
+The murk's|got a knife. — Little wet fog knife. For your socks.
+Fog's in|the kettle. — And the plug hole, your left nostril. You can't escape it.
+Your breath|fogs the fog. — It's got enough to worry about without your mouth. Shut it.
+The hills|are gone. — Fog ate them. Now it's eyeing you up.
+Fog's|got your scent. — Damp bloodhound. Your breath. Closing in.
+There's a|face in it. — It's your face, only better looking. Fog's showing you what it took.
+I stared|down the fog. — It won from three streets away.
+Wet ghost's|in your drive. — It's got a spare key for your hair. Look out.
+The fog|saw you dance. — It saw your kitchen dancing. Twat.
+Your|shoe's gone, mate. — Fog's got a shelf of your stuff, growing. Check your foot, biscuit.
+Grey oven|of a town. — You're the crusty bit nobody wants.
+I set|fire to the haze. — It steamed and smelled of old socks. Now a warm fog is cuddling me. Get off, bastard.
+The street's|a grey box. — Fog's trapped you in it with your thoughts. Like a lift, but worse. Rancid.
+Fog's watching|you eat. — Judging every slurp. Taking notes.
+There's a|queue in fog. — All of them you, slightly different, all damp. The fog's lining up your decisions.
+The fog|wants a word. — It's at the gate about your hair. Run.
+Fog's|a grey mouth. — Chewing street lights. Coming to your house. Wet wipe, hide.
+The fog's|in your shoes. — It's eating your socks from the inside. You won't feel a thing.
+Fog's reading|your face. — Already bored by chapter two.
+The fog|remembers. — Remembers what you spilled on that coat. Telling everyone, prune.
+Wet dog|on the town. — A huge invisible one that smells of you. So do you.
+Fog's|in your ear. — It's telling secrets to your pants.
+It's wearing|a mask. — Grey over grey. Check your ear.
+The fog|has a list. — Checked it twice. It's got your address, shoe size and a whole damp little plan. Twat.
+Fog's down|the chimney. — Hogging your sofa in your slippers.
+The fog|ate my keys. — Ate a wallet. Next it'll eat your ego.
+Fog's|a liar, a thief. — Stole the view and lied about giving it back. Lock your doors, soggy sock.
+Fog's|in the bread. — Every sandwich tastes of damp wool now. Chew faster.
+Fog's|a grey tide. — Slow as a hangover and twice as thick. You can barely walk, never mind swim.
+The fog|is behind you. — Don't look. It's got a noogie for you.
+Fog's|a nasty piece. — No manners, a grudge, a wet fart. Rude.
+Fog|knows your name. — It whispers it through the letterbox in a posh voice. It's read your post, wet wipe. Cancel the milk.
+Bad omen,|this fog. — It heard about your haircut. Run.
+Your shoes|are fogged in. — It'll take an age to find them. Shuffle home in socks.
+The murk's|a cult. — Robes of damp, chanting your name in reverse. Not scary. Just disappointed.
+Fog's eaten|the road. — Now it's after your shoes. You'd fit down its gullet.
+The fog|sings at night. — Badly. About you. In your garden.
+Wet nose|on your neck. — Grey nothing. Relax. Or don't, sod.
+Fog's|on your toast. — It gets into everything. Even the crumbs. Especially yours.
+Fog's round|your street. — Won't let go. Like your last date, only this one showed up, twat.
+The fog|has a shed. — It keeps what it swallows. Your bins rattle in there. It's got a shelf for your hair.
+Fog's|a grey wedge. — Driven between you and the world. Just you and your bad breath in a grey room.
+The fog|taught spiders. — Float past your face on damp threads. One's waving. One's got your keys. Wet wipe, run.
+Hot grey|fog soup, mm. — It's steaming down the street like forgotten soup. It smells of you. Again.
+Fog's|a wet burglar. — Nicked the whole town and dropped it. It's lifting you by the collar next. Get down.
+The fog's|got your mail. — It's on the step reading your love letters and laughing at your spelling.
+Fog's|a grey lung. — Breathing your street in and out. You're the phlegm, soggy git.
+The fog's|in your bed. — Hogs the blanket. You're not alone.
+Fog's in|your hair. — Damp colony in your ears by spring.
+The haze|is a grey hive. — Tiny damp bees that sting you with more fog. You're not allergic. Pathetic.
+Nicked your|hat, mate. — Silent, invisible, on the roof doing a creepy dance. Throw a shoe.
+Fog's|a bad chef. — Serving cold grey nothing with a side of damp. You'll eat it and you'll like it.
+It wants|your socks. — It's eaten both. They're a damp colony in its grey tummy. Wear sandals.
+The fog's|made of ghosts. — Tiny damp ghosts, haunting your trousers.
+Fog's|a grey blender. — Whizzed the park and poured it down the road. You're the bit nobody drinks.
+I throat-punched|a haze. — It dissolved, reformed behind me and took my hat. You're in the way, wet wipe. Move.
+It's got|a collection. — Your left shoe, your dignity and your last good hair, all in a jar.
+The fog|is your fault. — It rolled in when you opened your curtains. It saw your face and chose violence.
+Fog's|a grey soup. — There are toes in it. Not yours. Something older. It's warm and swirling. No.
+The fog's|at your window. — A wet little face pressed to the glass. It's you in the morning. Hideous.
+Fog has|a hundred fingers. — Counting your freckles. It's doing your laundry, badly.
+The fog|ate the roads. — Swallowed every sign. Lost in a grey box with your thoughts. Real horror.
+Headlock|for the mist. — It leaked out and cried wetly. I won for a bit. It's back now, sneaky git.
+Grey ghost,|in a sheet. — Rattling chains, obviously. You're in a coat. Budget version.
+Fog|knows you're solo. — It checked. No one's coming. It's got all the time in the world. Wet wipe, stop looking behind you.
+Fog's|ticking, damply. — It's {temp}, ticking at something. You can hear it dripping. Hours badly spent, twat.
+Fog's|in the taps. — Every glass tastes of sky. Brush, twice.
+The mist|is a spy. — A tiny camera made of fog recording your face for the other fogs. They're not impressed.
+Old grudge,|this fog. — Held for years, got your name on it and it's wet. Apologise to the sky, soggy git.
+The fog|ate your bus. — And the next one, and the driver's lunch. It's leaning on your shoulder. Damp.
+Grey sponge|outside, mate. — Soaked up the street, dripping on you. You're the bit it rung out.
+I threw|a brick at fog. — It caught it, threw it back and took both our hats. You didn't even see.
+Grey curtain|across it all. — The sky's left. It had a coat on.
+Fog's|a final boss. — Three phases and you're still on one. Wet wipe, go home.

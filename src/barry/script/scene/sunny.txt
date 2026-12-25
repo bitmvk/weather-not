@@ -1,0 +1,407 @@
+[On air]
+Wall to wall|blue sky. — Not a cloud in sight. Suspicious, if you ask me.
+Sun's|out. — Properly out. Hat on, sunscreen on, get among it.
+Not a cloud|in sight. — I've checked twice. Nothing up there but blue and suspicion.
+Lovely|day for it. — Which is why you'll spend it indoors, won't you.
+Clear blue|above. — The sun has turned up and it's showing off.
+Sunnies|weather. — Grab the shades. The glare has opinions today.
+Suncream|and all. — Twenty minutes in and you'll regret skipping the ears.
+Blue sky,|no alibi. — No excuse to stay inside now.
+Toasty|out there. — {temp} and climbing. A cold drink is not a suggestion.
+Bright and|breezy. — The kind of day that makes you forget it ever rained.
+Hat on,|mate. — The sun doesn't care about your hairline. It cares about your scalp.
+Laundry|day, surely. — Dry, warm, breezy. That line's waiting.
+No clouds,|no excuses. — Go outside. I'll wait. Not really, I've got a forecast.
+Sun's got|its hat on. — Glare on the windscreen. Drive careful.
+Park weather. — Find some grass, a sandwich and a patch of shade.
+Warm and|sunny. — {temp} with a feels-like of {feels}. Suncream is your friend.
+Blue as|a swimming pool. — All yours. Minus the chlorine.
+Glare|alert. — Sunnies on before you step out. Your squint is nobody's friend.
+Proper summer|out there. — Even the shadow of a cloud is on its holidays.
+A right|beauty. — I don't trust it either, but enjoy it while it's here.
+Sun's|on full beam. — Factor fifty and a hat. Use sense.
+Picnic|weather. — Something cold. And mind the ants.
+Clear and|cheerful. — Rare combo, that. Don't waste it on the sofa.
+Sunny|side up. — And you're the one stuck looking at your phone.
+Not a|cloud, pal. — Barry's checked. Barry's suspicious. Barry's going outside anyway.
+Taps|aff. — Aussie for properly hot. {high} later, so pace yourself.
+Washing|out, surely. — The line is calling. It's about to be the best day of its life.
+Sunscreen|squint. — The two things you'll remember all evening.
+Bright|as a button. — And twice as smug. Blue sky from edge to edge.
+Beer garden|weather. — Shade, something cold, and no laptop in sight.
+Sun|hat weather. — Broad brim, strong factor. The back of your neck will thank you.
+Not|a cloud in sight. — Probably showing off. Still, get out and enjoy it.
+Warm one,|folks. — {temp} now, {high} later. The shade is worth finding.
+Shorts|weather. — And sensible shoes. Sun-warmed tarmac is still tarmac.
+Utterly|gorgeous. — I'm suspicious. Enjoy it anyway.
+Sunny,|is it? — Who told it it could? Well, keep that to yourself.
+Blue skies|only. — The clouds have skived off. Lazy things.
+Squint|season. — Shades in one hand, sunscreen in the other. That's the kit.
+Sun's|doing overtime. — Glare off the cars, warmth off the pavement. Careful on the roads.
+Ice cream|run. — Nice weather for it. Mind it doesn't melt before you get home.
+UV's|high today. — Very high. Suncream and a hat, please.
+Cracking|the flags. — A proper dry, warm day. We're not used to it, be gentle.
+Sunny|and warm. — {low} last night, {high} this afternoon. A day of two halves.
+Shade|hopping. — Move from tree to tree. It's a sport, and the sun respects it.
+Sun's|out, folks. — And yes, that is a warning as well as a fact.
+Blue above,|warm below. — That's the whole forecast. Told you it had no drama.
+Factor|fifty, mate. — The one thing I'll say twice: suncream.
+Warm air,|taps aff. — Keep your shirt on if you're near me, though.
+Dry and|dandy. — Not a drop in sight. Put the brolly away for once.
+Sun's|smiling. — And sneering, slightly. It knows what you did last summer.
+Bright|and breezy. — Actually not that breezy. Mostly bright. Very bright.
+Windows|down weather. — Unless you're driving. Then keep your eyes on the road, yes?
+Not a|drop. — The sky's got nothing to prove today.
+Sunburn|warning. — Shade at midday. That's not a suggestion, it's a PSA.
+Lovely|and light. — Still bright late on, which is a fine reason to knock off early.
+Make the|most of it. — Because good days here are a limited edition.
+Sunny|and dry. — No waffle needed. It's sunny.
+Couldn't|ask for more. — Clear, warm, dry. Suspicious or not, it's a good one.
+Blue sky|sundries. — Hat, sunscreen, water. The basics. It's not hard.
+Sun's|got the arvo. — Clear until nightfall. Use the light while you've got it.
+Warm|pavement. — That means paws, not just feet. Test it before you walk the dog.
+Bright side|of the street. — Literally. Go stand in it, with your hat on.
+The sun's|showing off. — Wall to wall blue and a warm breeze to make it smug.
+Really rather|nice out. — That's British for panic, but the suncream still goes on.
+Sunny day.|Weird. — I'll allow it, but I'm keeping an umbrella in the cupboard.
+Remember|blue sky? — Well, there it is. Go and wave at it before it leaves.
+Golden|weather. — Not a cloud, not a drop, not an excuse.
+Outdoor|weather. — People used to go outside, remember?
+Full|beams. — A torch aimed at the planet. Shades on.
+Mild and|bright. — {temp} with a light breeze. A genuinely proper day out.
+Sunhat|permission. — Granted. Now get out before I change my mind.
+Very much|a nice one. — I'm as suspicious as anyone, but the sky is blue.
+Clear as|a bell. — Hear that? That's your plans getting cancelled because it's nice.
+Bright|afternoon. — {high} and sunny. Get the sunscreen on your ears and neck.
+Topping|weather. — UK for lovely, Aussie for great. Take your pick and get outside.
+Warm|day. — {temp}. Nice enough that even I'm considering an ice lolly.
+Sun's|out, kit's out. — A bottle and a hat. Put them out.
+Shadows|off. — Blue sky so big you can see it from the office window. Go out.
+No rain|in sight. — Even the pigeons look relaxed. Very unbothered for a change.
+Proper|sunshine. — The kind that turns car seats into kitchen appliances.
+Sunny|but suspicious. — Two words for the same thing, if you know the weather.
+Daylight|for days. — Long ones. Go and use them properly.
+Shorts and|suncream. — And bright enough to see your legs in. Suncream them.
+Blue sky|special. — Clear, calm, dry. Don't scare it off.
+Not a|cloud. — I keep checking. It's really getting unnerving.
+Blinding|windows. — Everything's brighter. Especially your windows. Clean them or don't.
+Choose|shade. — It's {temp} and the sun has a long reach today.
+Sunny|and still. — Park weather. Bring a hat and a drink.
+Bright start,|blue sky. — {low} this morning, {high} later. Dress for the warm half.
+Lovely|out. — Three words: hat, water, shade. Right, that's four.
+Blazing|blue. — Not a cloud, not a worry. Well, one worry: your sunburn.
+Perfect|for a walk. — Dry paths, warm breeze. Maybe avoid midday if you burn easily.
+Clear sky,|clear mind. — It's just sunny. Get outside.
+A stunner|today. — Bright and warm from the start. Shade is your friend later.
+Sunkissed|forecast. — No joke today. Just wear the suncream.
+Warm|enough for a fan. — And {high} later. Find a shady spot.
+Sunny|everywhere. — Blue from wall to wall and a light, friendly breeze.
+Clear blue|and warm. — The sky's showing off, so put it to good use.
+Make hay,|folks. — Sun's out. Don't waste it.
+Not a drop,|not a cloud. — It's a proper nice day. Suspiciously nice, but nice.
+
+[Off air]
+Bloody|sunshine. — Nice weather, which means the sky's up to something. Keep your hat on.
+Damn|glare. — Sunnies on, you pillock. You'll squint your face off otherwise.
+Hell's|sunny today. — Not a cloud in sight and I don't trust it one bit.
+Pissing|it down? No. — It's bloody sunny. What's the sky playing at?
+Sodding|sunshine. — Bright, warm, dry. Makes a change and I hate how much I like it.
+Bugger|the sunburn. — Factor fifty, or you'll be a lobster.
+Arse|of a morning. — Clear blue sky. If this keeps up, people will start enjoying themselves.
+Bloody|blazing. — {temp} and not a cloud. I've packed a hat and booked a shady bench.
+Perhaps I|prefer rain. — But a day this nice is suspicious.
+Damn|sunny. — Not a drop to be seen. I've checked. It's blatantly showing off.
+Bollocks to|clouds. — None today. Just blue sky and glare.
+Piss off,|clouds. — Actually, no, clouds are absent. Piss off, sun. Don't hurt me.
+Hell of|a nice day. — Exactly why I'm keeping a coat handy.
+Warm as|hell. — A dry, bright {temp}. Find shade, drongo.
+Damn|fine day. — Which means everyone's washing line is about to be full. Good luck.
+Bloody|bright out. — I'm sulking inside. Go get sunburnt.
+Sun's|showing off. — Blue from edge to edge. Arrogant thing.
+Bugger|me, blue sky. — Not a cloud in sight. Something's wrong.
+Sod|the sunscreen. — No, don't actually. Wear the sunscreen. I'm not scraping you off the pavement.
+Arse|on a deckchair. — A whole day of this. Where's my bench?
+Bloody|barbecue weather. — Sunshine till evening. Don't trust it; keep a brolly nearby.
+Piss off|with the glare. — Squinting like a galah. Bring shades.
+Hell, it's|toasty. — {high} later and I've got a dark shirt. Marvellous.
+Not a|cloud, dammit. — The sun's got the run of the place.
+Bit|bloody sunny. — Proper nice out and I've got nothing to complain about. Unsettling.
+Damn|taps aff weather. — Put it away, mate. The sun won't fix that.
+Sodding|beautiful. — Warm, bright, dry. Suspicious.
+Bloody|sunshine again. — Usually when I forget my hat.
+Hell's|own glare. — Off the car bonnets and windows. Slow down, you twit.
+Bugger|this forecast. — Not a single drop of rain to moan about. Terrible for business.
+Too damn|nice. — A cloudless sky is hiding something.
+Warm,|clear, damn it. — {temp} and not a cloud. I'll allow it, grudgingly.
+Arse|off to the park. — Sod off and enjoy it. Take a hat.
+Bloody|ice cream weather. — Queue round the corner and it's all melting anyway.
+Pissing|sunshine. — Not literally. The glare still gets you.
+Damn|weather. — Pleasant, dry, {temp}. Suspicious.
+Hell|of a bright one. — Blue sky, warm sun. Wear the shades.
+Bugger all|clouds. — The sun's just strutting about up there.
+Sod it,|it's nice. — I've tried to hate it. It's warm, it's dry, it's bloody lovely.
+Bloody|sunburn weather. — Come whinging to me when you peel.
+Warm as|a pub seat. — Clear blue and mild. Go and get some, you lucky sod.
+Hell, no|rain. — Not a drop. I'll be speaking to the management about it.
+Bollocks,|it's lovely. — Don't tell the clouds I've gone soft.
+Arse|to that glare. — Shades on. That sun's a vindictive bugger.
+Damn|shorts weather. — And the world's going to see your knees. Only joking. Suncream them.
+Sodding|warm out. — {temp} with clear skies. Shade is a bloody good idea.
+Piss|off, drizzle. — Not today, apparently. Sun's got the whole day booked.
+Bloody|sky, being nice. — It's unnerving. Keep your brolly in the boot out of spite.
+Buggered|if I'm staying in. — Sunny day like this and you'd sit inside? Get out, you daft creature.
+Hell|of a glare. — I've got my shades on and I'm still squinting like a drongo.
+Damn|nice day. — Disgustingly nice. Take a hat.
+Not a|cloud, mate. — Did someone sack them all? Sky's just blue and showing off.
+Bloody|beautiful. — Warm sun, clear sky. It's a bit much.
+Pissing|it down? — Piss off, no it isn't. It's blazing sun and you're in a coat.
+Warm|one, bugger it. — {feels} and not a cloud. Hydrate, pillock.
+Hell, look|at that sky. — Blue as anything. Suspiciously tidy.
+Arse|of a sunburn. — I've done my neck. Don't be like me. Hat and factor fifty.
+Sodding|pleasant. — I wanted a proper miserable day and got a beauty. Typical.
+Damn|fine weather. — Bright, dry and warm. I'm almost cheerful, which is wrong.
+Bloody|lovely out. — Get out. I'll moan here professionally.
+Bugger|the cloud. — None turned up. It's sun, all day.
+Hell|of a day. — Clear and bright. Shades, galah.
+Piss off,|sweat. — {high} this afternoon and warm air. It's a nice day, not a sauna.
+Damn|the sunhat. — Wear it anyway. You look daft and unburnt. Best combo.
+Bollocks|to shade. — Find your own tree. Sod off.
+Ruddy|glare. — Off the windscreen and straight into your retinas. Sunnies on.
+Bloody|dry day. — Not a drop. Even the puddles left.
+Sod|the brolly. — Leave it at home. Unless you're me, in which case keep it handy.
+Warm|as toast. — Blue sky and a breeze. Disgusting.
+Hell of|a view, mind. — Clear blue sky, no clouds, sun beaming. Fine, I admit it's good.
+Damn|hot pavement. — Test it before the dog's paws. Please.
+Bugger|the washing. — Dry in twenty minutes. Annoying.
+Not bad,|dammit. — Warm, bright and dry. I've had worse. Don't tell anyone.
+Bloody|heavenly. — Wall to wall blue and a warm breeze. It's enough to ruin a good sulk.
+Piss|of a glare. — It's not a thing. Wear your shades.
+Arse|to the clouds. — Just blue and that smug yellow thing.
+Hell|of a sunbeam. — In your eye. Visor down, pillock.
+Sodding|clear sky. — I've got a hat and a grudge.
+Warm|enough for shorts. — {temp} now and rising. Find some shade before you cook.
+Bloody|marvellous. — Not sarcasm. It's lovely. I'm off out.
+Bugger|me, sunshine. — After all that rain, it's blue and warm. Bit of a shock.
+Damn the|holiday weather. — It's nice and you're stuck inside. Sod it, take a long lunch.
+Hell|of a sky. — Just blue and a sun with no manners.
+Not a|drop in sight. — Dry as a bone. Get out and enjoy it.
+Bloody|good day. — I'll be in the garden. Don't bother me.
+Pissing|glare. — Aim it elsewhere. I'm trying to see.
+Bollocks|to clouds. — None today. Blue sky from horizon to horizon.
+Hell of|a nice one. — {low} then {high}. A proper day.
+Bugger|the forecast. — Make your bloody mind up, forecast.
+Sunburnt|arse. — That's tonight's problem. Today you've got a warm, dry day. Go.
+Sodding|lovely. — Bright, clear, dry. I don't know what to do with myself.
+Bloody|sun's out. — Hat, shades, sunscreen. Don't be a pillock.
+Damn|sunshine. — It's warm and it's clear and I'm suspicious. But go outside.
+Warm|day, hell. — {feels} and bright. Drink some water, you daft sod.
+Hell's|teeth, it's nice. — Sunny and dry. I'll allow it. This once.
+Piss off|with that glare. — Shades aren't for cool. It's self-defence.
+Not a|cloud, bugger it. — The sun's got the whole place to itself. Showing off.
+Bloody|lovely, this. — Nice for once. Keep it to yourself and go and enjoy it.
+Damn|fine sky. — Not a cloud, {temp}, light breeze. That's almost too much.
+Bugger|it, go out. — Stop wasting a good day inside.
+
+[Drunk]
+Sun's|a right bastard. — {temp} and me bald spot's sizzling. Pass the sunscreen, the hat and a pint, wet wipe.
+By me scrotum's|sticky seam! — Blazing sun. Me thighs are welding to the bench.
+Sweat's|in me crack. — Hot one. I've given up on dignity.
+Sky's|a giant lamp. — Shining on yer stupid head. Hat on.
+Pissed|in a deckchair. — {high} today and I can feel me kidneys bubbling like a hot kettle. Lovely.
+Sun's|got it in for me. — Singeing me nose hairs. You've a face like a melted bin lid.
+Me beer's|warm already. — Sun's cooking me pint and you're still wearing a coat, knobhead. Take it off.
+UV's|up me nose. — Frying like a sausage. Sod off, sun.
+Christ,|it's bright. — Me hangover's got a hangover. Point that sun somewhere else, twat, before I fight it.
+By the crutch's|cheesy crease! — Scorching. You smell of hot flip-flops.
+Sun's|on me neck. — Stinging like a wasp in a sauna. Turn yer face away.
+Lobster|weather, pal. — You're already pink and it's barely lunch. Well done, sunshine. Factor fifty next time.
+Me|thighs are frying. — Hot vinyl seat. Me legs are glued with sweat and regret.
+{feels},|and I'm melted. — Like a dashboard lolly, wet wipe. Shift.
+Crikey,|me shoes are hot. — Tarmac's cooking me toes. You wore socks with sandals.
+Sun's|shouting at me. — No clouds to hide behind, they've buggered off. Hat on, turnip.
+Me pants|are stuck on. — Sun's turned me into a candle. You smell like a hot drain, and you're in me shade.
+By the sun's|sweaty ball bag! — Roasting hot. You're a scab that got a tan.
+Drunk in|a heatwave. — Four pints and a sunstroke. I'm seeing two of you and both are cunts. One's enough.
+I'm|steaming, me. — Sun, stout or breath. All stink.
+Glorious|arvo? Bollocks. — It's hot, me armpit's dripping, and you wore a woolly jumper.
+Sun's melted|me ice cream. — Licked it off me wrist. You've a thumb with a grievance.
+Me|shirt's a sponge. — Sweat ring down to me belly. I've wrung meself out on the grass like a dishcloth.
+Pissed|as a parrot, hot. — Hot as balls. Gob like a chewed kebab, wet wipe. And you're breathing on me.
+Sun's|baking me bones. — {temp}. I'd rather kiss a hot bus.
+Sun's|frying snot. — Suncream in me eyes. Weeping again.
+Sweat|in me eye. — Stings like buggery. You've a mouth like a letterbox with no house.
+By me left|bollock's boil! — It's scorching. Move, sunburnt thumb.
+Perfect|beer garden day. — Except I'm stuck here with you. You reek of a hot skip.
+Me|beer's boiling. — Warm lager. You're still talking. Shame.
+Sun's making|me see double. — Two of you, both ugly. That's the goon, not the sun.
+I'm|burnt to a crisp. — Like a cold chip. Boiled egg skin.
+Wankered|in the sun. — Reckon me ears are grilling. Have you washed behind yours, or is that a new weather system?
+Sun's|staring at me. — Judgy yellow prick. Stare at a wall.
+No|clouds, no pants. — Just me, the sun and a beer towel. You stare like a hungry gull at a chip.
+Me|back's peeling. — Sunburnt onion. Pick a flake, wet wipe.
+I'm|sticky all over. — Sun, sweat and ale. You're stickier.
+Sweaty|weather, this. — Like you'd know. Wet sock face.
+Sun's baking|me kneecaps. — Proper red, you pocket chocolate bar.
+Cor,|it's a warm one. — {temp} and I'm sweating gravy. You smell like a car boot full of damp swimwear.
+Sun's|got the megaphone. — Shouting at me headache. Get that tea towel off your head, you look like a plate of ham.
+Me sunnies|are all fogged. — Glare or gin? You still look awful.
+Blazing|sun, more gin. — The ice melted before the pour. You melted before sunrise, mate, and you're still dripping.
+Sun's|out, me works out. — I'm a puddle with a pulse. You're a puddle with a pasty face and half me personality.
+I've|wept into a pint. — Too hot, too bright, too many yous.
+Hot tarmac,|bare feet. — Learn from my dancing. You hop like a startled pheasant and you've got the legs for it.
+Me chins|are glistening. — The sun picks out every drip. You're a sweaty pasty with a haircut, wet wipe, and not much else.
+By the sun's|baked tongue! — Scorching. You've the sweet glow of a bin juice lolly.
+Sun's|making me wobbly. — Lasagne face, and wobblier.
+I'm|a sweaty wreck. — Three pints deep in a deckchair. You smell of wet weather and doom.
+Something's|baking out here. — Smells like a hot nappy out here. You've made it worse.
+Me|arms are glowing. — Not a nice way. Like a traffic cone with a drinking problem, and you're leaking.
+Warm|one, isn't it? — {high} outside and me head's boiling. You're still no looker.
+Sun's|peeling me skin. — Hungover orange. You're the peel.
+I'm|seeing stars. — No, mate, that's the sun in me eyes. You're the blotchy shape blocking it, and you're wobbling.
+Me|shorts are wet. — From sweat, you filthy lot. You're still the dampest thing here, and you've got a pulse.
+Sun's|turned me red. — Slapped arse. You've the other cheek.
+Blazing|day for it. — Take yer top off, wet wipe. Actually, put it back.
+Proper|roaster, this. — Me tongue's stuck to me mouth. Warm flannel.
+Sun's|drying the grass. — Yellow tips and all. Your lawn looks better than you, and it's dead. Have a word with a hose.
+I'm|pissed on a bench. — The sun's frying me legs. You're a melted traffic cone with ambitions.
+Sunbeam|in me gob. — I'm blind. You're still ugly.
+Me eyeballs|are sweating. — That's not right. {temp} and the sun's laughing at your hair.
+Proper|scorcher, this. — Hot enough to cook a hedgehog. You're the deckchair.
+Sun's hammering|the roof. — Like a drum kit with a grudge. Fuck, wrong simile. Have a drink and think of sun.
+I'm|drunk in the day. — Sun's out, so am I, dying pigeon.
+Ice|in me drink? Rare. — Evaporating. Like your chances in the sun, pale as a dishcloth and twice as damp.
+Sun's|laughing at me. — Bright yellow eyes, judging. You've the build of a soggy bollard, the smell of it, and no chat.
+All|beer, no shade. — Smooth as a boiled egg, wet wipe.
+Magnificent|day, the pricks. — Warm, bright and dry. I could fight a tree. Give us a swig.
+Sun has|no manners. — Straight in me eyes. Same as you, except you're uglier.
+One|pint too many. — Sun's making me spin. Nice, if you're not a sweating ruin.
+Me|nose is burning. — You're a sausage roll that rolled under a sofa and grew a face.
+Warm|enough to nap in. — Bench, sun, out cold. You sunbathe like a bin bag with a pulse and less appeal.
+Sun's sucking|the puddles. — Street's bone dry. I need a drink.
+Smell that?|Hot pavement. — And something worse. That's you. Come here, let me sniff.
+Me|feet are sweating. — Sandals in a beer garden. You stare like me toes owe money.
+Sun's|a fireball prick. — Burning through me t-shirt. You're a white flag that gave up.
+Sweat|behind me ears. — I'm basting. You're a damp coat.
+Pint's|gone warm, mate. — Head on a bad pint, wet wipe.
+Blazing|strewth, it's hot. — I'm sweating like a cheese in a hot car. You're sweating like a bad idea that's just been arrested.
+Sun's picked|its favourite. — I'm crispy. You're a wrinkly towel.
+Half cut,|half cooked. — Sun and cider. You're still raw.
+Me back's|stuck to the seat. — Hot plastic and sweat. Like peeling a stamp off a letter. You're the letter.
+Sun's|out for itself. — No clouds, no mercy, no shade. You've a face like folded paper.
+I've|melted me wallet. — Sat on it in the sun. You're a lost sunhat with a face, and somebody's claimed you.
+Proper|bright, innit. — Hurts me eyes. You're a bent clothes rail.
+Hot enough|to shag a freezer. — Present company excluded, obviously. You still smell like a warm sock and you're ruining the sunshine.
+The sun's|all sieve face. — Shining through yer skylight. You're a nightmare in daylight.
+Me|hat's too small. — It's a coaster now. Sun's on me scalp like a slap. You're the ugliest thing here.
+I'm sweating|out last night. — Wet wipe, you made it worse.
+Sun's|drying me shirt. — Stiff as a board. You're a wet dog, too.
+Bollocks|to factor fifty. — Factor beer for me. You've the hue of a steamed pudding and a wasp's charm.
+Me|knees are burning. — Plucked chicken neck, and burnt knees.
+Heat's|making me chatty. — I hate you. Not you. The sun.
+Ice lolly|weather. — You're the fifth lolly, left in a van.
+Sun's|in me eyeballs. — Poking me brain. You've a head like a burst crisp packet, no offence.
+Warm|and wobbly, me. — The sun's out and I've lost me shoes. You can't blame the weather for your face, can you?
+Turds are|baking outside. — Probably yours. Get shade and a scrub.
+One|more in the sun. — Then I'm off to sleep in a hedge. You're the hedge's worst day, and I've seen the hedge.
+
+[Fired]
+FUCK OFF,|SUN. — Stay there and roast, wet wipe.
+I'm going to|headbutt the sun. — Since sunrise. You're next, cunt.
+The sun's|a giant wasp. — It wants your picnic. You're the picnic.
+Night is|cancelled. — The sun refused to leave. It has plans for you and they are all daylight.
+Your shadow|stopped copying. — It's been stood still for ten minutes. It's listening to your breathing. Look at it.
+The sky's|a tarpaulin. — Sewn up by someone who doesn't trust you. Daft turnip.
+You wasted|the sun. — Blue out and you've been scrolling indoors, you useless shit.
+By the sun's|crusty navel! — It's blazing and your sunburn's already peeling like wallpaper.
+Sunburn is|a tracking device. — They stick it on you to watch from orbit. You're glowing.
+The sun's|a blowtorch. — Left on and pointed at your head. It's humming, and it knows your name.
+You baste|nicely. — The sun's turning you slowly, wet wipe. You're a pale sausage.
+Daylight is|a con. — Blue sky is painted on. The sun's a heat lamp with a grudge.
+The trees|are watching. — They lean in when you pass. They know.
+Your shadow|has a knife. — Joking. It has your face, which is worse than a mop.
+Go on,|stay inside. — Nice day and you're on a screen.
+The sun is|watching you. — It gets up before you and never blinks. Not once.
+I kicked|the sun. — It laughed. Shoe melted. You're next.
+The sun has|a file on you. — Every bench, every ice lolly, every burn. It keeps receipts.
+You're why|it's hot. — The sun came out to watch you squirm. The rest of us are collateral damage.
+Christ, it's|blazing. — The sun's wearing your face. Run.
+Your face|blocked the sun. — It's been trying to get past for hours. A polite sun would ask you to move. This one won't.
+Your skin|is a slug's. — Pale, damp and upsetting in sunlight. Hat and factor fifty.
+Your hairline's|a solar panel. — It's powering a toaster and a town.
+Look at|your tan lines. — Like a map of nowhere. Very fetching.
+The sun|isn't a star. — A parking light on a giant car and you're the moth.
+Your sunscreen|is a lie. — The bottle's a wish and a smell.
+Paint|the sky black. — It won't help. The sun lives under your eyelids now. Blink and it's still there.
+I punched|a sunbeam. — It bit me. Cartoon rules are off. The sun's a villain now.
+Nice hat.|Shame about that. — It's a tea cosy on a thumb. The sun is laughing at you, cunt.
+The glare's|on purpose. — The sun hates the way you squint.
+You've got|a sunburn. — A handprint. It's claiming you.
+The sun's|measuring you. — You're its favourite. Every ray knows your name and hates your haircut.
+Your nose|is a tomato. — It's the only part of you the sun respects. It's been slow-roasting it since morning, wet wipe.
+You need|vitamin D, pal. — Pasty as a dishcloth and hiding indoors. Get out, you pale cunt.
+I threw|a brick at it. — The brick came back warm and slightly bigger. The sun is evolving and it's got your jawline.
+The blue is|a coat of paint. — Someone painted over the dark because they don't trust you. It's chipping at the corners.
+The sun is|a stage light. — Held on you from very far away. You're the whole sad scene.
+Even your|sweat is judging. — It was with you this morning. Now it's dripping off.
+Smell that?|Baking pavement. — And under it, something like you. The heat brings out your worst, and your worst is a lot.
+Your pits|have a sun. — Two damp eclipses under a shirt. The real sun is jealous of the weather you make.
+Your back hair|is a heat sink. — It's keeping the sun warm for later.
+Your knees|are blind spots. — The sun keeps hitting them because they're the last innocent things left. Not for long.
+Your sunburn|is peeling. — The sun logs every flake. It's building a second sun out of your dead skin. Nearly done.
+That tan's|not a tan. — It's rust. You're going rotten in the sunshine and the sun is eating you like a biscuit.
+Your mouth|is a hot car. — Breathing on people like wet pavement. You smell like a bin that found religion, you minging cunt.
+Your eyes|are sweating. — The sun's boiling you from inside out. Stop moaning about a hat.
+Your neck|looks like bacon. — Snoozed on a towel, woke a sandwich.
+By the sun's|manky armpit! — Scorching, and you're dressed like a damp sock. Take that jumper off.
+By the eclipse's|unwashed grundies! — Blazing. I told the sun to shut up and it spat at me.
+Bloody hell,|it's bright. — The sun's peeling the paint off the sky to get a better look at your nose. Unimpressed.
+The sun|winked at me. — Never blink back. It's got a brick.
+I headbutted|a sunbeam. — It dented. The sun knows my name now.
+God, it's|warm. — {feels} and the sun's found your face with a magnifying glass. Very focused.
+Your face|is a heat magnet. — The sun sees a pale splodge and goes in for a closer look. It's burning you a message.
+You're the|hottest here. — Temperature-wise. The sun agrees. It's making sure, wet wipe.
+Nice shirt.|Double sunburn. — Two extra eyes of peeling flesh. The sun uses them to see.
+Your shorts|are a crime scene. — The sun inspected them and asked to be reassigned. It's still here, sweating.
+Your socks|are grilling. — That smell is you cooking. The sun's basting you, bastard.
+The birds|stopped singing. — They saw the sun and got shy. Smart birds. Try it once.
+The bees|are in on it. — Every wasp got a map with your face on it. They're syncing watches.
+Your sunnies|have a crack. — Not that you'd notice. You're squinting like a mole in a spotlight, and the sun's loving it.
+The garden's|too quiet. — Something in the garden wants you.
+The long|light is a trap. — It's been afternoon for nine hours. The sun's got stuck and it's angry about it.
+You've burnt|your own neck. — Like a lobster that lost a fight with a radiator.
+May your|face blister. — Enough to look like a dropped pizza.
+May every|bus seat be hot. — And every ice lolly melt in your hand before you've paid for it. Enjoy the day, wet wipe.
+Your sunscreen|is expired. — Been in the glovebox for years. As useful as a chocolate hat.
+You're the|poor sod it found. — The sun's a spotlight. Nowhere to hide on a day with no clouds.
+The sky's blue,|and that's wrong. — Real sky is grey. Someone painted it. It's a trap, gullible cunt.
+You went|outside? — The sun looked away. Embarrassed.
+You closed|the curtains. — The sun took that personally. It's leaning on the glass, breathing warm air into your house.
+Your nose|is peeling. — Shedding like a lizard with a drink problem. The sun's proud.
+Your legs|are blinding. — Dodging your legs. Can't blame it.
+The pavement|is soft. — It's getting ready to swallow you. One step, up to the ankle. The sun will bake you together.
+Something's|in the blue. — Not a cloud. Worse. A tear in the sky that leads to more sun.
+The ice cream|van is a siren. — It makes you walk into the sun.
+Your tan|is a label. — It reads 'contents may be stupid'.
+The grass|is hissing. — The daisies have gone brown and they blame you.
+The sun's|a bad idea. — It's been a bad idea since the start. Ask the night shift.
+It won't|get dark. — The sun has locked the door. You'll sleep in daylight with your hand over your eyes, wet wipe.
+One more|hour of this. — The sun extended itself out of spite. The clock is a traitor and the sky is its boss.
+Your sweat|has a voice. — It's whispering to the sun. It's telling it everything, including what's in your drawers.
+Your armpits|are a greenhouse. — Something is flowering in there. It wants to see the sun.
+Your crotch|is a swamp. — Hatching something. The sun's been tending it. Only one of you has a hat, and it's not the egg.
+Your breath|warms the sun. — Hotter. Shut the door, wet wipe.
+Nice|sunglasses. — You look like a pigeon that lost a fight with a lawnmower.
+You've got|a face for shade. — And yet you're stood in direct light. Are you trying to cook, or just naturally done?
+Your suncream|smells of toast. — Hot bin smell, you sweaty prick.
+The sun's|been cloned. — There's two of them. One on either side of you. They've agreed to take shifts.
+The heat|has intent. — The heat closes doors. You're shut in.
+Your face|is a solar panel. — Charging the sun's phone. It doesn't use it. It just likes your face.
+I bit|the sun back. — It tasted of batteries. You try it, wet wipe.
+Your skin|crackles. — In the heat. Like foil in a microwave. Just a suggestion.
+The horizon|is shrinking. — The sun's dragging the edges in. Pretty soon there'll be nothing but blue and you.
+Your eyes|are watery. — The sun in your face and you're acting cool. Boiled onion.
+Warm air|behind you. — That's not a breeze. That's the sun breathing down your neck. Don't turn around.
+The sun's|in the soil. — It's underground waiting for you to walk on it. Wear thick shoes. Thicker than your skull.
+Your clothes|are frying. — The sun's cooking you through your shirt. It doesn't like the seasoning.
+The sky|is a lie. — Blue, sunny, pleasant. You don't get days this nice. It's a rehearsal for worse, you soft cunt.
+You're still|reading this? — The sun's right behind you. The nice day's nearly gone and you spent it indoors, wet wipe.

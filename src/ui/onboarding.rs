@@ -1,11 +1,10 @@
-//! The first-run questions: how rude, where, and whose forecast.
-
 use super::app::{State, Step};
 use super::bar;
 use super::hand::INTRODUCTION;
 use super::parts::Icon;
 use super::sky::Look;
 use crate::barry::{Level, Scene};
+use crate::place::Place;
 use crate::units::Units;
 use crate::weather::Source;
 use rune::{Cx, El, ScrollSpec, col, el, row};
@@ -19,9 +18,9 @@ pub fn view(s: &State, cx: &Cx<State>, step: Step) -> El {
     let (number, content, next) = match step {
         Step::Level => (0, level(s, room), Some(t.button("Next", |s, _| s.step = Some(Step::Place)))),
         Step::Place => {
-            // Coming back to this step with a place already picked needs a way forward.
-            let next = s.place().map(|p| t.button(&format!("Keep {}", p.name), |s, _| s.step = Some(Step::Source)));
-            (1, place(s, room), next)
+            let keep = |place: &Place| t.button(&format!("Keep {}", place.name), |s, _| s.step = Some(Step::Source));
+            let next_if_picked_before = s.place().map(keep);
+            (1, place(s, room), next_if_picked_before)
         }
         Step::Source => (2, source(s), Some(t.button("Show me the weather", |s, _| s.finish_onboarding()))),
     };
@@ -29,7 +28,7 @@ pub fn view(s: &State, cx: &Cx<State>, step: Step) -> El {
         el().size(if i == number { 22.0 } else { 8.0 }, 8.0).radius(4.0).fill(if i == number {
             t.ink.into()
         } else {
-            t.soft(0.35)
+            t.soft_ink(0.35)
         })
     }));
     let back = if number > 0 {
@@ -76,16 +75,15 @@ fn level(s: &State, room: f32) -> El {
     let choices = Level::ALL.map(|level| {
         t.choice(level.name(), level.about(), s.level() == level, move |s, _| {
             s.settings.level = level;
-            s.lines_level = level;
         })
     });
-    col()
-        .gap(9.0)
-        .child(hello)
-        .child(el().h(4.0))
-        .child(t.heading("How rude should he be?"))
-        .children(choices)
-        .child(t.note(&format!("Rain, {}: \u{201c}{}\u{201d}", s.level().name().to_lowercase(), s.level().taste())))
+    col().gap(9.0).child(hello).child(el().h(4.0)).child(t.heading("How rude should he be?")).children(choices).child(
+        t.note(&format!(
+            "Rain, {}: \u{201c}{}\u{201d}",
+            s.level().name().to_lowercase(),
+            s.level().line_about_ordinary_rain()
+        )),
+    )
 }
 
 fn place(s: &State, room: f32) -> El {
@@ -96,8 +94,7 @@ fn place(s: &State, room: f32) -> El {
         Level::Drunk => "Where the fuck are you? Where the fuck am I?",
         Level::Fired => "Where do you live? I'm not allowed to write it down.",
     };
-    let typing = !s.search.text.text.trim().is_empty();
-    let below = if typing {
+    let below = if s.search.is_typing() {
         bar::found(s, State::add_place)
     } else {
         col().w_full().gap(6.0).child(bar::locate_button(s)).child(t.note(
@@ -108,18 +105,15 @@ fn place(s: &State, room: f32) -> El {
     col()
         .gap(14.0)
         .child(INTRODUCTION.remark(ask, [room, 130.0], 1.55, t.ink.into()))
-        .child(
-            t.field(&s.search.text, "Find a city", |s| &mut s.search.text)
-                .on_submit(|s: &mut State, _: &mut rune::Tx| s.search_now()),
-        )
+        .child(bar::search_field(s))
         .child(below)
 }
 
 fn source(s: &State) -> El {
     let t = s.theme();
-    let country = s.place().map_or("", |p| p.country.as_str());
-    // Offering a source that cannot work here would only end in an error.
-    let sources = Source::ALL.into_iter().filter(|&source| source != Source::Nws || country == "US").map(|source| {
+    let country = s.place().map_or("", |p| p.country_code.as_str());
+    let works_there = |source: &Source| *source != Source::Nws || country == "US";
+    let sources = Source::ALL.into_iter().filter(works_there).map(|source| {
         t.choice(source.name(), source.about(), s.settings.source == source, move |s, _| s.set_source(source))
     });
     col()
@@ -131,10 +125,9 @@ fn source(s: &State) -> El {
         .child(t.heading("Units"))
         .child(units(s))
         .child(el().h(6.0))
-        .child(t.print("All of this can be changed in settings.", 14.5, 400.0, t.soft(0.78)))
+        .child(t.print("All of this can be changed in settings.", 14.5, 400.0, t.soft_ink(0.78)))
 }
 
-/// The three sets of units.
 pub fn units(s: &State) -> El {
     let t = s.theme();
     col()

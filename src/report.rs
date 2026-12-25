@@ -1,25 +1,21 @@
-//! What there is to say about the weather at a place, ready to be drawn: the numbers, and the words
-//! that go with them. Every design draws the same report, so none of them works anything out, and
-//! nothing here knows what it will look like.
-
-use crate::barry::{Scene, Script, lines};
+use crate::barry::{Conditions, Scene, Script, lines};
 use crate::net::Error;
 use crate::place::{Place, Zone};
-use crate::units::{Units, compass};
-use crate::weather::{Air, Alert, Day, Forecast, HOUR, Hour, Sky, Source, sun};
-use std::rc::Rc;
+use crate::units::{
+    Celsius, DegreesFromNorth, KilometresPerHour, Percent, Units, UnixSeconds, chance_worth_saying, compass, percent,
+};
+use crate::weather::sun::{Daylight, SunHeight};
+use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
 
-/// What stands at the top.
+const MOST_DETAILS: usize = 6;
+const MOST_FACTS_OF_AN_HOUR: usize = 5;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Headline<'a> {
-    /// Barry's line, by its rows, and his remark.
-    Barry(&'a [String], &'a str),
-    /// A severe official warning, which goes before any joke: its name, and what to make of it. Set it
-    /// in plain letters.
-    Warning(&'a str, &'a str),
+    Barry { rows: &'a [String], remark: &'a str },
+    Warning { title: &'a str, remark: &'a str },
 }
 
-/// A detail: its value, its name, and a word about it, which may be empty.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Detail {
     pub value: String,
@@ -31,51 +27,45 @@ fn detail(value: String, name: &'static str, note: impl Into<String>) -> Detail 
     Detail { value, name, note: note.into() }
 }
 
-/// Rain in the next two hours.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Soon {
+pub struct NextTwoHours {
     pub sentence: String,
-    /// How hard it falls every quarter of an hour, in mm per hour.
-    pub rates: Vec<f32>,
+    pub millimetres_per_hour_by_quarter: Vec<f32>,
 }
 
-/// What an hour has to say about rain or snow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SunEvent {
+    pub time: UnixSeconds,
+    pub is_sunset: bool,
+}
+
 pub struct Fall {
     pub is_snow: bool,
-    /// With its unit.
-    pub amount: String,
+    pub amount_with_unit: String,
     pub chance: Option<String>,
 }
 
 pub struct Report<'a> {
     pub place: &'a Place,
-    pub forecast: &'a Rc<Forecast>,
+    pub forecast: &'a Forecast,
     pub script: &'a Script,
     pub units: Units,
     pub zone: Zone,
-    /// Unix seconds.
-    pub time: i64,
+    pub time: UnixSeconds,
     pub now: Hour,
-    /// The sun's height in degrees, and whether it is climbing.
-    pub sun: (f32, bool),
+    pub sun: SunHeight,
     pub scene: Scene,
-    /// The next 24 hours. The first has the temperature of now.
     pub ahead: Vec<Hour>,
     pub days: Vec<Day>,
-    /// The highest and the lowest temperature of the next 24 hours.
-    pub high: f32,
-    pub low: f32,
-    /// Nothing when it stays dry, or when the source has no such detail.
-    pub soon: Option<Soon>,
+    pub high: Celsius,
+    pub low: Celsius,
+    pub soon: Option<NextTwoHours>,
 }
 
 impl<'a> Report<'a> {
-    pub fn new(place: &'a Place, forecast: &'a Rc<Forecast>, script: &'a Script, units: Units, time: i64) -> Self {
+    pub fn new(place: &'a Place, forecast: &'a Forecast, script: &'a Script, units: Units, time: UnixSeconds) -> Self {
         let zone = place.zone();
-        let now = forecast.at(time);
-        let sun = sun::height(place.lat, place.lon, time);
-        let next = &forecast.hours[forecast.next_day(time)];
-        let scene = Scene::read(&now, next, sun.0 < -3.0);
+        let Conditions { now, next_24_hours: next, sun, scene } = Conditions::over(place, forecast, time);
         let high = next.iter().map(|h| h.temp).fold(now.temp, f32::max);
         let low = next.iter().map(|h| h.temp).fold(now.temp, f32::min);
         let mut ahead = next.to_vec();
@@ -87,101 +77,82 @@ impl<'a> Report<'a> {
 
     pub fn headline(&self) -> Headline<'a> {
         match self.warning() {
-            Some(alert) => Headline::Warning(&alert.title, lines::SERIOUS),
-            None => Headline::Barry(&self.script.head, &self.script.tail),
+            Some(alert) => Headline::Warning { title: &alert.title, remark: lines::SEVERE_WARNING },
+            None => Headline::Barry { rows: &self.script.head, remark: &self.script.tail },
         }
     }
 
-    /// A severe warning, while which Barry keeps quiet.
     pub fn warning(&self) -> Option<&'a Alert> {
-        self.forecast.alerts.iter().find(|alert| alert.severe)
+        self.forecast.severe_warning()
     }
 
-    /// The first warning that is not severe, when no other one is.
     pub fn advisory(&self) -> Option<&'a Alert> {
         self.forecast.alerts.first().filter(|_| self.warning().is_none())
     }
 
-    /// Barry's comment on the next 24 hours, if he may speak.
     pub fn about_hours(&self) -> Option<&'a str> {
         self.warning().is_none().then_some(&self.script.hours)
     }
 
-    /// Barry's comment on the week, if he may speak.
     pub fn about_week(&self) -> Option<&'a str> {
         self.warning().is_none().then_some(&self.script.week)
     }
 
-    /// `9 km/h south west wind`
-    pub fn wind(&self, speed: f32, from: f32) -> String {
-        format!("{} {} {} wind", self.units.wind(speed), self.units.wind_unit(), compass(from))
+    pub fn wind(&self, speed: KilometresPerHour, from: DegreesFromNorth) -> String {
+        format!("{} {} wind", self.units.wind_with_unit(speed), compass(from))
     }
 
-    /// The hours of a day.
     pub fn hours_of(&self, day: &Day) -> &'a [Hour] {
-        &self.forecast.hours[day.hours.clone()]
+        self.forecast.hours_of(day)
     }
 
-    /// Sunrises and sunsets between two times: when, and whether it is a sunset.
-    pub fn suns(&self, from: i64, to: i64) -> Vec<(i64, bool)> {
+    pub fn suns(&self, from: UnixSeconds, to: UnixSeconds) -> Vec<SunEvent> {
         let first = self.zone.midnight(from);
         let mut suns = Vec::new();
-        for midnight in [first, first + 24 * HOUR] {
-            if let sun::Sun::Rises { rise, set } = sun::day(self.place.lat, self.place.lon, midnight) {
-                suns.extend([(rise, false), (set, true)].into_iter().filter(|(time, _)| (from..to).contains(time)));
+        for midnight in [first, first + DAY] {
+            if let Daylight::Between { sunrise, sunset } = self.place.daylight(midnight) {
+                let events = [(sunrise, false), (sunset, true)].map(|(time, is_sunset)| SunEvent { time, is_sunset });
+                suns.extend(events.into_iter().filter(|event| (from..to).contains(&event.time)));
             }
         }
         suns
     }
 
-    // Hours
+    fn clock(&self, time: UnixSeconds) -> String {
+        self.units.clock(self.zone.hour(time))
+    }
 
-    /// `Now`, or when it starts.
     pub fn name_of(&self, hour: &Hour) -> String {
-        if (hour.time..hour.time + HOUR).contains(&self.time) {
-            "Now".to_owned()
-        } else {
-            self.units.clock(self.zone.hour(hour.time))
-        }
+        if (hour.time..hour.time + HOUR).contains(&self.time) { "Now".to_owned() } else { self.clock(hour.time) }
     }
 
-    /// The chance of rain in one of `hours`, or the amount for a source without percentages. Empty when
-    /// it stays dry.
     pub fn rain_of(&self, hour: &Hour, hours: &[Hour]) -> String {
-        let has_chance = hours.iter().any(|h| h.chance.is_some());
+        const LEAST_WATER: f32 = 0.05;
+        let source_gives_chances = hours.iter().any(|h| h.chance.is_some());
         let rain = match hour.chance {
-            Some(chance) if chance >= 0.05 && hour.wetness() > 0.0 => format!("{:.0}%", chance * 100.0),
-            None if !has_chance && hour.water >= 0.05 => {
-                self.units.rain(hour.water).replace(" mm", "").replace(" in", "")
-            }
-            _ => String::new(),
+            Some(_) if hour.wetness() > 0.0 => chance_worth_saying(hour.chance),
+            None if !source_gives_chances && hour.water >= LEAST_WATER => Some(self.units.rain_number(hour.water)),
+            _ => None,
         };
-        // Too little to show in these units.
-        if rain.contains(|c: char| matches!(c, '1'..='9')) { rain } else { String::new() }
+        rain.filter(|rain| is_more_than_nothing(rain)).unwrap_or_default()
     }
 
-    /// Whether the sun is down in the middle of an hour.
     pub fn is_dark(&self, hour: &Hour) -> bool {
-        sun::height(self.place.lat, self.place.lon, hour.time + HOUR / 2).0 < 0.0
+        self.place.sun_at(hour.middle()).is_down()
     }
 
-    // Days
-
-    /// `Today`, or the first three letters of the day's name.
     pub fn short_name(&self, index: usize) -> &'static str {
         if index == 0 { "Today" } else { &self.day_name(index)[..3] }
     }
 
     pub fn day_name(&self, index: usize) -> &'static str {
-        self.zone.weekday(self.days[index].start + 12 * HOUR)
+        self.zone.weekday(self.days[index].noon())
     }
 
-    /// `24 Dec`
     pub fn date_of(&self, index: usize) -> String {
-        self.zone.date(self.days[index].start + 12 * HOUR)
+        self.zone.date(self.days[index].noon())
     }
 
-    /// `today`, `tomorrow` or `in 3 days`
     pub fn away(&self, index: usize) -> String {
         match index {
             0 => "today".to_owned(),
@@ -190,21 +161,19 @@ impl<'a> Report<'a> {
         }
     }
 
-    /// The chance of rain on a day, or the amount for a source without percentages. Empty when it stays
-    /// dry.
     pub fn rain_on(&self, day: &Day) -> String {
-        match day.chance {
-            Some(chance) if chance >= 0.05 => format!("{:.0}%", chance * 100.0),
-            None if day.water >= 0.5 && self.units == Units::American => format!("{:.1}\"", day.water / 25.4),
-            None if day.water >= 0.5 => format!("{:.0} mm", day.water),
-            _ => String::new(),
-        }
+        const LEAST_WATER: f32 = 0.5;
+        let rain = match day.chance {
+            Some(_) => chance_worth_saying(day.chance),
+            None if day.water >= LEAST_WATER => Some(self.units.rain_in_short(day.water)),
+            None => None,
+        };
+        rain.filter(|rain| is_more_than_nothing(rain)).unwrap_or_default()
     }
 
-    /// `Rain, 3.2 mm, 80% chance`, or `Dry`
     pub fn fall_on(&self, day: &Day) -> String {
-        let chance = day.chance.map_or(String::new(), |c| format!(", {:.0}% chance", c * 100.0));
-        if day.snow >= 1.0 {
+        let chance = day.chance.map_or(String::new(), |chance| format!(", {} chance", percent(chance)));
+        if day.is_snowy() {
             format!("Snow, {}{chance}", self.units.snow(day.snow))
         } else if day.is_wet() {
             format!("Rain, {}{chance}", self.units.rain(day.water))
@@ -213,22 +182,16 @@ impl<'a> Report<'a> {
         }
     }
 
-    /// `Sun from 07:12 to 16:40`
     pub fn sun_on(&self, day: &Day) -> String {
-        match sun::day(self.place.lat, self.place.lon, day.start) {
-            sun::Sun::Rises { rise, set } => {
-                let clock = |time| self.units.clock(self.zone.hour(time));
-                format!("Sun from {} to {}", clock(rise), clock(set))
+        match self.place.daylight(day.start) {
+            Daylight::Between { sunrise, sunset } => {
+                format!("Sun from {} to {}", self.clock(sunrise), self.clock(sunset))
             }
-            sun::Sun::Up => "The sun never sets".to_owned(),
-            sun::Sun::Down => "The sun never rises".to_owned(),
+            Daylight::AllDay => "The sun never sets".to_owned(),
+            Daylight::Never => "The sun never rises".to_owned(),
         }
     }
 
-    // Details
-
-    /// Six details about now. Sources differ in what they publish, so these are the first six that are
-    /// known.
     pub fn details(&self) -> Vec<Detail> {
         let (units, now) = (self.units, &self.now);
         let mut details = vec![humidity(now.humidity)];
@@ -243,14 +206,15 @@ impl<'a> Report<'a> {
         }
         details.extend(peak_uv(&self.ahead));
         if let Some(air) = self.forecast.air {
-            let (Air::European(index) | Air::American(index)) = air;
-            details.push(detail(air.word().into(), "Air quality", format!("{index:.0}")));
+            details.push(detail(air.word().into(), "Air quality", format!("{:.0}", air.index())));
         }
         if let Some(pressure) = now.pressure {
-            let later = self.ahead.get(3).and_then(|h| h.pressure).unwrap_or(pressure) - pressure;
-            let trend = if later > 0.8 {
+            const STEADY_WITHIN: f32 = 0.8;
+            let in_three_hours = self.ahead.get(3).and_then(|h| h.pressure).unwrap_or(pressure);
+            let change = in_three_hours - pressure;
+            let trend = if change > STEADY_WITHIN {
                 "Rising"
-            } else if later < -0.8 {
+            } else if change < -STEADY_WITHIN {
                 "Falling"
             } else {
                 "Steady"
@@ -270,15 +234,14 @@ impl<'a> Report<'a> {
             details.push(detail(units.wind(gust), "Gusts now", units.wind_unit()));
         }
         if let Some(cloud) = now.cloud {
-            details.push(detail(format!("{:.0}%", cloud * 100.0), "Cloud cover", ""));
+            details.push(detail(percent(cloud), "Cloud cover", ""));
         }
         details.push(self.daylight(self.time));
         details.push(detail(units.wind(now.wind), "Wind now", units.wind_unit()));
-        details.truncate(6);
+        details.truncate(MOST_DETAILS);
         details
     }
 
-    /// Six details about a day, again the first that are known.
     pub fn details_of(&self, day: &Day) -> Vec<Detail> {
         let (units, hours) = (self.units, self.hours_of(day));
         let known = |value: fn(&Hour) -> Option<f32>| hours.iter().filter_map(value).collect::<Vec<_>>();
@@ -292,76 +255,76 @@ impl<'a> Report<'a> {
             peak_uv(hours),
             gust.map(|g| detail(units.wind(g), "Top gust", units.wind_unit())),
             Some(self.daylight(day.start)),
-            mean(|h| h.cloud).map(|c| detail(format!("{:.0}%", c * 100.0), "Cloud cover", "")),
+            mean(|h| h.cloud).map(|c| detail(percent(c), "Cloud cover", "")),
             mean(|h| h.margin).map(|m| detail(units.margin(m), "Likely range", "")),
             mean(|h| h.pressure).map(|p| detail(format!("{p:.0} hPa"), "Pressure", "")),
             mean(|h| h.dew).map(|d| detail(units.temp(d), "Dew point", "")),
             Some(detail(units.wind(day.wind), "Strongest wind", units.wind_unit())),
             Some(detail(units.rain(day.water), "Rain and snow", "")),
         ];
-        details.into_iter().flatten().take(6).collect()
+        details.into_iter().flatten().take(MOST_DETAILS).collect()
     }
 
-    /// The rain or snow in an hour.
     pub fn fall_in(&self, hour: &Hour) -> Fall {
+        const LEAST_TO_COUNT: f32 = 0.05;
         let units = self.units;
-        let is_snow = hour.snow >= 0.05 || hour.sky == Sky::Snow;
-        let amount = if is_snow && hour.snow >= 0.05 {
+        let has_snow = hour.snow >= LEAST_TO_COUNT;
+        let is_snow = has_snow || hour.sky == Sky::Snow;
+        let amount_with_unit = if has_snow {
             units.snow(hour.snow)
-        } else if !is_snow && hour.water >= 0.05 {
+        } else if is_snow {
+            format!("0 {}", units.snow_unit())
+        } else if hour.water >= LEAST_TO_COUNT {
             units.rain(hour.water)
         } else {
-            let unit = match (units == Units::American, is_snow) {
-                (true, _) => "in",
-                (false, true) => "cm",
-                (false, false) => "mm",
-            };
-            format!("0 {unit}")
+            format!("0 {}", units.rain_unit())
         };
-        Fall { is_snow, amount, chance: hour.chance.map(|c| format!("{:.0}%", c * 100.0)) }
+        Fall { is_snow, amount_with_unit, chance: hour.chance.map(percent) }
     }
 
-    /// Up to five more facts about an hour, a short name and a value each: the first that are known.
     pub fn facts_of(&self, hour: &Hour) -> Vec<(&'static str, String)> {
         let units = self.units;
         let facts = [
             hour.gust.map(|g| ("gusts", units.wind(g))),
             Some(("humid", format!("{:.0}%", hour.humidity))),
             hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
-            hour.cloud.map(|c| ("cloud", format!("{:.0}%", c * 100.0))),
+            hour.cloud.map(|cloud| ("cloud", percent(cloud))),
             hour.dew.map(|dew| ("dew", units.temp(dew))),
             hour.pressure.map(|p| ("hPa", format!("{p:.0}"))),
             hour.visibility.map(|v| ("sight", units.distance(v))),
         ];
-        facts.into_iter().flatten().take(5).collect()
+        facts.into_iter().flatten().take(MOST_FACTS_OF_AN_HOUR).collect()
     }
 
-    /// Length of the day, or the next sunrise during a polar night.
-    fn daylight(&self, time: i64) -> Detail {
-        let (place, midnight) = (self.place, self.zone.midnight(time));
-        match sun::day(place.lat, place.lon, midnight) {
-            sun::Sun::Rises { rise, set } => {
-                let minutes = (set - rise) / 60;
+    fn daylight(&self, time: UnixSeconds) -> Detail {
+        const LONGEST_POLAR_NIGHT_IN_DAYS: i64 = 200;
+        let midnight = self.zone.midnight(time);
+        match self.place.daylight(midnight) {
+            Daylight::Between { sunrise, sunset } => {
+                let minutes = (sunset - sunrise) / MINUTE;
                 detail(format!("{} h {:02}", minutes / 60, minutes % 60), "Daylight", "")
             }
-            sun::Sun::Up => detail("24 h".into(), "Daylight", "Midnight sun"),
-            sun::Sun::Down => {
-                let next = (1..200)
-                    .map(|day| midnight + day * 24 * HOUR)
-                    .find(|&day| sun::day(place.lat, place.lon, day) != sun::Sun::Down);
+            Daylight::AllDay => detail("24 h".into(), "Daylight", "Midnight sun"),
+            Daylight::Never => {
+                let next = (1..LONGEST_POLAR_NIGHT_IN_DAYS)
+                    .map(|day| midnight + day * DAY)
+                    .find(|&day| self.place.daylight(day) != Daylight::Never);
                 detail(next.map_or("None".into(), |day| self.zone.date(day)), "Next sunrise", "")
             }
         }
     }
 
-    /// Whose forecast it is and from when.
     pub fn credit(&self) -> String {
-        let updated = self.units.clock(self.zone.hour(self.forecast.fetched));
+        let updated = self.clock(self.forecast.fetched);
         format!("Forecast from {}, updated {updated}", self.forecast.source.name())
     }
 }
 
-fn humidity(percent: f32) -> Detail {
+fn is_more_than_nothing(amount: &str) -> bool {
+    amount.contains(|digit: char| matches!(digit, '1'..='9'))
+}
+
+fn humidity(percent: Percent) -> Detail {
     let word = match percent {
         h if h < 35.0 => "Dry",
         h if h < 65.0 => "Normal",
@@ -371,7 +334,6 @@ fn humidity(percent: f32) -> Detail {
     detail(format!("{percent:.0}%"), "Humidity", word)
 }
 
-/// The strongest sun in some hours, if the source knows.
 fn peak_uv(hours: &[Hour]) -> Option<Detail> {
     let uv = hours.iter().filter_map(|h| h.uv).reduce(f32::max)?;
     let word = match uv.round() as i32 {
@@ -384,17 +346,20 @@ fn peak_uv(hours: &[Hour]) -> Option<Detail> {
     Some(detail(format!("{uv:.0}"), "Peak UV", word))
 }
 
-/// A sentence about rain in the next two hours, and how hard it will fall.
-pub fn soon(forecast: &Forecast, now: &Hour, time: i64) -> Option<Soon> {
-    let (start, quarters) = forecast.soon.as_ref()?;
-    let passed = usize::try_from((time - start) / 900).ok()?;
-    let rates: Vec<f32> = quarters.get(passed..)?.iter().map(|q| q * 4.0).collect();
-    if rates.len() < 4 || rates.iter().all(|&r| r < 0.3) {
+pub fn soon(forecast: &Forecast, now: &Hour, time: UnixSeconds) -> Option<NextTwoHours> {
+    const QUARTER: i64 = 15 * MINUTE;
+    const QUARTERS_PER_HOUR: f32 = 4.0;
+    const FEWEST_QUARTERS: usize = 4;
+    const LEAST_RATE: f32 = 0.3;
+    let rain = forecast.soon.as_ref()?;
+    let passed = usize::try_from((time - rain.start) / QUARTER).ok()?;
+    let rates: Vec<f32> = rain.amounts.get(passed..)?.iter().map(|amount| amount * QUARTERS_PER_HOUR).collect();
+    if rates.len() < FEWEST_QUARTERS || rates.iter().all(|&rate| rate < LEAST_RATE) {
         return None;
     }
     let what = if matches!(now.sky, Sky::Snow) || now.temp <= 0.0 { "Snow" } else { "Rain" };
-    let minutes = |quarter: usize| quarter * 15;
-    let wet = |r: &f32| *r >= 0.3;
+    let minutes = |quarter: usize| quarter as i64 * QUARTER / MINUTE;
+    let wet = |r: &f32| *r >= LEAST_RATE;
     let sentence = if !wet(&rates[0]) {
         let begins = rates.iter().position(wet)?;
         format!("{what} in about {} minutes", minutes(begins))
@@ -411,10 +376,9 @@ pub fn soon(forecast: &Forecast, now: &Hour, time: i64) -> Option<Soon> {
             format!("{what} for the next two hours")
         }
     };
-    Some(Soon { sentence, rates })
+    Some(NextTwoHours { sentence, millimetres_per_hour_by_quarter: rates })
 }
 
-/// What went wrong, in plain words.
 pub fn problem(error: &Error, source: Source) -> String {
     match error {
         Error::Offline(_) => "The forecast could not be reached.".to_owned(),
@@ -423,8 +387,7 @@ pub fn problem(error: &Error, source: Source) -> String {
     }
 }
 
-/// Breaks a warning's name into at most two rows.
-pub fn in_rows(title: &str) -> Vec<String> {
+pub fn title_in_two_rows(title: &str) -> Vec<String> {
     let words: Vec<&str> = title.split_whitespace().collect();
     let per_row = words.len().div_ceil(2).max(1);
     words.chunks(per_row).map(|row| row.join(" ")).collect()
@@ -433,6 +396,7 @@ pub fn in_rows(title: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::weather::RainByQuarterHour;
 
     fn raining(quarters: &[f32]) -> Option<String> {
         let forecast = Forecast {
@@ -441,7 +405,7 @@ mod tests {
             expires: None,
             hours: Vec::new(),
             current: None,
-            soon: Some((0, quarters.to_vec())),
+            soon: Some(RainByQuarterHour { start: 0, amounts: quarters.to_vec() }),
             air: None,
             alerts: Vec::new(),
         };
@@ -458,9 +422,9 @@ mod tests {
     }
 
     #[test]
-    fn warnings_fit_in_three_rows() {
-        assert_eq!(in_rows("Tornado Warning"), ["Tornado", "Warning"]);
-        assert_eq!(in_rows("Extreme Cold Warning Now"), ["Extreme Cold", "Warning Now"]);
-        assert!(in_rows("A very long name of a warning").len() <= 3);
+    fn the_title_of_a_warning_takes_at_most_two_rows() {
+        assert_eq!(title_in_two_rows("Tornado Warning"), ["Tornado", "Warning"]);
+        assert_eq!(title_in_two_rows("Extreme Cold Warning Now"), ["Extreme Cold", "Warning Now"]);
+        assert!(title_in_two_rows("A very long name of a warning").len() == 2);
     }
 }

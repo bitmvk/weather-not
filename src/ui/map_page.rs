@@ -5,7 +5,7 @@
 use super::app::State;
 use super::map::{Map, Panel};
 use super::palette::{Rgb, WHITE, rgb};
-use super::parts::{Icon, Press, Slides, print, storm_mark};
+use super::parts::{FeltPress, Icon, Slides, print, storm_mark};
 use super::theme::Theme;
 use super::{map_foot, map_key, tape};
 use crate::map::paint::{self, View, world};
@@ -84,8 +84,8 @@ fn times(s: &State, tall: f32) -> El {
             .size(tape::WIDE, BUTTON)
             .radius(t.corner(BUTTON / 2.0))
             .center()
-            .fill(t.panel.into())
-            .border(1.0, t.edge())
+            .fill(t.panel_over_the_map.into())
+            .border(1.0, t.panel_edge())
             .role("button")
             .label("Back to now")
             .press_scale(0.9)
@@ -122,8 +122,8 @@ pub fn round(t: &Theme, icon: Icon, label: &str, press: impl Fn(&mut State, &mut
         .size(THUMB, THUMB)
         .radius(t.corner(THUMB / 2.0))
         .center()
-        .fill(t.panel.into())
-        .border(1.0, t.edge())
+        .fill(t.panel_over_the_map.into())
+        .border(1.0, t.panel_edge())
         .role("button")
         .label(label)
         .press_scale(0.9)
@@ -491,8 +491,8 @@ fn tags(s: &State, [width, height]: [f32; 2], top: f32, [from, to]: [f32; 2]) ->
             .gap(5.0)
             .items_center()
             .radius(t.corner(15.0))
-            .fill(t.panel.into())
-            .border(1.0, t.edge())
+            .fill(t.panel_over_the_map.into())
+            .border(1.0, t.panel_edge())
             .role("button")
             .label(format!("Go to {}", storm.name))
             .press_scale(0.94)

@@ -4,7 +4,7 @@
 use super::app::State;
 use super::map::Map;
 use super::palette::rgb;
-use super::parts::{Icon, Press};
+use super::parts::{FeltPress, Icon};
 use crate::weather::HOUR;
 use rune::{Drag, El, Haptic, LineCap, Live, Phase, Shape, Tx, canvas, el, row};
 
@@ -183,14 +183,14 @@ pub fn view(s: &State, height: f32) -> El {
                 h if h % 3 == 0 => (9.0, 0.7),
                 _ => (5.0, 0.4),
             };
-            marks = marks.line([WIDE - long, at], [WIDE, at], 1.2, LineCap::Butt, t.soft(strength));
+            marks = marks.line([WIDE - long, at], [WIDE, at], 1.2, LineCap::Butt, t.soft_ink(strength));
             let name = match hour {
                 0 => zone.as_ref().map(|zone| {
                     let date = zone.date(time);
                     let number = date.split(' ').next().unwrap_or_default();
                     t.print(format!("{} {number}", day(time)), 11.0, 800.0, t.ink).absolute(6.0, at + 2.0)
                 }),
-                h if h % 3 == 0 => Some(t.print(clock(time), 10.0, 500.0, t.soft(0.75)).absolute(6.0, at - 6.5)),
+                h if h % 3 == 0 => Some(t.print(clock(time), 10.0, 500.0, t.soft_ink(0.75)).absolute(6.0, at - 6.5)),
                 _ => None,
             };
             names.extend(name.filter(|_| !is_near_now));
@@ -228,7 +228,7 @@ pub fn view(s: &State, height: f32) -> El {
         _ => clock(shown),
     };
     // Not white yet while the picture is still of another time.
-    let paper = if is_playing || map.is_current(s.now) { t.main } else { t.panel.mix(t.main, 0.55) };
+    let paper = if is_playing || map.is_current(s.now) { t.picked } else { t.panel_over_the_map.mix(t.picked, 0.55) };
     let label = row()
         .key("time")
         .pin(None, Some(height / 2.0 - 12.0), Some(13.0), None)
@@ -238,11 +238,11 @@ pub fn view(s: &State, height: f32) -> El {
         .radius(t.corner(12.0))
         .fill(paper.into())
         .shadow(2.0, 8.0, rgb(0).alpha(0.3))
-        .child(t.print(&says, 13.0, 750.0, t.panel))
+        .child(t.print(&says, 13.0, 750.0, t.panel_over_the_map))
         .children(
             storm
                 .and_then(|storm| storm.at(shown))
-                .map(|fix| t.print(s.units().wind(fix.wind * 3.6), 13.0, 850.0, t.panel)),
+                .map(|fix| t.print(s.units().wind(fix.wind * 3.6), 13.0, 850.0, t.panel_over_the_map)),
         );
     let label = if storm.is_some() { label.w(WINDS + WIDE - 13.0).justify_between() } else { label };
     let needle = el().pin(None, Some(height / 2.0 - 1.5), Some(0.0), None).size(16.0, 3.0).fill(paper.into());
@@ -254,7 +254,7 @@ pub fn view(s: &State, height: f32) -> El {
         for fix in storm.fixes().filter(|fix| (from..=to).contains(&fix.time)) {
             let (at, long) = (y(fix.time), 24.0 * fix.wind / strongest);
             let is_seen = storm.seen.last().is_some_and(|last| fix.time <= last.time);
-            bars = bars.rounded_rect([7.0, at - 3.0, long, 6.0], 2.0, t.soft(if is_seen { 0.95 } else { 0.45 }));
+            bars = bars.rounded_rect([7.0, at - 3.0, long, 6.0], 2.0, t.soft_ink(if is_seen { 0.95 } else { 0.45 }));
             names.push(t.print(s.units().wind(fix.wind * 3.6), 10.5, 650.0, t.ink).absolute(10.0 + long, at - 7.0));
         }
         let winds = el()
@@ -267,8 +267,8 @@ pub fn view(s: &State, height: f32) -> El {
             .absolute(-WINDS - 3.0, 0.0)
             .size(WINDS, height)
             .clip_rounded(t.corner(14.0))
-            .fill(t.panel.into())
-            .border(1.0, t.edge())
+            .fill(t.panel_over_the_map.into())
+            .border(1.0, t.panel_edge())
             .child(winds)
     });
     let times = el()
@@ -299,8 +299,8 @@ pub fn view(s: &State, height: f32) -> El {
     el().key("clock")
         .size(WIDE, height + FOOT)
         // Two fills, as what is ahead would shine through at the corners.
-        .child(all().clip_rounded(t.corner(18.0)).fill(t.panel.into()).child(foot))
+        .child(all().clip_rounded(t.corner(18.0)).fill(t.panel_over_the_map.into()).child(foot))
         .child(times)
-        .child(all().radius(t.corner(18.0)).border(1.0, t.edge()))
+        .child(all().radius(t.corner(18.0)).border(1.0, t.panel_edge()))
         .child(play)
 }

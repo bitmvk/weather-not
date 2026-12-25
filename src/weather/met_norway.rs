@@ -1,9 +1,13 @@
-//! MET Norway's Locationforecast: worldwide, no key, data under CC BY 4.0.
-
-use super::{Forecast, HOUR, Hour, Sky, Source, feels_like, hourly};
+use super::{
+    COORDINATE_DECIMALS_TOLD_TO_SOURCES, Forecast, HOUR, Hour, KMH_PER_METRE_PER_SECOND, Sky, Source,
+    apparent_temperature, one_for_every_hour,
+};
 use crate::net::{self, Error};
 use crate::place::Place;
 use serde::Deserialize;
+
+const HUMIDITY_WHEN_UNKNOWN: f32 = 60.0;
+const SNOW_CENTIMETRES_PER_WATER_MILLIMETRE: f32 = 1.0;
 
 #[derive(Deserialize)]
 struct Body {
@@ -36,7 +40,6 @@ struct Instant {
 #[derive(Deserialize)]
 struct Details {
     air_temperature: f32,
-    /// Only for the Nordics.
     air_temperature_percentile_10: Option<f32>,
     air_temperature_percentile_90: Option<f32>,
     apparent_air_temperature: Option<f32>,
@@ -46,7 +49,6 @@ struct Details {
     relative_humidity: Option<f32>,
     ultraviolet_index_clear_sky: Option<f32>,
     wind_from_direction: Option<f32>,
-    /// Metres per second, as is the gust.
     wind_speed: Option<f32>,
     wind_speed_of_gust: Option<f32>,
 }
@@ -71,8 +73,10 @@ struct Amounts {
 
 pub fn fetch(place: &Place) -> Result<Forecast, Error> {
     let url = format!(
-        "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={:.2}&lon={:.2}",
-        place.lat, place.lon
+        "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={:.digits$}&lon={:.digits$}",
+        place.lat,
+        place.lon,
+        digits = COORDINATE_DECIMALS_TOLD_TO_SOURCES
     );
     let answer = net::get::<Body>(&url)?;
     let mut forecast = read(answer.body)?;
@@ -81,35 +85,24 @@ pub fn fetch(place: &Place) -> Result<Forecast, Error> {
 }
 
 fn read(body: Body) -> Result<Forecast, Error> {
-    // The last step has no period after it, so it only marks where the forecast ends.
-    let hours = hourly(&body.properties.timeseries.iter().map(hour).collect::<Vec<_>>());
+    let hours = one_for_every_hour(&body.properties.timeseries.iter().map(hour).collect::<Vec<_>>());
     if hours.is_empty() {
         return Err(Error::Bad("The forecast was empty".into()));
     }
-    Ok(Forecast {
-        source: Source::MetNorway,
-        fetched: jiff::Timestamp::now().as_second(),
-        expires: None,
-        hours,
-        current: None,
-        soon: None,
-        air: None,
-        alerts: Vec::new(),
-    })
+    Ok(Forecast::just_fetched(Source::MetNorway, hours))
 }
 
 fn hour(step: &Step) -> Hour {
     let d = &step.data.instant.details;
-    // The first days come hour by hour, the rest in blocks of six hours.
-    let (period, length) = match (&step.data.next_1_hours, &step.data.next_6_hours) {
+    let (period, hours_in_period) = match (&step.data.next_1_hours, &step.data.next_6_hours) {
         (Some(one), _) => (Some(one), 1.0),
         (None, six) => (six.as_ref(), 6.0),
     };
     let symbol = period.and_then(|p| p.summary.as_ref()).map_or("cloudy", |s| &s.symbol_code);
-    let sky = sky(symbol);
-    let water = period.and_then(|p| p.details.precipitation_amount).unwrap_or(0.0) / length;
-    let wind = d.wind_speed.unwrap_or(0.0) * 3.6;
-    let humidity = d.relative_humidity.unwrap_or(60.0);
+    let sky = sky_of_symbol(symbol);
+    let water = period.and_then(|p| p.details.precipitation_amount).unwrap_or(0.0) / hours_in_period;
+    let wind = d.wind_speed.unwrap_or(0.0) * KMH_PER_METRE_PER_SECOND;
+    let humidity = d.relative_humidity.unwrap_or(HUMIDITY_WHEN_UNKNOWN);
     let time = step.time.as_second();
     Hour {
         time: time - time.rem_euclid(HOUR),
@@ -118,14 +111,13 @@ fn hour(step: &Step) -> Hour {
             .air_temperature_percentile_10
             .zip(d.air_temperature_percentile_90)
             .map(|(low, high)| (high - low) / 2.0),
-        feels: d.apparent_air_temperature.unwrap_or_else(|| feels_like(d.air_temperature, humidity, wind)),
+        feels: d.apparent_air_temperature.unwrap_or_else(|| apparent_temperature(d.air_temperature, humidity, wind)),
         sky,
         chance: period.and_then(|p| p.details.probability_of_precipitation).map(|p| p / 100.0),
         water,
-        // Roughly one centimetre of snow for each millimetre of water.
-        snow: if sky == Sky::Snow { water } else { 0.0 },
+        snow: if sky == Sky::Snow { water * SNOW_CENTIMETRES_PER_WATER_MILLIMETRE } else { 0.0 },
         wind,
-        gust: d.wind_speed_of_gust.map(|g| g * 3.6),
+        gust: d.wind_speed_of_gust.map(|gust| gust * KMH_PER_METRE_PER_SECOND),
         wind_from: d.wind_from_direction.unwrap_or(0.0),
         humidity,
         dew: d.dew_point_temperature,
@@ -136,8 +128,7 @@ fn hour(step: &Step) -> Hour {
     }
 }
 
-/// Reads a symbol name such as `lightrainshowersandthunder_day`.
-fn sky(symbol: &str) -> Sky {
+fn sky_of_symbol(symbol: &str) -> Sky {
     let has = |word| symbol.contains(word);
     if has("thunder") {
         Sky::Thunder
@@ -172,14 +163,14 @@ mod tests {
         assert!(forecast.hours.windows(2).all(|w| w[1].time - w[0].time == HOUR));
         let first = &forecast.hours[0];
         assert_eq!((first.temp, first.feels, first.sky), (2.3, -1.1, Sky::Clear));
-        assert!((first.wind - 3.4 * 3.6).abs() < 0.01);
+        assert!((first.wind - 3.4 * KMH_PER_METRE_PER_SECOND).abs() < 0.01);
     }
 
     #[test]
     fn reads_symbols() {
-        assert_eq!(sky("lightrainshowersandthunder_day"), Sky::Thunder);
-        assert_eq!(sky("heavysnowshowers_night"), Sky::Snow);
-        assert_eq!(sky("partlycloudy_day"), Sky::Partly);
-        assert_eq!(sky("fair_day"), Sky::Clear);
+        assert_eq!(sky_of_symbol("lightrainshowersandthunder_day"), Sky::Thunder);
+        assert_eq!(sky_of_symbol("heavysnowshowers_night"), Sky::Snow);
+        assert_eq!(sky_of_symbol("partlycloudy_day"), Sky::Partly);
+        assert_eq!(sky_of_symbol("fair_day"), Sky::Clear);
     }
 }

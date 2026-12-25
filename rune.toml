@@ -1,4 +1,3 @@
-# How `rune android build` packs the app.
 [android]
 manifest = "android/AndroidManifest.xml"
 res = "android/res"

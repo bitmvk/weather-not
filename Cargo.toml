@@ -15,8 +15,6 @@ name = "weather_not"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Rune is young and changes often, so it is pinned to one revision. Most of it is for desktops, video
-# and developers, so the phone only gets what the app uses.
 rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250", default-features = false, features = [
     "accessibility",
     "layer-effects",
@@ -27,19 +25,16 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f12
     "uber-shaders",
     "wgsl-compiler",
 ] }
-# Time zones are built in, so they never depend on the phone.
 jiff = { version = "0.2", features = ["serde", "tzdb-bundle-always"] }
 image-webp = "0.2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-# Draws the map: coasts, streets and wind.
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
-# On a computer, everything: windows, and the tools for screenshots and tests.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250" }
 
@@ -56,16 +51,14 @@ debug = false
 opt-level = 1
 
 [profile.release]
-# For the smallest app, at the price of a slow build. "fat" LTO needs over 5 GB of memory. Panics have to
-# unwind: `home_screen` catches them.
 lto = "thin"
 codegen-units = 1
+panic = "unwind"
 strip = "symbols"
 
 [profile.release.package."*"]
 opt-level = "z"
 
-# What runs in every frame. At "z" too, a frame of the map takes twice as long as it could.
 [profile.release.package]
 rune-core = { opt-level = "s" }
 rune-el = { opt-level = "s" }
@@ -75,7 +68,6 @@ rune-render-core = { opt-level = "s" }
 rune-runtime = { opt-level = "s" }
 rune-runtime-paint = { opt-level = "s" }
 rune-text = { opt-level = "s" }
-# What paints the map has to be fast, as the app's own code does.
 tiny-skia = { opt-level = 3 }
 tiny-skia-path = { opt-level = 3 }
 image-webp = { opt-level = 3 }

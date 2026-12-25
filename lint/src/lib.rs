@@ -29,8 +29,7 @@ pub const LINTED_PATHS: [&str; 18] = [
     "tools",
 ];
 
-pub const AWAITING_CLEANUP: [&str; 9] =
-    [".cargo/config.toml", ".github", "Cargo.toml", "android", "examples", "rune.toml", "src", "tests", "tools"];
+pub const AWAITING_CLEANUP: [&str; 5] = [".github", "android", "examples", "src", "tools"];
 
 const FOLDERS_THAT_TOOLS_WRITE: [&str; 2] = ["__pycache__", "target"];
 const MOST_COMMENTS_SHOWN: usize = 50;

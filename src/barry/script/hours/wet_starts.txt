@@ -1,0 +1,19 @@
+[On air]
+Dry until {start}, then rain.
+Rain arrives around {start}.
+Plan around rain at {start}.
+
+[Off air]
+Rain at {start}, dammit.
+Fine until {start}. Then it's your problem.
+Get home by {start} or get wet. Simple.
+
+[Drunk]
+It all goes to shit at {start}.
+Rain at {start}. Be under something. Or someone.
+Dry till {start}, then fucked.
+
+[Fired]
+Everything good ends at {start}. I'd know. Mine was a Tuesday.
+Rain at {start}. Finally, a plan for the evening.
+Dry until {start}. Don't get fucking attached.

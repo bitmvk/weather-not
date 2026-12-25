@@ -5,8 +5,8 @@ use super::bar;
 use super::desk::Desk;
 use super::palette::rgb;
 use super::widget::{Choice, Kind, Spot, Widget};
-use crate::barry::{Briefing, Level, Random};
-use rune::{Cx, El, Tx, col, el, row};
+use crate::barry::{Briefing, Level, SplitMix64};
+use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
 
 pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
@@ -47,11 +47,8 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
     let part = t
         .section("Which city")
         .child(t.note("A city you pick stays on this widget, whatever you do in the app."))
-        .child(
-            t.field(&s.search.text, "Find a city", |s| &mut s.search.text)
-                .on_submit(|s: &mut State, _: &mut Tx| s.search_now()),
-        );
-    if !s.search.text.text.trim().is_empty() {
+        .child(bar::search_field(s));
+    if s.search.is_typing() {
         return part.child(bar::found(s, move |s, place| s.set_widget_spot(id, Spot::of(&place))).key("found"));
     }
     let app = t.choice("As in the app", "Changes with the city you pick there.", *chosen == Spot::App, move |s, _| {
@@ -60,7 +57,8 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
     // One that the app does not have comes after those that it has.
     let own = chosen.city().filter(|_| !s.settings.places.iter().any(|place| chosen.is(place)));
     let cities = s.settings.places.iter().chain(own).map(|place| {
-        let about = if place.here { "Where you are, as of the last time the app was open." } else { &place.area };
+        let about =
+            if place.follows_the_phone { "Where you are, as of the last time the app was open." } else { &place.area };
         let spot = Spot::of(place);
         t.choice(&place.name, about, chosen.is(place), move |s, _| s.set_widget_spot(id, spot.clone()))
     });
@@ -70,14 +68,14 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
 /// The widget as it will look, with words Barry made up for here.
 fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
     let room = cx.window_size().0 - 40.0;
-    let [width, height] = s.placed(id).size;
+    let [width, height] = s.placed(id).size_in_points;
     let size = [width.min(room), height];
     let see_through = choice.see_through;
-    let place = choice.spot.find(&s.settings).cloned();
+    let place = s.settings.place_of(&choice.spot).cloned();
     let forecast = place.as_ref().and_then(|place| s.forecast_for(place)).map(|f| (**f).clone());
     let level = choice.level.unwrap_or(s.level());
     // The same words for as long as the page is open.
-    let mut desk = Desk { hand: id.unsigned_abs() as usize, random: Random(7), ..Desk::default() };
+    let mut desk = Desk { hand: id.unsigned_abs() as usize, random: SplitMix64(7), ..Desk::default() };
     let known = place.as_ref().zip(forecast.as_ref());
     desk.briefing = known.map(|(place, f)| Briefing::new(f, place, s.units(), s.now));
     desk.write(level, s.error.as_ref());
@@ -100,7 +98,7 @@ pub fn list(s: &State) -> El {
     }
     let rows = s.widgets.iter().map(|placed| {
         let (id, chosen) = (placed.id, s.settings.widget(placed));
-        let city = chosen.spot.find(&s.settings).map_or("", |place| &place.name);
+        let city = s.settings.place_of(&chosen.spot).map_or("", |place| &place.name);
         t.link(&format!("{}, {city}", chosen.kind().name()), move |s, _| s.open_widget(id))
     });
     part.children(rows)

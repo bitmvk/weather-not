@@ -5,7 +5,7 @@ use super::app::State;
 use super::map::{Map, Panel};
 use super::map_page::{GAP, THUMB, round};
 use super::palette::{WHITE, rgb};
-use super::parts::{Icon, Press, Slides, print};
+use super::parts::{FeltPress, Icon, Slides, print};
 use super::tape;
 use super::theme::Theme;
 use crate::map::storms::{Fix, distance};
@@ -54,8 +54,8 @@ fn buttons(s: &State, width: f32, is_open: bool) -> El {
         .gap(7.0)
         .items_center()
         .radius(t.corner(THUMB / 2.0))
-        .fill(t.panel.into())
-        .border(1.0, t.edge())
+        .fill(t.panel_over_the_map.into())
+        .border(1.0, t.panel_edge())
         .role("button")
         .label("Maps and layers")
         .expanded(is_open)
@@ -64,8 +64,8 @@ fn buttons(s: &State, width: f32, is_open: bool) -> El {
         // A narrow screen has no room for it.
         .children((width > 330.0).then(|| map_icon(map.kind).draw(18.0, t.ink)))
         .child(t.print(map.kind.name(), 15.0, 750.0, t.ink))
-        .children(map.kind.type_name().map(|name| t.print(name, 13.5, 550.0, t.soft(0.8))))
-        .child(if is_open { Icon::Down } else { Icon::Up }.draw(14.0, t.soft(0.8)));
+        .children(map.kind.type_name().map(|name| t.print(name, 13.5, 550.0, t.soft_ink(0.8))))
+        .child(if is_open { Icon::Down } else { Icon::Up }.draw(14.0, t.soft_ink(0.8)));
     row()
         .key("buttons")
         .gap(GAP)
@@ -84,7 +84,7 @@ fn word(
     is_tall: bool,
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
-    let (fill, ink) = if picked { (t.main.into(), t.panel) } else { (t.ink.alpha(0.0), t.ink) };
+    let (fill, ink) = if picked { (t.picked.into(), t.panel_over_the_map) } else { (t.ink.alpha(0.0), t.ink) };
     let part = if is_tall {
         col().h(TILE).gap(1.0).radius(t.corner(12.0))
     } else {
@@ -121,16 +121,21 @@ fn switch(t: &Theme, map: &Map, layer: Layer, wide: f32) -> El {
         _ if is_far => "Zoom in",
         _ => layer.name(),
     };
-    let ink = if is_on && !is_far { t.ink.into() } else { t.soft(0.65) };
+    let ink = if is_on && !is_far { t.ink.into() } else { t.soft_ink(0.65) };
     let corner = |mark: El| mark.pin(None, Some(5.0), Some(6.0), None);
     let mark = match map.layers.over(map.kind).lines {
         lines if layer == Layer::Wind => {
-            let dot =
-                |is_lit: bool| el().size(5.0, 5.0).radius(2.5).fill(if is_lit { t.ink.into() } else { t.soft(0.3) });
+            let dot = |is_lit: bool| {
+                el().size(5.0, 5.0).radius(2.5).fill(if is_lit { t.ink.into() } else { t.soft_ink(0.3) })
+            };
             Some(row().gap(3.0).child(dot(is_on)).child(dot(lines == Lines::Moving)))
         }
         _ => is_on.then(|| {
-            el().size(11.0, 11.0).radius(5.5).center().fill(t.ink.into()).child(Icon::Check.draw(8.0, t.panel))
+            el().size(11.0, 11.0)
+                .radius(5.5)
+                .center()
+                .fill(t.ink.into())
+                .child(Icon::Check.draw(8.0, t.panel_over_the_map))
         }),
     };
     col()
@@ -240,8 +245,8 @@ pub fn storm_button(s: &State) -> Option<El> {
         .px(if count > 9 { 4.0 } else { 6.0 })
         .center()
         .radius(t.corner(9.0))
-        .fill(t.main.into())
-        .child(t.print(count.to_string(), 11.0, 800.0, t.panel));
+        .fill(t.picked.into())
+        .child(t.print(count.to_string(), 11.0, 800.0, t.panel_over_the_map));
     let button = round(&t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::Storms(None))).child(badge);
     Some(button.slides(Edge::Leading))
 }
@@ -269,7 +274,7 @@ fn failed(t: &Theme, map: &Map) -> Option<El> {
         .press_scale(0.96)
         .tap(|s, _| s.retry_map())
         .child(t.print("No answer. Try again", 13.5, 700.0, t.ink))
-        .child(t.print(why, 11.0, 400.0, t.soft(0.8)).wrap().w_full());
+        .child(t.print(why, 11.0, 400.0, t.soft_ink(0.8)).wrap().w_full());
     Some(card)
 }
 
@@ -302,23 +307,26 @@ pub fn storm(s: &State, width: f32) -> Option<El> {
     let now = here.map_or("Not there at this hour".into(), |fix| format!("{}{moves}", speed(fix.wind)));
     let zone = s.place().map(|place| place.zone());
     let most = storm.ahead.iter().filter(|fix| fix.time > time).max_by(|a, b| a.wind.total_cmp(&b.wind));
-    let most = most
-        .zip(zone)
-        .map(|(fix, zone)| t.small(format!("Strongest ahead: {}, {}", speed(fix.wind), &zone.weekday(fix.time)[..3])));
-    let away = here.and_then(|fix| Some(t.small(format!("{} from {}", far(s, &fix)?, s.place()?.name))));
+    let most = most.zip(zone).map(|(fix, zone)| {
+        t.smallest_print(format!("Strongest ahead: {}, {}", speed(fix.wind), &zone.weekday(fix.time)[..3]))
+    });
+    let away = here.and_then(|fix| Some(t.smallest_print(format!("{} from {}", far(s, &fix)?, s.place()?.name))));
     let sample = |is_dashed: bool, words: &str| {
         let parts: &[[f32; 2]] = if is_dashed { &[[0.0, 5.0], [8.0, 13.0], [16.0, 21.0]] } else { &[[0.0, 21.0]] };
         let line = parts
             .iter()
             .fold(Shape::new(), |shape, [a, b]| shape.line([*a, 1.5], [*b, 1.5], 2.0, LineCap::Butt, t.ink.into()));
-        row().gap(5.0).items_center().child(canvas(line).size(21.0, 3.0)).child(t.small(words))
+        row().gap(5.0).items_center().child(canvas(line).size(21.0, 3.0)).child(t.smallest_print(words))
     };
     // One under the other where there is no room for both.
     let lines = if width < 240.0 { col().gap(3.0) } else { row().gap(12.0) }
         .child(sample(false, "past, NOAA"))
         .children((!storm.ahead.is_empty()).then(|| sample(true, "expected, ECMWF")));
-    let name =
-        row().gap(6.0).items_center().child(t.print(storm.name.as_str(), 16.0, 800.0, t.ink)).child(t.small(title));
+    let name = row()
+        .gap(6.0)
+        .items_center()
+        .child(t.print(storm.name.as_str(), 16.0, 800.0, t.ink))
+        .child(t.smallest_print(title));
     let body = col()
         .px(12.0)
         .pb(10.0)
@@ -359,13 +367,13 @@ fn storms(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
         let names = col()
             .gap(1.0)
             .child(t.print(storm.name.as_str(), 14.0, 750.0, t.ink))
-            .child(t.small(storm.title(fix.wind)));
+            .child(t.smallest_print(storm.title(fix.wind)));
         let wind = format!("{} {}", s.units().wind(fix.wind * 3.6), s.units().wind_unit());
         let facts = col()
             .items_end()
             .gap(1.0)
             .child(t.print(wind, 13.0, 700.0, t.ink))
-            .children(far(s, fix).map(|words| t.small(words)));
+            .children(far(s, fix).map(|words| t.smallest_print(words)));
         let travels = only.is_none();
         row()
             .key(format!("row {}", storm.id))
@@ -380,8 +388,9 @@ fn storms(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
             .child(names)
             .child(facts)
     };
-    let nothing =
-        there.is_empty().then(|| el().px(12.0).pb(12.0).child(t.small("None at this hour. The layer stays on.")));
+    let nothing = there
+        .is_empty()
+        .then(|| el().px(12.0).pb(12.0).child(t.smallest_print("None at this hour. The layer stays on.")));
     let rows = (!there.is_empty()).then(|| {
         let rows = col().w_full().children(there.iter().map(line));
         el().key("storms").w_full().h(height).scroll(ScrollSpec::default()).child(rows)

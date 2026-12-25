@@ -8,7 +8,7 @@ mod widget;
 use super::Design;
 use crate::ui::palette::{Mood, Rgb, rgb};
 use crate::ui::parts::family;
-use crate::ui::theme::{Theme, Whole};
+use crate::ui::theme::{Theme, WholeColours};
 use rune::tok::TextStyle;
 use rune::{El, col, el, row, text};
 
@@ -30,20 +30,20 @@ pub const DESIGN: Design = Design {
     day: pages::day,
     line: pages::line,
     widget: widget::view,
-    by_hand: false,
+    is_handwritten: false,
 };
 
 fn theme(_: Mood) -> Theme {
     Theme {
         page: BLACK,
-        bar: BLACK,
-        panel: BLACK,
+        bar_and_cities: BLACK,
+        panel_over_the_map: BLACK,
         ink: WHITE,
-        main: YELLOW,
-        on_main: BLACK,
+        picked: YELLOW,
+        ink_on_picked: BLACK,
         font: family::TELETEXT_NARROW,
-        round: 0.0,
-        whole: Some(Whole { quiet: CYAN, tint: BLUE }),
+        roundness: 0.0,
+        colours_instead_of_shades: Some(WholeColours { quiet_words: CYAN, box_ground: BLUE }),
     }
 }
 

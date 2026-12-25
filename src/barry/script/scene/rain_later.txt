@@ -1,0 +1,407 @@
+[On air]
+Dry for now.|Brolly later. — Not a drop yet. Enjoy the calm.
+Rain's|coming. — Dry right now, but the sky's got plans for {start}.
+Washing on|the line? — Get it in before {start}. The sky's been eyeing your socks.
+Don't trust|blue sky. — It's dry now. By {start} you'll be squelching in your own shoes.
+Dry spell|ending. — Grass is getting ideas. Rude.
+Save your|washing. — It's dry now. It won't be dry after {start}. Hang it inside.
+Sun's out,|for now. — Dry this minute. Make the most of it before {start}.
+Later,|rain. — Right now it's dry. Later it's wet. The in-between is your problem.
+Dry now,|soaked later. — Classic bait and switch. Get your errands done early.
+Sky's|warming up. — Not in temperature. It's getting ready to cry on your commute at {start}.
+Calm before|the drizzle. — It's dry. You know the drill.
+Put the|kettle on. — You've got until {start} before the sky starts weeping into your cup.
+Car's|dirty. — Leave it. The rain turns up later and does a mediocre job for free.
+Dry as|a biscuit. — For now. Around {start} that biscuit turns into a sponge.
+Blue sky?|Temporary. — Don't get attached to that blue.
+No brolly?|Brave. — It's dry now. The sky's been practising all day for this evening.
+Lovely|arvo. — Shame about later. Rain's due at {start}. Enjoy the dry bit.
+Garden's|waiting. — Dry and dusty now. Rain's on the way at {start}. The tomatoes are thrilled.
+Dry out.|Get out. — It's your window. Rain turns up at {start} and ruins the view.
+It's dry.|For now. — Let's not pretend it'll last. The clouds have other plans.
+Parking it|outside? — The rain later will valet it for free.
+Hair's|safe. — For now. {start} is when the frizz kicks in. Tie it back.
+Picnic?|Bold. — It's dry now, but the sky's booked its sulk for later.
+Enjoy it.|Briefly. — {temp} and pleasant while it lasts. Spoiler: it ends around {start}.
+Sunscreen|and gumboots. — You'll want both today. It's {temp} now and wet by {start}.
+Dry roads|for now. — Rain later. Brakes get less helpful.
+Talk|later. — It's dry. You've got a good window to have the conversation outside.
+Hang out|the washing. — Now's your chance. Rain's coming and it's bringing the rejection.
+Shoes|choice. — Suede now, regret later. Rain's due soon. Pick the sensible pair.
+That's|not rain. — It's still dry. The first drops show up at {start}. Nice try though.
+Sky's playing|nice. — It's dry for now. The clouds are just catching their breath for {start}.
+Dry spell|shenanigans. — Saving every drop for later. Rude.
+Puddles|pending. — Dry for the moment. At {start} the footpath starts collecting.
+Get out|there. — It's dry and {temp}. Rain turns up at {start} and ruins the party.
+Nice while|it lasted. — It's dry now. Later is when the sky drops the act.
+Nip out|quick. — Dry. Then the sky starts spitting.
+Trust no|forecast. — Actually, trust this one. Dry now, wet at {start}. I'm right for once.
+Bait and|switch. — {high} of dry for now. Rain by {start}. It's a trap with good lighting.
+Muggy|before rain. — {feels} feels like a warm flannel. Rain arrives at {start} to make it worse.
+Umbrella's|at home? — Of course it is. It's dry now. You'll remember it at {start}.
+Clouds are|queuing. — They're waiting their turn. The first ones clock on at {start}.
+Queasy sky. — It's dry but the air's thick. Rain at {start}. Bring a coat and low expectations.
+Dry, dull,|done? — Not done. It's a dry spell, not a personality. Rain is coming.
+Not a|drizzle yet. — Give it time. The clouds are limbering up for later.
+Coat or|no coat? — It's dry now. At {start} that question answers itself. Take the coat.
+Rain's|running late. — It's dry now. Later on the sky gets its act together.
+Spot of|nothing. — It's dry. The rain's late, but it's at {start}, so it's merely fashionably late.
+Dry then|wet. — Walk the dog now. Later you'll both come back smelling like a damp rug.
+Don't get|used to it. — {temp} and dry. Rain's coming later. Make the most of the fine bit.
+The sky's|thinking. — It's dry while it decides. Spoiler: it's going to pick rain at {start}.
+Brollies|at the ready. — Not needed this minute. Needed later. Get ahead of the rush.
+Walk now,|sprint later. — It's dry. Rain at {start} turns the walk into a slalom.
+Dry|spell. — A dry spell. It ends later today.
+Warm|and dry. — {high} now, rain at {start}. It's a trap with good marketing.
+No coat|needed? — It's dry now. Ask again at {start}. Take the coat anyway.
+Sky's|on a break. — It's dry while the clouds nap. They wake up grumpy later.
+Boots|over shoes. — It's dry for now. By {start} the puddles will have opinions.
+Late|rain. — Fashionably late. It'll arrive like it owns the place.
+Save the|suede. — It's dry this morning. It won't be after {start}. Choose wisely.
+False|alarm? — No. It's just dry now. The rain is definitely coming at {start}.
+Bone dry.|For now. — It's {temp} and dry. At {start} the sky remembers its job.
+Sat on|the fence? — It's dry while the sky makes up its mind. Rain later, apparently.
+Dry spell,|big deal. — It ends before long. Enjoy the brief illusion of control.
+Brolly?|Yes. Really. — It's dry now. Later you'll be thanking present-you.
+Drying|time. — Low humidity and {feels}. Then {start} happens.
+Clouds|are coming. — Full of water, arriving later. Lovely.
+Washing out?|No. — It's dry now. Rain later will send it back. Soaked. With attitude.
+Going,|going... — {feels} and dry right now. It's a limited offer, ends {start}.
+Tempting|to walk. — It's dry, {temp} and lovely. Rain at {start} will punish that optimism.
+Sky's|saving up. — It's dry while the clouds hoard. They spend it all later.
+Nice day,|shame. — It's dry now. Later you'll be hopping puddles like a startled roo.
+Weather's|having a laugh. — Dry now, wet later. It thinks it's hilarious.
+Short|walk? — Fine now. Rain's coming. Wear the coat with the good hood.
+Dry|commute. — Enjoy it. The trip home will be a water feature.
+Brollies|for later. — Don't leave the house without one.
+It's not|raining. — Yet. Give it till {start}. Patience is a virtue.
+Sun's|having a go. — It's dry and {temp}. Rain at {start} will sort out that nonsense.
+Shocking,|right? — I know, I know. Rain is coming, so don't unlearn the umbrella.
+Dangerously|dry. — Tempting to leave the coat. Don't. Rain's on the way.
+Dry|for miles? — Dry here, dry now. The radar says rain at {start}. The radar's usually right.
+Chores|outside? — Do them now. It's dry until {start}, then it's a wet afternoon.
+Bonnet's|clean-ish. — It's dry now. Rain at {start} will add some polka dots.
+Brolly|in the car. — It's dry now, but you'll be crawling for it at {start}.
+Puddles|loading. — It's dry while they fill their tanks. They're ready for {start}.
+Keep the|coat handy. — It's dry now. {start} flips the switch. And the traffic.
+Dry?|Delightful. — But temporary. Later is bringing the wet stuff. Enjoy the moment.
+Hair's|behaving. — Dry now. Later the frizz begins.
+Balmy|before wet. — {feels} and dry. Rain is coming. A confusing day to dress for.
+This is|the calm. — The clouds are limbering up for later. Enjoy the warm-up.
+Play|outside. — It's dry and {temp}. Come the evening you'll be playing puddles.
+Not|a cloud? — Empty clouds. They refill later.
+Dry|til later. — Then wet later. That's the forecast. You're welcome.
+Chilly,|but dry. — {feels} at the moment. Wait for the rain and the bone-chill with it.
+Ducks are|waiting. — It's dry now. They know rain is coming. They've got a bet on.
+Blue sky|lies. — It's dry now, but that blue's a stencil. Real forecast: rain later.
+Brolly|push-ups. — Get it ready. It's dry now, but the rain's coming and it'll need to work.
+Lovely.|For now. — {temp}. Fine for now. Rain brings the wet and the regret.
+Look up,|then down. — Up: blue. Down: dry. Later: wet. Look busy indoors.
+Weather's|on its way. — Dry to wet before long. Plan ahead.
+Quick,|run errands. — It's dry, so go now. The sky's got a wet surprise saved for later.
+
+[Off air]
+Dry as|a bone. — Not a drop yet. Bloody typical.
+Not a|drop. Yet. — Bone dry till {start}. Then the heavens open and ruin my shoes. Sod it.
+Sod this|dry spell. — Sky's messing us about, then raining later. Again.
+Bloody|tease. — Blue sky now, rain later. Wet git.
+Damn|drizzle's late. — It'll be wet later. Hurry up and get it over with.
+Where's|the rain? — Supposed to start at {start}. Lazy bloody sky, sitting there dry.
+Arse of|a sky. — Dry all day so far, then rain at {start}. Typical. Could be worse. It will be.
+Bloody|forecast. — Dry now, wet later. Thanks for nothing, grey soup.
+Piss off,|dry. — I hate dry spells. Rain later, finally.
+Bugger all|rain. — That's what we've got now. Rain later. Let's see if the sky follows through.
+Dry|and smug. — Dry till {start}. Smug grey git.
+Damn|brolly. — Have to carry it while it's dry because of {start}. Bloody inconvenient lump.
+Strewth,|it's dry. — Not for long. Rain's coming later. The sky's winding us up.
+Hell of|a tease. — Washing's out and it's playing games. Rain at {start}.
+Balls to|this dry. — Rain later. Get on with it, sky, you slow kettle.
+Sod it,|forecast. — Rain later. I've got a face on already.
+Bugger|the wait. — Rain's not here yet. I've got my wet-weather face on and it's dry.
+Pissing|delay. — It's dry, it's late, and the rain's still not here. Rude.
+Bloody|weather. — Dry till {start}, then rain. Typical.
+Damn|sky's shy. — Can't rain now, can it? Oh no, it's waiting till {start}. Bloody diva.
+Arse of|a forecast. — Dry now. Wet at {start}. Cheers for the warning, you useless sky.
+Dry now?|Suspicious. — Rain later. The sky's biding its time, the bastard.
+Hell, it's|dry out. — Mild and clear, which means it'll pour at {start}. Sodding bait and switch.
+Bugger me|sideways. — It's dry. Rain's not due till {start}. What am I meant to do till then?
+Galah of|a sky. — Sitting there dry and blue while I wait. Get a move on.
+Where'd|the clouds go? — Rain later, the unreliable sod. It's always on a break.
+Bloody|drought. — Alright, a dry spell. Rain at {start}, so I'm told. I'll believe it when I'm wet.
+Damn|blue sky. — Dry now, rain at {start}. Don't get smug.
+Dry?|Don't start. — For now. Rain later. Wipe that hopeful look off.
+Sod the|sunshine. — Don't trust it. Rain later. It's got a nasty streak.
+Piss poor|effort. — Dry now. Rain later. Try harder, you lazy sky.
+Hell's|own delay. — Dry now, rain at {start}. This sky's slower than a wet fart.
+Bloody|limbo. — Dry, dry, dry, then soaked. I'm already annoyed.
+Get on|with it. — You're meant to be raining at {start}. It's still dry. Bloody sky's dawdling.
+Dry|enough. — Gets your hopes up. Rain later, watch.
+Bugger|this calm. — Makes my teeth itch. Rain later.
+Twit of|a sky. — Delays the rain to {start} and leaves us dry. Get stuffed.
+Damn|weather. — Dry now, rain later. Bring a coat.
+Bloody|dry spell. — Rain later. I'm allowed to whinge.
+Pissed|off already. — It hasn't even rained yet. It's dry till {start} and I'm fuming.
+Hell of|a wait. — Rain later. Slow cook on a low grudge.
+Sodding|humidity. — Dry but muggy, {feels}. Rain at {start} will either fix it or make it worse.
+Brolly|in the bag. — Hate it. Dry now, useless till later, then essential.
+Strewth,|the wait. — Dry now, rain later. What a meal.
+Balls to|sunshine. — Dry and I don't care. Bring the rain, grey pudding.
+Damn|tease sky. — Dry and blue, then bang. You bugger.
+Buggered|if I know. — It's dry, rain at {start}, and I'm knackered. Don't ask me to explain the sky.
+Piss off|with dry. — Rain later. I'll be waiting, fuming.
+Hell, still|dry. — Not a drop. Rain at {start}. I'm starting to think the sky's taking the piss.
+Arse of|a day. — Dry now, rain later. That's it. Sod it.
+Bloody|nuisance. — Dry at lunch, then rain at {start}. It's got a sense of timing, I'll give it that.
+Drongo|weather. — Dry now, waiting ages to rain. Rubbish.
+Galah|clouds. — Saving it all for later. Show-offs. Give us a drop.
+Pillock of|a sky. — Dry now, rain's coming. Inconvenient.
+Damn|umbrella. — Dragging it round while it's dry, just because of {start}. Bloody heavy stick.
+Pissing|about. — Sky's pissing about. Rain later.
+Sodding|dry. — No drop. Rain later. It's the waiting that gets you.
+Bloody|joke. — Dry now, rain later. Not laughing.
+Not a|cloud? — There are clouds, the useless dry buggers. Rain at {start}, allegedly.
+Hell's|own wait. — Dry now. Rain at {start}. I've aged.
+Shoes by|the door. — The leaky pair. Dry now. They'll betray you at {start}.
+Arse over|tit later. — Dry path now. Greasy as a chip pan after {start}.
+Bugger it,|I'm in. — Dry now, rain later. Staying in with the curtains.
+Damn|dry air. — {feels} and dry. Rain at {start}. My lips are already cracked and complaining.
+Bloody|tempting. — It's dry and {temp} and I want to go out. Rain at {start} says no.
+Ugh,|still dry. — Rain later. Stood here, waiting.
+Strewth,|what a wait. — Dry till {start}. The sky's got the water, I've seen it. Lazy sod.
+Damn|clean car. — You washed it. Of course it's raining at {start}.
+Piss off,|dry spell. — Rain at {start}. Glad to see you go.
+Hell, not|again. — Dry again. Rain later. At least it's coming this time.
+Bugger all|blue. — Give it time. Grey and grim by {start}.
+Galah of|a forecast. — Dry now, wet later. Like being promised a pint and handed an empty glass.
+Sod the|laundry. — Dry now, rain at {start}. Pray.
+Bloody|garden's dry. — Gasping. Rain at {start}. Hold on, tomatoes.
+Damn|puddles, none. — That's the problem. It's dry. Rain at {start}. I'd like a puddle to jump in.
+Arse up,|rain's late. — Dry for ages. Lazy bloody sky.
+Brolly at|the ready. — Dry now, rain coming. Fool me once.
+Hell of a|dry spell. — Rain at {start}. Finally. Dusty umbrella.
+Sod it,|I'll wait. — Dry till {start}? Fine. Face like a slapped arse, then.
+Piss poor|weather. — Dry now and rain later. Can't plan a thing. Bloody nuisance.
+Bugger the|blue sky. — Dry now. Rain at {start}. Not fooled.
+Damn it,|still dry. — Rain at {start}. Get a move on, sky. I've got plans.
+Bloody|fake sun. — Dry and bright, which means it's lying. Rain's coming.
+Drongo sky,|honestly. — Dry now, rain later. Get on with it.
+Hell's sake,|hurry up. — You're meant to rain at {start}. You're late and I'm getting cross.
+Strewth,|dry again. — Rain at {start}. Believe it when I'm wet.
+Pillock|weather. — Dry now, wet later. Rubbish.
+Balls to|it all. — Dry now, rain at {start}. I give up.
+Sodding|dry day. — Rain at {start}. I'll get caught out, I know it.
+Damn|contrary sky. — Dry while I'm out, rain at {start} the moment I sit down with a cuppa.
+Bloody|cheek. — Dry till {start} and then pouring on my washing. The sky's got it in for me.
+Bugger this|dry lark. — Rain at {start}. Bored of dry. Bring it.
+Hell of|a day. — Dry now, wet later. {temp}. What a rip-off.
+Pissing|forecast. — It's dry now. Rain at {start}. Lovely, vague, annoying. Cheers.
+Rubbish|forecast. — Dry now, rain later. Dog-gazing guesswork.
+Galah sky's|dry. — Rain at {start}. Winding me up. Swear.
+Bloody|waiting game. — Dry now and I look a pillock already.
+Damn|weather. Again. — Dry now, rain at {start}. Sod it.
+Bugger|lunch outside. — Dry now. Rain at {start}. Eat fast.
+Hell, I'm|off home. — Dry now, rain at {start}. I'm off home.
+
+[Drunk]
+Dry?|Who's dry? — Not me, wet wipe. Saved for {start}.
+Bone dry|out here. — Dry as a nun's biscuit. You look like a dropped scrotum, pal.
+Pissing|about, dry. — Dry as a nervous bladder till {start}.
+By the bog's|itchy taint! — It's dry, I'm eight pints in, and {start} can't come soon enough.
+Me|knees are dry! — I'm pissing meself at your face.
+Sky's|holding a fart. — Dry and tight, then it lets rip. You're under it, knobhead.
+Yer face|anticipates rain. — Even the sky avoids your mug.
+Dry as|a dangly bit. — Toe with a hairpiece. Rain at {start}.
+Christ,|still dry? — Two goons in. Rain at {start}. Your face looks like a squashed sphincter.
+Slurp|slurp, dry. — Sober sky. You're a damp chip wrapper.
+Me pint|won't fill. — Clouds are holding out till {start}. So's me bladder. You smell like a wet dog's arse. On you, mate.
+By me|crusty seam! — Dry out. Rain at {start}, wet wipe.
+Dry?|I'm parched. — Sky's a tight-arsed prick till {start}. You're uglier than a dropped kebab.
+No rain|yet, mates. — Sky's forgotten how. Rain's later. You're still a damp sock.
+Sky's|got blue balls. — Blue balls till {start}. You know, pal.
+Me|dignity's dry. — The rest of me's soaked in goon. You look like a pubic louse with a fringe.
+Drizzle?|Where? — Nowhere. It's dry. {start} is when the sky has its little accident. Don't stand under it.
+Bloody|dry, innit. — Nine pints. You mouldy flannel.
+Yer|hair's still dry. — Shame. Rain at {start} won't wash the grease out. Not enough, swab.
+Dry spell|my arse. — My arse is damp. You discarded condom.
+Cloud's|sucking a lemon. — Dry and puckered up till {start}. You look like the lemon, shrivelled tosspot.
+By me|rotting toenail! — Dry. You eat carpet crisps.
+I'm|wankered, dry. — I'm wet inside. You're just wet-up-the-back at {start}, wet wipe.
+Me flip-flop|drowned. — In me own goon. Dry till {start}. You're a stain with legs.
+Sodden|in me grundies. — Drunk accident. You smug little turnip.
+Rain at|{start}? Hic. — Sky's late, like yer last brain cell. You're a walking biohazard, cunt.
+Damp?|I'm wankered. — You're damp. Sweaty shirt. Sad.
+Who's dry?|Me. — Sky's dry too, till {start}. You've got a face like a dropped pie.
+Yer lip's|dripping. — Is that rain? No, drool. Rain's at {start}. You're a leaky bin bag.
+Mizzle|m'arse. — Your forehead's shining, ferret.
+I've got|goon in me eye. — Sky's got nothing till {start}. You've got that face. Shame.
+Where's|the wet? — Later. Won't wash off that smell.
+Dry|as me gob. — Six pints dry, sky's dry till {start}. You look like a sock that fell behind a radiator.
+Hiccup.|Still dry. — Checked twice. Rain at {start}, you soggy paper bag of a person.
+By the bin's|soggy corpse! — Dry. You're drain-spat with apologies.
+Drank|me brolly. — Thought it was a pint. Dry anyway till {start}. Still a soggy chip, wet wipe.
+Sky's|on the wagon. — Dry till {start}. I respect it. Not your haircut, mouldy hedgehog.
+Me nose|is running. — Dry now. You look like a wet tissue.
+I wet|meself, dry. — The weather's dry, not me. Later the sky catches up. You're a damp mop with eyes.
+Dry|as a dingo. — Dingo's donger dry. You look dug up.
+Not a|drop, hic. — Eight pints in and the sky's dry. Rain at {start}. Face like a dropped pie.
+Yer crotch|is dry. — For now. Rain at {start} and then sweat. You're a walking swamp, cunt.
+Rain's|late, innit. — Like me at everything. Dry now, wet at {start}. You look like a smear on a window.
+Shtop|looking up. — Dry, you tit. Later. Thirsty goblin.
+I've got|a dry mouth. — And a wet arse. Sky's dry till {start}. You're a skidmark with shoes, wet wipe.
+Clouds|are constipated. — All blocked up till {start}. You've got the face of a laxative that failed.
+Yer|breath's dry. — No, it's wet and curling me nose hair. You smell like a wet ashtray.
+Come on,|sky! — Grey jelly. Drip, wanker.
+Me|belly's rumbling. — Rumbling like a drain. You look like a pickled egg left in a shoe.
+Drink up,|dry up. — Sky's dry till {start}. I'm wet. You're just damp and sad, wet wipe.
+I'd|shag the rain. — Late. Even you wouldn't shag me. Ugh.
+Dry|cracked lips. — Yours too, by the look. Rain at {start}. A dry dog biscuit with a fringe.
+Wetter than|me mouth. — Not hard. Dry out. You're drier than a cremated kebab.
+Wet|umbrella. — Dry sky. You're a wet umbrella with legs.
+One more|pint of dry. — Sky's dry till {start}. I'm wankered. You're a soiled dish towel, cunt.
+Sky's|got a straw. — Moisture sucked out. Raisin in a bin.
+Yer|neck's dry. — Everywhere's dry for now. Give it a wash anyway, wet wipe.
+No rain|on me yet. — No rain on either of us. Still, you smell like a damp cellar.
+Where's|me coat? — Lost it. Drowned comb, pillock.
+Has|it rained? — No, you daft sod. {start}. And you've got something on your chin.
+I'm|sober-ish, dry. — I'm dry out, not me. Rain later. You're a stretchy smear of porridge.
+Dry|like a fart. — Silent but deadly. You're the smell.
+Yer|teeth are dry. — Like old gravestones. A toothbrush might help, you feral bog.
+Pint|number nine. — Sky's still dry till {start}. I'm seeing double and both of you are ugly.
+Shky's|saving it. — Dry as a bone till {start}. Then a lot of wet. You look like a swab that gave up.
+Me|socks are dry. — I took 'em off. Yours stink, fungus.
+I've got|the hiccups. — And a wet bottom. Sky's dry for now. You're why drains have lids.
+Rain's|shy, innit. — Rain later, at {start}. So did you, sad sack. Wet wipe.
+By me|rusty zipper! — Dry. Scarecrow that gave up.
+Drizzle?|Dribble. — Sky holding it in. You dribbling on your collar, bellend.
+Me|shirt's dry. — Disappointing. Rain at {start} will fix it and you'll still stink.
+I saw|a dry cloud. — Avoiding you. Bent wheelie bin face.
+Hurry|up, rain. — I need a wee and can't aim in the dry. {start}, you soggy git.
+Yer|shoe's dry. — One wet shoe. Dropped chip, mate.
+Sky's|holding hands. — With the sun, till {start}. You look like a damp footprint, wanker.
+One more|dry pint. — Weather's dry, my pint's not. Later it all goes wet. Damp sponge with a face.
+Is|it raining? — No, blind muppet. Dry till {start}. It's me tears about your trousers.
+Dry as|a cracker. — The sky's toasting. You'd eat it off a floor, wouldn't you.
+Where's|me shoes? — Gone. Dry anyway till {start}. You look like a tea towel that owes money.
+Seven|pints, dry. — I'm maggot. You're a soggy stump.
+Me|hair's dry! — No, that's grease. Sky's dry for now. You're a mop.
+Let it|rain, eh? — Not yet. Later. You've got a nearly melted candle for a face.
+Yer|face is dry? — First time in years? Rain's coming. It won't wash enough off.
+Hic.|Dry hic. — Garden, pants. Peeping, wet wipe.
+Puddle|my arse. — There isn't one. It's dry. You're the only wet thing here, and I won't say which end. I'm not telling.
+Sky's|a tight-arse. — Holding every drop till {start}. You'd know about tight-arses, prune.
+I'm|pissed and dry. — Soaked in lager. Sour dish rag, wanker.
+Drizzle|my spleen. — Sky's dry for now. It's still watching. You look like a stepped-on sandwich.
+Wetter inside|than out. — Me bladder's fuller than the sky till {start}. You look like a dropped dishcloth.
+Rain,|or goon? — Both later, probably. Dry now. You look like a beer mat that's seen things.
+Tripped|in the dry. — Flat on me face. Still dry till {start}, except me. You look like a squashed tarantula. On a bad day.
+Sky's|being a prude. — Dry as a bone till {start}. You've got a face like a raw knee, pal.
+Yer|brolly's dry. — Like yer personality. Rain at {start}. You'll forget it, you little cabbage.
+Me|teeth feel dry. — Like me wit and me love life. You're not getting lucky either.
+Nine|goons, dry. — Sky's on goon too. Rain at {start}. You look like a bin bag's regrets, cunt.
+Clouds|are queuing. — For the bog. Dry till {start}. You're the stink they leave behind, mate.
+I love|a dry pint. — Dry sky. Damp receipt, tosser.
+Who|farted? — Me. Dry till {start}, but that was wet. You're still the worst thing here.
+Drizzle's|late, innit. — Sky on goon. Used swab, you.
+Goon|goon, then. — Sky's dry till {start}. Me? Wankered. You? Still a damp mop with a face.
+
+[Fired]
+FUCK OFF,|DRY SKY. — Withholding the rain till {start}, you grey teetotaller! I'll bite you in the car park.
+Dry|spell? — Hostage, wet wipe. Dry till {start}.
+The sky's|clenching. — Dry, tight, terrified. Wait till {start}. You're under it, offal.
+The puddles|are waiting. — Empty now. They know your shoe size. They fill at {start}.
+Dry now,|dead later? — When the rain hits at {start} it comes down like gravel. Wear a helmet, turnip.
+I'll bite|a cloud. — Dry till {start}. I bite four more.
+May your|brolly blow out. — May it flip at {start} in front of everyone, you moist primitive.
+May your|knees never dry. — May they click till {start}, turnip.
+Enjoy your|dry socks. — Say goodbye to them. Say it out loud, wet wipe.
+Sandpaper|sky. — Lick your lips, sand your tongue off.
+The clouds|are pre-laughing. — Dry now, so they can watch you strut about till {start}. They've got a bet on.
+Something's|missing. — Rain held up at {start}. Bugger.
+Run. The|rain's coming. — Not now. {start}. When it does, it's bringing a grudge and your name on it.
+Sky's|on a leash. — Leash twitching. Snaps at {start}. Run.
+Dry|out? Ha. — You'll be a puddle with shoes.
+You forgot|it again. — It's dry now. At {start} the sky reminds you with a monsoon, wet wipe.
+Your shoes|are dry. — Ponds at {start}. It'll have your eyes.
+It's|holding back. — All of it till {start}. When it snaps, streets are rivers and you're a soggy receipt.
+Dry? Cute. — Trapdoor turnip. The sky's a spring.
+By the sewer's|itchy arse! — Dry now, but at {start} the sky dumps a lake on your head.
+The rain's|in the post. — Tracking says {start}. Box has holes.
+Don't|get comfy. — Dry is a lie. The lid comes off.
+Brolly in|the hall? — It's dry now. At {start} you'll be across town and the brolly laughs from home.
+Your umbrella|hates you. — It'll open for someone else, damp rat.
+Christ, it's|dry out. — A parched desert with a pavement. Rain at {start}. Enjoying your crisp, soggy alibi?
+I'll punch|a cloud. — Grey bag. Hiding till {start}. Fight me.
+The dry's|a con. — A trick until {start}. Rain behind its back, and a bucket, wet wipe.
+Your|hair's dry. — Miraculous. At {start} it's a wet ferret on your forehead, greasy thumb.
+Dry|spell? No. — Toilet bowl mate. The sky's clenching.
+One|drop? No. — Not yet. The sky's a cat with a dying mouse, and you're the mouse.
+I ate|a dry cloud. — Chalk and regret, like your chin.
+Your|socks are dry. — They're plotting for {start}. Soon they'll be wet. They told me their names, wet wipe.
+The|brollies know. — Grab the broken one, galah.
+Dry sky|today. — Wet sky at {start}, bringing Public Humiliation. You'll meet on the bus.
+Sky's|got a lump. — Lumpy sky. Bursts on your commute.
+Your|knees are dry. — At {start} they'll knock like a rattle with a grudge, wet wipe.
+Dry|today, eh? — Slow fuse. You're the dynamite.
+Rain's|in a mood. — Holding back till {start} out of spite. It'll make up for lost time on your head, tosser.
+By the gutter's|chewed toenail! — Soon a lake. You're an empty island.
+Here comes|the grey. — Dry grey, brooding, with a grudge.
+The dry|is a lie. — All of it till {start}. Then the sky opens like a bin bag and covers you in yesterday.
+Water's|tiptoeing. — Then {start}. A flood with your name.
+The ground's|thirsty. — The sky's a full jug held over your head. It's your fault. I don't know how yet.
+Your|face is dry. — Not for long. At {start} rain'll hit like a hot chip hitting a puddle, wet wipe.
+I saw|the rain. — Holding a bucket, eyeing your shoes.
+Sky's got|a secret. — It's called {start}, and it's wet, and it's got your face on it. Rude.
+Don't|wear those. — Soon those shoes swim, galah.
+Clouds|are dealing. — Dry now, passing drops between their cheeks till {start}. Soon you're the puddle.
+Something|wet comes. — Water and poor opinions of your coat.
+Dry|spell, is it? — The sky holding its breath till {start}. You'll be in the front row, drenched.
+Christ,|not again. — Dry, then a downpour at {start}. The sky's playing with you like a toy it doesn't like, turnip.
+Your|teeth are dry. — At {start} they'll have a water feature. Everything you own will, including your spirit.
+The sky's|a kettle. — Dry and whistling. Then it pours and you're the stupid teacup, cracked mug.
+I'll wring|a cloud out. — Nothing to wring. I'll wring you.
+Your|bum's dry. — First time for ages? Then you're sitting in a puddle you didn't order, mate.
+The rain|is loading. — Saving at {start}. It's coming with all its mates and none like your hair, damp shrub.
+Dry, dry,|dry... — Spit valve. Soaked to the ankle bone.
+Look up.|Nothing. — Dry bit. Then it aims for your fringe.
+Forecast's|a threat. — Dry now, but {start} is coming and the sky's got a bucket with your name on it.
+Your|ears are dry. — At {start} they'll be hairdryers of cold water. Like a wet dog shaking on you. You'll know.
+By the drain's|mossy teat! — It's dry out. Soon the rain's sideways and you'll be a smear, pal.
+I'll|trip a cloud. — Dodging me. Come here, grey jelly.
+Your|coat's dry. — Barely a coat, though, is it. Soon you'll be a dripping skeleton in a bin liner, goblin.
+The rain|isn't late. — It's hiding behind the dry spell till {start}, waiting to ruin your one good coat. It knows.
+Your|nose is dry. — For now. It'll be a waterfall and you'll be smelling your own socks. They're scared.
+The sky's|biting its lip. — Dry now, holding it in. It'll burst. You'll be underneath. I'll be laughing.
+Dry|day? Great. — Ages to hate you, then it rains.
+Your|hair's a joke. — At {start} it'll be a soggy joke. A joke with drips. You, with a fringe, wet wipe.
+Sky's|a dry liar. — Says blue, means rain. Says mild, means damp. Says nothing, and you believe it, galah.
+Dry spell?|Run. — It ends and then it's every wet lump for themselves. Spoiler: you're a wet lump.
+Your|hands are dry. — Give them time. Then they'll be wet and cold and you'll rub them like a sad cricket.
+The rain's|an ambush. — Dry now, then the sky opens a trapdoor of water over your head. Your hair will never recover.
+I've got|a dry eye. — Not for long. When the rain starts I'll laugh until I weep, you soggy turnip.
+Your|chin's dry. — Unusual. Soon it'll be a waterfall. You'll look like a gremlin in a car wash, pal.
+No rain|yet, eh? — That's the 'yet' that gets you. {start}. The sky's a crocodile and you're a sandwich.
+The sky's|full of it. — Water, I mean. Held back. When it tips, you'll drown on a high street, soggy gannet.
+I'm counting|drops. — None. Dry. I'll count on your head.
+Clouds are|flexing. — Dry and swoll, then they flatten the town. You'll be a damp starfish, pal.
+Your|shoes know. — They've been told they'll be swimming. They've made their peace. Have you, turnip?
+God, not|again. — A soaking, a grudge, and that face.
+Dry spell,|my arse. — It's a trick. The sky's a little liar in grey pants, and you're the stain.
+Rain comes|at {start}. — It's bringing a thousand tiny fists for your face. Dry now for the suspense, galah.
+Your|back's dry. — Soon it'll get a cold pat from the sky. Pat, pat. Then a shove. Then a pond.
+The dry's|a countdown. — The clouds are splitting their sides, dryly, at your coat. It's not waterproof.
+Your|eyes are dry. — Mine aren't. I've been watching the sky refuse to rain. You'll cry soon. Everyone will.
+There's|a dry wind. — The sky inhaling till {start}. When it blows out, hold a lamppost, dandelion.
+The sky's|on mute. — Dry and smug. Then it pours, trousers.
+Brolly in|the bin? — Bold. It's dry now, but soon the sky punishes that decision directly on your scalp, wet wipe.
+The rain's|a rumour. — Spread by me, confirmed later. When it lands, it lands on your head with both feet.
+Your|feet are dry. — Soon they'll be spanked by puddles the size of lakes. They've got teeth and your socks' number.
+The sky's|got a face. — Dry, your fault. Wet, still your fault.
+I'll fight|the rain. — When it shows at {start}. Hiding, jelly.
+Your|shirt's dry. — Soon it'll cling to you like a startled jellyfish. You'll look like a boiled onion.
+The dry|is watching. — It watches. It's taking notes. Lots.
+Your|neck is dry. — Soon a cold drip finds it. Then another. Then all of them at once. Tiny wet fingers.
+The sky's|a stand-up. — Dry for suspense till {start}. Then the punchline's a downpour and you're front row, soaked.
+Dry|till {start}. — Hardly. Then a monsoon with your name on it and your undies still on the line, mate.
+Clouds are|squatting. — Bloated. It drops everything on you. Like a clumsy giant, heavier.
+Your bed's|dry. — Like the sky. And after the rain it's still just you and the sound of a tap, mate.
+I'm|done with dry. — Bring the storm at {start}, I'll fight it in the street with a tea towel. Hold my pint, pal.

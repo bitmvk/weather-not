@@ -17,11 +17,6 @@ fn main() {
     let number = |i: usize, other: f32| args.get(i).and_then(|v| v.parse().ok()).unwrap_or(other);
     let background = args.get(5).map_or("", String::as_str);
     let place = wanted(6);
-    let spot = match place {
-        None => Spot::App,
-        Some("here") => Spot::Here,
-        Some(name) => Spot::At(name.into()),
-    };
     let mut painter = Painter::new().expect("a GPU");
     if folder == "previews" {
         return previews(&mut painter, wanted(1).expect("a folder"));
@@ -34,20 +29,17 @@ fn main() {
                 continue;
             }
             let started = Instant::now();
-            let choice = Choice {
-                kind: Some(kind),
-                see_through: matches!(background, "clear" | "light"),
-                spot: spot.clone(),
-                ..Choice::default()
-            };
+            let choice =
+                Choice { kind: Some(kind), see_through: matches!(background, "clear" | "light"), ..Choice::default() };
             let mut widget = sample(scene, choice).expect("a scene that exists");
             widget.on_light = background == "light";
-            widget.settings.design = wanted(7).unwrap_or_default().into();
+            widget.settings.design_id = wanted(7).unwrap_or_default().into();
             if let (Some(name), Some(shown)) = (place, &mut widget.place) {
                 match name {
-                    "here" => shown.here = true,
+                    "here" => shown.follows_the_phone = true,
                     name => shown.name = name.into(),
                 }
+                widget.choice.spot = Spot::of(shown);
             }
             let picture = widget.draw(&mut painter, size, SCALE);
             println!("{kind:?} {scene}: {:?}, {} zones", started.elapsed(), picture.zones.len());

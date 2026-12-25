@@ -2,15 +2,15 @@
 
 use super::sheet::{self, LIP, Sheet};
 use super::{SIDE, ad, strip};
-use crate::barry::Scene;
+use crate::barry::{Scene, Spoken};
 use crate::net::Error;
-use crate::report::{Detail, Headline, Report, in_rows, problem};
+use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::{Page, State};
 use crate::ui::bar;
-use crate::ui::design::{Home, remedy};
+use crate::ui::design::{Home, button_that_may_help};
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WHITE, heat, rgb};
-use crate::ui::parts::{self, Icon, Press, family, print, sky_icon, wind_arrow};
+use crate::ui::parts::{self, FeltPress, Icon, family, print, sky_icon, wind_arrow};
 use crate::ui::sky::{self, Look};
 use crate::weather::Source;
 use rune::{Cx, El, Transition, col, el, row};
@@ -28,10 +28,10 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, covered: bool) -> El {
     let night = || Look::sample(Scene::Night);
     let report = match home {
         Home::Weather(report) => report,
-        Home::Waiting(error) => {
+        Home::WaitingForAForecast(error) => {
             return sheet::view(s, sheet, &night(), moving, None, waiting(s, *error, &night(), width, top));
         }
-        Home::Break(ad) => {
+        Home::AdBreak(ad) => {
             // Its own key, so that it starts at the top, and so does the forecast after it.
             (sheet.key, sheet.start) = ("break", height);
             let content = ad::view(s, ad, &night(), [width, height], [top, bottom]);
@@ -63,7 +63,7 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, covered: bool) -> El {
 }
 
 /// One of Barry's lines on its sky, with the name of the hand it is in.
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, head: &[String], tail: &str) -> El {
+pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let look = Look::sample(scene);
     let hand = if s.settings.always_print {
@@ -71,12 +71,12 @@ pub fn line(s: &State, cx: &Cx<State>, scene: Scene, head: &[String], tail: &str
     } else {
         format!("{}. Tap the words for another hand.", s.hand().name)
     };
-    let words = headline(s, head, tail, &look, [cx.window_size().0, top + 60.0]);
+    let words = headline(s, &spoken.head, &spoken.tail, &look, [cx.window_size().0, top + 60.0]);
     el().w_full()
         .h_full()
         .fill(look.sky.into())
         .child(look.draw(!cx.is_reduced_motion()))
-        .child(words.absolute(0.0, 0.0).tap(|s, _| s.rewrite_hand()))
+        .child(words.absolute(0.0, 0.0).tap(|s, _| s.desk.change_hand()))
         .child(row().pin(Some(24.0), None, Some(24.0), Some(bottom + 26.0)).justify_center().child(print(
             hand,
             14.5,
@@ -111,7 +111,7 @@ fn waiting(s: &State, error: Option<&Error>, look: &Look, width: f32, top: f32) 
             .w(width - 2.0 * SIDE)
             .gap(12.0)
             .child(trouble(error, s.settings.source))
-            .child(remedy(s, error))
+            .child(button_that_may_help(s, error))
             .absolute(SIDE, top + 510.0)
     });
     page.children(help)
@@ -128,8 +128,8 @@ fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], moving:
     let ink: Rgb = look.ink();
     let words = match report.headline() {
         // Print, not handwriting: this one matters.
-        Headline::Warning(title, advice) => {
-            let head = PRINT.headline(&in_rows(title), "", [width, 372.0], ink.into(), 0);
+        Headline::Warning { title, remark: advice } => {
+            let head = PRINT.headline(&title_in_two_rows(title), "", [width, 372.0], ink.into(), 0);
             let tail = PRINT.remark(advice, [width - SIDE - 22.0, 104.0], 1.0, ink.into());
             el().size(width, 500.0 + top)
                 .child(head.absolute(0.0, top + 8.0))
@@ -137,7 +137,7 @@ fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], moving:
                 .label(format!("{title}. {advice}"))
                 .tap(|s, _| s.open(Page::Alerts))
         }
-        Headline::Barry(head, tail) => {
+        Headline::Barry { rows: head, remark: tail } => {
             headline(s, head, tail, look, [width, top]).label(format!("{} {tail}", head.join(" ")))
         }
     };
@@ -161,7 +161,9 @@ fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], moving:
     let mut extras = Vec::new();
     if let Some(soon) = &report.soon {
         extras.push(print(&soon.sentence, 15.0, 600.0, ink).absolute(SIDE, top + 600.0));
-        extras.push(sky::water(&soon.rates, [width, 62.0 + LIP], moving).absolute(0.0, top + 626.0));
+        extras.push(
+            sky::water(&soon.millimetres_per_hour_by_quarter, [width, 62.0 + LIP], moving).absolute(0.0, top + 626.0),
+        );
         height += 76.0;
     }
     if let Some(alert) = report.advisory() {

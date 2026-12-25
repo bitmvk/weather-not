@@ -1,0 +1,407 @@
+[On air]
+Cloudy with a|chance of meh. — Overcast, dry and deeply uninspiring. A jumper, low expectations, and that's the whole forecast.
+The sky is|one big lid. — Stuck on tight. No sunrise cameo today, folks.
+Same old,|same old. — No rain, no drama, no sun. Just another one.
+Snug under|a thick quilt. — A full cover overhead, tucked in tight. Weirdly cosy.
+Not a drop,|not a ray. — The overhead is doing all the work and none of it is exciting.
+Sun's|on strike. — Not a ray in sight. Rude.
+Every shade|of grey. — And somehow none of them are flattering. Wear a bright scarf.
+Thick as|porridge. — Lukewarm, heavy and everywhere.
+Sky's|wearing a tarp. — A full cover, pegged down tight. Not a leak in it.
+Mild, muggy|and still. — Currently {temp}, feels like {feels}. Sticky, still, and about as lively as a wet tea towel.
+Warm-ish,|honestly. — It's {high} later, allegedly. Light layer.
+No blue|today. — The sky has skipped straight to the blah. Sunglasses stay in the drawer.
+High of {high},|that's it. — The rest of the forecast is one long shrug.
+A grey|sort of day. — Not cold, not bright, not much.
+Cloud cover:|full. — 100 percent opaque. Not even a cheeky patch of blue on the side.
+Nothing|much, then. — The lid isn't moving. Neither should you. Take it slow.
+Signal's|gone dead. — Blank from edge to edge, like a telly with no reception.
+The air's|a bit much. — Walkable, but it feels like homework.
+Pillow|of air. — A soft duvet overhead. Make a cuppa and lean into it.
+Meh,|in every way. — The weather, the mood, the forecast. All meh.
+Not a|ray today. — The sun's having a lie-in. Don't bother waiting up for it.
+Warm-ish|out there. — About {temp}, though it feels like {feels}. Light layers do the trick.
+Cheerful?|Not today. — The atmosphere is parked and idling. Bring a biscuit.
+One big|quilt overhead. — Pulled up to the horizon. Not a leak in it.
+Honestly,|not awful. — No rain, no wind to speak of. We'll take it.
+Sun?|Not today. — The cloud has it handled.
+No rush|today. — Nothing's in a hurry, least of all your afternoon.
+No brolly|required. — Not a drop due. Leave it in the cupboard.
+Up top's|got a roof on. — Sealed tight over the whole city. No leaks forecast, sadly for gardeners. Not a drop, folks.
+A cuppa|kind of grey. — Put the kettle on. It's grey out.
+Warm-ish|and soft. — A gentle breeze and {high} later.
+Hazy?|Not quite. — Not misty, not foggy. Just a proper ceiling over your head.
+Plain,|and still. — No drama. Just a slow afternoon.
+Not a drop|in sight. — The forecast is all show and no follow-through.
+Puddle-free|strolls. — Walk everywhere. The pavements are behaving.
+A big|old shrug. — That's the whole forecast. I'd apologise, but I've said it all before.
+Not quite|sunny, then. — Not quite anything, really. Like a lukewarm brew.
+Sky's|on dim. — Someone turn the big lamp up. It's set to cinema in here.
+A solid|block of meh. — No gaps. No surprises. We've seen it all before.
+Wear something|cheerful. — Uneventful and deeply beige. Wear something bright.
+Nothing|to report. — {temp} now, {feels}. Easy and steady.
+No umbrella|needed. — The brolly stays in the cupboard with its friends. It can stay there until further notice.
+Cosy,|not grumpy. — Easy and pleasant. Lovely.
+The sky's|on standby. — Waiting for something to happen. It may wait until tomorrow.
+Weather|got the gig. — It's doing the whole show today. No understudies, no sunshine cameo.
+Overcast|and gentle. — Easy on the plans. No tan, though.
+Nothing|to moan about. — Plain and slow. None of it exciting.
+A jumper|is plenty. — Around {temp} with a {feels} bite. The cloud keeps the sun off nicely. Light layers do the trick.
+The big|old roof. — Not a leak in it. Plenty of room for your cares to echo, though.
+No fuss|today. — One slow day. Make the most of it.
+No brolly|no bother. — Not a drop from top to toe. All show, no splash.
+Where's|the sun? — Behind a wall of grey, having a nap. Back tomorrow, probably.
+No big coat|needed. — Mind the pigeons on your way.
+Slow|and lazy. — Good for walking, great for loafing.
+Plain?|Just a bit. — It's a lot. But no jacket required. Win.
+High of {high}|and low of meh. — No rain expected. The forecast's having a nap.
+Soft light|all day. — Nature's softbox is on all day. Shame about the vibe.
+A plain|day done right. — Easy, pleasant and plain. That'll do.
+Weather|clocked in. — Working a full shift overhead. No breaks, no sunshine, no nonsense.
+Pleasantly|slow out. — A fine day for errands or a long sit. Nothing's going to ruin it.
+Plain,|slow, easy. — No fuss. Coat on. Off you go.
+No sun|in sight. — Just a big roof and a decent temperature. Not bad, really.
+Polite|weather. — No downpour, no gale, no fuss. Just a low roof over your day.
+Top of {high},|no drama. — Low of {low}. Same all day.
+Slightly|muggy out. — A bit sticky under all that cover. Keep the water bottle handy.
+Still,|plain, easy. — A nice, boring day. I'll take it.
+Slow|and mild, folks. — Anything happening? Low odds. Make tea.
+A grey|old day. — Not old as in ancient. Old as in familiar, dependable, a bit dull.
+Pleasant|enough. — Around {feels} with a breeze. Lovely.
+No need|for shades. — The big softbox has dimmed the glare for you. Very thoughtful.
+Cloud deck|overhead. — No holes in it, so don't go hunting for blue. Have a biscuit instead. A cuppa helps too.
+Layers on|top of layers. — Serve with a walk and easy plans.
+Hanging|about, then. — A big soft mob overhead. Harmless, though. They're just loitering.
+Plain,|slow, decent. — Not every day needs fireworks. This one's a warm cuppa day.
+Breezy|and plain. — Light breeze. Bring a layer and a comb.
+Not much|to report. — Around {temp}, with nothing falling and nothing blowing. Behaving itself for once.
+Slow|all arvo. — Aussie for afternoon, and a lazy one at that. No complaints, mind.
+Soft|and pleasant out. — No rain to speak of. Quite comfy.
+Weather's|a jumper. — Comfy, a bit shapeless, and it suits the day perfectly.
+Weather|doing overtime. — No sunshine breaks, no drama. Just one long flat stretch from dawn to dusk.
+Biscuit|weather. — Drop the umbrella. Nice and crisp.
+Soft-ish|and slow. — The air is thick, the pace is soft, and the day is pleasingly uneventful.
+A grey|day, nicely. — Not all grey days are grim. This one's dry and rather cosy.
+Easygoing|and gentle. — Plans are safe today. Nothing falling from above, nothing blowing a gale. A rare, polite day.
+Weather|with feeling. — The feeling is mild indifference. Temperatures around {temp} and steady.
+Where did|the blue go? — Hiding behind a full shift of cover. It'll be back when it's ready.
+A slow|one, then. — Low-key and easy. Perfect for books.
+Warm cuppa|weather. — Cosy, with {high} on the way. No soggy shoes required.
+Moody,|not grim. — It's sulking. Cut it some slack.
+Slow|for a change. — Said no one ever. But it's easy.
+No sunglasses|today. — The overhead softbox sorted the lighting. A gentle glow for all your errands. Volunteer cinematographer.
+Still,|soft, plain. — A steady {feels} out there. Plain as a biscuit.
+Smiling|anyway. — I'm smiling because no one stopped me.
+One big|quilt. — Tucked in tight and cosy underneath. No chance of sunburn today.
+No puddles,|no fuss. — Get out there and enjoy the gentle air.
+Steady|and easy, folks. — Around {temp} and easy. Lovely.
+The sky|is having a nap. — Wake it if you like, but it won't make it sunny. It's just resting its eyes.
+A plain|quilt. — No rain, no shine. Just a steady slow day to potter about in.
+Slow,|not sulky. — Even the weather can have an off day.
+Top of {high},|low of {low}. — No rain all day with a full roof overhead. Good enough.
+
+[Off air]
+Bloody hell,|not again. — Same old, same old. Taking the piss.
+Boring as|a filing tray. — Endless and pointless. Where's the sun got to?
+Typical.|Course it is. — Another nothing morning. Bad attitude.
+Damn|this tarp. — Cheap cover overhead. Sod off, sky.
+Sick of|this lid. — One great heavy ceiling and no chance of a decent bit of sunshine. Not a scrap of blue, the stingy sods.
+Grey|until it shifts. — Not a drop to wash the bird muck off, either. Bloody marvellous.
+Bugger|the blue. — Hiding behind a dirty mattress. Typical.
+Sod|this roof. — A whole day of this. No break.
+Ruddy|blanket. — Cover from horizon to horizon, boring as dishwater. Cheers a lot.
+Pissy|little lid. — Just a low ceiling. Give us something else, damn it.
+Interesting?|Not really. — A snooze of a forecast. Cheers.
+Boring and|damn rude. — Sideways boredom. Still air. Typical.
+Sulky|and grumpy. — The overhead has hogged the whole view. Bastards.
+Flaming|overcast. — Dry, grey and utterly uninspiring. Get a cuppa and glare at it.
+Whose idea|was this lid? — One big quilt and no sunshine permission. Sod that for a joke.
+Upstairs|got a nerve. — Sitting there like it owns the place.
+Stuffy,|stale, annoying. — Not awful, just immensely boring. Rotten weather.
+Clammy as|a wet flannel. — Sticky and lifeless. Damn this stuffy old air.
+Smug|and pleased. — The great lumpy lot up there look very pleased with themselves. Arseholes, all of them. Smug sods.
+Not one|bit of blue. — A grey lid with a bad attitude.
+Same,|dammit. — Just {temp} and one endless cardigan of a day.
+Sodding|cover. — A proper heavy roof and not a ray of anything decent. Bugger.
+Boring|as old dishwater. — Everywhere and nowhere, all at once. Bugger me.
+Rotten|air mass. — Parked overhead. Not moving, not lifting, useless.
+Damn this|low roof. — One long sheet from morn till night. Not a single ray, the stingy bastards.
+Stuffy|and I hate it. — It's warm, it's sticky, and it's as dull as a meeting. Bugger all else happening. Not a ray in sight.
+Arse-end|of a day. — No sun, no breeze, no point.
+More of|the same, then? — Same low ceiling, same long yawn.
+Hell of|a yawn. — Still {feels}. The atmosphere's about as exciting as a dead battery.
+Bugger|the view. — Upstairs is an old dishcloth. Marvellous.
+Bland and|bloody rude. — Not one bright patch all day. Upstairs is just being a lazy sod.
+Same on|same on same. — Give it a shake, for hell's sake.
+Piss off,|still air. — It won't move. Smug as anything. Sod it.
+Rainy?|Don't be daft. — Just a heavy roof hogging the whole view.
+Total|cover, mate. — No gaps, no sunshine, no breeze to liven it up. Just one big sheet.
+Boring|as bollocks. — High of {high}. The weather's laughing.
+Thick as|bricks, this. — Somebody give it a shake. Bloody hell.
+No plan,|no clue. — Upstairs hasn't got a plan. Just hovering there like gormless galahs.
+Sodding|monochrome. — Same view, same mood, same everything. Cheer up, you miserable old lid.
+Damn weather|muscle in. — Took over the view and won't leave. Typical behaviour, the pillocks.
+Up there,|showing off. — A thick ceiling and a sticky day. Ugh.
+Bugger all|happening, then. — A shrug with swearing. Cheers.
+Sticky and|boring as hell. — It's {temp}, with one big ceiling. I've had enough of it.
+Upstairs|taking liberties. — Hogging the view like it owns the place. Cheek.
+Another|blinking yawn. — Looks like a dirty mattress. Cheers.
+Empty|and aimless. — Just hanging about for the sake of it. Lazy sods.
+Damn|the sameness. — No sun, no shine. Just more of it.
+Damp as|an old sock. — Not wet, just lifeless. Like this whole rotten forecast.
+What a|piss-awful view. — That's a technical term. Boring and about as thrilling as a dead moth. No ray, the smug sods.
+Done a|runner. Again. — The sun's buggered off without a note. Rude, frankly.
+Bloody|thick soup. — A thick view. No rain. Ta.
+Sun's|gone AWOL. — Not a peep through the cover. Charming bloody weather.
+Sticky,|stale, irritating. — High of {high} and low of my patience. Bugger of a day.
+Pointless|and stale. — Not worth a scarf or a walk. Pah.
+Arse|of a forecast. — Full coverage, zero sunshine. Upstairs is having a proper sulk.
+Piss-poor|patch of view. — Thrilling as a sink and twice as inspiring. Do something, weather.
+Smug and|unbothered. — Boring since breakfast. I've had enough.
+Same stuff,|cheers a lot. — No sun, no breeze, no nothing. Just one big roof and a sticky {feels}. Ta.
+Hell's own|stale air. — Stuffy and useless and bugger all good to anyone. Ta very much.
+Not a|break in it. — Solid cover. Bounce a coin off it.
+Sticky, muggy,|miserable. — Actually {feels} and boring as dishwater. Damn it all.
+Rotten|old mood. — The whole sky is sulking and taking the day with it. Sod that.
+One big|lumpy mattress. — Uninviting, sagging and blocking the view.
+Same up top,|same down here. — The worst of both worlds. No sun, no rain, just this low roof.
+Upstairs|is loafing. — Not even trying to move. Lazy sods, blocking the sunshine.
+Warming|my arse. — {temp}, {feels}. Bloody grey, more like.
+Another day|of this. — Stuffy with no redeeming features. Damn this still air.
+Gutless|and stuck. — Won't shift, won't clear. Pillock weather.
+Stuck|from dawn to dark. — I want my sunshine back.
+Same cover|till late. — Sticky, {high}. Bugger me, boring.
+Sun?|Don't be daft. — Upstairs has it under lock and key. Greedy shower of bastards.
+Sticky,|stale, maddening. — No pizzazz. Sod this low roof.
+Damn|the whole roof. — Endless and stale. Give it a shake.
+Not even|a breeze. — Just still, sticky air and {high}. It feels like the whole place is holding its breath. Go on in.
+Looming|and in the way. — Blocking the sun with one great lumpy mass. Move along, you sods.
+Low,|heavy ceiling. — It's not raining, but who cares. The whole place has given up.
+Upstairs|is pissing me off. — Smug and lazy, doing bugger all. Typical.
+Boring as|a brick. — Plain as toast. What a masterpiece.
+Lumpy|and overrated. — Everyone bangs on about drama. This is just a beige wash.
+Bugger|the sunshine. — Gone for the day. Sticky and still. Rude.
+Sod|the forecast. — It says nothing much. Upstairs says nothing much. Bloody brilliant.
+Grey lid|won't budge. — Stuck there like a sulking teenager. Move it, you great lump.
+Mildish|and pointless. — {temp} with {feels}. Whatever.
+Upstairs|in a huff. — Not speaking to the sun, apparently. Bugger all chance of blue. Not a shred of it, the lazy shower.
+Damn|this blank view. — Not a lump, not a gap, not a scrap of character. Sod it.
+You what,|upstairs? — All this cover, no breeze. Bloody stingy.
+Stale|and listless. — No shine, no get-up. Bloody hell.
+Stuffy|and annoying. — High of {high}, low of my mood. Bugger this low roof.
+Hanging about|for no reason. — Just sitting there doing nothing. Bloody typical.
+Strewth,|it's nothing. — Weak tea skies, twice as stale. Bugger.
+Warm-ish?!|As if, mate. — It's {feels} under that lumpy canopy. Bloody cheek.
+Bugger all|going on. — Nothing moves, the air's sticky, and it's all lazy. Typical.
+Half-hearted|and stuck. — Not moving, not clearing. Lazy pillock.
+Ruddy big|shrug. — One long cover all day with {temp}. Nothing else to report but grumpiness.
+Upstairs|needs a shove. — Sitting there like a blocked drain. Sod off and let some blue in. It's had all day. Bloody hell.
+Pah.|Same thing. — Nothing all day, stale as sin. Do one.
+Grey|and bloody bland. — Not even a decent breeze to take the edge off. Cheers.
+Stale|and soulless. — Low roof and {feels}. No drama.
+Stuffy|as buggery. — Still with it, too. What a bloody tease.
+Damn this|whole roof. — All day, no sun. Sod right off.
+
+[Drunk]
+Me shirt's|stuck to me. — Sweaty, sticky mess. You look worse.
+Head's|poundin', hic. — Big mug o' stale breath overhead. Yer face could stop a clock, knobhead.
+Too warm|for this. — The weather's like a wet sock. So are you, ya manky git.
+Overcast|like me kecks. — Damp, heavy out there, wet wipe. Not a ray o' sun to bleach yer neck.
+Air's thick|as gravy. — Clammy an' gross overhead. Yours is a dropped pie, knobhead.
+Sticky|everywhere. — Me grundies are glued to me. You'd know the feelin', greaseball.
+Me gout's|flarin' up. — Thick, muggy air an' {temp}. Yer breath's curdlin' me pint.
+Pint's|gone warm. — Whole day's a lukewarm bath. You look like the scum on top, cunt.
+Fourteen|pints in. — Nine pints in an' I've still got better skin than you, turnip.
+Slumped|on a wall. — Can't see straight, can't see the point. You look like a dropped kebab, twat.
+Me neck|is sweaty. — Yer face is a greasy chip wrapper, pal.
+Hiccup|an' a burp. — Tasted me own lunch again. You smell like a pub carpet, sunshine.
+Me shoes|are squelchin'. — Wet socks. Bin bag fringe, prick.
+Forehead's|a river. — This muggy soup's cookin' me brain. You've the face of a dropped toastie.
+Sweatin'|gravy, me. — Whole day's a stain, wet wipe.
+Ten pints|an' a snooze. — Woke up in a puddle o' me own makin'. You look like a used tea bag, mate.
+Mouth like|a drain. — Not a drop o' rain, worse luck for yer hygiene. Brush 'em.
+Arms like|wet noodles. — Clammy air an' you look like a sock left behind a radiator. Lick it.
+Stomach's|turnin'. — It's {high} an' me guts are curdlin'. Yer face is a skid mark, pal.
+Cumulus|cankles, nice. — Big heavy lumps overhead. Dropped umbrella, cunt.
+Me nose|is runnin'. — You smell like wet dog an' chips.
+Wardrobe's|a swamp. — Sticky out, sticky in. I'd still rather shag the weather, an' it's awful.
+Sun's|pissed off, good. — No sun. Shame it can't hide yer face, ya melted welly.
+Bed's|a furnace. — Warm night, cold feet, no action. Just like yer sex life, mate.
+Me leaky boil|says hello. — Thick soup air, {temp}. Yer face could curdle a cup o' tea.
+Dull as|a dead galah. — Wet wipe. Greasy ferret hair.
+I'm wankered,|you're not. — Slurry air. Dropped pasty, you.
+Guts|are churnin'. — Muggy night an' flat beer. Yer teeth are yellower than a pub floor.
+Me belly's|a drum. — Fluff in me navel. Yer bath mat's worse.
+Head's|on the spin. — Me head's poundin', the air's thick. You're still the biggest letdown here, mate.
+I've lost|me shoes. — Lost me plot. You never had one, pal.
+Eyebrows|itchin'. — Sticky fluff everywhere. Your eyebrows match, fungus.
+Breath|peelin' paint. — Warm an' clammy, worst combo. Yer breath's meltin' me pint, sunshine.
+Quiet|night, me. — A night in with you. Disappointing.
+Kecks|are damp. — Sticky air an' me kecks are gone. Shtay in, wet wipe.
+Bed's|stinkin'. — Lumpy mattress an' stinkin' of old socks. Yer bed's worse, I bet. I'd be sick.
+Dress sense|gone. — Still more sober than yer outfit.
+Funk|in the room. — I can smell yer socks from here. Pork scratchin'.
+Sweaty|old slab. — Big heavy slab of air over us all. Your face'd make it cry.
+Bin bag|ate me. — Sloppy ground, thick air, an' you look like a bin bag that lost a fight.
+Who farted,|then? — Thought it was you, ya minger. It was me.
+By me|scabby kneecap. — A heavy coat o' air an' {high}. You've got a face like a bin, pal.
+Sandals|were a choice. — You look like a bad idea in sandals.
+Sky's|an armpit, mate. — Big musty pit. Same pong, cunt.
+Beer's|gone flat, me. — I'm maggot an' you need soap.
+Pigeons|keep starin'. — Heavy air an' a mild {feels}. Even the pigeons avoid yer bench.
+Soup|for air. — Muggy soup an' a soggy crouton like you, twat.
+Me deck's|got the skids. — Thick all the way down, wet wipe. Still the ugliest thing under it.
+Half a kebab|left. — Warm night. I'd kiss you but I've got standards an' half a kebab.
+Someone|needs a bath. — So do you, fuckin' turnip.
+Taxi|smells better. — {temp}. You smell like a taxi seat, pal.
+Fourteen|pints later. — I've had fourteen pints an' you've had a washin' accident, I reckon.
+Don't pick it. — Don't pick yer nose either, gremlin.
+By the lid's|mouldy nut sack. — Stuffy an' clammy an' me eyeballs are sweatin'. Yer face is a war crime.
+Breathin'|through yer gob. — Clammy air an' you're at it again. Filthy dishcloth.
+House smells|of feet. — Dropped sandwich, ya manky git.
+Teeth|need a scrub. — No sunshine. Yer teeth are yellow.
+One big|hangover. — Sticky an' {feels}. I've been sick in a hedge an' I've still got better hygiene.
+No sun|on this shift. — You look like kebab afterbirth.
+Fartin'|like a drain. — Big warm cloud guff all day. Smells like your top lip, sunshine, an' I've been drinkin' since lunch.
+Can't find|me pants. — Pants gone, keys gone, brain gone. Yer face looks like a dropped chip.
+Sky's|a dirty nappy. — Same sky. Nice nappy, wet wipe.
+Ya look|like pub floor. — You look like somethin' scraped off a pub floor.
+Flat pint,|flat chat. — Sticky, {high}. Flat chat, flat pint.
+By the sky's|dandruff. — Wash yer hair, ya scruffy fuck.
+Too drunk|to shout. — Forgot why I'm shoutin'. Oh aye, yer hair.
+Tongue's|a carpet. — You'd lick anythin' after four pints.
+No spark|down there. — No spark. Like yer love life.
+Me legs|are jelly. — Wobblin' like a jelly. Yer face is a dropped meat pie.
+Ten pints|in, hic. — Ten pints an' no sun. You're not the only disappointment, wet wipe.
+Pants|are droopin'. — Heavy pants an' shit kecks. Same as your chat, pal.
+Wet meself,|maybe. — Thick air, {temp}. I've wet meself an' you've wet yer chances. Not the first time tonight, neither.
+Stale|stout, me. — Just stale goon an' thick air. Yer mug looks like a scuffed bowling ball.
+Damp bun|of a day. — Face like chewed straw, pal.
+Greasy|all over. — Warm an' clammy. You're leakin' grease every time you breathe, mate.
+Sun's|hidin' from you. — Can't blame it. Full heavy cover an' your mug on display.
+Pissed|me jeans, hi. — Swamp crotch. You're jealous, turnip.
+Slurrin'|like a drain. — Slurrin' like a drain. You've got a face like a turned-over bin.
+By me|rusted bellend. — No sun, just {feels}. Yer laugh sounds like a brake pad.
+Chewin'|the sun. — You're the worst thing in the postcode.
+Lost me|trousers, pal. — Thick night an' I've lost me trousers. You look like a dented kettle.
+Silent|but deadly. — You'd fit right in, ya manky sock.
+Clammy|hands, me. — Yer hand's got more action than the weather, mate.
+I love|goon, not you. — Bin juice air an' mouth-breathin' again. I can hear yer thoughts, honestly, an' they're all socks.
+Bed's|been cold. — Yer bed's been cold since the last ice age, pal.
+Taste|in me mouth. — Warm out. Face like a bag of shit.
+Secret's|out, mate. — Yer secret's out: you smell like old chips.
+Shtill|here, ya mug. — Stale as a bone an' I can't remember me own name. Yours is 'wet wipe'.
+Big|bruise of a day. — Weather looks rough. You look worse.
+Mouldy|like you. — Sticky, {temp}. Yer breath could knock a buzzard off a bin.
+Wobblin'|an' crocked. — Me legs are jelly an' the air's a thick slab. You look like a tea towel that gave up.
+Like the back|of a bus. — Underside of a lawnmower, wanker.
+Upstairs|got no drive. — Just hangin' there, lazy an' stale. Same as you, wet wipe, same as you.
+Wet umbrella|vibes. — Warm, heavy, {feels}. Yer whole vibe is a wet umbrella that won't open.
+Stale|stout, mate. — Stale stout. Dead battery, mate.
+Uncovered|wart, you. — Wrapped round the whole town. You look like an uncovered wart, pal. The kind a bin man'd refuse.
+Musty|around here. — Whole place is musty. You've got the same problem, ya minging sod.
+Out of|focus, me. — Me eyes are swimmin' an' the view's a blur. Yer face is still a mess.
+Face like|a chip pan. — Warm all day, {low} tonight. You've got a face like a drained chip pan.
+Piss off,|pal. — Same old air. Ugly coupon. Piss off.
+
+[Fired]
+I punched|a cloud today. — It burst into damp dust and apologized. Learn manners, wet wipe. I've had better chats with drains.
+The lid's|lying to you. — A dome with a grudge. Smile, greasy sod.
+Clouds are|an inside job. — Who benefits? Not you, gullible prune.
+May your|socks stay damp. — Leaking shoes. Moist catastrophe.
+May your|umbrella rot. — Your brolly turns to dust, pal.
+I headbutted|the overcast. — It folded like a cheap tent and apologized in dust. Then stopped. Cowardly bastard.
+The lid's|got a plan. — A bus stop and a pigeon with a grudge.
+This roof|isn't real. — Tarp. Mattress. Weekend squashed.
+The clouds|know you're dim. — Whispering all day. Can't hear? Worse.
+I kicked|a cumulus arse. — It hid behind a stratus. A cowardly gang.
+By the sky's|manky armpit. — You look like a dropped mop, pal.
+You're|being watched. — Not by me. By every lump up there. They take turns blinking. Blink back. They've got all day, pal.
+Upstairs|followed you here. — It saw your haircut. You daft cunt.
+This mood's|contagious. — Damp mushroom on legs.
+I bit|the lid. Gross. — Tasted of wet cardboard and your stale breath. Mistake made, wet wipe. You've made several, keep going.
+The roof's|lowering, duck. — An inch an hour. Soon you'll crawl. There's a thought.
+That lid|looks like lungs. — Dusty lungs with a grudge. Move, sock.
+There's|nothing above you. — Locked hatch. No stars. For your safety.
+I karate|chopped a stratus. — Dust, a pigeon, weird day.
+Blue is|fake, wake up. — Painted board. Nobody's fessing up.
+The dust|is spreading. — In your teeth and socks, soft lad.
+Your face|is up there. — Your likeness. It asked to leave.
+Christ, that's|a low ceiling. — No seams, no gaps, no exit sign. Who built this? Bloody amateurs. They skipped the fire exit.
+Whole lid's|mouldy, mate. — Full cover till nightfall, soggy git.
+They're|hiding the sun. — Saw your face. Left. Can't blame it.
+Do not|stare at it. — It stares back. It's got your eyes. You look terrible with its eyes, wet wipe.
+Stifling|and ominous. — Low lid. Something's sharpening.
+A lid|ate the weather. — Went to sleep on the town. You're the noise complaint.
+The lumps|have a leader. — It's shaped like a thumb, and it hates your hair. I'd apologise to it.
+I took|a swing at a slab. — Missed a slab and hit a stratus. It whimpered, cried dust and dissolved. Typical, all mouth.
+Up there's|a weird cult. — Don't look up. The cunts will get you.
+It goes|all the way up. — No blue, no top, just haze and a low hum. Your fault.
+Your breath|is melting it. — Dust drool's dripping off the roof. Brush your teeth, you walking bin.
+It knows|your dreams. — Small, dusty, no trousers. Classic.
+The roof's|got a crack. — A dirty eye blinks at your haircut.
+Look up,|ya damp prune. — That cover looks like a mouldy pillow that learned your name. It's disappointed.
+I set fire|to the stratus. — It went fizz and turned into a dark flapjack. You smell like that flapjack.
+By the firmament's|rotten groin. — Ugly enough to curdle dust, prawn.
+The exit's|sealed tight. — No sun, no way out. Just dust and regret. Which one's yours, wet wipe? Mine's this conversation.
+The cover|is a seam. — Pull it. Cardboard and regret.
+Pressure's|a lie. — Heavy with judgement. Mostly shoes.
+The lumps|are queuing. — Nasty little bastards. They've got all day. No coat?
+I elbowed|a stratus. — It oozed dust and whimpered. You'd do the same if you weren't so busy scowling.
+The haze|has opinions. — Dropped mop hair, and the cunt's right.
+Something's|moving up there. — A shape. Motionless for an hour. Still moving. Toward you.
+The pressure|hurts my teeth. — Sticky an' stale an' yer face is proof evolution takes breaks, pal.
+This isn't|haze, it's ash. — The whole upper floor burnt down and nobody's mentioned it. Smell it. That's your eyebrows, pal.
+You've got|a lid problem. — On your head, unnoticed. Thick as a plank, pal.
+Haze means|it's your turn. — Nobody knows. Stand still, biscuit.
+God, it's|bloody close. — Ugly as fuck, in a way that's personal.
+It's counting|you, mate. — Got to eleven. Not sure you're real. Frankly, I agree, wobbly fart.
+A pigeon|runs the show. — Tiny clipboard, and you're on it. So's your hair.
+The air's|leaking on you. — Not rain. It's dampness. Getting on your neck and your sex life. Dark by tea.
+Nothing|up there is real. — That's a painted ceiling. There's a bloke up there with a roller, just out of sight. Wave, wet wipe.
+I body-slammed|a stratus. — It farted thunderless dust and fell apart. Your shoes are next, pal.
+Your smile|offends the sky. — That's why it's cancelled the sun. You're why.
+The muck|has a taste. — Metallic, with notes of old coin and your upper lip.
+By the lid's|greasy taint. — No sun, no mercy, no rain. Nice hair.
+It's a|warning label. — Upstairs wants something. It won't say what. That's power.
+Lumps|don't blink first. — You blink constantly, you daft shit.
+There's|a face in it. — It's frowning at your socks. Even the ceiling can smell them, and it's up there.
+I bit|the stratus. — It yelped and turned lighter. My win.
+This haze|is a rehearsal. — More haze, then a reckoning. Nice jumper.
+Someone|erased the sun. — No trace, no receipts. Ask questions, shoelaces untie.
+It hates|the ground. — The ceiling's angry with the earth. You live there, wet wipe. My condolences to the earth.
+An organ's|up above. — It's pulsing, slowly, with your last brain cell. Don't overwork it, me old sausage.
+I headbutted|it. Twice. — It cried a soft 'sorry' and dissolved. I'd do it again. I'm still not sorry.
+It's breathing|on you. — Stale, wet breath. Like being inside a mouth. Brush your teeth, mate.
+You caused|all this. — Woke up, sky went wrong. You ruin everything. Even the ozone.
+Upstairs|needs a scrub. — Sticky an' stale an' you look like a fuckin' custard sock, chum.
+I stomped|a stratus. — Now it's a puddle of hesitation. Serves it right. You're welcome.
+Their sun|is a spoiler. — A fake film orb. Wake up, sleepy turnip.
+All the lumps|are one lump. — One big brute with a thousand arses. It sits on your house.
+Stale air|is a trick. — Holding its breath till your coat's off.
+The ceiling|knows your PIN. — It's your birthday and 'password', you absolute plum. Change it, mate.
+Hope the|weather stays put. — The moment it turns white, it means something's found you. Keep walking, turnip.
+I kneed|the overcast. — It wheezed out pigeons. They're cross too.
+The sun|never existed. — It's a painted lamp up in space. Keep looking up. It's looking back, wet wipe.
+It's a cowl|for the town. — A hood for the town. You're the lump, damp gherkin.
+Lumps|gossip about you. — Muttering 'socks and sandals' all afternoon. Not wrong, pal.
+Your haircut|blocks the sun. — The sun can't face that fuckin' fringe.
+I split|the lid. Spoon. — More cover, note: 'nice try, spud'.
+It's taking|names, mate. — Not for a nice list. It's got a lot of names, and yours is spelled wrong.
+The roof's|got a heartbeat. — Slow thump, thump. Either the sky or a bin lorry.
+Nothing's|what it seems. — That's not haze. It's a sheet over the sun and the sun's been kidnapped. You're an accessory now, chum.
+Lumps|judge your shoes. — The whole herd up there is looking down on them. They've got a point. Correct.
+By the sky's|rotten tooth. — Sticky an' stale an' your mug looks like a dropped spud, pal.
+The haze|is a soft trap. — Feels harmless. Isn't. It's been there all day and you're still wearing sandals, wet wipe.
+I sat|on a stratus. — It squeaked like a chew toy and flattened. Less smug now. Still awful.
+You're|why it's stale. — The weather copies whatever's in your head. Empty, quiet, a bit humid. Nailed it.
+No blue,|no future. — Every lump's a dead end. Don't worry, upstairs has no future either, mate.
+The lumps|are watching back. — You look up, they look down. It's a stare-off. You're losing because you blinked, chum.
+I slapped|a lump silly. — It sobbed dust. I'd do it again.
+Not a mood,|it's a threat. — You can hear it buzzing over your fence. Don't answer it.
+Upstairs|has a queue. — One after another, slow and heavy. Not moving for you, prune.
+Your shadow|reported you. — No shadow today. It's hiding under the roof, writing things down. Traitor.
+God, the|air looks tired. — Tired of your face, probably. It's stale and over it, thoroughly unimpressed, turnip.
+I ate|a piece of air. — It tasted like cardboard and your cooking. Both need more salt.
+The roof|won't lift, ever. — Permanent ceiling now. Say goodbye to the sun. It's gone, wet wipe. So's your afternoon.
+This is|the last forecast. — Nothing changes. Cheer up, pal. Or don't.
