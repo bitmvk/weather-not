@@ -1,5 +1,6 @@
 use super::{Air, Alert, DAY, HOUR, HOURS_IN_A_DAY, Sky, Source};
 use crate::angle::turn_towards;
+use crate::net::Error;
 use crate::place::Zone;
 use crate::units::{
     Celsius, Centimetres, DegreesFromNorth, Hectopascals, Kilometres, KilometresPerHour, Millimetres, Percent,
@@ -144,7 +145,15 @@ impl Day {
 }
 
 impl Forecast {
-    pub(super) fn just_fetched(source: Source, hours: Vec<Hour>) -> Forecast {
+    pub(super) fn just_fetched(source: Source, hours: Vec<Hour>) -> Result<Forecast, Error> {
+        match hours.len() {
+            0 | 1 => Err(Error::empty_forecast()),
+            2..HOURS_IN_A_DAY => Err(Error::Bad("The forecast was too short".into())),
+            _ => Ok(Forecast::without_extras(source, hours)),
+        }
+    }
+
+    fn without_extras(source: Source, hours: Vec<Hour>) -> Forecast {
         Forecast {
             source,
             fetched: jiff::Timestamp::now().as_second(),
@@ -259,7 +268,7 @@ mod tests {
         let hour = |(i, sky)| Hour { time: i as i64 * HOUR, sky, water: water_each, ..Hour::default() };
         let hours: Vec<Hour> = skies.enumerate().map(hour).collect();
         let count = hours.len();
-        Forecast::just_fetched(Source::OpenMeteo, hours).day(&Zone::from(TimeZone::UTC), 0, 0..count)
+        Forecast::without_extras(Source::OpenMeteo, hours).day(&Zone::from(TimeZone::UTC), 0, 0..count)
     }
 
     #[test]
@@ -276,6 +285,12 @@ mod tests {
     #[test]
     fn what_is_left_of_a_day_after_sunset_still_has_its_sky() {
         assert_eq!(day_with(&[(3, Sky::Partly)], 0.0).sky, Sky::Partly);
+    }
+
+    #[test]
+    fn less_than_a_day_is_no_forecast() {
+        let lasts = |hours| Forecast::just_fetched(Source::MetNorway, vec![Hour::default(); hours]).is_ok();
+        assert_eq!([0, 1, 23, 24].map(lasts), [false, false, false, true]);
     }
 
     #[test]

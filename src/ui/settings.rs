@@ -7,7 +7,7 @@ use super::theme::Theme;
 use super::widget_page;
 use crate::barry::lines::{self, LevelBlocks, Sayings};
 use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
-use crate::weather::Source;
+use crate::weather::{Source, open_meteo};
 use rune::{Cx, El, col, el, row};
 
 const SHADE_THAT_SHOWS_ON_ANY_SKY: (Rgb, f32) = (rgb(0x000000), 0.25);
@@ -41,7 +41,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     if s.settings.source == Source::OpenMeteo {
         source = source.child(t.note("Running your own Open-Meteo server? Put its address here.")).child(t.field(
             &s.server,
-            "https://api.open-meteo.com",
+            open_meteo::PUBLIC_SERVER,
             |s| &mut s.server,
         ));
     }
