@@ -1,0 +1,407 @@
+[On air]
+Stars are|out. — Clear skies tonight. A jacket would not go astray.
+Clear as|a bell. — Not a cloud in sight. The moon is showing off.
+Moon's|up. — Lovely and bright out. Mind the step on your way in.
+Dark and|starry. — A proper night for a cuppa and a look up.
+Crisp night|air. — Chilly, clear and quiet. Grab a coat if you're popping out.
+Big bright|moon. — It's lighting the whole street for free. You're welcome, council.
+Lights out,|stars on. — Perfect views overhead. Shame about the streetlamp.
+Torch|weather. — Dark enough to need one. Phone torches count, apparently.
+Partly|cloudy night. — A few clouds drifting past. The stars are still doing their bit.
+Not a cloud|in sight. — Just moon, stars and you. Wrap up warm.
+Starry|night. — Clear and cool. A jumper is the smart move.
+Night sky|special. — Better than telly. And it's free, which is even better.
+Grab the|nightcap. — Clear skies and a chill. Perfect excuse for a warm drink.
+Ooh, look|up. — Stars everywhere tonight. Mind you don't walk into a bin.
+Moonlit|out there. — Bright enough for a late stroll. Take a coat all the same.
+Cool and|clear. — Lovely night for a wander. Mind the icy patches.
+Twinkle,|twinkle. — Loads of stars out. They're putting on a show for you.
+Star-gazing|weather. — Clear and calm. Bring a blanket and some patience.
+Nippy|tonight. — Clear skies and cold air. Hat optional, common sense encouraged.
+Dreamy|night sky. — Clouds are few and far between. The stars have got the stage.
+Dark|and dry. — Strictly speaking, dry is the important bit for your shoes.
+Crickets|are on. — The night shift has started. Lovely soundtrack out there.
+Owls about. — Probably. It's dark. That's when owls do their thing.
+Night|walk weather. — Cool, clear and quiet. Take the long way home.
+Bit of|a chill. — Clear skies tonight. The moon doesn't do warm, sadly.
+Strewth,|starry. — Fair dinkum lovely out there. Take a minute and look up.
+Moon's|beaming. — Not a cloud to spoil it. Cold though, so coat on.
+Clear night,|cold toes. — Stars are out in force. Warm socks recommended.
+Knackered?|Same. — Clear skies and a lovely moon, though. Have a cuppa and relax.
+Wall of|stars. — Clear as it gets tonight. You don't need a telescope.
+No rain,|no bother. — Just a cool, clear night. The sky has calmed down.
+Spot the|satellite. — Clear skies make it easy. It's the one that doesn't twinkle.
+Stars galore|tonight. — Clouds are keeping out of the way. Wrap up and enjoy.
+Silver|moonlight. — Streaming through the windows. Close the curtains if you fancy sleep.
+Peaceful|night. — Calm skies, cold air and not a drop of rain. A rare treat.
+Late-night|sky. — Plenty to see up there. Mind the neck ache.
+Fair dinkum|clear. — You'll see the stars tonight. Maybe even a shooting one.
+Mild and|moonlit. — Lovely out, actually. A light coat will do the job.
+Pitch|black. — Well, apart from the moon and the stars and the streetlights.
+Evening|stroll? — Clear, calm and cool. The perfect excuse to stretch your legs.
+Sky's|showing off. — Full moon, clear night. A bit dramatic, but it works.
+Bit of a|frost. — Clear skies bring the cold. Scrape the car in the morning.
+Star party|up there. — Every star's invited. You're invited too, apparently.
+Not a|breath of wind. — Calm, clear and cold. Perfect for a clear view of the sky.
+Watch the|moon. — It's putting on quite a show tonight. No clouds to spoil it.
+Quiet|out there. — Dark and clear. The kind of night that makes you whisper.
+Chilly|underfoot. — Clear skies tonight. The pavement will have a bite to it.
+Hats on,|stars out. — Cold and clear. At least the view's worth it.
+Sky full|of stars. — Try counting them. You'll give up around twelve, probably.
+No clouds,|no coat? — Bold. It's {temp} out there. Grab a jacket.
+Lovely|night for it. — Whatever it is, just bring a jumper.
+Bit of a|stargazer. — Admit it. Clear skies bring it out in everyone.
+Cold, clear,|calm. — The three Cs. A tidy little night, all told.
+Moon's|on patrol. — Keeping an eye on the street. And on you, vaguely.
+Dark sky|treat. — Clear and calm. Perfect for spotting a meteor if you're patient.
+Feels like|{feels}. — Clear skies at {temp}. Dress accordingly, or don't and regret it.
+Wrap up|warm. — It's {temp} and clear. The stars are lovely but they're not keeping you warm.
+Chill in|the air. — Clear night at {temp}. A scarf earns its keep tonight.
+Star count:|loads. — Clear skies, no cloud, no rain. You've won the night lottery.
+Night shift|sky. — Open for stargazing all night. Free entry, no snacks.
+Bats are|about. — Quick little things. They're not interested in you, don't worry.
+Low and|bright. — The moon's doing its thing. Shame it can't do heating.
+Blanket of|stars. — Clear and calm. Bring an actual blanket too, it's nippy.
+One for|the stargazers. — Clear skies all night. Get out there and crane your neck.
+Moonlight|serenade. — No clouds to spoil it. A bit cold for serenading though.
+Streetlights|only. — Well, and stars, and the moon. But it is properly dark out.
+Dark by|default. — That's how night works. Clear skies as a bonus.
+Not too|cloudy. — A few wisps about. The stars are mostly winning.
+Even the|moon's cold. — It's {feels} out there. It's not personal.
+Star-hungry|sky. — Clear and speckled. Looks good enough to stare at for hours.
+Night owl|weather. — Quiet, dark and dry. Stay up a bit, you've earned it.
+Shadow|season. — Moon shadows on the pavement. Spooky, in a nice way.
+Clear and|brisk. — Cool air, bright stars. A crisp little night, really.
+Stars on|parade. — Clear skies over you. No clouds gatecrashing.
+Nip out and|look up. — That's the forecast. Clear, cold and worth a peek.
+Lovely old|night. — Dry, dark and starry. Not much to complain about, so I won't.
+Twinkling|away. — The stars are busy. You just need to stand still and look.
+Dark summer|or winter. — The stars don't care what month it is. Nor do I.
+Moon's|got company. — A clear sky full of stars. And one slightly confused plane.
+Sky's|looking fine. — Clear, calm and cold. A proper night to be glad you're indoors.
+Peek at|the moon. — It's bright and clear and free of clouds. What more do you want?
+Clear skies,|cold nose. — Standard night deal. The stars are worth the chill.
+Shooting star|watch. — Clear enough for a wish. You'll have to pick just one.
+Still and|starry. — Not a rustle out there. Just cold, quiet darkness and stars.
+Cool air,|clear view. — Lovely night for a bit of moon-spotting.
+Dark, but|nice. — That's the official verdict. Dry, clear and quietly lovely.
+Moonlight|on the kettle. — Not really. But it is clear out, so a cuppa is in order.
+Stars like|salt. — Clear skies tonight. Sprinkle of stars, pinch of cold.
+Big sky|night. — Clear and full of stars. Good luck finding your one.
+Starry and|cold. — Dry as well. Wrap up and gaze away.
+Out of|sight. — Some clouds? No, that's the point, there aren't any. Clear night.
+Night sky's|on form. — Clear and calm. You'd be mad to waste it indoors.
+Chill out|and look up. — Clear skies, {temp}. Perfect stargazing with a coat on.
+Moon's|got a halo. — Or it's just the cold air playing tricks. Clear night either way.
+Dark and|dreamy. — Stars everywhere. Not a raindrop in sight, which you'll like.
+Twilight's|gone. — Proper night now. Stars are out and it's cold. Coat.
+Starlight|weather. — Clear and crisp. Take a thermos, you'll be out there a while.
+Sky's|all yours. — Clear and dry. Go and claim your patch of pavement.
+Nightcap|forecast. — Clear and cold. The stars don't care what you're drinking.
+Twinkle|on, mates. — Clear skies tonight. I'll be here if you need me, which I won't be.
+
+[Off air]
+Bloody cold|night. — Clear skies my arse. Clear skies means no insulation, apparently.
+Stars out,|toes frozen. — Pissing cold. {feels} out there. Where's the cloud blanket when you need it?
+Clear as|damn. — Not a cloud to keep the heat in. Sodding freezing.
+Moon's up,|I'm knackered. — Stupid bright sky keeping me awake. Bloody moon.
+Dark as|hell. — Can't see me own feet. Torch is buggered.
+Bloody stargazers'|weather. — Freezing clear night. Everyone else is inside like sensible sods.
+Not a|bloody cloud. — The one night I wanted a bit of warmth. Typical.
+Bugger this|chill. — {temp} and clear. My fingers have packed it in.
+Pitch black|and freezing. — Cheers for nothing, night sky. Bloody lovely.
+Damn moon|light. — Bright enough to read by, at two in the bloody morning.
+Clouds?|None. Great. — So it's just cold then. Hell of a deal.
+Bloody owls|again. — Hooting away at all hours. Lucky sods get to sleep all day.
+Frozen|arse night. — Clear and cold. The kind of night that bites your bits off.
+Clear night,|cold as bollocks. — Where's a bit of cloud when you actually want one?
+Stars are|taking the piss. — Twinkling away while I freeze out here.
+Sod this|darkness. — Can't see a damn thing. Tripped over a twig. Or a badger.
+Moon's|bloody beaming. — Like a searchlight through the curtains. Sod off, moon.
+Hell of a|cold snap. — Clear and {feels}. I've got two jumpers and a hot water bottle on.
+Not one|bloody cloud. — Just endless stars and my breath turning to steam. Bollocks.
+Freezing|clear. — Pissing cold and no clouds to soften it. Rude.
+Starry|arse weather. — Lovely to look at, miserable to stand in. {feels} out there.
+Bugger|the moon. — Shining right in me face. Sleep's a bloody memory.
+Dark and|damn cold. — No rain, which is something. But {temp}. Bloody hell.
+Twinkle,|twinkle, sod off. — Stars are showing off and my ears are freezing.
+Clear skies,|cold arse. — The two go together. Nature's bloody joke.
+Crickets|are loud. — Cheer up, lads. No need to rub it in.
+What a|dark night. — Not a cloud in sight and I forgot the torch. Pillock.
+Piss cold|night. — Stars out, heating off, me shivering. Standard.
+Moonlit|and freezing. — Could be worse. Could be raining. Don't tell the sky I said that.
+Bloody|dark out. — Dark and clear. The kind of night that trips you over.
+Hell, it's|chilly. — Clear skies and {feels}. Rubbish night for a smoke.
+No cloud|cover. — Which means all the cold's coming straight down. Cheers, sky.
+Ruddy|stargazing. — Everyone banging on about the stars. Try standing out there at {temp}.
+Damn|dew. — Clear sky, wet grass. Every bloody surface is damp by morning.
+Dark, clear|and annoying. — That's the whole forecast. Bloody marvellous.
+Bats are|swooping. — Little gothic sods nearly took me hat off.
+Bugger, it's|freezing. — Clear skies tonight. I've got goosebumps on me goosebumps.
+Moon's|showing off again. — Great. Everything's lit up like a bloody stadium.
+Clear and|pissing cold. — That's it. That's the weather. Get the kettle on.
+Stars out,|sod it. — Too cold to appreciate them. Bloody beautiful, mind.
+Not a|sodding cloud. — No blanket for the town tonight. Just cold bloody stars.
+Midnight|chill. — {low} tonight, clear as anything. My nose is a runny tap.
+Black|as the pit. — Dark and cold. Somebody left the big light off again.
+Hellish|night air. — Cold, clear and sharp. Cuts right through a coat.
+Star-spangled|nonsense. — Beautiful, yeah, but it's bloody freezing standing here.
+Cold and|clear. — Make that cold, clear and bloody annoying.
+Bugger all|clouds. — Pitch dark and {temp}. Not a scrap of warmth anywhere.
+Bloody|night shift. — Dark at both ends. Clear as well. Cheers a bunch.
+Moon's|on me nerves. — Shining through the blinds like it owns the place.
+Not a|sodding breeze. — Still and cold. The kind of night that feels like a fridge.
+Clear and|calm, the sod. — Sitting up there all smug while I freeze.
+Pissing|cold out. — Clear skies, {temp}. Whoever ordered this wants their head checked.
+Two jumpers|and socks. — Still bloody cold. Clear night, my arse.
+Damn stars|again. — All twinkly and showing off. Get a hobby.
+Frost on|the way. — Clear night means frozen bins in the morning. Lovely.
+Goosebumps|everywhere. — {feels} and clear. Not a cloud to tuck us in.
+Bugger me,|it's dark. — Well, it's night. But still. Bloody black out there.
+What a|chilly sod. — That's the night, not you. Though you're standing in it.
+Clear skies|and cold toes. — The old one-two. Sodding classic.
+Moon's|too bright. — Keeping the whole street awake. Bloody considerate.
+Stars are|a pain. — Lovely, but they mean a cold clear night. Drongo weather.
+Dark|and crisp. — More crispy than crisp. {temp}. Bloody freezing, mate.
+No clouds,|no mercy. — All the cold falls straight on me head. Hell of a system.
+Sniffling|in the dark. — Clear night, damp grass, cold air. The trifecta.
+Bugger the|dark. — Tripped over the cat. The cat's fine. I'm not.
+Starlight|and shivers. — That's your lot tonight. Bloody poet's weather.
+Rubbish|night out. — Clear as a bell, {feels}, and I've lost me gloves.
+Piss off,|moon. — Shining in me window at an ungodly hour. Bloody spotlight.
+Hell of a|clear night. — Warm coat, warm hat, warm everything. You'll need it.
+Dark and|bloody cold. — No rain. Small mercies. Tiny, freezing mercies.
+Twinkling|menace. — Stars are just cold little blighters, aren't they. Shiny ones.
+Bollocks to|this chill. — Clear and {feels}. My knees are clicking like castanets.
+Cloudless|and cruel. — Not one wisp to keep the heat in. Rubbish.
+Night breeze|my arse. — It's a sneaky freezing draught and it's found me neck.
+Cold enough|for snow? — Nah. Clear skies. Just freezing and dry. Sod it.
+What's that|in the sky? — A star, you galah. It's a clear night. Put your hands down.
+Moonbathed|and frozen. — Sounds poetic. Feels bloody awful.
+Noisy|old night. — Owls, crickets, someone's bin. Peaceful my arse.
+Clear skies|my eye. — There's one cloud and it's following me. Typical.
+Buggering|freeze. — Clear night. {low} by morning. I can feel me fillings aching.
+Dark|enough for ya? — I can't see me hand in front of me face. Bloody torch died.
+Lovely|stars, shame. — Shame about the frostbite. Shame about the {feels}.
+All this|twinkling. — For what? So I can see me own breath freezing? Bollocks.
+Night's|a sod. — Dark, cold and clear. Keeps you up and freezes you at once.
+Not too|bad, actually. — Clear and {temp}. Still bloody dark though.
+Hooting|owls. — Banging on all night. Give it a rest, you feathered galahs.
+Bloody|clear again. — Stars everywhere and me teeth chattering. Marvellous.
+Moon's|doing overtime. — Full and bright and keeping me up. Cheers, sky.
+Darkness|everywhere. — Who turned the sun off? Oh right, night. Bloody typical.
+Chilly|and clear. — The sort of night that makes you swear at the moon.
+One cloud|in the sky. — And it's buggered off. Typical.
+Clear night,|bad mood. — That's just me after standing out here at {feels}.
+Bugger|the dew. — Slippery grass and cold feet. Not a cloud in sight, more's the pity.
+Starstruck?|Not me. — It's cold and I'm grumpy. Bloody pretty though.
+Moon's|behind a cloud? — No such bloody luck. Bright as a lighthouse tonight.
+Frozen|puddles? — No rain, just cold. Clear skies and {temp}. Sod this.
+What a|night for owls. — And insomniacs. And everyone with a bloody cold.
+Pissing down?|No. — Just clear and freezing. Don't know which is worse. Hell.
+Damn|dark sky. — Big, black and full of stars. Rude, honestly.
+Bloody|beautiful. — Don't tell anyone I said that. Clear and {feels}, the sod.
+
+[Drunk]
+By me leaky|goolies, night! — Stars out, pants down, who's judging? You, probably, ya gremlin.
+Scrotum-shaped|moon, innit. — Big bright bastard. Looks like me left nut after a kebab.
+Moon's|a pale arse. — Just hanging there in the dark. Reminds me of you, wet wipe, only less hairy.
+I'm|wankered, look up. — Sky's full of stars and I'm full of goon. You're full of shite.
+Starry|as buggery. — Yeah, {temp}, dead pretty. You've still got a face like a dropped pie, y'know.
+By me weeping|ulcer, stars! — Twinkling away like they've never seen a grown man wee in a hedge.
+Dark|as me grundies. — Can't see me hands, can't find me drink, can smell you from here. Rotten.
+Moonbeam|in me eye. — Blinded by that bloody moon. You're still uglier, don't worry.
+Orion's|got a belt. — I've got one too, round me ankles. You've got a face like a soggy sock, cunt.
+Pissed|under stars. — Eleven pints of stout. Sky's spinning. So's your ugly mug.
+Night|sky's gorgeous. — Shame about the view when I look at you. Like a chewed toffee.
+I waved|at the moon. — It didn't wave back. You didn't either. Rude sods, the lot of ya.
+Who turned|off the sun? — Was it you, ya pasty little shitstain? Probably was.
+Drunk on|starlight. — And gin. Mostly gin. You smell like a wet dog's armpit, wet wipe.
+Big dipper?|That's me. — Fell over the kerb looking for a star. You're still the biggest mess here, cunt.
+By me|mouldy knob! — Clear and freezing. My nipples could cut glass, and yours are sad little raisins.
+Saturn's|rings? Boring. — Nowt on the ring round your bathtub, you filthy creature.
+Moon's|cold, like me. — Freezing out. I'd cuddle you but you smell like a bin bag full of prawns.
+Stars are|spinning weird. — Or I am. Probably me. You're seeing double the ugly, poor bastard.
+Crisp night|air? Bollocks. — It's freezing and I've pissed meself a bit. You're stiff with terror, presumably.
+Hello|moon, mate. — It's me, Barry. Yes I'm talking to the moon. Not as sad as your face.
+Dark|out here, innit. — Can't see where I'm walking. Can smell you though. Like old milk.
+Lipstick|on me collar? — No, it's kebab grease. You've never had lipstick near ya, have ya?
+Twinkly|little sky. — Where's me trousers? Serious question. You look like you'd know, muppet.
+By the moon's|crusty rim, dark! — Clear night. I've lost me keys again, you greasy little ferret.
+Comet?|That's a plane. — That's a plane, you daft tit. I'm wankered, what's your excuse?
+Stars out,|bottles out. — Clear and cold. Your breath could knock out a badger, cunt.
+Night's|a beaut. — Shame you're in it, with that face and them shoes. Wet wipe.
+I saw|a shooting star. — Wished for another pint. Might wish for your face to go away next.
+Milky way?|Me guts. — Sky's got a milky stripe. Me guts have a churning tide. Yours have nowt.
+Ursa Major?|Me. — Constellation shaped like a bloke who's had fourteen pints. You're the embarrassing bit.
+Moon's|got a face. — Bit like yours, only friendlier and less sweaty, wanker.
+Cold night,|hot mess. — Hot mess is me. You're the cold bit, sitting there like a defrosted prawn.
+Pissing|under stars. — Not rain, just me. Marking me territory. You're standing in it, cunt.
+No clouds|tonight. — Just stars and cold. And you, looking like a bowl of porridge left out overnight.
+Where's|me coat? — Clear and {feels} and I've lost me coat. You've lost your looks. Wasn't much there.
+Owls|are laughing. — Hooting at your haircut. Fair play, lads.
+Twinkle|twinkle, me arse. — Those stars have seen some things. Mostly me, mooning a bus stop.
+Cold moon|up high. — I'd climb a hill for a better view. I'd climb a hill to get away from you, cunt.
+Dentures|in a kebab. — Freezing cold, clear skies, and I've left me dentures in a kebab.
+Stars are|just ghosts. — Spooky cold sods. You're also pale and dead-eyed, love.
+Night air|smells nice. — Smells like frost and chips. You smell like a bin lid, wet wipe.
+Me shoes|are full of dew. — It's clear, it's cold, and I've stepped in a puddle of me own sick. You'd drink it.
+The moon's|watching us. — Judging my beer belly. Judging your everything. Pair of us, eh.
+Big sky,|small pants. — I'm not wearing any. Don't look. Actually, do look. You need the education.
+Freezing|me tits off. — {feels} out there. Mine were already small, no thanks to you.
+Star map|in me head. — Can't find Orion. Can find the gutter. You're in the gutter, mate.
+Moon's|a big lamp. — And someone left it on all night. Bloody annoying, like your breathing.
+Night's|too quiet. — All I can hear is me ears ringing and your crusty breathing. Sort it out, cunt.
+I kissed|a lamppost. — It was warmer than your chat and better looking too. Give it me number.
+Clear and|bloody cold. — I've got goon in me veins and ice in me nostril hairs. You look like a frozen turnip.
+Dew on|the grass. — Wet feet, wet grundies, wet brain. You're the wettest of the lot, wet wipe.
+Starlight|on me chin. — That's drool, not starlight. You've got ketchup on your collar, savage.
+Pitch|black night. — Can't find me mouth. Spilt half me drink down me shirt. You're still grimier.
+One star,|two, loads. — Counting's hard when wankered. You can't count to three without help, cunt.
+Moon's|shiny, innit. — Like a big fifty pence piece stuck in the sky. I'd spend it on a kebab. You'd drop it down a drain.
+I'm singing|to the dark. — Nobody's listening. Not even you, and you're right there, ya rude little turnip.
+Night|owl here. — Hooting at stars. Hooting at moths. Hooting at your haircut. Sorry, mate, it's that bad.
+Fog of|goon, me. — But the sky's clear. Shame I can't see straight. Shame about your face.
+Stars have|feelings too. — They're looking down and crying at your haircut, wet wipe.
+Clear sky,|damp brain. — Mine. I'm soaked from the inside with stout. Your brain's just damp and empty.
+The moon|followed me home. — Or I walked in circles. You followed me too, you sad little barnacle. Piss off.
+Stargazing|in a puddle. — The stars are in the puddle. I stuck me face in. The stars complained, cunt.
+It's|dark as me soul. — And just as empty. You'd know all about empty, with that head of yours.
+Night|moths everywhere. — Flapping about like your eyebrows when you chew. Put them away.
+By the cold|moon's boils. — Clear night, {low}. I'd warm you up but I'd catch something, you damp cabbage.
+I've|shat in a bush. — Night air does summat to me bowels. You've got a face like a skidmark, but greyer.
+Twinkle,|blurgh. — Threw up on me own shoes. Clear sky though. Silver lining to me chunder, you stain.
+Sharp|night air. — Stabs me in the lungs. The ugly stick got you years ago.
+Moon's|got craters. — Your face has got craters too. Weirdly less impressive ones.
+Stars are|bollocks. — All sparkly and smug. You're not sparkly and barely human, you damp cabbage.
+I'm too|drunk to stargaze. — Mostly seeing double moons. Both look better than your mug, wet wipe.
+Clear and|bitter. — Like me. Like the stout. Like your face after you stop pretending to smile.
+Night shift's|off. — No sun, no work, no shirt. Just me and me goon and you, sat there like a damp teabag.
+Darkness|is lovely. — Very forgiving. Hides your bad bits. Doesn't hide all of them though, cunt.
+Stars are|far away. — Lucky sods. They don't have to look at you or smell your feet.
+Moon's|a big rock. — So's your head. Except your head's full of mush and old biscuit crumbs.
+Chilly|out there. — Freezing clear night. I've got me jumper on inside out and you've got no excuse for that hair.
+I'm|seeing stars. — Not from the sky, from falling over me own feet. You've got star-shaped styes, lovely.
+Not a|cloud, marvellous. — Full moon and freezing. You look like a boiled owl in a coat.
+Shooing|a bat. — Little bugger nearly took me ear. You'd be lucky to be taken by a bat, you reclusive onion.
+Night's|a right state. — So am I. So are your fingernails. Have you ever met a nail brush, cunt?
+Stars,|stars, stars. — Loads of them. I counted a hundred, then fell over. You'd fail counting your own arse.
+Nice|night for it. — For what? Don't know. For drinking, mostly. You look like you're waiting for a bus that don't run.
+Pale|moonlight. — Like your pale pasty body. I bet you glow in the dark, wet wipe.
+Dark night,|bright stars. — One of those lovely ones. You're stood there like a dropped sandwich, ruining it.
+I licked|a moth. — It was furry and tasted like dust. Still better company than you, mate.
+Clear skies|my arse. — There's a cloud. Oh no, that's me vape. My mistake. You're a cloud of stink though, cunt.
+Freezing|cold night. — Hot water bottle, hot toddy, hot mess. That's me. You're just cold and ugly.
+Stars are|pretty. — Like you'd know, ugly. Sorry, that was too easy. But true.
+Night sky|on tilt. — Whole thing's leaning left. So am I. You're leaning into being a twat.
+Moon's|up, I'm down. — Downed fourteen pints and a sherry. You're down bad and you smell like a wet mop.
+Five stars|out of five. — For the sky. Zero for your face. Negative for your hygiene. Sort yourself out.
+Lovely|clear night. — Cold as a witch's tit. You look like a hedgehog that's been through a mangle.
+Big|black sky. — Pretty stars. Ugly you. That's the forecast, now bugger off and let me drink.
+I proposed|to a star. — It said no. You'd say yes, desperate. Probably to a kebab.
+Stars|are out. — So are me boobs. Sorry. Put them away, Barry. You're still uglier, don't fret.
+Clear night,|smelly you. — I can smell you from here over the dew and me own gin fumes. Impressive.
+Cold air|hurts me teeth. — Or that's the gin. Clear sky, bright moon, and your face making it worse.
+Goodnight|moon. — Goodnight stars. Goodnight you, you damp little cabbage, wet wipe.
+
+[Fired]
+The moon|is a lamp. — Someone left it on to watch you. You sleep with your mouth open, apparently.
+Stars are|stickers. — Peel one off. Underneath it's just more darkness and a bit of fluff.
+Punch the|moon. — Go on. It's got a smug face and you've got nothing to lose but a knuckle.
+Strangle|the dark. — Wrap your hands round it. It won't work, but it's the thought that counts.
+The dark|has teeth. — It's chewing on your ankles right now. You can't feel it yet, but you will.
+Owls are|drones. — They're filming your pajamas. Nice ducks on them, wet wipe.
+The stars|are fake. — Stickers on a black ceiling. You've believed it for years, you gullible turnip.
+Kick the|sky. — It's a dome. It'll rattle like a shed door and wake everyone up. Do it.
+Moon's|got a file. — On you. Thick one. Lots of photos of you asleep with your mouth open.
+Why so|quiet tonight? — Because they've muted you. Lie there and think about your haircut.
+Night sky|is a screen. — Someone's projecting it from behind your house. Follow the cable. No, don't.
+Smack a|star. — Too far? Throw a rock at the moon instead. It's closer and it owes you one.
+Darkness|isn't empty. — It's full of things pretending not to look at you. They're doing a poor job.
+The moon|blinked at me. — Then it looked at you and laughed. I've never seen a moon laugh before, wet wipe.
+Set fire|to the dark. — It won't catch. Darkness doesn't burn, it just waits and eats your socks.
+Your shadow|is late. — It's been late all night. The thing on the wall beside you is not your shadow.
+Stars are|holes. — In the lid they put over us. Something's peeking down through the little ones.
+Bite the|moon. — It's made of cheese, allegedly. It's also a spy. Chew fast.
+The night|has a plan. — Step one: keep you awake. Step two: your hair. Step three: classified.
+Wrestle|the dark. — Pin it down. It'll slip through your fingers and steal your keys, the slippery cunt.
+That cloud|looks like a fist. — It's coming for your head. Move, you dozy little prune.
+The crickets|are counting. — They've got to a million. When they finish, something starts. Sleep well.
+Stab|the sky. — With what? A finger. It's all a sham, a big velvet curtain. Poke it. I dare you.
+Moon's|not real. — It's a balloon on a string. The string goes down behind your bins. Don't pull it.
+The stars|moved. — They weren't there last night. Someone's rearranging them. They're spelling your name, wet wipe.
+Shoot the|moon. — With a slingshot and a big stone. It's the only way to be sure, cunt.
+Dark gets|in your ears. — Little dark earworms. They whisper your search history back to you at night.
+Why are|you still awake? — The dark knows. The dark's been standing at the foot of your bed since ten.
+Stomp on|the dark. — Like a big black puddle. It'll splash up the walls and stain your ceiling.
+The night|is rehearsing. — It's practising being forever. You'll be awake for the whole show.
+Throttle|Orion's belt. — It's all cardboard and bad intentions. Rip it down and see what's behind it.
+The moon|moved. — An inch to the left. It's getting closer to the window. It knows where you live.
+Clouds are|actors. — Flown in for the night. The real sky's behind them, and it's worse.
+Sleep is|a trap. — You go under, they come in and rearrange your furniture. Ask the moon.
+Cold night,|warm dread. — {feels} out there and something warm and awful in the pit of your stomach.
+The dew|is listening. — Every blade of grass is a tiny microphone. Say something nice about the sky.
+Crush the|night. — Into a little ball. Throw it in a river. It'll be back at dusk, and it'll be angrier.
+The dark|remembers. — It remembers what you did at that thing. It's got photos. It's got a slideshow.
+Slap the|moonlight. — Fight it like a drunk ghost. It'll pass right through your hands, wet wipe.
+Your ceiling|is a lid. — Somebody's about to open it. They're deciding whether you're ripe yet.
+The owls|know your name. — They're calling it to each other. They've got a ranking and you're low.
+Headbutt|the sky. — It's only a marquee. You'll knock it loose and see what's behind the stars, cunt.
+Moonlight|is a scan. — It's reading your face for a database. It's filing you under 'ugly'. Twice.
+The stars|went out. — On your street only. They're saving power for what's coming next.
+Night is|a waiting room. — Somebody's going to call your number. Don't answer. Don't answer.
+Wring out|the dark. — It's full of other people's nightmares. Squeeze it and they drip on your carpet.
+The moon's|got a twin. — It's behind your house. They're coordinating. One lights, one watches.
+Twist|a star. — Like a lightbulb. It'll pop and the whole ceiling will fall in. Lovely.
+The night|is fake. — It's just a very big coat thrown over the afternoon. You're inside the pocket.
+Bite the|dark. — It tastes of pennies and other people's breath. Chew, you brave little idiot.
+Shadow puppets|on your wall. — You've got no hands up. So whose fingers are those, wet wipe?
+Burn the|dark. — With a torch and sheer spite. The darkness will just get bigger and sulk round your ankles.
+The stars|are crouching. — They're not dead. They've been crouching for years. Waiting for a signal.
+The night|has a boss. — You've never met him. He's got your address. Don't clean your windows.
+Slap the|moon. — It's got no atmosphere and no right to look at you like that. Show it who's boss.
+Darkness|tastes of tin. — Lick your teeth. That's the night in your mouth. It's been in there all day.
+The moon|is a lie. — So is the sun. Where do you think it goes at night? It's hiding from you.
+Punt|the moon. — Like a football. It's full of helium and bad intentions. Boot it into next door.
+The night|is shrinking. — It's getting closer to your face. That's why the stars look bigger. That's why.
+Your reflection|waved first. — In the dark window. You didn't wave. It's still smiling, mate.
+Choke the|dark. — Both hands. Squeeze. It'll just look at you, unbothered, like a bouncer.
+The stars|are a map. — It leads to your house. Follow the dots. No, don't follow the dots, you daft turnip.
+Cold night|air cuts deep. — {feels} and something's using your teeth as an instrument.
+Poke the|moon. — It's a cardboard cutout hung on fishing wire. The wire leads to your garden shed. Probably.
+Twinkling|is a warning. — Stars don't twinkle. They're vibrating. Something's shaking them.
+Rip the|night open. — See what's behind it. It's probably more night, and it's probably annoyed, wet wipe.
+The moon|smells you. — It's got a big nose. This is a nightmare and it's got your scent now, cunt.
+The dark|is damp. — Not the weather. Just the dark. It's been breathing on your pillow again.
+Clothesline|the moon. — Run a rope across the street and trip the whole night up. See what falls out.
+Stars are|a coverage gap. — You're in the dead zone. No one's watching. That's worse, isn't it?
+Your shadow|left you. — It's over near the fence, whispering to a hedgehog. It's plotting.
+The night|has a smell. — Like a basement. Like something's been kept down there longer than you've been alive.
+Eat a|star. — They're just sky-sweeties. Pop one, and you'll never sleep again. Delicious.
+No clouds|means no cover. — You're exposed. The clear sky has a perfect view and no distractions.
+The moon's|a spotlight. — And you're the main act. You didn't audition for this.
+Dark is|cold and hungry. — It's swallowed your central heating. Now it's sniffing around your toes, cunt.
+Strap|the night down. — Bolt it to the floor. It'll wriggle out and climb in through the loft hatch.
+Stars have|gone stale. — They've been up there too long. Somebody should throw them out.
+The night|isn't natural. — Somebody's holding the dark up with a pole and the pole's getting tired.
+Boot the|dark. — It'll come back like a boomerang, but angrier and with a longer shadow.
+The moon|is pregnant. — With what? Don't think about it. Don't think about the little moonbabies, wet wipe.
+The stars|are cold. — Like your feet. Like your dinner. Like everyone's opinion of your karaoke.
+Punch the|night. — It's dark and it's in your way and it's probably got a knife.
+Night|breeds moths. — Everywhere. In your ears, in your mouth. They're putting on tiny plays about you.
+Clear sky's|a trap. — Nothing blocks the view. They can see you, all of them. Put a hat on.
+The moon|has a mouth. — It's chewing on the dark. When it finishes, it's coming down the chimney.
+Smash|the stars. — Like a window full of flies. You'll only cut yourself and the night will stay.
+The night|has doubled. — There's one dark, and then there's the one behind it, thicker and looking at you.
+Kick a|shooting star. — Before it lands. They're only fireworks with attitude and a grudge, cunt.
+The stars|are leaning in. — They've all leaned over your house. Listen. They're whispering about your bathroom.
+The moon|is a door. — It's creaking open very slowly. Count to a hundred if you like.
+Darkness|has a pulse. — Look at the curtains. They're breathing. Look at your knees! They're shaking.
+Box the|dark. — Shove it in the airing cupboard. It'll seep out under the door and take up the whole house.
+The stars|are applause. — For something you haven't done yet. They're waiting for the encore, sunshine.
+Goodnight,|wet wipe. — The moon's got one eye open. So have the stars. So has your ceiling. Sleep tight.
+By the moon's|crusty arsehole. — Clear skies and it's still watching you. Put some trousers on.
+By the dark's|mouldy grundies. — It's cold, it's black and you're still awake. Cheers a lot.
+By the stars'|unwashed taint. — They've seen everything, and they've seen you. Poor sods.
+By the night's|cheesy foreskin. — It's clear, {feels}, and your hair looks like a dropped mop, cunt.
+By the moon's|weeping boil. — {temp} and clear. Stop looking at your phone and look at the sky, wet wipe.

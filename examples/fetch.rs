@@ -1,6 +1,5 @@
-//! Prints a live forecast from every source: `cargo run --example fetch -- 44.98 -93.27`.
 use weather_not::{
-    barry::{Briefing, Level, Random, Script},
+    barry::{Briefing, Level, Script, SplitMix64},
     place,
     units::Units,
     weather::{Source, open_meteo},
@@ -9,12 +8,12 @@ use weather_not::{
 fn main() {
     let mut args = std::env::args().skip(1).map(|a| a.parse().expect("a number"));
     let (lat, lon) = (args.next().unwrap_or(44.98), args.next().unwrap_or(-93.27));
-    let here = place::nearest(lat, lon).expect("a town");
+    let here = place::nearest_built_in_town(lat, lon).expect("a town");
     let now = jiff::Timestamp::now().as_second();
-    println!("{} ({})", here.name, here.zone);
+    println!("{} ({})", here.name, here.zone_name);
     for source in Source::ALL {
         println!("\n{}", source.name());
-        let forecast = match source.fetch(&here, open_meteo::SERVER) {
+        let forecast = match source.fetch_blocking(&here, open_meteo::PUBLIC_SERVER) {
             Ok(forecast) => forecast,
             Err(error) => {
                 println!("  {error:?}");
@@ -36,10 +35,10 @@ fn main() {
                 day.sky
             );
         }
-        let briefing = Briefing::new(&forecast, &here, Units::of_country(&here.country), now);
+        let briefing = Briefing::new(&forecast, &here, Units::expected_in(&here.country_code), now);
         println!("  {:?} {:?} {:?}", briefing.scene, briefing.day, briefing.week);
         for level in Level::ALL {
-            println!("  {:?}", briefing.write(level, &Script::default(), &mut Random::new()));
+            println!("  {:?}", briefing.write(level, &Script::default(), &mut SplitMix64::seeded_by_the_clock()));
         }
     }
 }

@@ -53,7 +53,7 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
             .map(|i| Placed {
                 id: numbers[i],
                 kind: Kind::ALL.get(listed[i] as usize).copied().unwrap_or_default(),
-                size: sizes[i].map(|pixels| pixels as f32 / points[i]),
+                size_in_points: sizes[i].map(|pixels| pixels as f32 / points[i]),
             })
             .collect();
         // The first picture of each widget is the one for a phone held upright.

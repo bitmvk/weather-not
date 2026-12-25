@@ -1,0 +1,16 @@
+[On air]
+Hottest at {peak}, coolest before dawn.
+Peaks at {high} around {peak}.
+
+[Off air]
+{high} at {peak}. Be somewhere with a damn fridge.
+Do nothing at {peak}. You're good at that.
+
+[Drunk]
+{high} at {peak}. Everything you own will stick to you.
+Don't go out at {peak}. Don't put clothes on either. Fuck it.
+
+[Fired]
+{high} at {peak}. You'll cook from the inside like a shit burrito.
+{peak} is when the screaming starts. Not mine, for once.
+{high}. You'll stick to every chair you sit on, you human fly strip.

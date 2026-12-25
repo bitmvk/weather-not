@@ -3,8 +3,8 @@
 use super::sky::Look;
 use super::widget::{Tap, Widget};
 use crate::place::Place;
-use crate::units::Units;
-use crate::weather::{Day, Forecast, HOUR, Hour, Sky, sun};
+use crate::units::{Units, chance_worth_saying};
+use crate::weather::{Day, Forecast, Hour, Sky};
 use rune::{El, el};
 
 /// How round the corners are.
@@ -48,14 +48,14 @@ impl<'a> Face<'a> {
 
     /// The next 24 hours.
     pub fn ahead(&self) -> &'a [Hour] {
-        &self.forecast.hours[self.forecast.next_day(self.widget.now)]
+        self.forecast.next_24_hours(self.widget.now)
     }
 
     pub fn week(&self) -> Vec<Part> {
         let (zone, units) = (self.place.zone(), self.units());
         let days = self.forecast.days(&zone, self.widget.now);
         let part = |(i, day): (usize, &Day)| {
-            let name = zone.weekday(day.start + 12 * HOUR);
+            let name = zone.weekday(day.noon());
             Part {
                 name: if i == 0 { "Today".into() } else { name[..3].into() },
                 sky: day.sky,
@@ -80,7 +80,7 @@ impl<'a> Face<'a> {
                 label: format!("{name}, {}{}", units.temp(now.temp), rainy(hour.chance)),
                 name,
                 sky: now.sky,
-                is_dark: sun::height(self.place.lat, self.place.lon, hour.time + HOUR / 2).0 < 0.0,
+                is_dark: self.place.sun_at(hour.middle()).is_down(),
                 chance: hour.chance,
                 high: now.temp,
                 low: None,
@@ -106,7 +106,7 @@ impl<'a> Face<'a> {
 
     /// The title of a severe warning, which goes before any joke.
     pub fn warning(&self) -> Option<&'a str> {
-        self.forecast.alerts.iter().find(|alert| alert.severe).map(|alert| alert.title.as_str())
+        self.forecast.severe_warning().map(|alert| alert.title.as_str())
     }
 }
 
@@ -123,7 +123,7 @@ pub fn sheet(widget: &Widget, [width, height]: [f32; 2], under: impl FnOnce() ->
 
 /// How likely rain is, unless it hardly is.
 pub fn chance(chance: Option<f32>) -> Option<String> {
-    chance.filter(|&c| c >= 0.05).map(|c| format!("{:.0}%", c * 100.0))
+    chance_worth_saying(chance)
 }
 
 /// The same for a label.

@@ -1,49 +1,38 @@
-//! Plain HTTPS requests. Every call blocks, so call these from a background task only.
-
+use crate::units::UnixSeconds;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::sync::OnceLock;
 use std::time::Duration;
 use ureq::Body;
 use ureq::http::Response;
 
-/// Names the app and nothing about the person using it. MET Norway and the US weather service
-/// refuse requests without a name.
+const TIMEOUT: Duration = Duration::from_secs(25);
+const PAUSE_BEFORE_ASKING_A_FAILING_SERVER_AGAIN: Duration = Duration::from_secs(1);
 const USER_AGENT: &str = concat!("weather-not/", env!("CARGO_PKG_VERSION"), " (open source Android app)");
 
-/// Why a forecast or search could not be fetched.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Error {
-    /// No connection, or the server took too long, with what exactly went wrong.
     Offline(String),
-    /// The source has no forecast for this place.
     NotCovered,
-    /// The source answered with something unusable.
     Bad(String),
 }
 
-/// A parsed answer, and when the server says a newer one may exist (Unix seconds).
 pub struct Answer<T> {
     pub body: T,
-    pub expires: Option<i64>,
+    pub expires: Option<UnixSeconds>,
 }
 
 fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
-        ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(25)))
-            .user_agent(USER_AGENT)
-            .build()
-            .into()
+        ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).user_agent(USER_AGENT).build().into()
     })
 }
 
 fn call(url: &str) -> Result<Response<Body>, Error> {
     let ask = || agent().get(url).call();
     let mut answer = ask();
-    // The US weather service in particular fails now and then and works a moment later.
     if matches!(answer, Err(ureq::Error::StatusCode(500..=599))) {
-        std::thread::sleep(Duration::from_secs(1));
+        std::thread::sleep(PAUSE_BEFORE_ASKING_A_FAILING_SERVER_AGAIN);
         answer = ask();
     }
     answer.map_err(|error| match error {
@@ -53,7 +42,6 @@ fn call(url: &str) -> Result<Response<Body>, Error> {
     })
 }
 
-/// Fetches `url` and reads it as JSON.
 pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
     let mut answer = call(url)?;
     let expires = answer
@@ -66,18 +54,32 @@ pub fn get<T: DeserializeOwned>(url: &str) -> Result<Answer<T>, Error> {
     Ok(Answer { body, expires })
 }
 
-/// Fetches a file.
 pub fn file(url: &str) -> Result<Vec<u8>, Error> {
-    // The connection can also break half-way.
-    call(url)?.body_mut().read_to_vec().map_err(|error| Error::Offline(error.to_string()))
+    let broken_half_way = |error: ureq::Error| Error::Offline(error.to_string());
+    call(url)?.body_mut().read_to_vec().map_err(broken_half_way)
 }
 
-/// Escapes text for use in a query string.
-pub fn escape(text: &str) -> String {
+pub fn escape_for_query(text: &str) -> String {
     text.bytes()
         .map(|b| match b {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
             _ => format!("%{b:02X}"),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_user_agent_names_the_app_and_nobody_who_uses_it() {
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(USER_AGENT, format!("weather-not/{version} (open source Android app)"));
+    }
+
+    #[test]
+    fn a_query_is_escaped_byte_by_byte() {
+        assert_eq!(escape_for_query("São Tomé & Co"), "S%C3%A3o%20Tom%C3%A9%20%26%20Co");
+    }
 }

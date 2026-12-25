@@ -1,0 +1,11 @@
+[On air]
+Not on|this map. — This forecast source does not cover the place you picked. Another one will.
+
+[Off air]
+Where the|hell is this? — This lot don't do forecasts that far out. Pick someone else.
+
+[Drunk]
+Never fucking|heard of it. — And I've been sick in most places. Try another source.
+
+[Fired]
+They dropped|you too. — Not worth a forecast, apparently. Welcome to the fucking club.

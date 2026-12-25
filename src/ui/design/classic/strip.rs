@@ -6,9 +6,10 @@ use super::sheet::{LIP, Sheet};
 use crate::report::{Fall, Report};
 use crate::ui::app::State;
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat, rgb};
-use crate::ui::parts::{Press, print, wind_arrow};
+use crate::ui::parts::{FeltPress, print, wind_arrow};
 use crate::ui::sky::{self, Card, RADIUS, Tide};
-use crate::weather::{Day, HOUR, Hour, sun};
+use crate::weather::sun::SunHeight;
+use crate::weather::{Day, HOUR, Hour};
 use rune::{Cx, Drag, El, Haptic, ImpactStrength, LineCap, Phase, Shape, Transition, Tx, canvas, col, el, row};
 use std::rc::Rc;
 
@@ -85,14 +86,14 @@ impl Grip {
 /// The ground's colours at one height, averaged over the hours around it so that nothing changes in
 /// a hurry, even in the tropics, where the sun drops like a stone. An hour is `row` high, and `sun`
 /// is where it stands at a height.
-pub fn calm(y: f32, row: f32, mood: Mood, sun: impl Fn(f32) -> (f32, bool)) -> [Rgb; 2] {
+pub fn calm(y: f32, row: f32, mood: Mood, sun: impl Fn(f32) -> SunHeight) -> [Rgb; 2] {
     // How far up and down the page the average reaches, in points.
     let spread = 2.0 * row;
     let (mut sums, mut total) = ([[0.0; 3]; 2], 0.0);
     for step in -8..=8 {
         let far = step as f32 / 4.0;
         let weight = (-0.5 * far * far).exp();
-        for (sum, color) in sums.iter_mut().zip(mood.ground(sun(y + far * spread))) {
+        for (sum, color) in sums.iter_mut().zip(mood.light_and_ground_under_the_hours(sun(y + far * spread))) {
             *sum = std::array::from_fn(|i| sum[i] + color.0[i] * weight);
         }
         total += weight;
@@ -119,7 +120,7 @@ pub fn view(s: &State, report: &Report, day: Option<&Day>, mood: Mood, sheet: Sh
     let start = hours[0].time;
 
     let suns = report.suns(start, start + count as i64 * HOUR);
-    let suns = suns.into_iter().map(|(time, sets)| ((time - start) as f32 / HOUR as f32, time, sets)).collect();
+    let suns = suns.into_iter().map(|sun| ((sun.time - start) as f32 / HOUR as f32, sun.time, sun.is_sunset)).collect();
     if s.hour.is_none() {
         s.classic.marks.blend.borrow_mut().clear();
     }
@@ -136,7 +137,7 @@ pub fn view(s: &State, report: &Report, day: Option<&Day>, mood: Mood, sheet: Sh
         let y = y.clamp(rows.y(0.0), rows.y(count as f32));
         let row = (0..count).rfind(|&i| rows.y(i as f32) <= y).unwrap_or(0) as f32;
         let part = (y - rows.y(row)) / (rows.y(row + 1.0) - rows.y(row));
-        sun::height(place.lat, place.lon, start + ((row + part) * HOUR as f32) as i64)
+        place.sun_at(start + ((row + part) * HOUR as f32) as i64)
     };
     let tall = LIP + height + LIP;
     let foot = mood.foot();
@@ -389,7 +390,7 @@ fn bubble(s: &State) -> El {
 fn details(s: &State, report: &Report, hour: &Hour, moving: bool) -> El {
     let quiet = |words: String, size: f32| print(words, size, 400.0, WHITE.alpha(0.75));
 
-    let Fall { is_snow, amount, chance } = report.fall_in(hour);
+    let Fall { is_snow, amount_with_unit: amount, chance } = report.fall_in(hour);
     let what = if is_snow { "snow" } else { "rain" };
     // Not every source gives a chance. Then the amount takes its place.
     let (big, small) = match chance {

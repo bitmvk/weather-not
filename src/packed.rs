@@ -1,29 +1,29 @@
-//! Reads the numbers in the files that are built into the app. `tools/packed.py` writes them.
+const MORE_FOLLOWS: u8 = 0b1000_0000;
+const BITS_IN_A_BYTE_OF_A_COUNT: u32 = 7;
 
 pub struct Packed(pub &'static [u8]);
 
 impl Packed {
     pub fn byte(&mut self) -> u8 {
-        self.0.split_off_first().copied().unwrap_or(0)
+        *self.0.split_off_first().expect("the file built into the app is whole")
     }
 
-    /// Seven bits a byte, the lowest first. The top bit says that more follow.
     pub fn count(&mut self) -> u32 {
         let (mut value, mut shift) = (0, 0);
         loop {
             let byte = self.byte();
-            value |= u32::from(byte & 127) << shift;
-            if byte < 128 {
+            value |= u32::from(byte & !MORE_FOLLOWS) << shift;
+            if byte & MORE_FOLLOWS == 0 {
                 return value;
             }
-            shift += 7;
+            shift += BITS_IN_A_BYTE_OF_A_COUNT;
         }
     }
 
-    /// A difference, which may be negative. The sign is in the lowest bit.
     pub fn step(&mut self) -> i32 {
-        let value = self.count();
-        (value >> 1) as i32 ^ -((value & 1) as i32)
+        let zigzag = self.count();
+        let is_negative = zigzag & 1;
+        (zigzag >> 1) as i32 ^ -(is_negative as i32)
     }
 }
 
@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_small_and_large_numbers() {
+    fn reads_what_tools_packed_py_writes() {
         let mut packed = Packed(&[5, 0xAC, 0x02, 0, 1, 2, 0xD7, 0x04]);
         assert_eq!((packed.count(), packed.count()), (5, 300));
         assert_eq!([0; 4].map(|_| packed.step()), [0, -1, 1, -300]);

@@ -4,7 +4,7 @@
 use super::{SIDE, widget_graph, widget_ribbon};
 use crate::barry::{Scene, lines};
 use crate::place::Place;
-use crate::report::{in_rows, soon};
+use crate::report::{soon, title_in_two_rows};
 use crate::ui::desk;
 use crate::ui::face::{Face, NARROW, chance, on_tap, sheet};
 use crate::ui::hand::{Hand, PRINT};
@@ -92,7 +92,7 @@ fn sign(widget: &Widget, place: &Place, room: f32, ink: Rgb) -> Option<(El, f32)
     if widget.choice.spot == Spot::App {
         return None;
     }
-    let pin = place.here.then(|| Icon::Pin.draw(PIN, ink));
+    let pin = place.follows_the_phone.then(|| Icon::Pin.draw(PIN, ink));
     let name = print_width(&place.name, 15.0, 800.0);
     let wide = (name + if pin.is_some() { PIN + 4.0 } else { 0.0 }).min(room);
     let name = print(&place.name, 15.0, 800.0, ink).shrink().truncate();
@@ -134,7 +134,9 @@ impl<'a> Face<'a> {
         let script = &self.widget.desk.script;
         match self.warning() {
             // Print, not handwriting: this one matters.
-            Some(title) => Words { hand: &PRINT, head: in_rows(title), tail: lines::SERIOUS, tap: Tap::Alerts },
+            Some(title) => {
+                Words { hand: &PRINT, head: title_in_two_rows(title), tail: lines::SEVERE_WARNING, tap: Tap::Alerts }
+            }
             None => Words { hand: self.hand(), head: script.head.clone(), tail: &script.tail, tap: Tap::Open },
         }
     }
@@ -317,7 +319,9 @@ fn small(face: &Face) -> El {
     let tide = tide.map(|soon| {
         let tall = height * 0.42;
         // The number has to stand out from it.
-        sky::water(&soon.rates, [width, tall], false).opacity(0.5).absolute(0.0, height - tall)
+        sky::water(&soon.millimetres_per_hour_by_quarter, [width, tall], false)
+            .opacity(0.5)
+            .absolute(0.0, height - tall)
     });
     let page = face.sheet(|| face.look.draw(false)).children(tide);
     let number = |top: f32| big(temp, size, ink).absolute(EDGE - 2.0, top);

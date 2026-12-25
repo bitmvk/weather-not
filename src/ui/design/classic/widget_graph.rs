@@ -7,7 +7,7 @@ use crate::ui::face::{Face, chance, on_tap};
 use crate::ui::parts::print;
 use crate::ui::sky;
 use crate::ui::widget::Tap;
-use crate::weather::{HOUR, Hour, sun};
+use crate::weather::{HOUR, Hour};
 use rune::{El, LineCap, Shape, canvas, el, row};
 
 /// Hours that one tap covers.
@@ -17,7 +17,7 @@ pub fn view(face: &Face) -> El {
     let [width, height] = face.size;
     let (units, ink) = (face.units(), face.chart_ink());
     let zone = face.place.zone();
-    let mut hours = face.forecast.hours[face.forecast.next_day(face.widget.now)].to_vec();
+    let mut hours = face.ahead().to_vec();
     if width < 260.0 {
         hours.truncate(13);
     }
@@ -27,9 +27,7 @@ pub fn view(face: &Face) -> El {
     let wide = width / (hours.len() - 1) as f32;
 
     let light = || {
-        let sun_at = |x: f32| {
-            sun::height(face.place.lat, face.place.lon, start + ((x.clamp(0.0, width) / wide) * HOUR as f32) as i64)
-        };
+        let sun_at = |x: f32| face.place.sun_at(start + ((x.clamp(0.0, width) / wide) * HOUR as f32) as i64);
         let colors =
             std::array::from_fn(|i| calm(i as f32 / (sky::GROUND - 1) as f32 * width, wide, face.look.mood, sun_at));
         sky::ground(colors, true).absolute(0.0, 0.0).size(width, height)

@@ -39,7 +39,7 @@ const TUMBLEWEED: &str = "M3 21A18 18 0 1 0 39 21A18 18 0 1 0 3 21Z\
     M6 14L34 32M10 33L30 5";
 
 pub fn view(s: &State, ad: &AdBreak, look: &Look, [width, height]: [f32; 2], [top, bottom]: [f32; 2]) -> El {
-    let words = written_by(s.hand_of(ad.hand), ad.writing, &ad.head, &ad.tail, look, [width, top]);
+    let words = written_by(s.hand_of(ad.hand), ad.writing, &ad.said.head, &ad.said.tail, look, [width, top]);
     // Under the remark, and clear of the bottom bar where the screen is tall enough.
     let under = (height - bottom - 250.0).max(top + 500.0);
     let left = (width - SIGN[0]) / 2.0;
@@ -79,7 +79,7 @@ pub fn view(s: &State, ad: &AdBreak, look: &Look, [width, height]: [f32; 2], [to
     let weed = el().size(42.0, 42.0).sequence(Sequence::new(ROLL).repeating()).child(canvas(weed).size(42.0, 42.0));
 
     el().size(width, height)
-        .label(format!("{} {}", ad.head.join(" "), ad.tail))
+        .label(format!("{} {}", ad.said.head.join(" "), ad.said.tail))
         .child(words.absolute(0.0, 0.0))
         .child(el().absolute(0.0, ground).size(width, (height - ground).max(0.0)).fill(rgb(0).alpha(0.25)))
         .child(sign.absolute(left, under))

@@ -3,7 +3,7 @@
 
 use super::app::State;
 use super::map::{Map, Panel};
-use super::parts::{Icon, Press, Slides};
+use super::parts::{FeltPress, Icon, Slides};
 use super::theme::Theme;
 use crate::map::paint;
 use crate::map::{By, Kind, Style};
@@ -42,7 +42,7 @@ pub fn view(s: &State) -> El {
         .expanded(is_open)
         .tap(|s, _| s.toggle_panel(Panel::Key))
         .child(scale(&t, kind, map.style, s.units(), what, width - 12.0 - 9.0 - 9.0 - 18.0))
-        .child(if is_open { Icon::Close } else { Icon::Info }.draw(18.0, t.soft(0.85)));
+        .child(if is_open { Icon::Close } else { Icon::Info }.draw(18.0, t.soft_ink(0.85)));
     t.panel().key("key").w(width).child(head).children(is_open.then(|| more(s).slides(Edge::Top)))
 }
 
@@ -71,7 +71,7 @@ fn scale(t: &Theme, kind: Kind, style: Style, units: Units, what: &str, wide: f3
     });
     let [least, most] = names.map(|name: String| t.print(name, 11.0, 650.0, t.ink));
     let bar = el().size(wide, 6.0).clip_rounded(3.0).child(canvas(bar).size(wide, 6.0));
-    let words = row().w_full().justify_between().items_center().child(least).child(t.small(what)).child(most);
+    let words = row().w_full().justify_between().items_center().child(least).child(t.smallest_print(what)).child(most);
     col().w(wide).gap(3.0).child(bar).child(words)
 }
 
@@ -118,7 +118,7 @@ fn more(s: &State) -> El {
     let map = &s.map;
     let night = map.layers.night.then(|| {
         let line = el().size(20.0, 2.0).fill(paint::dusk(map.style).into());
-        row().gap(8.0).items_center().child(line).child(t.small("Sunrise or sunset. Night is the dark side."))
+        row().gap(8.0).items_center().child(line).child(t.smallest_print("Sunrise or sunset. Night is the dark side."))
     });
     let worked_out = match map.kind {
         Kind::FeelsLike => Some("Feels like is worked out from temperature, humidity and wind, in the shade."),
@@ -127,7 +127,7 @@ fn more(s: &State) -> El {
         _ => None,
     };
     let fact = |what: &str, who: &str| {
-        row().w_full().justify_between().gap(8.0).child(t.small(what)).child(t.print(who, 11.0, 650.0, t.ink))
+        row().w_full().justify_between().gap(8.0).child(t.smallest_print(what)).child(t.print(who, 11.0, 650.0, t.ink))
     };
     col()
         .w_full()
@@ -137,7 +137,7 @@ fn more(s: &State) -> El {
         .pt(4.0)
         .child(t.print(format!("Now on: {}", sources(map, s.now)), 11.0, 650.0, t.ink).wrap().w_full())
         .children(night)
-        .children(worked_out.map(|words| t.small(words).wrap().w_full()))
+        .children(worked_out.map(|words| t.smallest_print(words).wrap().w_full()))
         .child(fact("Rain and clouds until now", "NOAA"))
         .child(fact("Rain and clouds for 3 days", "DWD ICON"))
         .child(fact("After that, and at the poles", "ECMWF"))

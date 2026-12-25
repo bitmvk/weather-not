@@ -1,0 +1,407 @@
+[On air]
+Ice on|the roads. — Black ice. Slow down.
+Slippery|when wet. — Actually it's slippery when frozen. That's the problem.
+Mind your|footing. — Footpaths are glazed like a doughnut. Short steps.
+Brrr.|Freezing. — Till {end}. Wrap up warm.
+Sleet's|about. — Sleet now, ice later. The classic double act.
+Black ice|warning. — Invisible, treacherous, and rude. Take it slow.
+Gritted|or not? — Some paths are salted, some are a skating rink. Look first.
+Freezing|rain. — It lands as water and freezes on contact. Sneaky stuff.
+Slide|to work? — Leave early. Brake gently.
+Cold snap.|Careful. — Currently {temp}. Feels like {feels}, with a side of ice.
+Watch the|kerb. — That shiny patch is not a puddle. It's a trap.
+Glazed|footpaths. — Like a badly iced bun. Hold the handrail.
+Icy|out there. — Sleet until {end}. Boots with grip, not fashion.
+Skating|rink roads. — Not the fun kind. Slow down.
+Frozen|puddles. — They look solid. Some of them aren't. Test gently.
+Sleet and|slush. — Miserable mix. Waterproof boots, warm socks.
+Don't be|a hero. — Shuffle like a penguin. No shame.
+Freezing|rain to {end}. — After that, just cold. Keep the coat on anyway, and mind the refreeze.
+Ice scraper|out. — Car windows need a proper clear. All of them, please.
+Careful on|the stairs. — Ice on the steps. Hold the rail and take your time.
+Bitter|and icy. — Both unpleasant.
+Shiny|roads. — That sheen is black ice. Ease off the accelerator.
+Slippery|out. — Freezing rain till {end}. Walk like you mean to stay upright.
+De-icer|weather. — Give yourself ten extra minutes. The windscreen is frosted.
+Icy|commute. — Gritters missed a few. Careful.
+Frozen|drizzle. — Yes, that's a thing. It's as nasty as it sounds.
+Hold the|handrail. — Footpaths are glazed. That rail is your best friend.
+Chilly|and slick. — Currently {temp}. Feels like {feels}. Watch your step.
+Sleet|showers. — Easing by {end}. Until then, it's slush central.
+Don't lick|the pole. — Yes, that old warning. Ice is not a snack.
+Brollies up,|careful. — Freezing rain bends them and freezes them. Good luck.
+Icy|windscreens. — Scrape, don't just clear a peephole. It's the law of sense.
+Cold feet?|Literally. — Warm socks. Grippy soles.
+Wintry|mix. — Sleet, freezing rain, ice. A little buffet of misery.
+Skid|risk. — Brake early, turn gently. The road is not your friend.
+Glittering|streets. — Pretty until you step on it.
+Ice till|{end}. — Then a slight thaw. Don't celebrate too soon.
+Frozen|rain, folks. — It hits the ground and turns to glass. Stay upright.
+Bundle up.|Careful. — {temp} with an icy bite. Feels like {feels}.
+The pavement|is lying. — Looks wet. It's frozen. Rude.
+Salty|roads. — Gritters earning their keep. Mind the splash on your shoes.
+Slippery|steps. — Or just avoid them.
+Brass monkey|weather. — Cold enough to freeze the lot. Sleet until {end}.
+Icy|bridges. — They freeze first. Ease off before you get to one.
+Freezing|drizzle. — Barely visible, nasty for your dignity. Careful.
+Warm|cuppa. — It's icy out. Stay in if you can, tea if you can't.
+Watch your|toes. — Frozen puddles everywhere. Step around, not on.
+Sleet on|the way. — Arriving shortly and staying till {end}. Coat and grip.
+Icy|paths. — Short steps, arms out. No shame.
+Cold and|crisp? — More cold and treacherous. Freezing rain till {end}.
+Dangerous|pavements. — Glazed and shiny. Take the route with handrails.
+Scrape|first. — Then drive. Clear the roof too.
+Frozen|gutters. — Ice dams forming. Don't stand under the icicles.
+Bitter|windchill. — {high} today, {low} tonight. Feels like {feels}.
+Slippy|out. — That's northern for slippery.
+Ice|warning. — Icy till {end}. Then it gets dark and refreezes. Joy.
+Careful|on the bus. — Steps will be icy. Hold on and take your time.
+Frosty|morning. — Frozen everywhere. Give the car a proper clear.
+Shiny|is bad. — On roads, that shine means ice. Slow right down.
+Grit your|teeth. — And the paths, if you can. Sleet till {end}.
+Ice and|slush. — Leave the trainers inside.
+Cold|snap. — {temp} and icy. A scarf is not optional.
+Mind the|icicles. — They're growing over the door. Look up before you step out.
+Slippery|when frozen. — The whole town is a skating rink. Have fun, carefully.
+Frozen|rain. — Freezing rain till {end}. Keep the de-icer handy.
+Watch out|for glass. — Not broken glass. Black ice. Same effect on your feet.
+Icy|afternoon. — High of {high}, and it's already sleeting. Wrap up.
+Don't run|outside. — Icy footpaths. A brisk shuffle is the way to go.
+Sleet's|settling. — Turning to ice on the roads. Drive like your nan's in the car.
+Crisp|and cruel. — Looks lovely through the window. It's a trap.
+Salt|the path. — Or skate on it. Your call. I'd salt it.
+Icy|roads. — Leave a bigger gap.
+Skiddy|out there. — Leave a bigger gap than usual. Stopping takes ages.
+Frozen|over. — Puddles with a hard shell. Some are thin. Don't test.
+Warm|coat, mate. — {feels} with the wind. And ice underfoot.
+Watch your|step, love. — The pavement's glazed. Small steps, steady does it.
+Sleet's|here. — Freezing rain till {end}. Keep the boots by the door.
+Icy|steps. — Hold the rail and don't rush. Nobody's impressed by a fall.
+Glazed|and cold. — {temp}. Feels like {feels}. Mind the shiny bits.
+Black ice|about. — You won't see it coming.
+Frozen|drip. — Icicles forming on the eaves. Don't walk underneath.
+Slippery|pavements. — Freezing drizzle till {end}. Grippy shoes are the fashion.
+Ice on|the car. — Clear it all, not just the driver's peephole. Please.
+Cold|and slick. — Low of {low}, and the roads are a rink. Careful out.
+Watch the|puddles. — Frozen on top, slush underneath. The worst surprise.
+Steady|does it. — Icy footpaths. Take your time and hold the rail.
+Sleet till|{end}. — Then it clears. Bring a coat and some patience.
+Brrr,|indeed. — Icy, cold and grim. Hot drink.
+Frozen|solid. — The puddles have set. Step over, not on.
+Mind your|balance. — Black ice doesn't care about your plans. Ease off.
+Freezing|rain again. — The roads are glazed. {temp} and falling. Careful.
+Icy|and bleak. — High {high}, low {low}. The gritters are busy.
+Slip|sliding. — Not on the roads, I hope. Freezing rain till {end}.
+Watch your|chin. — Frozen footpaths. If you fall, tuck and swear quietly.
+Sleet|and ice. — Double trouble. Boots, coat, patience, and a slow pace.
+Chilly|slick. — {feels} with the wind. The ice doesn't care.
+Grit|and bear it. — Roads are treated, paths not so much. Watch it.
+Icy|evening. — Freezing rain till {end}. Warm coat and careful feet.
+Frozen|everywhere. — Puddles, paths, windscreens. It's all ice today.
+Stay|upright. — That's the whole forecast. Ice till {end}. Take care.
+
+[Off air]
+Bloody|black ice. — Invisible, shiny, out to get you.
+Slippery|as hell. — Whole footpath's a skating rink and my shoes are useless. Sod it.
+Bugger|the roads. — Iced over. Gritters missed my street.
+Freezing|rain, damn it. — Falls as water, freezes as glass.
+Pissing|sleet. — Sideways, cold and stinging. Lovely.
+Arse over|elbow. — That's you on the ice if you rush.
+Damn|icicles. — Tiny daggers on the gutter. Duck.
+Hell, it's|slippy. — Icy roads till {end}. Take your time.
+Gritters|asleep. — My path's a rink. Useless bunch.
+Sodding|ice. — Everywhere. Car, steps, my patience.
+Bloody|skating rink. — That's the pavement. Who ordered this?
+Cold|nonsense. — Falls as rain, lands as ice. Nasty little trick.
+Bollocks|to that. — Black ice on the way to work. Rude.
+Damn|pavements. — Glazed like a doughnut. Dangerous.
+Iced till|{end}. — Then it'll refreeze tonight. Bugger.
+Watch your|arse. — That's where you'll land. Icy paths everywhere.
+Pissed|off, frankly. — Freezing rain till {end}. Cold, slick and rude.
+Slippy|bugger. — The road's got it in for you. Slow.
+Hell's|icicles. — Pointy little sods. Mind your head.
+Bloody|needles. — Cold, wet and stinging. Miserable.
+Arse of|a morning. — Icy roads and a windchill of {feels}.
+Damn|ice. — Car door frozen shut. Of course it is.
+Frozen|puddles, ugh. — Look solid, aren't always. Step carefully, pillock, or you're on your arse.
+Sod it,|it's ice. — Icy till {end}. Waddle like a penguin.
+Bloody|de-icer. — Ran out. Scraping with a card like a muppet.
+Bridge|ice. — Freezes first, thaws last. Slow down, drongo.
+Bugger|me, it's cold. — {temp} and slick. Not literally.
+Hell of|a skid. — That's what you get for rushing. Ease off.
+Bloody|glaze. — Footpath's a mirror. A nasty one.
+Piss off,|sleet. — Staying till {end}. Rude little weather.
+Gormless|ice. — Hiding in plain sight. Black as tar.
+Damn|skid risk. — Brake early, turn slow, don't be a twit.
+Everything's|frozen. — The steps, the car, the bin lid. Everything.
+Bloody|windscreen. — Ten minutes scraping. Numb hands.
+Icy|footpaths. — Glazed and slick. Grippy boots, mate.
+Sod|the salt. — None on my street. Skating to the shops.
+Sodding|rain. — Icy till {end}. Bloody treacherous.
+Hell's|bells, ice. — Everywhere. Road, path, my mood.
+Damn|slippery. — You'll find out the hard way if you rush.
+Bloody|icicle. — Fell off the roof and nearly got my nose.
+Watch that|kerb. — That shiny bit is ice, galah. Step round it.
+Bugger|all grip. — My shoes have none. The path has plenty.
+Pissing|drizzle. — Freezing as it lands. Nasty sod.
+Hell, it's|grim. — {temp}, feels like {feels}, slick underfoot.
+Invisible|menace. — You can't see it till you're on your arse.
+Sodding|steps. — Iced over. Hold the rail or regret it.
+Icy|till {end}. — Then more ice tonight. Bloody marvellous.
+Damn|car roof. — Clear it or it slides onto your windscreen.
+Bloody|sleet. — Stings your face and freezes your boots. Charming.
+Frozen|spit. — Stupid phrase for stupid weather. Bugger it.
+Hell of|a chill. — {high} today, {low} tonight. And ice on top.
+Arse|freezing cold. — Yes, that's a technical term. Wrap up.
+Bugger|the puddles. — Frozen on top and waiting for your foot.
+Bloody|shiny roads. — Shiny means ice. Slow down, twit.
+Pointy|sods. — Big ones over the door. Don't loiter.
+Piss|poor grip. — These boots are useless. The pavement wins.
+Freezing|rain, ugh. — Till {end}. Coat and a sense of balance.
+Sod|this weather. — Icy, cold and downright miserable.
+Hell, my|keys froze. — Lock's iced up. Like a lemon, me.
+Bloody|footpath. — A proper ice rink. Who signed that off?
+Damn|black ice. — The road looks wet. It's not. It's a trap.
+Icy|and cold. — {feels} with the wind. Careful on the paths.
+Bloody|slippy. — Sleet until {end}, then ice after dark. Great.
+Bugger, my|arse hurts. — Fell on the ice outside. Learn from me.
+Sodding|gritters. — Not a grain on my road. Cheers for nothing.
+Hell of|a glaze. — The pavement shines like a wet mirror. Careful.
+Damn|sleet. — Stinging sideways into my face. Charming.
+Bloody|ice rink. — The whole street. Bring skates or stay in.
+Watch your|head. — Icicles up there, drongo. They don't warn you.
+Freezing|drizzle, hell. — Barely falling and still turning the road to glass.
+Piss off,|ice. — Icy till {end}. Then back again tonight. Typical.
+Bloody|cold, mate. — {temp}. Feels like {feels}. Icy with it.
+Sod|the grit. — I'll do it myself. Bloody shoulders aching.
+Buggered|boots. — No grip left. The path is all ice. Joy.
+Damn|icicle. — Fell and smashed right by my foot. Rude.
+Icy|car park. — Walking like a newborn giraffe with a death wish. Bloody undignified.
+Hell of|a freeze. — Puddles hard as rock and paths like glass.
+Bloody|nasty out. — Black ice till {end}. Not a day for a jog.
+Pissing|sleet again. — Sideways and freezing. My face has had enough.
+Arse|on the ice. — That's my morning sorted. Watch yourselves.
+Damn|drizzle. — Freezing drizzle, technically. Pain in the arse.
+Bugger|the bin. — Lid frozen shut. Ice everywhere today.
+Bloody|steps. — Iced over and waiting. Hold that rail.
+Sod|it all. — Icy roads till {end}. Stay in with a brew.
+Hell's|own pavement. — Glazed, shiny and treacherous. Bloody typical.
+Icy|windscreen. — Scraped a hole and drove off. Don't be like me.
+Slippery|git. — Invisible menace. Slow down, twit.
+Watch your|feet. — One wrong step and you're flat out.
+Freezing|rain, sod it. — Till {end}. Coat, boots and patience, galah.
+Bugger|me sideways. — Sleet, ice and {feels} of wind. Not literally.
+Hell, that's|slick. — The road's a sheet of ice. Careful, pillock.
+Pissed|off weather. — Icy, cold, wet and downright rude.
+Bloody|puddles. — Frozen crust on top, slush below. Nasty.
+Sodding|sleet. — Freezing to everything it touches. Great.
+Damn|the roads. — Iced over till {end}. Gritters having a kip.
+Icy|and grim. — {high} and {low}. Both bloody freezing.
+Bloody|icicles. — Hanging like little swords. Mind your head.
+Bugger|that skid. — Nearly hit a hedge. Slow down.
+Hell of|a day. — Freezing rain till {end}. Brew and wait it out.
+Sod it,|stay in. — Icy everywhere. The sofa is safer.
+
+[Drunk]
+Ice on me|eyebrows! — Frozen rain! Licked a lamppost again.
+Slurring|on black ice. — Wankered, slippery. Both going down.
+Shat me|own ice. — Slipped, shat meself. Warm and cold.
+Frozen|me goon. — Pint's slush. I'll drink it, berk.
+Sky's|spitting ice. — Freezing rain till {end}, wet wipe.
+Yer face on|the ice. — Puddle's still better looking than you.
+Me|teeth are cold. — Can't feel me jaw, toes or knob.
+Icy|footpath, innit. — Fell on me arse, penguin-style.
+Sleet in|me undies. — Don't ask how. I'm maggot.
+Black ice,|black eye. — Smashed me face in. Same as ever.
+Frozen|snot, mate. — Sniffed, it snapped. You look like a hanky, prick.
+Skating|in me sick. — Dodgy kebab, icy path. Still uglier.
+Sod it,|me arse is wet. — Frozen puddle, warm trousers. You smell like a wet dog's bollocks that rolled in a drain, cunt.
+Grit me|goon, love. — Salted me pint by mistake. Still better than your face.
+Ice in me|beard. — Frozen drizzle till {end}, wet wipe. I'm a bin bag.
+Yer hair's|an ice rink. — Greasy enough to skate on, that hair. Lace up, shitstain, and mind the dandruff drifts.
+Frozen|to the kerb. — Licked the lamp post. I live here now.
+Brrr, me|bollocks. — Shrunk to raisins. {feels}, knobhead.
+Icy|driveway. — Went down like a sack of spuds.
+Sleet's|a bastard. — Stings yer eyeballs and freezes yer teeth solid. Bit like your breath, only yours has chunks, twat.
+Cunt of|a frost. — Black ice till {end}. Knees are purple.
+Frozen|kebab. — Found it in the gutter. Still ate it.
+Me|pint's iced over. — Chipped it out with me teeth. Nice pie face.
+Watch me|skid, mate. — I'm wankered on the ice and you're still the ugliest thing sliding down this street, wet wipe.
+Icicle|up me nose. — Glass bogey on me nostril. Pretty.
+Slush in|me shoe. — Squelching like a bog monster. You smell the same.
+Frozen|drip, cunt. — Sleet till {end}. Brain's stopped.
+Yer breath|freezes. — Couldn't fog a mirror, turnip.
+Skidded|into a bin. — Bin's fine, thanks. Me dignity's in the gutter with you, and honestly it smells better down there.
+Icy|bench, nice. — Sat down, stuck. Left me trousers.
+Frozen|fish fingers. — Defrosted 'em down me pants. Smells like you.
+Black ice|everywhere. — Went arse over tit in front of the bus queue. You'd pay to see that, you grubby little perve.
+Sleet on|me tongue. — Battery and rust. You'd know, dishcloth.
+Freezing|me tits off. — Cold till {end}. Nipples could cut glass, wanker.
+I'm|maggot, it's ice. — Slurring through sleet. You're a soggy cornflake.
+Grip?|Bugger all. — Shoes smooth as a seal, head smooth as a boiled egg. You're a walking accident with a fringe, mate.
+Yer teeth|are yellow. — Your smile's a frozen chip, wet wipe.
+Frozen|puddle, oops. — Thought it was solid. Leg's in it, twat.
+Icy|staircase, hell. — Bounced down. You're a bog monster.
+Frost on|me knob. — Don't ask how I checked. {temp}, frozen prawn.
+Sod|the de-icer. — Scraped the windscreen with me teeth. Tastes like your personality: thin, cold and mostly grit, cunt.
+Sleet's|freezing, cunt. — Frozen to me eyebrows. You look like a frozen mop.
+Watch the|icicles. — Poked me ear. You'd be so lucky.
+Wankered|on ice. — One leg, swigging gin. You've two left feet.
+Frozen|chips, again. — Dinner's cold. You're a turnip.
+Yer shoes|are ice skates. — No grip, no hope, no clue. Wazzock.
+Slushy|footpath. — Like a frozen bogey. You'd know, bogey face.
+Black ice|till {end}. — Then it refreezes. Me arse has a bus-stop bruise.
+Me goon's|frozen solid. — Sucking it like an ice lolly. Thirsty galah.
+Frozen|up me nose. — Breathing icicles. Rotten parsnip, wet wipe.
+Fell on|me face. — Icy pavement, one, Barry, nil. You look like the pavement and you've got the same dress sense.
+Sleet in|me ear. — Sleet till {end}. Head full of slush, drongo.
+Icicles|on me teeth. — Smile like a broken gate. Brush 'em, mate.
+Cold|custard, anyone? — Frozen solid. Like your love life.
+Signs|lie, mate. — Says the sign. Says me arse too, berk.
+Ice on|the bus. — Ski slope steps. Fell in a bloke's lap.
+Frozen|drizzle, ugh. — Road's glass. Like your charm, thin.
+Shat on|the ice. — Slipped, shat, slid. You're the puddle, cunt.
+Yer crotch|is frozen. — Icicles from here. Put it away, prick.
+Me|drink's iced. — Who iced me gin? Oh, the sky. Frozen scrotum.
+Grit|in me teeth. — Ate grit off the path. Like your chat, pillock.
+Frozen|to the bench. — Stuck to the bench by me kecks, and you're just standing there gawping like a filthy little gremlin.
+Sleet|in me pint. — Freezing rain till {end}. Beer's slush, you're ugly.
+Black ice,|broken arse. — Pavement's got it in for me. So's your face.
+Icicle|in me ear. — Frozen rain till {end}. You look like a bin fire that got rained on and then froze, wet wipe.
+Wobbling|on the ice. — Fourteen pints. You're wobbling too, fuckface.
+Frozen|puddles, love. — Hard on top, slush inside. Like your head, mush.
+Me nose|is a tap. — Leaky gutter nose. You smell worse than me snot.
+Skating|in me pants. — Lost me kecks to a bench. Sad little perve.
+Frozen|dinner, again. — Soup's a block of ice. Frozen sock face, twat.
+Brass monkeys|out there. — {temp}, teeth chattering. You look like a frozen thumb.
+Icy|pavement, cunt. — Went down like spuds. You'd laugh, muppet.
+Sleet's|stinging. — Freezing rain till {end}. Stings the eyeballs. Not as much as your face stings me, wet wipe.
+Frozen|bogey, nice. — Found a nose icicle. Want a lick?
+Watch me|fall, mate. — Six pints, icy path, no chance. Wet flannel.
+Me|goon's gone cold. — Me feet are blocks of ice and you've got a face like a dropped kebab that rolled down a drain, drongo.
+Yer breath|smells frozen. — Like a freezer full of old cheese. Get a mint, wet wipe.
+Slipped|on me arse. — Icy road, wet kecks, cold bum. You're still the dampest, saddest little shitstain on this whole street.
+Freezing|drizzle, mate. — Boots full of slush. You look like a frozen dishcloth.
+Ice on|me eyelashes. — Blinking like a frozen moth. Mouldy spud.
+Cunt|it's cold. — {feels} with the wind. Me bollocks retired indoors.
+Frozen|pint, cheers. — Chipped the ice off with a fork. Used tea bag, pal.
+Black ice|on me steps. — Went headfirst into the bin. You were already there, gremlin, and you still smell worse.
+Sleet|up me nose. — Freezing rain till {end}. Sniffed it up, froze me brain, and I'm still smarter than you.
+Yer|teeth are frozen. — Can't bite through that face, cunt.
+Me|eyeballs are ice. — Can't blink, can't see. You still look bad, a gift.
+Slid|into a hedge. — No brakes, into a hedge. You're a mossy git anyway.
+Frozen|soup, yum. — Ate it like an ice lolly. Cold chip, wet wipe.
+Icicles|on me arse. — Sat on the frozen bench too long and peeled meself off like a stamp. You're next, you smirking turd.
+Grit|in me pants. — Gritters salted me bollocks. You're still bland, mate.
+Yer|hygiene's icy. — Haven't washed since the freeze. You reek, shitstain.
+Icy|roads, no teeth. — Slipped, chipped a tooth. More than you, clumsy sod.
+Frozen|goon slushie. — Sucked slush through me nose till {end}. You're a sad little ferret with a wet fringe.
+Me|knackers froze. — {low} tonight, thin trousers. You look like a frozen earwig.
+Skidded|past the pub. — No brakes. You're the bush, twat.
+Sleet|till {end}. — Freezing rain, holes in me boots. You've got holes in your brain and a face like a wet flannel, cunt.
+Frozen|tramp, that's me. — Lying on the ice, looking at stars. Dropped mop.
+Brrr,|you ugly sod. — Still no oil painting, neither am I. Pass the gin.
+Me|flask froze shut. — Licked it open, froze to me lip. Cold chip, wet wipe.
+Ice|everywhere, cunt. — Freezing rain till {end}. Watch it, clumsy little turnip.
+
+[Fired]
+I declare|war on ice. — Flamethrower. You bring a helmet.
+Black ice|is watching. — It knows your route, your shoes, your centre of gravity. It's been practicing.
+The freeze|is deliberate. — Someone ordered this. I'm blaming the sky, and also your face.
+Skate|on, cunt. — One step. The pavement's waiting.
+Sleet's|a spy. — Every drop's taking notes on your haircut, wet wipe.
+I'll punch|the frost. — Square up, frost. I've had four pints.
+Icy|roads, mate. — Icy till {end}. The gritters are in on it. They're all in on it.
+Your shoes|are a joke. — Smooth soles on black ice. You're a cartoon.
+The ice|knows your PIN. — It's been sliding the numbers around in its frozen little head. Change it, turnip.
+Icicles|are teeth. — Roof's got fangs. You're the snack.
+I ate|the sleet. — Caught it on my tongue and it bit back. Teeth.
+Frozen|puddles lie. — They tell you they're solid. They're not. They're traps with a glass roof.
+The ice|is a grid. — Every shiny patch is a node. It's mapping your walk to work. You're late.
+Slip|once, cunt. — One step and the pavement owns you.
+I'll shovel|the sky. — Clear the whole thing out. What's it gonna do, freeze me? It's already trying.
+Sleet's|got teeth. — Little icy teeth chewing your wipers. Like you, wet wipe.
+Your face|melted ice. — A frozen puddle saw you coming and cracked itself to get away, you soggy git.
+The freeze|has a rota. — You're on the list. So's your postcode.
+I kicked|an icicle. — Snapped off and took my boot with it.
+Black ice|ate my car. — Swallowed it sideways. Still chewing the wing mirror.
+You're|going down. — Not metaphorically. That path is a sheet of glass and you're wearing smooth shoes, you turnip.
+The ice|remembers. — It remembers every fall. It's building a museum.
+Wrestle|me, sleet. — Come on, sleet. I'll headbutt you.
+Don't trust|the grit. — Not salt. Crushed bone. Not telling you whose.
+Your arse|is a target. — The ice can smell it. It's been sharpening up.
+Frozen|rain, cunt. — Freezing rain till {end}. The sky's spitting ice at us. Spit back, show it who's boss.
+I bit|the frost. — Lost a filling. The frost is winning.
+The path|is alive. — Glazed and hungry. It's been sliding things under itself.
+Ice|doesn't melt. — It just waits. Under the sun, under your shoes, under your plans. Waiting, sunshine.
+Your|shoes betray you. — No grip, no loyalty. It'll dump you in a puddle.
+I torched|a puddle. — It hissed. Hole in the road now.
+Sleet is|a weapon. — Fired sideways by a sky that hates your fringe. You should have stayed in, tosser.
+The ice|screams. — You can't hear it. I can. It's screaming your name, and it's doing it in your voice.
+Watch your|neck. — Icicles above, pointy as knives. One likes your collar.
+I fell|on the ice. — The ice fell on me. We're both blaming you, shitstain.
+Freeze|me sideways. — Till {end}. Your shoes are a joke.
+The frost|is a cult. — They meet on your windscreen at night. Chanting.
+You smell|like slush. — Like a drain that got iced over. Even the sleet avoids you, wet wipe.
+I'm gonna|bite the sky. — Freeze my teeth. The ice'll be sorry.
+Black ice|is a portal. — Step on it, end up somewhere worse. Like work.
+Your|knees are done. — They'll go first. Then your dignity.
+Sleet's|a warning. — Shot across your bow. Ankles next.
+The thaw|is a lie. — It'll warm up till {end} and then freeze your hopes right back into the ground, like always.
+I punched|an ice sheet. — Hand went straight through. The ice has a fist too, and it knows where you live.
+Frozen|drizzle, ha. — Ice needles. You look like a hedgehog.
+The pavement|is a lie. — Looks dry, acts wet, freezes solid. It's a relationship, and you're losing.
+Your hair|is frozen. — Stuck up like a startled brush. The ice gave up on you.
+Sleet|on your tongue. — Tastes like a battery. You've had worse.
+The ice|owns your car. — It's got its claws in the doors. Scraping till {end}, wet wipe.
+I headbutt|sleet. — Forehead needles. I'm invincible, me.
+Your|socks are frozen. — Two ice blocks in your boots. Skate home on your feet.
+The sky's|a freezer. — The door's open and everything's thawing. That's not weather, that's a hostage situation.
+Black ice|has feelings. — It hates you specifically. It told me.
+Go on,|step there. — That shiny bit. The one you're eyeing. It's a trap and it's already laughing, pillock.
+Frozen|rain, forever. — It won't stop at {end}. It'll just wait till you've taken your coat off, bastard.
+The icicles|are spies. — Hanging off the gutter, watching your every move. They'll report back to the frost.
+You look|like sleet. — Half frozen and full of cold water. Nobody wants that.
+I'm|licking the ice. — Stuck again. The pavement's got taste.
+The ice|is growing. — Up the steps, across the path, into your shoes. It's coming for your ankles, cunt.
+Your|smile is frozen. — Stuck in that grimace. The cold got to your face and refused to leave, wet wipe.
+Sleet's|a conspiracy. — Fired by a committee of clouds. They voted on your haircut.
+I'll melt|the sky. — Hairdryer, all day. I've got the time.
+Watch the|bus stop. — Sit down and it swallows your coat.
+The ice|hates you. — Not all of you. Just your face, your walk, your shoes.
+Your|breath is ice. — You exhale and it freezes mid-air. It hangs there.
+Frozen|puddles bite. — Step on one and it takes your shoe.
+The frost|is a parasite. — It lives in your windscreen and eats your patience.
+I suplexed|the sleet. — Caught it in a headlock and threw it in a hedge.
+Your|knees will fold. — The ice has planned the exact angle. It's a professional, you're a tourist, wet wipe.
+The road's|a mirror. — It shows you your reflection. Even the road is shocked.
+Sleet in|your eye. — Freezing needles from a sky with a grudge. Blink and it's in your brain, knobhead.
+The freeze|is forever. — Till {end}. Then it's back, meaner.
+I kissed|the ice. — My lips are stuck. We're in love. You're still single.
+Your|fringe is frozen. — One solid spike of hair. Startled shark.
+The pavement|smells fear. — It's got a nose for clumsy people. You're a feast.
+Icicles|in your shoe. — Ice in your boots. It's me. Run.
+The sky|hates your shoes. — It's aiming for them. Every drop, every flake of ice, straight at the toes, wet wipe.
+Your|house is iced in. — Frozen shut. You're staying in. Good.
+I'm|fighting a puddle. — It's frozen and it's winning. It's got me in an armbar. Help me, you useless pillock.
+Black ice|is a drug. — The pavement's hooked on it. It's been sliding people all morning. Try it, cunt.
+The sleet|has a plan. — Step one, collar. Step two, boots. Step three's secret.
+You walk|like a crab. — Sideways and terrified. The pavement's laughing, wet wipe.
+Frozen|drizzle, run. — Ice needles chasing you down the road. They're faster.
+The thaw|is a trap. — It melts just enough to look safe, then freezes your shoe to the ground, you turnip.
+Your|toes are doomed. — Frozen solid in your boots. They'll chip you out.
+The ice|is sentient. — It's got opinions on your walking. Mostly cruel ones.
+I slapped|the frost. — Slapped back with a thousand tiny hands. I lost.
+Sleet|tastes of rust. — The sky's leaking something and freezing it. Drink up, it's good for you, pal.
+Your|car's a freezer. — Doors frozen shut, windscreen a sheet of ice. Happier than you.
+The path|is a slide. — No steps, no brakes, just gravity and regret.
+I'm gonna|melt you. — That's me to the ice. It laughed, then froze my boots to the path, you turnip.
+Your|ankles are next. — It's working its way up. It's got a timetable.
+Sleet's|falling up. — Only on you. Gravity gave up on you this morning, wet wipe. You're special, and not in a good way.
+The freeze|knows your name. — It whispers through the window. It's got a nickname.
+Your|hands are stuck. — Frozen to the rail. You live here now.
+Frozen|rain, still. — Till {end}. Umbrella's frozen shut.
+The ice|is watching you. — Through every puddle, every icicle, every windscreen. It's got a lot of eyes, pal.
+Your|boots are useless. — Smooth as a seal. The ice will enjoy you.
+I ate|an icicle. — Frozen tear. Tasted like the sky.
+Freezing|rain, cunt. — Till {end}. Watch the shiny bits.

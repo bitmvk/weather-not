@@ -1,0 +1,407 @@
+[On air]
+Freezing|out there. — {temp} and dry as a bone. Find the big coat.
+Bitter|cold. — Properly nippy. The kind that gets into your fillings.
+Thermals|on. — It's cold enough to make your breath visible and your opinions quiet.
+Frost on|the car. — Scrape it properly. A credit card is not a windscreen scraper.
+Cold snap.|No snow. — Just cold. The sky is being dramatic without the fun bit.
+Minus|everything. — {feels} with the wind. Put a hat on. Your ears will thank you.
+Brass monkeys.|Well below. — Wrap up warm. The cold is not interested in negotiating.
+Clear|and cruel. — Lovely blue sky, absolutely no warmth in it. Classic trap.
+Frozen|fingers. — Gloves are not a fashion statement today. They are survival.
+Chilly?|Understatement. — It's bitter. Coat, scarf, gloves, the full rigout.
+Nippy|one, folks. — Beautiful sunshine that does absolutely nothing. Rug up.
+Breath clouds|about. — Watch your own breath. That's how cold it is.
+Cold, dry|and sunny. — The sun is purely decorative today. Do not be fooled.
+Wear the|big coat. — All of it. Zip it up. You can be stylish in spring.
+Freezing|and dry. — Ice on the inside of the window is a sign. Scrape, then make toast.
+Frosty|start. — {low} overnight. The grass is crunchy and the car door is stuck.
+Ice on|the puddles. — Step on it and you'll skate. Step on it carefully.
+Bundle|up, folks. — It's {temp} out there and the wind is not being polite.
+Colder|than a well. — Dry cold, clear sky, absolutely no mercy in the air.
+Hot water|bottle? — Essential kit. Fill it before you even think about bed.
+Frozen|washing. — Leave it out and it'll come back like a plank. Leave it out anyway.
+Kettle's|boiling. — Make a cuppa. It's the only sensible thing in this weather.
+Cold enough|for you? — Yes. It's cold enough for everyone.
+Pipes could|freeze. — Let a tap drip overnight and be kind to your boiler.
+Dry cold|today. — Not a cloud, not a flake. Just a big cold fist of air.
+Scarves|on. — And hats. Ears lose heat and dignity faster than you'd think.
+Black ice|about. — Drive slow and walk slower. Roads are pretending to be dry.
+Nose hairs|frozen. — Yes, that's a real thing. You're welcome for the image.
+Sun's|out. — Still {temp}. The sun is showing off its brightness, not its heat.
+Cold like|a freezer. — Actually a freezer is better insulated. Stay indoors.
+Wind chill's|nasty. — {feels} on the skin. Cover every bit you can.
+Long johns|weather. — Don't fight it. Nobody sees them. Probably.
+Freezing|lunch. — Your sandwich will keep. So will your fingers, if you're quick.
+Frost on|the windows. — Pretty from inside. Rude from outside.
+Chattering|teeth. — That's your body asking for soup. Listen to it.
+Dry and|bitter. — Plenty of frost, not a drop of warmth. Gloves on before you open the door.
+Cold snap's|here. — It'll keep the washing dry and your fingers frozen.
+Slippers|required. — Floors are cold enough to make a bare foot regret existing.
+Frozen|puddle day. — Mind your step. One of them is a booby trap.
+Cold {temp}. — Feels like {feels}. That's the whole forecast. Good luck.
+Bitter in|the shade. — And mildly less bitter in the sun. Minor improvement. Still cold.
+Mistake to|leave home. — Unless you're wrapped up. Then it's merely unpleasant.
+Frozen|door locks. — Spray a bit of de-icer or climb in through the boot.
+Cold|enough. — Don't be a hero in a light jacket. The cold notices.
+Crisp|and icy. — Pretty morning, frozen windscreen. Give it five minutes.
+Hat hair|day. — Accept it. It beats frozen temples.
+Gloves|are mandatory. — Not by law. By your fingers, who are filing a complaint already.
+Parky|out there? — Hard to tell with this cold. Check your fingers. Oh dear.
+Freezing|dry air. — Chapped lips and static shocks. The full winter experience.
+Cold feet|literal. — Literally freezing. Socks are not optional.
+Rug up|properly. — Today's high is {high}. That's not a high, that's a warning.
+Brisk|and bright. — Bright as in sunny. Brisk as in physically painful.
+Cold|entirely. — From head to toe. There is no warm side of the street today.
+Frozen|nose day. — It drips and then it freezes. Winter's little joke.
+Proper|freeze. — Thermal socks on. Your toes are counting on you.
+Freezing|forecast. — All day. The cold is working overtime and nobody's paying it.
+Winter's|having a go. — It's cold. Not a gentle hint, a full argument.
+Keep warm,|love. — It's {feels} with the wind. Don't be brave, be dressed.
+Icy|steps. — Hold the rail. Gravity is looking for entertainment.
+Frost on|the shed. — Everything's got a white coat on. Yes, even the shed.
+Teeth|chattering. — Can't blame them. It's dry and freezing and mean with it.
+Cold as|a cellar. — Dry, still, and takes ages to warm up. Like my reviews.
+Put the|heating on. — Then put a jumper on over it. It's that sort of day.
+Cold|sunshine. — Blue sky, frozen nose. Deceptive doesn't cover it.
+Freezing|and clear. — Stars last night were stunning. So was my shivering.
+Frozen|steering wheel. — Two fingers and a prayer until the heater kicks in.
+Get the|kettle on. — It's cold enough to make the whole day feel like an errand.
+Cold snap|continues. — Dry, bright and bluntly freezing. Find your gloves.
+Wrap|up warm. — Layers are your friend. It's {low} or thereabouts and the wind bites.
+Chapped|lips day. — Lip balm in your pocket. Cold dry air is a nuisance.
+Freezing|and fair. — Fair as in clear sky. Freezing as in freezing.
+Cold|enough yet? — It's {temp}. The answer is yes. Have a cuppa.
+Frozen|fence rails. — Mind your palms when you grab one. Metal bites today.
+Ice on|the path. — Walk like a penguin and you'll get there intact.
+Cold, dry|and mean. — A sky with no warmth in it and no apology either. Layer up.
+Freezing|all day. — The high is {high}, which is a low in a nicer coat.
+Blooming|freezing. — Bit of light cheek there. It's chilly enough for two coats.
+Frostbite|weather. — Keep ears and fingers covered. Don't test the cold.
+Dry cold|stings. — Breathe through a scarf. Your lungs will prefer it.
+Cold|hands, mate. — Keep them in your pockets or buy proper gloves.
+Freezing|kerbside. — Ice lurking on the pavement. Slow down, mind the gap.
+Brr.|Very brr. — That's the technical term. {feels} with the wind.
+Chilly|underneath. — Your bones will find the cold eventually. Dress accordingly.
+Clear and|freezing. — First nice clear day without a flake. Still painfully cold.
+Keep your|hat on. — Most of your heat leaves through your head. And your patience.
+Cold|floorboards. — Socks and slippers. Bare feet are a mistake today.
+Sun's|giving nothing. — Looks warm through glass. Does not warm outside. Trap.
+Frozen|pipe risk. — Keep the heating on low overnight. Treat your boiler kindly.
+Cold bite|in the air. — Walking outside is like opening the freezer door. Shut it quickly.
+De-icer|in hand. — Windscreen's frosted over. Give it a proper scrape.
+Blimey,|it's cold. — {low} overnight and a clear sky to go with it. Rug up.
+Perishing|and dry. — Old word for freezing. Still accurate. Still need a scarf.
+Bitter|blast. — Dry, clear, and sharp enough to make your eyes water.
+Cold nose,|warm heart. — Lovely sentiment. Your nose is still freezing. Wear a beanie.
+Freezing|pavements. — Salt's gone down and so should your pace. Shuffle carefully.
+Scarves|tucked in. — No gaps at the neck. Cold finds every gap and moves in.
+Cold right|through. — Coat, then jumper, then you're still cold. That's {feels} for you.
+Hat, gloves,|scarf. — All three. No negotiating. It's {temp} and the wind makes it worse.
+Freezing|fresh out. — The air is clean, dry and actively hostile. A lovely combo.
+Keep warm|today. — It's bitter, dry and bright. A cuppa and a big coat will see you through.
+
+[Off air]
+Bloody|freezing. — My car door froze shut. Kicked it. It won. Typical.
+Cold as|a bastard. — {temp} out there. The sky's got no warm setting.
+Bugger|this cold. — Dry, bright and bitter. Sod the sunshine.
+Damn|nippy. — My teeth are suing me for chattering. Coat on.
+Hell's|frozen over. — Finally. So pigs can fly and I can expect a pay rise.
+Sod|the sunshine. — It's {feels} with the wind and the sun is doing nothing.
+Pissing|cold. — Not a cloud in sight. Just a big clear sky full of spite.
+Arse|freezing. — Thermals on and I'm still swearing at the air.
+Bloody|brass monkeys. — {low} overnight. The boiler's earning its keep.
+Damn|weather. — It's dry, it's freezing, and it's rude about it.
+Buggering|freeze. — Scraped the car with a library card. Rubbish morning.
+Cold as|hell. — Hell's got better heating than me.
+Bloody|ice everywhere. — Pavement's a skating rink. Bugger of a morning.
+Damn|frozen locks. — De-icer's gone and I've got a kettle. Off I go.
+Bloody|chattering. — Teeth going like castanets. This is meant to be dry weather.
+Not a|snowflake. — Just frost, ice, and {feels} of pure misery.
+Sod this|dry cold. — Skin's cracking, lips are cracking, I'm cracking. Bitter and pointless.
+Piss|off, wind. — {feels} with the chill and my ears are burning with cold.
+Hell of|a frost. — Grass is crunchy and my bin lid is frozen shut.
+Bugger|me, it's cold. — Not literally. Too bloody cold for that.
+Arse|of a day. — Clear sky, frozen pipes, and a car that won't start.
+Bloody|freezing out. — I've got two jumpers on and still swearing.
+Damn|wind chill. — It's {temp} and feels like {feels}. Cheers for that.
+Bollocks|to this. — It's dry, it's bitter, and I've lost feeling in a toe.
+Sod|the forecast. — Clear skies my arse. Clear skies and freezing is what it is.
+Pissing|freezing, mate. — {high} high and I'm dressed like a bloke off to the Antarctic.
+Bloody|black ice. — Almost went arse over tit on the path. Cheers, weather.
+Damn|cold snap. — Three days of this and the boiler's gone on strike.
+Bugger|all warmth. — The sun's out and it's lying through its teeth.
+Hell, it's|bitter. — {feels}. Bloody waste of a clear blue sky.
+Cold as|a witch's tit. — Old phrase, accurate today. Thermals, now.
+Frozen|solid. Damn. — Even the puddles have given up moving.
+Bloody|nose hairs. — Frozen. Every breath is a tiny ice lolly. Gross.
+Damn|sunshine. — It's gorgeous and completely useless. Give me warmth, not glare.
+Pissed off|with the sky. — Dry cold all day. Not one flake. Not one degree.
+Bugger|this frost. — Aerials iced up and my fingers are numb.
+Cold|enough, ta. — {temp} is plenty. You can stop now, weather.
+Arse|freezing cold. — Wind's got a knife and it's using it.
+Bloody|thermals. — Looks like long johns, feels like a hug. Still freezing though.
+Damn|pavement ice. — Walked like a newborn giraffe. Sodding undignified.
+Hell's|teeth, it's cold. — Dry cold, clear sky, and my breath looks like a chimney.
+Sodding|freezing out. — My breath's visible and my patience isn't.
+Bloody|de-icer. — Used the whole bottle and the lock's still frozen.
+Piss|cold out there. — Wrapped up like a parcel and still shivering.
+Damn|boiler. — Picked today to have a tantrum. Cheers, cold snap.
+Bugger|the frost. — Scraped the windscreen, froze me fingers, done me back in.
+Hell of|a chill. — {feels} with the wind. My ears have gone numb.
+Bloody|hate frost. — Pretty for thirty seconds, then you slip on your own path.
+Arse|freezing wind. — Dry cold with a side of spite. Lovely.
+Cold|as buggery. — Meteorology's technical term. Get a coat.
+Damn|cold air. — Burns your throat going down. Nice one, weather.
+Sod the|thermostat. — I'm putting it on. It's bloody freezing.
+Bloody|frozen bins. — Couldn't get the lid up. Had to swear at it.
+Pissing|cold wind. — It's coming straight off the steppes and into my collar.
+Hell, my|nose is cold. — So's the rest of me. {low} last night.
+Bugger|this wind chill. — {feels} on the arms. Felt it in me fillings. Rude.
+Damn|clear skies. — Not a cloud to trap a bit of warmth. Bloody useless sky.
+Cold as|a witch's kiss. — Dry, sharp and no give in it. Coat, hat, gloves.
+Arse|over elbows. — Slid on the ice and landed badly. Sod the pavement.
+Bugger|the kettle. — Boiled it six times. Still can't feel me hands. Just cold. Bloody cold.
+Bloody|cold snap. — No mercy. Just frost on the car and regret in the bones.
+Damn|frostbite. — Nearly lost a finger tip to a frozen gate. Sod it.
+Hell's|bells, cold. — Overnight it hit {low}. The car's in a mood.
+Sod it,|it's icy. — Skated down the drive in me slippers. Pillock, me.
+Bloody|chapped lips. — Dry cold splits them open. Cheers for that.
+Bugger|all sun. — It's there, it's bright, it's got no heat in it.
+Damn|frozen pond. — Whole thing's solid. Mind you don't test it.
+Arse|cold again. — Third day running of this dry freeze.
+Piss|off, frost. — You've got the garden looking like a freezer drawer.
+Hell, it's|freezing. — {feels} and I've got the coat with the broken zip.
+Bloody|static shocks. — Dry cold's turning me into a walking cattle prod.
+Sodding|ice path. — Nearly went flying twice. Bugger this.
+Damn|windscreen. — Scraping till me arm hurts. Why is it always me?
+Bugger|me ears. — Numb as a pair of chips. Hat's on.
+Pissing|freezing, this. — {temp} and clear. My fingers have gone on strike.
+Hell of|a cold one. — Dry as a biscuit and twice as sharp.
+Bloody|thermals day. — Nobody warns you how unsexy long johns are.
+Damn|frozen pipes. — Water's gone off and the boiler's making noises.
+Sod|the stars. — Beautiful clear night last night. Felt like {low}. Not worth it.
+Bugger|this breeze. — It's not even windy, just enough to turn {feels} into a punishment.
+Arse|cold tonight. — Heating's on full and the windows are still iced up inside.
+Bloody|frosty out. — Every step sounds like eating crisps in a library.
+Hell, the|tap's frozen. — Water's running slow and the kettle's the only warm thing in the house.
+Damn|dry cold. — Cracks your knuckles and your lips. The lip balm's frozen solid too.
+Pissing|frozen out. — {low} last night, {high} today. What a generous offer.
+Bugger|the dark. — Clear nights mean {low} and a bedroom like an icebox.
+Bloody|freezing toes. — They've gone from ten to one big ache. Socks, then slippers.
+Sod this|icy weather. — Black ice on every path. Walk like a drunk. Sober or not.
+Damn|nose hairs. — Frozen again. It's a special kind of cold.
+Hell|of a freeze. — Boiler rattling, fingers numb, car frozen solid. Cheers.
+Arse|cold outside. — Toilet seat's a block of ice. The cold is being smug about it.
+Bugger|me, icy. — Frozen puddle took me down. Bloody pavement.
+Pissing|cold air. — Draws the breath right out of you. Scarf over the chops.
+Bloody|biting cold. — {feels} with wind and it's found the gap in me coat.
+Damn|cold morning. — Car scraped, hands frozen, mood worse. Typical.
+Sod|the brass monkeys. — They've gone inside. Wisest ones out here.
+Hell, it's|raw out. — Dry, sharp cold that gets in your teeth.
+Bloody|freezing, ta. — We get it. It's cold. Can the sun do something useful now?
+Piss on|the sunshine. — It's {temp} and that bright thing's got no heat in it whatsoever.
+Bugger|all this. — Dry freeze, frozen pipes, numb face. Roll on the thaw.
+
+[Drunk]
+Me teeth are|chattering. — Cold or gin. Both, ya frozen arsehole.
+Frozen me|knackers off. — Pour another. Antifreeze, that is. For me, not the car.
+Sky's|one big icebox. — Dry as your personality, ya dull cunt.
+Brass|monkeys, innit. — Nine pints deep. Nipples cut glass.
+Colder than|a morgue. — Wet wipe, at least the morgue has company. You've got no mates and one brain cell.
+Me breath's|frozen. — Froze and dropped. Shame, not your face.
+Numb as|a brick, me. — {temp} and I'm out in flip flops. Twat.
+Frost on|me moustache. — That's just me own icicles. Git.
+I've lost|me gloves. — Cold's sobering me up. I hate it.
+Warm water|bottle? — It rolled over and went to sleep. Bitch.
+Scraped me|windscreen. — Scraped it with me face. Piss off.
+Me boiler's|dead. — So's me feeling in me left ear. Bring a bottle and a blanket, and don't touch me thermostat, prick.
+Frozen pipes,|frozen bits. — Everything's stiff. Not in the good way.
+I'm|shivering, me. — Can't work me zip. Can't find me fly. Probably for the best, ya grubby sod.
+Damp? No,|just frozen. — Colder than your heart. Drink up.
+Icy|puddles, me. — Walked on one and went arse over tit. Lay there a bit, thought of you, laughed.
+Nippy?|Nippy's for pups. — Me nose is running, me brain's stopped.
+Me|pint's froze. — There's ice in it and me tears are froze too. Poetic, that. Nowt to do with you, turnip.
+Sun's|a liar. — Deceptive cow, that sun.
+Clear night,|cold knackers. — Stars were lovely and me arse froze to the bench. Worth it? Barely. Twat.
+Fell over|on the ice. — Sort of enjoyed it. Lying down's the warmest place in this cold, you soggy turnip.
+Me car|won't start. — Me breath froze on the window and I cried at the glass. Cold makes you honest.
+Wind chill|ate me ears. — Now I look like a potato with a hat. You look like a potato without one, wet wipe.
+Bloody|freezing, this. — Drank a cuppa too fast and burned me own tongue. No regrets, ya munter.
+Shivering|like a dog. — A small damp dog. Actually no, it's dry out. A small frozen dog. Pisshead.
+I've got|one sock on. — Elegant, I know. Shut up, dickhead.
+Me nose is|a tap. — Running like a broken gutter, and the rest of me's frozen shut. {temp} of pure misery.
+Floor's|like a slab. — Bare feet on it and me soul left through me heels. Wet wipe, put your socks on, honestly.
+I've been|in the garden. — Don't applaud, just get me a coat.
+Thermals|are sexy. — Shut up. They are. You'd look almost human in a jumper, almost.
+Me lips are|chapped. — Not from any action. Woe.
+Kettle's|on. Again. — Eleventh cuppa and I'm still frozen to the bone, you stale chip.
+Frozen car,|frozen me. — Scraped it with a beer mat. Bollocks.
+Cold enough|for two coats. — And I'm wearing one, you're wearing nothing worth looking at. Zip up, ya grubby turnip.
+Me brows|froze solid. — Stuck like that now. Surprised, like your face.
+Static|shocks galore. — Touch me and I'll light us both up, wanker.
+Long johns|all day. — Me arse looks daft in them. Yours looks daft regardless.
+Slippers|are frozen. — Solid as bricks. I'll wear 'em anyway.
+Dropped me|ice lolly. — On me foot. Least the weather's good for something.
+Wet wipe,|I'm wankered. — Five pints and a frozen moustache. You're not even interesting when I'm this far gone.
+Me breath|smells of stout. — Ice crystals in me nostrils and a chippy tea in me breath. Romantic, eh?
+I kissed|a lamppost. — It was warmer than you'd expect and wetter than your handshake. Cold snap, innit.
+Me toes|went white. — You'd faint, you delicate flower.
+Frozen pond,|no skates. — So I slid on me belly. Got stuck, had a cry, came home. Standard night out.
+Brass monkeys|everywhere. — Still braver than you, ya damp rag.
+I'm seeing|double frost. — Two of everything and both of you are ugly. {temp} and me eyes are going.
+Parka's|got a leak. — You could've warned me, ya grotty sock.
+Thermos|exploded. — Now I'm cold and wet-ish. Sort of.
+Chapped|knuckles, me. — Shake me hand, ya squeamish git.
+Sun's out|and useless. — Looks warm through glass. It's not.
+I've got|ice in me ears. — And a dead pigeon on me doorstep, frozen stiff. He's got more life in him than you.
+Me nose is|running, mate. — Wet wipe, it's freezing out and me nose has given up and left. Get me a tissue.
+Slippers are|frozen solid. — Peeled 'em off with a shoehorn and a swear word. Cold dry night's a proper bastard.
+Ice in|me eyebrows. — And a mug of goon. I'm a picture. You're a mug, literally, you absolute wassock.
+Frost on|me pint. — Dry cold, frozen snot, and your face. Worst three things.
+Me moustache|froze stiff. — Like a cat's bum in December. I've had three ales and I'll tell anyone who'll listen. Not you.
+Shivering|shook me pint. — Lost half of it into me boot. Boot's warm now. Every cloud's got a lining, eh?
+Cold's sobering|me up, help. — Don't make me face it straight. Give us a swig of yours, ya stingy wet wipe.
+Heating's|on full whack. — And I'm still in me coat indoors. You'd think I'd learn, but no, I'm a melon.
+Ice on|the bin lid. — Ripped off a bit of skin getting the bin open. Lovely bit of frostbite with me breakfast.
+Cold|burns me nose. — Like snorting a freezer. Then you breathed on me. Even worse.
+Me jacket's|too thin. — Stout and frostbite. Get me home.
+Fell in|the frozen pond. — Dry out, frozen in. Classic.
+Wind's|got teeth. — Bit me right on the backside. Not in a fun way either, you filthy-minded sod.
+Wet wipe,|I need a wee. — Too drunk to aim. Group effort, this wee.
+Teeth like|castanets. — Clicking away while I try to tell you about me evening. You're not listening anyway, turnip.
+Gloves?|Weak talk. — Me fingers are blue and I'm still holding a cold pint. That's character, that is. Taste it.
+Morning's|like a freezer. — Open the door and it bites you on the arse. I stood there crying at the cold, just a bit.
+Pipes frozen,|so's me chat. — Can't feel me tongue and I've given up being funny. You're still ugly though, don't worry.
+Frost's|in me beard. — Fuzz and one frozen tear, wet wipe.
+I drank|me cuppa cold. — Forgot about it, didn't I. Ice on top and everything. {feels}, and me mouth's broke.
+Baltic|out there. — Word's not even that cold. English language's gone soft. So has your chat.
+Cold snap|broke me brolly. — Probably the wind, probably me falling over. Shut up. Get me a hot drink, you soggy bread roll.
+Me nose's|a red bulb. — Like a little traffic light that says 'frozen, go home'. Put me to bed, someone.
+Frostbite|in me ear. — Cold's eating me one piece at a time. At this rate there'll be less of me by teatime. Shame, eh.
+The stars|were laughing. — Clear sky, freezing cold, and me on the lawn with no coat. I waved back at them, I did.
+Me ribs|are shivering. — I can feel me own skeleton rattling. Give us a hug? You? No, you're a wet wipe. Fair.
+Welly's fused|to me foot. — I'll sleep in it. Not taking it off in this cold. Might lose the whole leg to the frost.
+Ice cream|weather, me. — Fourteen pints and a choc ice in this. Cold's mad, and I'm madder.
+Clear sky,|numb bum. — Sat on a frozen bench for an hour talking to a pigeon. Pigeon left. You would too.
+Me hair froze|into spikes. — Looks like a hedgehog that's given up. You look like a potato that dropped out of school.
+Bitter|as a lemon. — And twice as sour. That's the weather, not you. You're just damp and disappointing.
+Slipped on|the frost. — Went down like a sack of frozen spuds. Lay there a while, had a think, had a little sleep.
+Me thermals|are itchy. — Scratching me arse through four layers while you look on. Not the show you asked for, is it.
+Freezing|me tits off. — Bit of a personal tragedy, this weather. I want an apology from the sky.
+Breath like|a dragon, me. — Freezing breath, mind, not fire. Smoke out the gob like a wee chimney.
+Brass monkey|trousers weather. — Me trousers are brass now, for the record. Frozen solid and rattling when I walk. Sounds good.
+Frozen|pizza, again. — Cold out, so the oven's got me tea. Ten minutes till warm. You've got forever to be ugly.
+Dry and|deadly cold. — Not a cloud, just a frozen sky judging us both. You worse, obviously.
+Me knees|are knocking. — Like a pair of castanets in a cold vestibule. You look like a damp tea cosy, mate.
+Stiff as|a board, me. — Me joints won't work, me brain's on go-slow, and I've wet me slippers. Cold's a state of being.
+Icicles|in me lashes. — Me tears froze. You can't even cry warm.
+Me gob's|frozen shut. — Enjoy the quiet, sloppy article.
+Boiler's|throwing a wobbly. — No heat, no wash. You need it more.
+Frost on|the inside. — Frost inside, and your face. Worse luck.
+Cold's|in me fillings. — Frozen arse and tooth ache. Pour up.
+Me boots|are frozen. — Like a frozen horse. Neigh. Piss off.
+Moon looked|cold last night. — Clear dry sky and it stared at me, cold as a dead fish. Reminded me of you, actually.
+I love you,|radiator. — Won't settle for your ugly mug.
+One more pint,|then bed. — I'll take the cold over your face, ta.
+
+[Fired]
+Sky's|frozen shut. — No exit. Just cold, aimed straight at your face.
+I punched|the air. — Air's solid. Hurt me knuckles.
+Cold's|got a grudge. — It's not weather, it's a vendetta. Dry, clear, and personally out to get you.
+The sun's|a spy. — Bright and useless, beaming it all back up to whoever's pulling the strings. Freezing down here.
+Scraped|the sky. — No warmth under the frost. Just you.
+This cold|isn't real. — Government's new chill. Or spite.
+Frost|inside the glass. — In your windows, not your lungs.
+May your|pipes burst. — May the plumber's number be disconnected and your boiler weep into the carpet. Lovely.
+The thermals|will itch. — Forever. Especially in the places you can't scratch in front of people. You know the ones.
+The cold|is watching. — You're on the list. Yours has a star.
+I kicked|the frost. — Broke a toe. The frost laughed. The cold's out here winning and you're just standing there.
+Your lips|are cracked. — Looks like you ate a wasp and it fought back. Cold dry air's got no mercy, and neither have I.
+Your nose|is a beet. — Running like a tap in a dry freeze. Put a tissue up there, you leaky turnip.
+Your ears|are purple. — Two little frozen cauliflowers sticking out your head. The cold's got good taste, actually.
+Like a|frozen prawn, you. — Curled up, pink, not salad. Wet wipe.
+Your breath|smells of cold. — Fridge full of regret and old cheese.
+Watched a|puddle freeze. — It looked at your reflection and took its time. Even the water wanted to be somewhere else.
+The wind's|got a knife. — Your coat's not there. It's embarrassed.
+Your coat's|a joke. — All that for a fashion box that lets the cold straight through to your liver. Wet wipe.
+Scarf's doing|nothing, mate. — Flag of surrender. Cold's got your ears.
+Threw salt|at the sky. — Salt on the frost. Now it's angrier.
+Your fingers|are blue. — Like frozen chips at the bottom of a freezer. Don't put them near me, you cold-handed muppet.
+The cold|doesn't blink. — I stared at it for an hour and it just kept being freezing. I lost and it's still dry and bright.
+I hate|the stars. — They're out in full force, laughing down at us in the dry freeze. Smug little frozen pointy bastards.
+Frozen pond's|watching you. — Something under the ice has your face.
+Frost is|a warning. — Car, pipes, toes. It's building up.
+Your teeth|are freezing. — Wet wipe, don't think. They'll shatter.
+I threatened|the sun. — Told it to do its job. It's giving out glare and no heat, on purpose, like a smug lamp.
+The cold's|in the walls. — It's in the wood, the floors, the back of your chair. It's moved in and it's not leaving.
+Your hair's|frozen stiff. — Dead broom in the corner, wet wipe.
+I bit|the cold back. — Chipped a tooth on the air. Pure freezing spite, and now fewer teeth.
+The thermometer|lies. — It says {temp} and feels like {feels}. Really it feels like your own personal hellbowl.
+By the ice's|rotten tooth. — It's freezing dry and you look like a defrosted slug, cunt.
+By the frost's|mouldy crutch. — Dry cold till {high}, and you're still dressed like a straw man's laundry. Shameful, truly.
+The dark|is frozen. — Clear night and the cold gets in through your eyes. You can't sleep, can you? It's too busy freezing.
+I froze|me pint. — Left it out for five minutes. Laid a trap for the cold. It won, obviously, and now I'm sober.
+Your armpits|are frozen. — Crack a walnut there. Still smells of ferret.
+The cold's|got fingers. — Cold's got your number, wet wipe.
+I salted|the sky. — Threw a bag of rock salt up. Broke a window. The sky didn't care and the cold's still here.
+Your socks|are frozen solid. — Peel them off and the air turns green. Dry cold's got one benefit, and you're not using it.
+Snow?|Not today. — Not any day. Just cold enough to make your joints squeak and your snot crystallise.
+The cold|is a cult. — Everyone shivers. Not me, wet wipe.
+I sobered|up, briefly. — It was the cold. It punched the drink out of me and now I can see your face clearly. Ugh.
+Your skin|is cracking. — Like a dried-up riverbed with a bad haircut. The cold's doing it and you're just letting it.
+The pipes|are plotting. — They're frozen, and they're not thawing till you've done something humiliating. They said so.
+Your brows|are icicles. — Terrified of your reflection, wet wipe.
+I screamed|at the air. — The air froze mid-scream and hung there. It's a solid wall of cold and it hates you specifically.
+Your knees|are clicking. — Frozen joints rattling away like a cheap maraca. Walk anywhere near me and I'll lose my mind.
+The cold|has a plan. — Step one: your fingertips. Step two: your nose. Step three: well, it's hard to read the rest.
+The sun's|gone cold. — It's hanging up there doing nothing, like you at a social event. Not one degree of effort.
+Your nose|is a tap. — Wet wipe, running clear. Use a sleeve.
+Headbutted|the frost. — Even the frost fights back. You don't.
+By the cold's|greasy navel. — It's {high} and freezing anyway. You've got icicles on your lip, cunt.
+Frozen doorstep|bit me. — Bit clean through me slipper and left teeth marks in me heel. It's eating the house, you know.
+Your back's|got frost on it. — Move it, you stagnant wet wipe.
+The cold|eats socks. — Left a pair out and they're gone. Somewhere there's a frozen worm wearing your stripes.
+Everything's|frozen shut. — Car, bin, shed, your chances. All shut.
+By the frost's|crusty toenail. — It's so cold the air's gone brittle and you're dressed like an ice cream van's victim. Twit.
+Never warm|again. — That's the deal. The cold's moved in and it's not leaving. It's got your chair.
+Set a trap|for the ice. — Bait: a warm pie. It just stared at me.
+Your fingers|are useless. — Can't do up a zip, can't hold a pen. Lucky you weren't using them for anything clever.
+The sky's|a freezer door. — Someone left it open and now everything's spoiling. You spoilt years ago, you mouldy carrot.
+May your|kettle freeze. — May your cuppa freeze in your hand.
+Christ, it's|perishing. — Dry as a bone and cold as a meat locker. Put your coat on, leaky turnip.
+God, this|is freezing. — {feels}. Even the fates are bored of watching you shiver.
+Cloud looks|like a liver. — That cloud looks like a frozen liver.
+I licked|a lamppost. — Froze to it. Had to leave, so I left the top layer of me tongue. Worth it to escape this cold.
+The cold's|so dry it hurts. — Three hours and you look sixty.
+Your hair|is a helmet. — Frozen solid in the shape of your last mistake. The cold's made you a permanent mess, cunt.
+I saw|the cold move. — It stopped at your door with a bag.
+The ice|is smug. — It's sat there being all slippery, knowing exactly how you're going to fall. It's not even sorry.
+You'll never|be warm again. — Not properly. The cold's seeped into your bones and your jokes. Wear a scarf, it won't help.
+By the ice's|boil-ridden bum. — It's bitter and dry and you look like a dropped ice lolly. Lick the floor, wet wipe.
+I swung at|the cold. — Missed and hit a bin. Cold's got good footwork for a thing with no legs. Coward.
+Frost has|a list. — Near the bottom of the list. Worse.
+Your breath|fogs the glass. — And the glass freezes out of fear. You monster.
+Cold's|in your bones. — It's settled in for the duration, put the kettle on, taken off its shoes. It's never leaving.
+I yelled|at the sky. — Frozen solid. It bounced me voice back.
+Your teeth|are chattering. — Sounds like a bag of spanners falling down stairs. Can't tell if you're cold or just broken.
+The wind's|a pickpocket. — Took your warmth, your dignity, your hat. Now you've got nothing and it's all gone to the sky.
+Tried warming|me hands up. — Held 'em near a lightbulb. Cold's cleverer than it looks and it got me knuckles anyway.
+The sky|is a liar. — Bright, cold, cruel. On purpose.
+Ice in|the loo. — Yes, the toilet's frozen. The cold's taken everything and now it's coming for your plumbing.
+I'm not|cold at all. — That's a lie. I'm shivering so hard me bones rattle. You're just frozen.
+By the sky's|infected nostril. — Freezing dry clear day and your face is a crime scene. Get indoors, cunt.
+Dry cold's|the worst kind. — No rain to wash you. Nothing pretty to look at. Just cold and your face in it.
+The cold's|a pervert. — It's been through your coat and socks. You liked it.
+I burned|me own coat. — For warmth. Now I'm freezing and naked and the cold's laughing. Not me finest night.
+Your shoulders|are hunched. — A frightened crow in a bin bag, you.
+The pipes|are singing. — A low frozen moan. They're calling for you. Don't answer, it's a trap.
+Wore a jumper|under another. — And a coat. And a hat. Still freezing and still you.
+The cold's|a slow thing. — Ears, fingers, then your ideas.
+The sun's|given up. — It's just a light bulb in the sky now, no heat, no hope. Frozen bright and useless, like you.
+Your neck's|the weak point. — One gust up the back of it and you're done. Cold knows. Cold's been waiting for you to turn.
+Saw me breath|leave me. — Even me breath's left me.
+Your fingertips|have gone wooden. — Poke the table and it feels like someone else's hand. It's happening fast now.
+Smashed a|frozen puddle. — Felt good for a second. Then it bit me.
+Frost is|growing teeth. — See it on the window? Little white fangs in the corner. It's been trying them on the glass all night.
+The cold's|in your fillings. — Zaps you every bite. In your skeleton now.
+Freezing, dry|and bright. — The sky's out to get you and it brought backup. Go to bed and wrap up.

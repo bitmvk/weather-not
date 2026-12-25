@@ -2,13 +2,13 @@
 
 use super::picture::{rain, range, weather};
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
-use crate::barry::Scene;
+use crate::barry::{Scene, Spoken};
 use crate::net::Error;
-use crate::report::{Detail, Headline, Report, problem};
+use crate::report::{Detail, Headline, Report, SunEvent, problem};
 use crate::ui::app::{Page, State};
-use crate::ui::design::{Home, remedy};
+use crate::ui::design::{Home, button_that_may_help};
 use crate::ui::palette::Rgb;
-use crate::ui::parts::{Icon, Press, wind_arrow};
+use crate::ui::parts::{FeltPress, Icon, wind_arrow};
 use crate::weather::{Day, HOUR, Hour};
 use rune::{Cx, El, ScrollSpec, Tx, col, el, row};
 
@@ -24,8 +24,8 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, _: bool) -> El {
     let g = Grid::new(cx.window_size().0);
     let (key, content) = match home {
         Home::Weather(report) => ("forecast", forecast(s, g, report)),
-        Home::Waiting(error) => ("forecast", waiting(s, g, *error)),
-        Home::Break(ad) => ("break", billboard(g, &ad.head, &ad.tail)),
+        Home::WaitingForAForecast(error) => ("forecast", waiting(s, g, *error)),
+        Home::AdBreak(ad) => ("break", billboard(g, &ad.said.head, &ad.said.tail)),
     };
     let place = s.place();
     let clock = place.map(|place| {
@@ -73,7 +73,7 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
         .child(headline(g, report))
         .child(now(g, report))
         .children(report.soon.as_ref().map(|soon| {
-            let chart = rain(&soon.rates, [g.x(38.0), 48.0]);
+            let chart = rain(&soon.millimetres_per_hour_by_quarter, [g.x(38.0), 48.0]);
             let times = ["Now", "+30 min", "+1 hour", "+90 min"].map(|time| el().grow(1.0).child(g.say(time, CYAN)));
             col()
                 .w_full()
@@ -122,11 +122,11 @@ fn headline(g: Grid, report: &Report) -> El {
         sign.tap(|s, _| s.open(Page::Alerts)).child(g.tall(title, WHITE).wrap().w_full())
     };
     match report.headline() {
-        Headline::Warning(title, advice) => col()
+        Headline::Warning { title, remark: advice } => col()
             .w_full()
             .child(red(title).label(format!("{title}. {advice}")))
             .child(col().py(16.0).child(g.tell(advice, WHITE))),
-        Headline::Barry(head, tail) => col()
+        Headline::Barry { rows: head, remark: tail } => col()
             .w_full()
             .child(words(g, head, tail))
             .children(report.advisory().map(|alert| red(&alert.title).label(alert.title.clone()))),
@@ -142,7 +142,7 @@ fn now(g: Grid, report: &Report) -> El {
     let times = if temp.chars().count() > 3 { 3.0 } else { 4.0 };
     let fact =
         |what: &str, value: String, ink: Rgb| row().gap(g.letter).child(g.say(what, GREEN)).child(g.say(value, ink));
-    let wind = format!("{} {}", units.wind(now.wind), units.wind_unit());
+    let wind = units.wind_with_unit(now.wind);
     let facts = col()
         .gap(3.0)
         .child(fact("Feels", units.temp(now.feels), WHITE))
@@ -155,7 +155,7 @@ fn now(g: Grid, report: &Report) -> El {
         .px(g.letter)
         .gap(g.letter)
         .items_center()
-        .child(weather(now.sky, report.sun.0 < 0.0, block))
+        .child(weather(now.sky, report.sun.is_down(), block))
         .child(el().grow(1.0).items_center().justify_center().child(g.big(&temp, times, WHITE)))
         .child(facts)
 }
@@ -201,7 +201,7 @@ fn hours(s: &State, g: Grid, report: &Report, hours: &[Hour]) -> El {
             .child(g.to(35.0, wind_arrow(hour.wind_from, ink(GREEN))))
             .child(g.to(39.0, g.tall(units.wind(hour.wind), ink(WHITE))));
         table = table.child(line).children(is_open.then(|| facts(g, report, hour)));
-        for (at, sets) in report.suns(time, time + HOUR) {
+        for SunEvent { time: at, is_sunset: sets } in report.suns(time, time + HOUR) {
             let words = format!("{} {}", if sets { "Sunset" } else { "Sunrise" }, units.clock(report.zone.hour(at)));
             table = table.child(el().key(format!("sun{at}")).w_full().h(26.0).child(g.from(1.0, g.say(words, RED))));
         }
@@ -230,7 +230,7 @@ fn facts(g: Grid, report: &Report, hour: &Hour) -> El {
         .label("Close the details")
         .tap(|s, _| s.hour = None)
         .child(g.say(format!("{}{margin}", hour.sky.name()), YELLOW))
-        .child(g.say(format!("{} of {what}{chance}", fall.amount), WHITE))
+        .child(g.say(format!("{} of {what}{chance}", fall.amount_with_unit), WHITE))
         .child(row().w_full().flex_wrap().gaps(g.letter, 4.0).children(pairs))
 }
 
@@ -279,7 +279,7 @@ fn waiting(s: &State, g: Grid, error: Option<&Error>) -> El {
             .w_full()
             .gap(16.0)
             .child(g.tell(problem(error, s.settings.source), WHITE))
-            .child(el().w_full().px(g.letter).child(remedy(s, error)))
+            .child(el().w_full().px(g.letter).child(button_that_may_help(s, error)))
     });
     let banner = el().w_full().h(48.0).fill(BLUE.into()).child(g.from(1.0, name(g, "Please stand by", YELLOW)));
     col().w_full().child(banner).child(words(g, &s.desk.script.head, &s.desk.script.tail)).children(help)
@@ -300,7 +300,7 @@ fn billboard(g: Grid, head: &[String], tail: &str) -> El {
 }
 
 /// One of Barry's lines by itself.
-pub fn line(_: &State, cx: &Cx<State>, scene: Scene, head: &[String], tail: &str) -> El {
+pub fn line(_: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
     let g = Grid::new(cx.window_size().0);
     col()
         .w_full()
@@ -308,7 +308,7 @@ pub fn line(_: &State, cx: &Cx<State>, scene: Scene, head: &[String], tail: &str
         .fill(BLACK.into())
         .pt(cx.safe_area()[0] + 64.0)
         .child(g.band(scene.name(), 100, BLUE, YELLOW))
-        .child(words(g, head, tail))
+        .child(words(g, &spoken.head, &spoken.tail))
 }
 
 /// The page of one day, with the days to step between under its top row.
@@ -338,9 +338,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .role("button")
         .label("Back to now")
         .tap(|s, _| {
-            // Whatever is open on the page goes with it.
-            s.hour = None;
-            s.back();
+            s.leave_the_day();
         })
         .child(Icon::Back.draw(20.0, WHITE));
     let title = el()

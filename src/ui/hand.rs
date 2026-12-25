@@ -2,7 +2,7 @@
 //! any rudeness level.
 
 use super::parts::{family, style};
-use crate::barry::Random;
+use crate::barry::SplitMix64;
 use rune::text::measure;
 use rune::{Color, Curve, Easing, Edge, El, LineCap, Shape, Transition, canvas, col, el, row, text};
 
@@ -148,7 +148,7 @@ impl Hand {
     /// writes, which starts the pen again. `slip` is the wrong guess some hands cross out, where there
     /// is room for it.
     pub fn headline(&self, lines: &[String], slip: &str, [width, height]: [f32; 2], ink: Color, writing: u64) -> El {
-        let mut random = Random(writing.wrapping_mul(977) + 5);
+        let mut random = SplitMix64(writing.wrapping_mul(977) + 5);
         let slips = self.slips && height >= 200.0;
         let flourish = if height >= 100.0 { self.flourish } else { Flourish::None };
         let left = if self.flourish == Flourish::Line { 40.0 } else { 24.0 };
@@ -203,7 +203,7 @@ impl Hand {
                 0.0
             };
             let step = (room - wide) * drift * i as f32;
-            let slope = self.slope + self.wobble * random.wobble() * 4.0;
+            let slope = self.slope + self.wobble * random.between_minus_half_and_half() * 4.0;
             let letters = self.letters(line, size, ink, &mut random);
             let boxed = el().pl(BLEED).pr(BLEED).pt(BLEED).pb(BLEED).child(letters).key(format!("line{writing}.{i}"));
             let place = el()
@@ -232,19 +232,19 @@ impl Hand {
     }
 
     /// One line of a headline: whole for a steady hand, letter by letter for a shaky one.
-    fn letters(&self, line: &str, size: f32, ink: Color, random: &mut Random) -> El {
+    fn letters(&self, line: &str, size: f32, ink: Color, random: &mut SplitMix64) -> El {
         let font = self.at(size, self.leading);
         if self.wobble == 0.0 {
             return text(line).font(font).color(ink);
         }
         let space = measure("n n", &[], font, None).0 - measure("nn", &[], font, None).0;
-        let word = |word: &str, random: &mut Random| {
+        let word = |word: &str, random: &mut SplitMix64| {
             row().children(word.chars().map(|letter| {
                 text(letter.to_string())
                     .font(font)
                     .color(ink)
-                    .offset(0.0, random.wobble() * 0.13 * self.wobble * size)
-                    .rotate((random.wobble() * 17.0 * self.wobble).to_radians())
+                    .offset(0.0, random.between_minus_half_and_half() * 0.13 * self.wobble * size)
+                    .rotate((random.between_minus_half_and_half() * 17.0 * self.wobble).to_radians())
             }))
         };
         row().gap(space).children(line.split(' ').map(|w| word(w, random)))
