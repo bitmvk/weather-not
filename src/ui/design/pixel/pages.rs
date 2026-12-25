@@ -166,13 +166,14 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, shown: Shown
     });
     let (button, words) = button_that_updates_and_its_words(s, report);
     let button = button.min_h(48.0).mt(18.0).px(SIDE).items_center();
-    let rain = report.soon.as_ref().map(|soon| {
-        col().key("rain soon").w_full().child(look.heading(&soon.sentence)).child(rain_soon(s, look, soon))
-    });
+    let rain = report
+        .soon
+        .as_ref()
+        .map(|soon| col().w_full().child(look.heading(&soon.sentence)).child(rain_soon(s, look, soon)));
     col()
         .w_full()
         .child(landscape_and_what_goes_with_it(s, look, report, shown, [top, first_screen], is_moving))
-        .children(rain)
+        .child(col().w_full().children(rain))
         .child(look.heading(report.about_hours().unwrap_or("Next 24 hours")))
         .child(hours(s, look, report, &report.ahead, "ahead"))
         .child(look.heading(report.about_week().unwrap_or("The week")))
