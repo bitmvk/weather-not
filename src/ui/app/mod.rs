@@ -8,7 +8,7 @@ mod widgets;
 pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
-use super::design::classic;
+use super::design::{classic, pixel};
 use super::desk::{self, Desk};
 use super::failures::Failures;
 use super::hand::Hand;
@@ -74,6 +74,7 @@ pub struct State {
     pub hour: Option<UnixSeconds>,
     hour_to_open: Option<UnixSeconds>,
     pub classic: classic::Own,
+    pub pixel: pixel::Own,
     pub map: Map,
 
     pub search: Search,
@@ -101,6 +102,7 @@ impl State {
             hour: None,
             hour_to_open: None,
             classic: classic::Own::new(),
+            pixel: pixel::Own::default(),
             map: Map::new(settings.map_style),
             search: Search::default(),
             locating: Locating::Idle,
@@ -231,7 +233,7 @@ impl State {
     pub fn set_design(&mut self, id: &str) {
         self.settings.design_id = id.to_owned();
         self.settings.save();
-        (self.hour, self.classic) = (None, classic::Own::new());
+        (self.hour, self.classic, self.pixel) = (None, classic::Own::new(), pixel::Own::default());
     }
 
     pub fn set_units(&mut self, units: Units) {

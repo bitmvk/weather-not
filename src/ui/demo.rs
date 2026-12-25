@@ -146,6 +146,28 @@ pub const SCENES: &[NameAndSetup] = &[
         teletext(s, |s| rain(s, 2));
         s.open(Page::Settings);
     }),
+    ("pixel", |s| pixel(s, |s| spring_week_with_some_of_everything(s, 2))),
+    ("pixel-rain", |s| pixel(s, |s| rain(s, 2))),
+    ("pixel-peek", |s| {
+        pixel(s, |s| rain(s, 2));
+        s.pixel.hour_under_the_finger = Some(s.now / HOUR * HOUR + 9 * HOUR);
+    }),
+    ("pixel-hour", |s| {
+        pixel(s, |s| rain(s, 2));
+        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+    }),
+    ("pixel-warning", |s| {
+        pixel(s, |s| snow(s, 4));
+        warn(s, true);
+    }),
+    ("pixel-day", |s| {
+        pixel(s, |s| spring_week_with_some_of_everything(s, 3));
+        open_day(s, 3);
+    }),
+    ("pixel-settings", |s| {
+        pixel(s, |s| rain(s, 2));
+        s.open(Page::Settings);
+    }),
     ("break", |s| {
         rain(s, 2);
         s.forget();
@@ -155,6 +177,11 @@ pub const SCENES: &[NameAndSetup] = &[
 
 fn teletext(s: &mut State, weather: fn(&mut State)) {
     s.settings.design_id = "teletext".into();
+    weather(s);
+}
+
+fn pixel(s: &mut State, weather: fn(&mut State)) {
+    s.settings.design_id = "pixel".into();
     weather(s);
 }
 

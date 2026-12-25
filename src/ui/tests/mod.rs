@@ -1,6 +1,7 @@
 mod bubble;
 mod from_the_home_screen;
 mod pages;
+mod pixel;
 
 use super::design::DESIGNS;
 use super::*;
@@ -58,6 +59,10 @@ fn tap_on_the_home_screen(rt: &mut Runtime<State>, tap: widget::Tap) {
     wait(rt, 60);
 }
 
+pub fn labels(rt: &Runtime<State>) -> Vec<String> {
+    rt.elements().into_iter().filter_map(|e| e.label).collect()
+}
+
 pub fn what_a_stray_press_on_the_forecast_changes(rt: &Runtime<State>) -> (Option<i64>, u64, bool, Vec<f32>) {
     let s = &rt.state;
     (s.hour, s.desk.writing, s.cities_open, tops(rt, "strip"))
@@ -70,10 +75,12 @@ fn every_design_draws_every_scene() {
         for (scene, _) in demo::SCENES.iter().filter(|(name, _)| !name.starts_with("map-")) {
             let mut rt = open_in(design.id, scene);
             let words = rt.state.desk.script.head.join(" ");
-            let is_home = rt.state.pages.is_empty() && rt.state.step.is_none() && rt.state.ad.is_none();
-            let labels = |rt: &Runtime<State>| rt.elements().into_iter().filter_map(|e| e.label);
-            if is_home && !rt.state.is_serious() {
-                assert!(labels(&rt).any(|label| label.contains(&words)), "{} {scene} does not say {words}", design.id);
+            let s = &rt.state;
+            let is_home = s.pages.is_empty() && s.step.is_none() && s.ad.is_none();
+            let speaks_of_another_hour = s.pixel.hour_under_the_finger.is_some();
+            if is_home && !speaks_of_another_hour && !s.is_serious() {
+                let is_said = labels(&rt).iter().any(|label| label.contains(&words));
+                assert!(is_said, "{} {scene} does not say {words}", design.id);
             }
             swipe(&mut rt, 180.0, 700.0, 100.0);
             wait(&mut rt, 30);

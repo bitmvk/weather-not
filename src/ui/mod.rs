@@ -35,6 +35,7 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/Bedstead.otf"),
     include_bytes!("../../assets/fonts/BedsteadCondensed.otf"),
     include_bytes!("../../assets/fonts/BedsteadUltraCondensed.otf"),
+    include_bytes!("../../assets/fonts/Jersey10.ttf"),
 ];
 
 const ENOUGH_FRAMES_FOR_A_DRIFTING_SKY: f32 = 40.0;

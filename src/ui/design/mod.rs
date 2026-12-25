@@ -1,4 +1,5 @@
 pub mod classic;
+pub mod pixel;
 mod teletext;
 
 use super::app::{AdBreak, Page, State};
@@ -34,7 +35,7 @@ pub enum Home<'a> {
     AdBreak(&'a AdBreak),
 }
 
-pub static DESIGNS: &[Design] = &[classic::DESIGN, teletext::DESIGN];
+pub static DESIGNS: &[Design] = &[classic::DESIGN, teletext::DESIGN, pixel::DESIGN];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];
 
 pub fn find_or_first(id: &str) -> &'static Design {

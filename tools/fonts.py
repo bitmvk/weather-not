@@ -61,11 +61,12 @@ def main():
     parser = argparse.ArgumentParser(
         description="Cuts the app's fonts down to what it draws with them, which makes them about seven times smaller."
     )
-    fonts_and_where_from = f"Archivo and the handwriting from {GOOGLE_FONTS}, Bedstead from {BEDSTEAD_FONTS}"
+    fonts_and_where_from = f"Archivo, Jersey 10 and the handwriting from {GOOGLE_FONTS}, Bedstead from {BEDSTEAD_FONTS}"
     parser.add_argument("source", help=f"folder with the full fonts: {fonts_and_where_from}")
     parser.add_argument("out", help="assets/fonts")
     paths = parser.parse_args()
     cut(paths, "Archivo.ttf", PRINTED_LETTERS)
+    cut(paths, "Jersey10.ttf", PRINTED_LETTERS)
     for name in HANDWRITING:
         cut(paths, f"{name}.ttf", LETTERS_BARRY_WRITES)
     for width in BEDSTEAD_WIDTHS:

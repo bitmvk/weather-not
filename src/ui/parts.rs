@@ -10,6 +10,7 @@ pub mod family {
     pub const TELETEXT: &str = "Bedstead";
     pub const TELETEXT_NARROW: &str = "Bedstead Condensed";
     pub const TELETEXT_TALL: &str = "Bedstead Ultra Condensed";
+    pub const PIXEL: &str = "Jersey 10";
 }
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
