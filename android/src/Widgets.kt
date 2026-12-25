@@ -62,6 +62,8 @@ internal object Widgets {
         widthAndHeightOfEachPicture: IntArray,
         pixelsPerDpOfEachPicture: FloatArray,
         isWallpaperLight: Boolean,
+        isDark: Boolean,
+        tones: IntArray,
         display: Display,
     ): Long?
 
@@ -124,6 +126,8 @@ internal object Widgets {
             pictures.flatMap { (_, sheet) -> listOf(sheet.width, sheet.height) }.toIntArray(),
             pictures.map { (_, sheet) -> sheet.pixelsPerDp }.toFloatArray(),
             isWallpaperLight(context),
+            Appearance.isDark(context),
+            Appearance.tones(context),
             display,
         )
     }

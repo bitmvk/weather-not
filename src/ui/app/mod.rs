@@ -16,6 +16,7 @@ use super::hand::Hand;
 use super::map::Map;
 use super::sky::Look;
 use super::widget::{self, Placed};
+use crate::appearance::{self, Appearance};
 use crate::barry::{Briefing, Level, Scene};
 use crate::net::Error;
 use crate::place::Place;
@@ -58,6 +59,7 @@ pub enum Locating {
 pub struct State {
     handle: Option<AppHandle<State>>,
     pub settings: Settings,
+    pub appearance: Appearance,
     pub now: UnixSeconds,
     pub frozen: bool,
 
@@ -91,6 +93,7 @@ impl State {
     pub fn new(handle: Option<AppHandle<State>>, settings: Settings) -> State {
         let mut state = State {
             handle,
+            appearance: appearance::of_the_phone(),
             now: jiff::Timestamp::now().as_second(),
             frozen: false,
             step: (!settings.onboarded).then_some(Step::Level),

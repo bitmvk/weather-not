@@ -19,6 +19,7 @@ mod tide;
 pub mod widget;
 mod widget_page;
 
+use crate::appearance;
 use crate::store::Settings;
 use crate::units::UnixSeconds;
 use app::{Page, State};
@@ -54,6 +55,8 @@ pub fn start() {
     let handle = app.handle();
     let for_the_widgets = handle.clone();
     widget::on_placed(move |placed| for_the_widgets.update(move |s: &mut State, _| s.widgets = placed));
+    let for_the_colours = handle.clone();
+    appearance::on_change(move |new| for_the_colours.update(move |s: &mut State, _| s.appearance = new));
     app.init(move || State::new(Some(handle), Settings::load()))
         .on_visibility(State::on_visible)
         .on_network_change(State::on_network)

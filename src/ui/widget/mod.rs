@@ -13,6 +13,7 @@ use super::desk::{self, Desk};
 use super::hand::Hand;
 use super::parts::family;
 use super::{FONTS, offscreen};
+use crate::appearance::Appearance;
 use crate::place::Place;
 use crate::units::{Units, UnixSeconds};
 use crate::weather::Forecast;
@@ -44,6 +45,12 @@ pub struct Picture {
     pub zones_from_the_lowest_up: Vec<Zone>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Phone {
+    pub has_a_light_wallpaper: bool,
+    pub appearance: Appearance,
+}
+
 pub struct Widget {
     pub design: &'static Design,
     pub always_print: bool,
@@ -53,7 +60,7 @@ pub struct Widget {
     pub place: Option<Place>,
     pub forecast: Option<Rc<Forecast>>,
     pub desk: Desk,
-    pub on_light: bool,
+    pub phone: Phone,
 }
 
 impl Widget {
@@ -62,7 +69,7 @@ impl Widget {
     }
 
     pub fn stands_on_a_light_wallpaper(&self) -> bool {
-        self.choice.see_through && self.on_light
+        self.choice.see_through && self.phone.has_a_light_wallpaper
     }
 
     pub fn hand(&self) -> &'static Hand {
@@ -78,7 +85,7 @@ impl Widget {
                 &mut premultiplied_rgba,
                 size.pixels,
                 size.pixels_per_point,
-                self.on_light,
+                self.phone.has_a_light_wallpaper,
             );
         }
         Picture { premultiplied_rgba, zones_from_the_lowest_up }
@@ -139,7 +146,7 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
         place: state.place().cloned(),
         forecast: state.forecast().cloned(),
         desk: state.desk,
-        on_light: false,
+        phone: Phone { has_a_light_wallpaper: false, appearance: state.appearance },
     })
 }
 

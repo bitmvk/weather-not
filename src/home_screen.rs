@@ -1,6 +1,7 @@
 #![cfg(target_os = "android")]
 
-use crate::ui::widget::{self, Kind, Picture, PictureSize, ToDraw, Zone};
+use crate::appearance;
+use crate::ui::widget::{self, Kind, Phone, Picture, PictureSize, ToDraw, Zone};
 use jni::JNIEnv;
 use jni::objects::{JFloatArray, JIntArray, JObject, JString};
 use jni::sys::{jboolean, jobject};
@@ -22,6 +23,8 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
     width_and_height_of_each_picture: JIntArray,
     pixels_per_point_of_each_picture: JFloatArray,
     is_wallpaper_light: jboolean,
+    is_dark: jboolean,
+    tones: JIntArray,
     display: JObject,
 ) -> jobject {
     let seconds = or_throw(&mut env, |env| {
@@ -32,9 +35,11 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
             &read_ints(env, &width_and_height_of_each_picture)?,
             &read_floats(env, &pixels_per_point_of_each_picture)?,
         )?;
-        let seconds = widget::draw_every_widget(&all, is_wallpaper_light != 0, |widget, pictures| {
-            show(env, &display, widget, pictures)
-        })?;
+        let phone = Phone {
+            has_a_light_wallpaper: is_wallpaper_light != 0,
+            appearance: appearance::platform::read(env, is_dark, &tones).map_err(text)?,
+        };
+        let seconds = widget::draw_every_widget(&all, phone, |widget, pictures| show(env, &display, widget, pictures))?;
         let boxed = |seconds: i64| {
             let boxed = env.call_static_method("java/lang/Long", "valueOf", "(J)Ljava/lang/Long;", &[seconds.into()]);
             boxed.and_then(|value| value.l()).map_err(text)

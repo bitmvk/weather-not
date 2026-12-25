@@ -1,4 +1,5 @@
 mod angle;
+pub mod appearance;
 pub mod barry;
 mod home_screen;
 mod interpolation;

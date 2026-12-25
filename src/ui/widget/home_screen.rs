@@ -1,4 +1,4 @@
-use super::{Kind, Painter, Picture, PictureSize, Placed, Spot, Widget};
+use super::{Kind, Painter, Phone, Picture, PictureSize, Placed, Spot, Widget};
 use crate::barry::{Briefing, Level};
 use crate::place::Place;
 use crate::store::{self, Settings};
@@ -58,7 +58,7 @@ impl ToDraw {
 
 pub fn draw_every_widget(
     all: &[ToDraw],
-    on_light: bool,
+    phone: Phone,
     mut show: impl FnMut(&ToDraw, Vec<Picture>) -> Result<(), String>,
 ) -> Result<Option<i64>, String> {
     let placed: Vec<Placed> = all.iter().map(ToDraw::placed).collect();
@@ -69,7 +69,7 @@ pub fn draw_every_widget(
     let (home, mut painter, mut first_due) = (HomeScreen::read(), Painter::new()?, None);
     let mut all_shown = Ok(());
     for (to_draw, placed) in all.iter().zip(&placed) {
-        let (widget, due) = home.widget(placed, on_light);
+        let (widget, due) = home.widget(placed, phone);
         first_due = first_due.into_iter().chain(due).min();
         let widget = Rc::new(widget);
         let shown = show(to_draw, to_draw.sizes.iter().map(|size| widget.draw(&mut painter, size)).collect());
@@ -131,7 +131,7 @@ impl HomeScreen {
         self.settings.place_of(spot).filter(|_| self.settings.onboarded)
     }
 
-    fn widget(&self, placed: &Placed, on_light: bool) -> (Widget, Option<i64>) {
+    fn widget(&self, placed: &Placed, phone: Phone) -> (Widget, Option<i64>) {
         let (settings, choice, file) = (&self.settings, self.settings.widget(placed), notes_file(placed.id));
         let mut notes: Notes = store::read(&file).unwrap_or_default();
         let find = |place: &Place, source| store::load_forecast(place, source, self.now).map(Rc::new);
@@ -150,7 +150,7 @@ impl HomeScreen {
             place: showing.place,
             forecast: showing.forecast,
             desk: notes.desk,
-            on_light,
+            phone,
         };
         (widget, due)
     }

@@ -2,7 +2,7 @@ use super::app::State;
 use super::bar;
 use super::desk::Desk;
 use super::palette::{Rgb, rgb};
-use super::widget::{Choice, Kind, Spot, Widget};
+use super::widget::{Choice, Kind, Phone, Spot, Widget};
 use crate::barry::{Briefing, Level, SplitMix64};
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
@@ -95,7 +95,7 @@ fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {
         place,
         forecast,
         desk,
-        on_light: false,
+        phone: Phone { has_a_light_wallpaper: false, appearance: s.appearance },
     }
 }
 

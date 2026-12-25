@@ -48,7 +48,7 @@ impl Wish {
         let choice = Choice { kind: Some(kind), see_through: self.is_see_through, ..Choice::default() };
         let design = self.design.as_deref().unwrap_or_default();
         let mut widget = sample(scene, design, choice).expect("a scene that exists");
-        widget.on_light = self.is_on_a_light_wallpaper;
+        widget.phone.has_a_light_wallpaper = self.is_on_a_light_wallpaper;
         if let (Some(name), Some(place)) = (&self.chosen_place, &mut widget.place) {
             match name.as_str() {
                 "here" => place.follows_the_phone = true,
