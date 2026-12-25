@@ -1,17 +1,14 @@
-use super::chart::{
-    AlongAndValue, line_coloured_by_heat, steps_across, through_every_point_and_never_beyond, two_triangles,
-    values_under_a_label,
-};
+use super::chart::{curve_without_overshoot, line_coloured_by_heat, steps_across, two_triangles, values_under_a_label};
 use super::widget::{
-    GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, print_width,
-    rain_rising_from_the_bottom, warning_or_comment,
+    GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, name_of_a_chosen_place,
+    print_width, rain_rising_from_the_bottom, warning_or_comment,
 };
 use crate::barry::Scene;
 use crate::interpolation::{lerp, smoothstep};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, temperatures_of};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{print, sky_icon};
-use crate::ui::sky::{self, LightAndGround, Look};
+use crate::ui::sky::{self, Look};
 use crate::units::{Celsius, Extent};
 use crate::weather::{Day, Hour};
 use rune::{El, Shape, canvas, el, row};
@@ -54,62 +51,54 @@ struct Ribbon<'a> {
     may_rain: bool,
 }
 
-fn ribbon(face: &Face, mut parts: Vec<Part>, mut lights: Vec<LightAndGround>, comment: Option<&str>) -> El {
+fn ribbon(face: &Face, mut parts: Vec<Part>, mut lights: Vec<[Rgb; 2]>, comment: Option<&str>) -> El {
     let [width, height] = face.size;
     let that_fit = ((width / LEAST_WIDTH_OF_A_COLUMN) as usize).max(2);
     parts.truncate(that_fit);
     lights.truncate(that_fit);
-    let Head { name, title, height: head } = Head::new(face, comment);
+    let count = parts.len();
+    let skies_that_melt_into_each_other = || {
+        let color_at = |part: f32| {
+            let at = (part * count as f32 - 0.5).clamp(0.0, (count - 1) as f32);
+            let (i, part) = (at.floor() as usize, smoothstep(at.fract()));
+            let next = lights[(i + 1).min(count - 1)];
+            [0, 1].map(|k| lights[i][k].mix(next[k], part))
+        };
+        sky::ground_running_right(color_at).absolute(0.0, 0.0).size(width, height)
+    };
+    let (title_and_name, head) = title_and_name(face, comment);
     let ribbon = Ribbon::new(face, parts, head);
     let (highs, lows) = (ribbon.line(|part| part.high), ribbon.line(|part| part.low.unwrap_or(ribbon.coldest)));
-    face.sheet_that_opens_the_app(|| melting_into_each_other(&lights).absolute(0.0, 0.0).size(width, height))
+    face.sheet_that_opens_the_app(skies_that_melt_into_each_other)
         .child(canvas(ribbon.shape(&lows, &highs)).absolute(0.0, 0.0).size(width, height))
-        .children(title)
-        .children(name)
+        .children(title_and_name)
         .children(ribbon.columns(&lows, &highs))
 }
 
-fn melting_into_each_other(lights: &[LightAndGround]) -> El {
-    let count = lights.len();
-    sky::ground_running_right(|part| {
-        let at = (part * count as f32 - 0.5).clamp(0.0, (count - 1) as f32);
-        let (i, part) = (at.floor() as usize, smoothstep(at.fract()));
-        let next = lights[(i + 1).min(count - 1)];
-        [0, 1].map(|k| lights[i][k].mix(next[k], part))
-    })
-}
-
-struct Head {
-    name: Option<El>,
-    title: Option<El>,
-    height: f32,
-}
-
-impl Head {
-    fn new(face: &Face, comment: Option<&str>) -> Head {
-        let (most, ink) = (face.size[0] - 2.0 * EDGE, face.ink_on_a_chart());
-        let is_roomy = face.size[1] >= HEIGHT_WITH_ROOM_FOR_A_COMMENT;
-        let beside_a_warning = |title| most - print_width(title, WARNING_SIZE, 700.0) - GAP_BESIDE_A_NAME;
-        let room = face.warning().filter(|_| !is_roomy).map_or(most, beside_a_warning);
-        let name = face.name_of_a_chosen_place(room.max(LEAST_WIDTH_OF_A_NAME), ink);
-        let under_the_name = if name.is_some() { HEIGHT_OF_A_NAME + 3.0 } else { 0.0 };
-        let comment = comment.filter(|_| is_roomy && face.is_wide());
-        let title = |at, room| warning_or_comment(face, comment, 0.92, at, room);
-        let title = match &name {
-            _ if is_roomy => title([EDGE, 12.0 + under_the_name], [most, 38.0]),
-            Some(name) => {
-                let beside = name.width + GAP_BESIDE_A_NAME;
-                title([EDGE + beside, 10.0], [most - beside, HEIGHT_OF_A_NAME])
-            }
-            None => title([EDGE, 10.0], [most, HEIGHT_OF_A_NAME]),
-        };
-        let height = match title {
-            Some(_) if is_roomy => under_the_name + 48.0,
-            Some(_) => HEIGHT_OF_A_NAME + 3.0,
-            None => under_the_name,
-        };
-        Head { name: name.map(|name| name.view.absolute(EDGE, 10.0)), title, height }
-    }
+fn title_and_name(face: &Face, comment: Option<&str>) -> (Vec<El>, f32) {
+    let (most, ink) = (face.size[0] - 2.0 * EDGE, face.ink_on_a_chart());
+    let is_roomy = face.size[1] >= HEIGHT_WITH_ROOM_FOR_A_COMMENT;
+    let beside_a_warning = |title| most - print_width(title, WARNING_SIZE, 700.0) - GAP_BESIDE_A_NAME;
+    let room = face.warning().filter(|_| !is_roomy).map_or(most, beside_a_warning);
+    let name = name_of_a_chosen_place(face.widget, room.max(LEAST_WIDTH_OF_A_NAME), ink);
+    let under_the_name = if name.is_some() { HEIGHT_OF_A_NAME + 3.0 } else { 0.0 };
+    let comment = comment.filter(|_| is_roomy && face.is_wide());
+    let title = |at, room| warning_or_comment(face, comment, 0.92, at, room);
+    let title = match &name {
+        _ if is_roomy => title([EDGE, 12.0 + under_the_name], [most, 38.0]),
+        Some(name) => {
+            let beside = name.width + GAP_BESIDE_A_NAME;
+            title([EDGE + beside, 10.0], [most - beside, HEIGHT_OF_A_NAME])
+        }
+        None => title([EDGE, 10.0], [most, HEIGHT_OF_A_NAME]),
+    };
+    let head = match title {
+        Some(_) if is_roomy => under_the_name + 48.0,
+        Some(_) => HEIGHT_OF_A_NAME + 3.0,
+        None => under_the_name,
+    };
+    let name = name.map(|name| name.view.absolute(EDGE, 10.0));
+    (title.into_iter().chain(name).collect(), head)
 }
 
 impl<'a> Ribbon<'a> {
@@ -148,34 +137,31 @@ impl<'a> Ribbon<'a> {
         self.bottom - from_the_bottom * (self.bottom - self.top)
     }
 
-    fn values(&self, value: impl Fn(&Part) -> f32) -> Vec<AlongAndValue> {
+    fn values(&self, value: impl Fn(&Part) -> f32) -> Vec<[f32; 2]> {
         self.parts.iter().enumerate().map(|(i, part)| [self.center(i), value(part)]).collect()
     }
 
-    fn line(&self, value: impl Fn(&Part) -> Celsius) -> Vec<AlongAndValue> {
+    fn line(&self, value: impl Fn(&Part) -> Celsius) -> Vec<[f32; 2]> {
         let points = self.values(value);
-        steps_across(self.face.size[0]).map(|x| [x, through_every_point_and_never_beyond(&points, x)]).collect()
+        steps_across(self.face.size[0]).map(|x| [x, curve_without_overshoot(&points, x)]).collect()
     }
 
-    fn shape(&self, lows: &[AlongAndValue], highs: &[AlongAndValue]) -> Shape {
-        let shape = self.glow(self.rain(), lows, highs);
+    fn shape(&self, lows: &[[f32; 2]], highs: &[[f32; 2]]) -> Shape {
+        let mut rain = Shape::new();
+        if self.may_rain {
+            let deep = self.face.size[1] * 0.5;
+            let chances = self.values(|part| part.chance.unwrap_or(0.0) * deep);
+            let level = |x: f32| curve_without_overshoot(&chances, x);
+            let surface = Surface::LeftOutWhereNumbersStandInTheWater;
+            rain = rain_rising_from_the_bottom(self.face.size, self.ink, surface, level);
+        }
         let edge_that_numbers_stand_on = if self.has_lows { lows } else { highs };
-        let spot = |[x, temp]: AlongAndValue| [x, self.y(temp)];
+        let spot = |[x, temp]: [f32; 2]| [x, self.y(temp)];
+        let shape = self.glow(rain, lows, highs);
         line_coloured_by_heat(shape, edge_that_numbers_stand_on, spot, 2.0, |temp| self.face.heat(temp))
     }
 
-    fn rain(&self) -> Shape {
-        if !self.may_rain {
-            return Shape::new();
-        }
-        let deep = self.face.size[1] * 0.5;
-        let chances = self.values(|part| part.chance.unwrap_or(0.0) * deep);
-        let level = |x: f32| through_every_point_and_never_beyond(&chances, x);
-        let surface = Surface::LeftOutWhereNumbersStandInTheWater;
-        rain_rising_from_the_bottom(Shape::new(), self.face.size, self.ink, surface, level)
-    }
-
-    fn glow(&self, shape: Shape, lows: &[AlongAndValue], highs: &[AlongAndValue]) -> Shape {
+    fn glow(&self, shape: Shape, lows: &[[f32; 2]], highs: &[[f32; 2]]) -> Shape {
         const BANDS: usize = 36;
         const OPACITY_AT_THE_HIGH: f32 = 0.96;
         let opacity_at_the_low = if self.has_lows { 0.22 } else { 0.0 };
@@ -197,7 +183,7 @@ impl<'a> Ribbon<'a> {
         shape.triangles(mesh, colors)
     }
 
-    fn columns(&self, lows: &[AlongAndValue], highs: &[AlongAndValue]) -> Vec<El> {
+    fn columns(&self, lows: &[[f32; 2]], highs: &[[f32; 2]]) -> Vec<El> {
         let (ink, tall) = (self.ink, self.face.size[1] - self.head);
         let units = self.face.report.units;
         let at = |top: f32, child: El| row().absolute(0.0, top).w(self.column).justify_center().child(child);

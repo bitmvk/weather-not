@@ -1,4 +1,4 @@
-use super::chart::{Point, mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
+use super::chart::{mesh_as_a_fill_leaves_notches, steps_across};
 use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::Scene;
 use crate::report::{Headline, title_in_two_rows};
@@ -18,11 +18,10 @@ pub const LEAST_WIDTH_OF_A_NAME: f32 = 72.0;
 pub const HEIGHT_OF_A_NAME: f32 = 19.0;
 pub const WARNING_SIZE: f32 = 16.0;
 pub const GAP_BESIDE_A_NAME: f32 = 14.0;
-const WARNING_SIZE_AT_LEAST: f32 = 12.0;
+const LEAST_WARNING_SIZE: f32 = 12.0;
 const LEAST_WIDTH_OF_BARRYS_LINE: f32 = 130.0;
 const WIDTH_OF_THE_READING: f32 = 104.0;
 const ROOM_FOR_LINES_THAT_CLIMB: f32 = 14.0;
-const REMARK_SCALE: f32 = 0.8;
 const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x18232E);
 
 struct Words<'a> {
@@ -32,15 +31,11 @@ struct Words<'a> {
     tap: Tap,
 }
 
-#[derive(Clone, Copy)]
-struct RemarkRoom {
-    bottom: f32,
-    height: f32,
-}
-
 pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else { return without_a_forecast(widget, size) };
-    let has_room_for_a_chart = face.warning().is_none_or(|title| fits_in_one_row_beside_a_name(title, size[0]));
+    let row_beside_a_name = size[0] - 2.0 * EDGE - LEAST_WIDTH_OF_A_NAME - GAP_BESIDE_A_NAME;
+    let fits_in_a_row = |warning: &str| print_width(warning, LEAST_WARNING_SIZE, 700.0) <= row_beside_a_name;
+    let has_room_for_a_chart = face.warning().is_none_or(fits_in_a_row);
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face),
         Kind::Week if has_room_for_a_chart => widget_ribbon::week(&face),
@@ -49,11 +44,6 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
         Kind::Barry => barry(&face),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face),
     }
-}
-
-fn fits_in_one_row_beside_a_name(warning: &str, width: f32) -> bool {
-    let room = width - 2.0 * EDGE - LEAST_WIDTH_OF_A_NAME - GAP_BESIDE_A_NAME;
-    print_width(warning, WARNING_SIZE_AT_LEAST, 700.0) <= room
 }
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2]) -> El {
@@ -76,7 +66,7 @@ pub struct Name {
     pub width: f32,
 }
 
-fn name_of_a_chosen_place(widget: &Widget, room: f32, ink: Rgb) -> Option<Name> {
+pub fn name_of_a_chosen_place(widget: &Widget, room: f32, ink: Rgb) -> Option<Name> {
     const PIN: f32 = 14.0;
     const GAP: f32 = 4.0;
     let place = widget.place_to_name()?;
@@ -108,13 +98,9 @@ impl<'a> Face<'a> {
     }
 
     pub fn heat(&self, celsius: Celsius) -> Rgb {
-        const DARKER_SO_THAT_A_LIGHT_WALLPAPER_DOES_NOT_SWALLOW_IT: f32 = 0.38;
         let color = heat(celsius);
-        if self.widget.stands_on_a_light_wallpaper() {
-            color.mix(INK_ON_A_LIGHT_WALLPAPER, DARKER_SO_THAT_A_LIGHT_WALLPAPER_DOES_NOT_SWALLOW_IT)
-        } else {
-            color
-        }
+        let would_be_swallowed = self.widget.stands_on_a_light_wallpaper();
+        if would_be_swallowed { color.mix(INK_ON_A_LIGHT_WALLPAPER, 0.38) } else { color }
     }
 
     fn words(&self) -> Words<'a> {
@@ -134,55 +120,42 @@ impl<'a> Face<'a> {
         words.hand.headline(&words.rows, slip, room, ink, self.widget.desk.writing).absolute(0.0, top)
     }
 
-    fn remark(&self, words: &Words, width: f32, RemarkRoom { bottom, height }: RemarkRoom) -> El {
+    fn remark(&self, words: &Words, width: f32, bottom: f32, height: f32) -> El {
         let room = [width - SIDE - EDGE, height - EDGE / 2.0];
-        words
-            .hand
-            .remark(words.remark, room, REMARK_SCALE, self.ink_on_the_sky().into())
-            .absolute(SIDE, bottom - height)
-    }
-
-    pub fn name_of_a_chosen_place(&self, room: f32, ink: Rgb) -> Option<Name> {
-        name_of_a_chosen_place(self.widget, room, ink)
+        let remark = words.hand.remark(words.remark, room, 0.8, self.ink_on_the_sky().into());
+        remark.absolute(SIDE, bottom - height)
     }
 
     pub fn reading_in_the_top_corner(&self, size: f32, ink: Rgb, room_left_for_words: f32) -> Name {
-        let number = Name {
-            view: large_print(&self.temperature_now(), size, ink),
-            width: large_print_width(&self.temperature_now(), size),
-        };
+        const GAP: f32 = 9.0;
+        const MOST_FOR_A_CHOSEN_PLACE: f32 = 150.0;
+        let temp = self.temperature_now();
+        let number = Name { view: large_print(&temp, size, ink), width: large_print_width(&temp, size) };
         let most = self.size[0] - 2.0 * EDGE;
         let room = (most - room_left_for_words).max(LEAST_WIDTH_OF_A_NAME);
         let corner = |top: f32| col().absolute(EDGE, top).w(most).items_end().gap(3.0);
+        let chosen_place = |room: f32| name_of_a_chosen_place(self.widget, room, ink);
         if self.is_low() {
-            let (top, Name { view, width }) = self.name_beside_or_instead_of(number, room, ink);
-            return Name { view: corner(top).child(view), width };
-        }
-        const MOST_FOR_A_CHOSEN_PLACE: f32 = 150.0;
-        match self.name_of_a_chosen_place(room.min(MOST_FOR_A_CHOSEN_PLACE), ink) {
-            Some(name) => {
-                let width = name.width.max(number.width);
-                Name { view: corner(12.0).child(name.view).child(number.view), width }
+            let Some(name) = chosen_place(room) else {
+                return Name { view: corner(EDGE).child(number.view), ..number };
+            };
+            let beside = room - GAP - number.width;
+            let number_gives_way = beside < name.width.min(LEAST_WIDTH_OF_A_NAME);
+            if number_gives_way {
+                return Name { view: corner(12.0).child(name.view), ..name };
             }
-            None => {
-                let place = &self.report.place.name;
-                let width = print_width(place, 13.0, 400.0).min(WIDTH_OF_THE_READING).max(number.width);
-                let name = print(place, 13.0, 400.0, ink.alpha(0.85)).max_w(WIDTH_OF_THE_READING).truncate();
-                Name { view: corner(EDGE).child(number.view).child(name), width }
-            }
+            let name = chosen_place(beside).unwrap_or(name);
+            let both = row().items_center().gap(GAP).child(name.view).child(number.view);
+            return Name { view: corner(10.0).child(both), width: name.width + GAP + number.width };
         }
-    }
-
-    fn name_beside_or_instead_of(&self, number: Name, room: f32, ink: Rgb) -> (f32, Name) {
-        const GAP: f32 = 9.0;
-        let Some(name) = self.name_of_a_chosen_place(room, ink) else { return (EDGE, number) };
-        let beside = room - GAP - number.width;
-        if beside < name.width.min(LEAST_WIDTH_OF_A_NAME) {
-            return (12.0, name);
+        if let Some(name) = chosen_place(room.min(MOST_FOR_A_CHOSEN_PLACE)) {
+            let width = name.width.max(number.width);
+            return Name { view: corner(12.0).child(name.view).child(number.view), width };
         }
-        let Name { view, width } = self.name_of_a_chosen_place(beside, ink).unwrap_or(name);
-        let both = row().items_center().gap(GAP).child(view).child(number.view);
-        (10.0, Name { view: both, width: width + GAP + number.width })
+        let place = &self.report.place.name;
+        let width = print_width(place, 13.0, 400.0).min(WIDTH_OF_THE_READING).max(number.width);
+        let name = print(place, 13.0, 400.0, ink.alpha(0.85)).max_w(WIDTH_OF_THE_READING).truncate();
+        Name { view: corner(EDGE).child(number.view).child(name), width }
     }
 }
 
@@ -195,19 +168,17 @@ pub fn warning_or_comment(
 ) -> Option<El> {
     let ink = face.ink_on_a_chart();
     let (words, tap, label) = match (face.warning(), comment) {
-        (Some(title), _) => (warning_that_shrinks_before_it_is_cut(title, room[0], ink), Tap::Alerts, title),
+        (Some(title), _) => {
+            let size_that_fits = WARNING_SIZE * room[0] / print_width(title, WARNING_SIZE, 700.0);
+            let size = size_that_fits.clamp(LEAST_WARNING_SIZE, WARNING_SIZE);
+            (print(title, size, 700.0, ink).max_w(room[0]).truncate(), Tap::Alerts, title)
+        }
         (None, Some(comment)) => {
             (face.widget.hand().remark(comment, room, scale_of_a_comment, ink.into()), Tap::Open, comment)
         }
         (None, None) => return None,
     };
     Some(on_tap(col().absolute(left, top).size(room[0], room[1]).child(words), tap, label.to_owned()))
-}
-
-fn warning_that_shrinks_before_it_is_cut(title: &str, room: f32, ink: Rgb) -> El {
-    let size =
-        (WARNING_SIZE * room / print_width(title, WARNING_SIZE, 700.0)).clamp(WARNING_SIZE_AT_LEAST, WARNING_SIZE);
-    print(title, size, 700.0, ink).max_w(room).truncate()
 }
 
 pub fn print_width(words: &str, size: f32, weight: f32) -> f32 {
@@ -239,14 +210,14 @@ fn forecast(face: &Face) -> El {
     let climb = ((height - 98.0) / 3.0).clamp(4.0, ROOM_FOR_LINES_THAT_CLIMB);
     let room = [width - EDGE - reading.width.max(WIDTH_OF_THE_READING), top_of_the_hours - climb / 2.0];
     let words = face.words();
-    let remark = RemarkRoom { bottom: room[1], height: if room[1] >= 150.0 { 48.0 } else { 0.0 } };
-    let has_remark = remark.height > 0.0;
-    let line = face.line(&words, "", [room[0], room[1] - remark.height - climb], climb);
+    let has_remark = room[1] >= 150.0;
+    let below = if has_remark { 48.0 } else { 0.0 };
+    let line = face.line(&words, "", [room[0], room[1] - below - climb], climb);
     let headline = el()
         .absolute(0.0, 0.0)
         .size(room[0], room[1])
         .child(line)
-        .children(has_remark.then(|| face.remark(&words, room[0], remark)));
+        .children(has_remark.then(|| face.remark(&words, room[0], room[1], below)));
     face.sheet_that_opens_the_app(|| face.look.draw(false))
         .child(reading.view)
         .child(tappable(headline, &words))
@@ -288,29 +259,27 @@ fn barry(face: &Face) -> El {
         None => (0.0, 0.0),
     };
     let has_remark = height >= 215.0 && face.is_wide();
-    let remark = RemarkRoom { bottom: height - under, height: if has_remark { 54.0 } else { 0.0 } };
+    let (bottom, below) = (height - under, if has_remark { 54.0 } else { 0.0 });
     let (climb, tails_of_letters) =
         if words.hand.is_steep() { (ROOM_FOR_LINES_THAT_CLIMB + 10.0, 6.0) } else { (ROOM_FOR_LINES_THAT_CLIMB, 16.0) };
-    let room = [width - right, remark.bottom - remark.height - tails_of_letters];
+    let room = [width - right, bottom - below - tails_of_letters];
     let line = face.line(&words, slip, [room[0], room[1] - climb], climb);
     face.sheet_that_opens_the_app(|| face.look.draw(false))
         .child(tappable(el().absolute(0.0, 0.0).size(room[0], height).child(line), &words))
-        .children(has_remark.then(|| face.remark(&words, width, remark)))
+        .children(has_remark.then(|| face.remark(&words, width, bottom, below)))
         .children(name.map(|name| name.view))
 }
 
 fn small(face: &Face) -> El {
-    let page = face.sheet_that_opens_the_app(|| face.look.draw(false)).children(rain_behind_the_number(face));
-    if face.is_wide() { small_side_by_side(face, page) } else { small_one_under_the_other(face, page) }
-}
-
-fn rain_behind_the_number(face: &Face) -> Option<El> {
-    const FAINT_ENOUGH_FOR_THE_NUMBER: f32 = 0.5;
     let [width, height] = face.size;
-    let soon = face.report.soon.as_ref().filter(|_| !face.widget.choice.see_through)?;
-    let tall = height * 0.42;
-    let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, tall], false);
-    Some(water.opacity(FAINT_ENOUGH_FOR_THE_NUMBER).absolute(0.0, height - tall))
+    let soon = face.report.soon.as_ref().filter(|_| !face.widget.choice.see_through);
+    let rain_behind_the_number = soon.map(|soon| {
+        let tall = height * 0.42;
+        let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, tall], false);
+        water.opacity(0.5).absolute(0.0, height - tall)
+    });
+    let page = face.sheet_that_opens_the_app(|| face.look.draw(false)).children(rain_behind_the_number);
+    if face.is_wide() { small_side_by_side(face, page) } else { small_one_under_the_other(face, page) }
 }
 
 fn large_number_that_fits(face: &Face, room: f32, share_of_the_height: f32) -> f32 {
@@ -328,7 +297,7 @@ fn high_and_low(face: &Face) -> [El; 2] {
 fn small_side_by_side(face: &Face, page: El) -> El {
     let [width, height] = face.size;
     let (ink, room) = (face.ink_on_the_sky(), width * 0.3);
-    let name = face.name_of_a_chosen_place(room, ink);
+    let name = name_of_a_chosen_place(face.widget, room, ink);
     let size = large_number_that_fits(face, room, 0.46);
     let above = if name.is_some() { HEIGHT_OF_A_NAME } else { 0.0 };
     let top = (height - size - 22.0 + above) / 2.0;
@@ -348,12 +317,11 @@ fn small_one_under_the_other(face: &Face, page: El) -> El {
     let [width, height] = face.size;
     let ink = face.ink_on_the_sky();
     let room = width - 2.0 * EDGE;
-    let name = face.name_of_a_chosen_place(room, ink);
-    let a_warning_needs_the_room_more_than_numbers = face.is_low() && face.warning().is_some();
-    let has_room_for_a_name_and_numbers = width >= 130.0;
-    let has_high_and_low =
-        !a_warning_needs_the_room_more_than_numbers && (has_room_for_a_name_and_numbers || name.is_none());
-    let size = if a_warning_needs_the_room_more_than_numbers {
+    let name = name_of_a_chosen_place(face.widget, room, ink);
+    let warning_needs_the_room = face.is_low() && face.warning().is_some();
+    let fits_a_name_and_numbers = width >= 130.0;
+    let has_high_and_low = !warning_needs_the_room && (fits_a_name_and_numbers || name.is_none());
+    let size = if warning_needs_the_room {
         28.0
     } else {
         large_number_that_fits(face, room - if has_high_and_low { WIDTH_OF_HIGH_AND_LOW } else { 0.0 }, 0.36)
@@ -382,21 +350,20 @@ pub enum Surface {
 }
 
 pub fn rain_rising_from_the_bottom(
-    shape: Shape,
     [width, height]: [f32; 2],
     ink: Rgb,
     surface: Surface,
     level: impl Fn(f32) -> f32,
 ) -> Shape {
-    let is_wet = |point: Point| point[1] < height - 0.5;
-    let top: Vec<Point> = steps_across(width).map(|x| [x, height - level(x)]).collect();
-    let bottom: Vec<Point> = steps_across(width).map(|x| [x, height]).collect();
-    let mesh = mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, is_wet);
+    let is_wet = |point: [f32; 2]| point[1] < height - 0.5;
+    let top: Vec<[f32; 2]> = steps_across(width).map(|x| [x, height - level(x)]).collect();
+    let bottom: Vec<[f32; 2]> = steps_across(width).map(|x| [x, height]).collect();
+    let mesh = mesh_as_a_fill_leaves_notches(&top, &bottom, is_wet);
     if mesh.is_empty() {
-        return shape;
+        return Shape::new();
     }
     let color = if ink == WHITE { WATER } else { ink };
-    let shape = shape.triangles(mesh, [color.alpha(if surface == Surface::Drawn { 0.17 } else { 0.2 })]);
+    let shape = Shape::new().triangles(mesh, [color.alpha(if surface == Surface::Drawn { 0.17 } else { 0.2 })]);
     if surface != Surface::Drawn {
         return shape;
     }

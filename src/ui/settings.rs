@@ -1,7 +1,7 @@
 use super::app::{Page, State};
 use super::design::DESIGNS;
 use super::onboarding::units;
-use super::palette::{Rgb, WHITE, rgb};
+use super::palette::{WHITE, rgb};
 use super::parts::{FeltPress, Icon};
 use super::theme::Theme;
 use super::widget_page;
@@ -10,7 +10,6 @@ use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
 use crate::weather::{Source, open_meteo};
 use rune::{Cx, El, col, el, row};
 
-const SHADE_THAT_SHOWS_ON_ANY_SKY: (Rgb, f32) = (rgb(0x000000), 0.25);
 const CODE: &str = "https://github.com/bitmvk/weather-not";
 
 pub fn view(s: &State, cx: &Cx<State>) -> El {
@@ -166,7 +165,7 @@ pub fn preview(s: &State, cx: &Cx<State>, scene: Scene, index: usize) -> El {
     let facts = Facts::made_up_to_show_every_line(s.units());
     let saying = lines::about_now(scene).at(s.level_of_all_lines()).nth(index);
     let spoken = saying.and_then(|saying| saying.fill(&facts)).unwrap_or_default();
-    let (shade, opacity) = SHADE_THAT_SHOWS_ON_ANY_SKY;
+    let shade_that_shows_on_any_sky = rgb(0x000000).alpha(0.25);
     let close = el()
         .absolute(10.0, cx.safe_area()[0] + 6.0)
         .size(48.0, 48.0)
@@ -177,7 +176,7 @@ pub fn preview(s: &State, cx: &Cx<State>, scene: Scene, index: usize) -> El {
         .tap(|s, _| {
             s.back();
         })
-        .fill(shade.alpha(opacity))
+        .fill(shade_that_shows_on_any_sky)
         .child(Icon::Close.draw(24.0, WHITE));
     el().key("preview")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))

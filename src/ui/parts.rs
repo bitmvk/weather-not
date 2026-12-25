@@ -12,18 +12,14 @@ pub mod family {
     pub const TELETEXT_TALL: &str = "Bedstead Ultra Condensed";
 }
 
-fn letter_spacing(font: &str, size: f32) -> f32 {
-    const LIKE_A_CAPTION_ON_TELEVISION: f32 = 0.012;
-    if font == family::PRINT { size * LIKE_A_CAPTION_ON_TELEVISION } else { 0.0 }
-}
-
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
+    let spacing_like_a_caption_on_television = if font == family::PRINT { size * 0.012 } else { 0.0 };
     TextStyle {
         size,
         weight,
         family: Family::Named(font),
         line_height: size * 1.3,
-        tracking: letter_spacing(font, size),
+        tracking: spacing_like_a_caption_on_television,
         variations: "",
         features: "",
         optical_size: rune::tok::OpticalSize::Auto,

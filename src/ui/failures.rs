@@ -6,11 +6,9 @@ use serde::{Deserialize, Serialize};
 
 const FILE_FOR_THE_WIDGETS: &str = "widget_failures.json";
 
-type KeyOfAPlace = String;
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct Failures(Vec<(KeyOfAPlace, Source, Error)>);
+pub struct Failures(Vec<(String, Source, Error)>);
 
 impl Failures {
     pub fn read_those_of_the_widgets() -> Failures {

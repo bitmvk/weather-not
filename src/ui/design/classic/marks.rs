@@ -11,12 +11,9 @@ use std::time::Duration;
 const GAP_TO_THE_ROW: f32 = 6.0;
 pub const SIZE: [f32; 2] = [222.0, 104.0];
 pub const BUBBLE_AND_GAP: f32 = SIZE[1] + GAP_TO_THE_ROW;
-pub const SQUARE_WHOSE_CORNER_IS_THE_ARROW: f32 = 15.0;
+pub const ARROW_SQUARE: f32 = 15.0;
 pub const DOT: f32 = 12.0;
 pub const GLIDE: Spring = Spring::new(0.32, 0.0);
-const TIME_TO_REACH_A_FINGER_ELSEWHERE_ON_THE_LINE: Duration = Duration::from_millis(140);
-
-type Offset = [f32; 2];
 
 #[derive(Clone, Copy)]
 pub struct PointOnTheLine {
@@ -42,17 +39,17 @@ impl Line {
 }
 
 pub struct Marks {
-    pub glow: Live<Offset>,
-    pub dot: Live<Offset>,
+    pub glow: Live<[f32; 2]>,
+    pub dot: Live<[f32; 2]>,
     pub rim_of_the_dot: Live<Color>,
-    pub bubble_with_its_top_at_the_row: Live<Offset>,
-    pub from_there_to_its_side_of_the_row: Live<Offset>,
-    pub arrow_along_its_edge: Live<Offset>,
-    pub edge_with_the_arrow: Live<Offset>,
+    pub bubble_with_its_top_at_the_row: Live<[f32; 2]>,
+    pub from_there_to_its_side_of_the_row: Live<[f32; 2]>,
+    pub arrow_along_its_edge: Live<[f32; 2]>,
+    pub edge_with_the_arrow: Live<[f32; 2]>,
     pub arrow_color: Live<Color>,
     pub blend: RefCell<Blend>,
     pub share: Live<f32>,
-    pub way_left_to_the_finger: Tween<Offset>,
+    pub way_left_to_the_finger: Tween<[f32; 2]>,
     pub details: RetainedRegion,
 }
 
@@ -95,15 +92,13 @@ impl Marks {
         self.follow(line, y);
     }
 
-    fn put(&self, line: &Line, y: f32, move_to: fn(&Live<Offset>, Offset) -> bool) {
+    fn put(&self, line: &Line, y: f32, move_to: fn(&Live<[f32; 2]>, [f32; 2]) -> bool) {
         const CLEAR_OF_THE_TIMES_AND_TEMPERATURES: f32 = 104.0;
-        const LEAST_WAY_OF_THE_ARROW_FROM_A_CORNER: f32 = 24.0;
+        const FROM_A_CORNER: f32 = 24.0;
         let (PointOnTheLine { x, temp, .. }, top) = (line.at(y), y - ROW / 2.0);
         let most = line.width - SIZE[0] - 12.0;
-        let least = most.min(CLEAR_OF_THE_TIMES_AND_TEMPERATURES);
-        let left = (x - SIZE[0] / 2.0).clamp(least, most);
-        let corner = LEAST_WAY_OF_THE_ARROW_FROM_A_CORNER;
-        let arrow = (x - left).clamp(corner, SIZE[0] - corner) - SQUARE_WHOSE_CORNER_IS_THE_ARROW / 2.0;
+        let left = (x - SIZE[0] / 2.0).clamp(most.min(CLEAR_OF_THE_TIMES_AND_TEMPERATURES), most);
+        let arrow = (x - left).clamp(FROM_A_CORNER, SIZE[0] - FROM_A_CORNER) - ARROW_SQUARE / 2.0;
         move_to(&self.glow, [10.0, top]);
         move_to(&self.dot, [x - DOT / 2.0, y - DOT / 2.0]);
         self.rim_of_the_dot.set(heat(temp).into());
@@ -113,7 +108,7 @@ impl Marks {
 
     pub fn turn(&self, side_of_the_row: Side) {
         const INTO_THE_BUBBLE: f32 = 1.0;
-        let middle_of_the_arrow = SQUARE_WHOSE_CORNER_IS_THE_ARROW / 2.0;
+        let middle_of_the_arrow = ARROW_SQUARE / 2.0;
         let (from_the_row, edge) = match side_of_the_row {
             Side::Above => (-BUBBLE_AND_GAP, SIZE[1] - middle_of_the_arrow - INTO_THE_BUBBLE),
             Side::Below => (ROW + GAP_TO_THE_ROW, INTO_THE_BUBBLE - middle_of_the_arrow),
@@ -123,6 +118,6 @@ impl Marks {
     }
 }
 
-fn way_to_a_finger(from: Offset) -> Tween<Offset> {
-    Tween::linear(from, [0.0; 2], TIME_TO_REACH_A_FINGER_ELSEWHERE_ON_THE_LINE)
+fn way_to_a_finger(from: [f32; 2]) -> Tween<[f32; 2]> {
+    Tween::linear(from, [0.0; 2], Duration::from_millis(140))
 }

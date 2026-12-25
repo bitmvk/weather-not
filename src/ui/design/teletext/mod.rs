@@ -65,10 +65,6 @@ impl Grid {
         Grid { letter: width / COLUMNS_OF_A_PAGE }
     }
 
-    fn with_tall_letters_of_height(height: f32) -> Grid {
-        Grid { letter: height * TALL_WIDTH_PER_SIZE }
-    }
-
     fn x(self, columns: Columns) -> f32 {
         columns * self.letter
     }

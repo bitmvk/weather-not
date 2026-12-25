@@ -7,7 +7,6 @@ use rune::{El, Shape, canvas};
 const BLOCKS_ACROSS: usize = 16;
 const BLOCKS_DOWN: usize = 12;
 const ROWS_OF_THE_CLOUD: usize = 7;
-const EMPTY: &str = "";
 
 const CLOUD: [&str; ROWS_OF_THE_CLOUD] = [
     "     WWWW",
@@ -18,8 +17,6 @@ const CLOUD: [&str; ROWS_OF_THE_CLOUD] = [
     "WWWWWWWWWWWWWWWW",
     " WWWWWWWWWWWWWW",
 ];
-
-type RowsOfColourLetters = [&'static str; BLOCKS_DOWN];
 
 pub fn size_of_the_weather(block: f32) -> [f32; 2] {
     [BLOCKS_ACROSS as f32 * block, BLOCKS_DOWN as f32 * block]
@@ -57,11 +54,11 @@ fn color_of(letter: u8) -> Option<Rgb> {
     }
 }
 
-fn cloud_over(falling: [&'static str; BLOCKS_DOWN - ROWS_OF_THE_CLOUD]) -> RowsOfColourLetters {
+fn cloud_over(falling: [&'static str; BLOCKS_DOWN - ROWS_OF_THE_CLOUD]) -> [&'static str; BLOCKS_DOWN] {
     std::array::from_fn(|i| if i < ROWS_OF_THE_CLOUD { CLOUD[i] } else { falling[i - ROWS_OF_THE_CLOUD] })
 }
 
-fn rows_of(sky: Sky, is_dark: bool) -> RowsOfColourLetters {
+fn rows_of(sky: Sky, is_dark: bool) -> [&'static str; BLOCKS_DOWN] {
     match sky {
         Sky::Clear if is_dark => [
             "     YYYYY",
@@ -103,7 +100,7 @@ fn rows_of(sky: Sky, is_dark: bool) -> RowsOfColourLetters {
             "WWWWWWWWWWWWWW",
             "WWWWWWWWWWWWWW",
             " WWWWWWWWWWWW",
-            EMPTY,
+            "",
         ],
         Sky::Partly => [
             "          Y",
@@ -117,27 +114,27 @@ fn rows_of(sky: Sky, is_dark: bool) -> RowsOfColourLetters {
             "WWWWWWWWWWWWWW",
             "WWWWWWWWWWWWWW",
             " WWWWWWWWWWWW",
-            EMPTY,
+            "",
         ],
-        Sky::Cloudy => cloud_over([EMPTY, "  CCCCCCCCCC", " CCCCCCCCCCCCC", EMPTY, EMPTY]),
+        Sky::Cloudy => cloud_over(["", "  CCCCCCCCCC", " CCCCCCCCCCCCC", "", ""]),
         Sky::Fog => [
-            EMPTY,
+            "",
             "  WWWWWWWWWWWW",
-            EMPTY,
+            "",
             "CCCCCCCCCCCC",
-            EMPTY,
+            "",
             "   WWWWWWWWWWWWW",
-            EMPTY,
+            "",
             " CCCCCCCCCCCCC",
-            EMPTY,
+            "",
             "  WWWWWWWWWWWW",
-            EMPTY,
+            "",
             "CCCCCCCCCC",
         ],
-        Sky::Drizzle => cloud_over([EMPTY, "    C     C", "    C     C", "       C     C", "       C     C"]),
-        Sky::Rain => cloud_over([EMPTY, "   C   C   C", "  CC  CC  CC", "  C   C   C", " CC  CC  CC"]),
-        Sky::Ice => cloud_over([EMPTY, "   C   W   C", "  CC  WWW CC", "  C   W   C", " CC      CC"]),
-        Sky::Snow => cloud_over([EMPTY, "  W    W    W", " WWW  WWW  WWW", "  W    W    W", "    W    W"]),
+        Sky::Drizzle => cloud_over(["", "    C     C", "    C     C", "       C     C", "       C     C"]),
+        Sky::Rain => cloud_over(["", "   C   C   C", "  CC  CC  CC", "  C   C   C", " CC  CC  CC"]),
+        Sky::Ice => cloud_over(["", "   C   W   C", "  CC  WWW CC", "  C   W   C", " CC      CC"]),
+        Sky::Snow => cloud_over(["", "  W    W    W", " WWW  WWW  WWW", "  W    W    W", "    W    W"]),
         Sky::Thunder => cloud_over(["      YYY", "     YYY   C", "  C YYYYY CC", " CC   YY  C", "     YY"]),
     }
 }

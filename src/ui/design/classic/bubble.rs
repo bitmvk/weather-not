@@ -1,6 +1,6 @@
+use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
 use crate::report::{Fall, Report};
 use crate::ui::app::State;
-use crate::ui::design::classic::marks::{GLIDE, SIZE, SQUARE_WHOSE_CORNER_IS_THE_ARROW as ARROW};
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{FeltPress, print};
 use crate::ui::tide::{Card, RADIUS, Tide};
@@ -8,7 +8,6 @@ use crate::weather::Hour;
 use rune::{Cx, El, Transition, col, el, row};
 use std::f32::consts::FRAC_PI_4;
 
-const FACTS_IN_A_ROW: f32 = 5.0;
 const SPACE_AT_THE_SIDES: f32 = 12.0;
 
 pub fn view(s: &State) -> El {
@@ -20,17 +19,17 @@ pub fn view(s: &State) -> El {
         hour.map_or_else(el, |hour| details(s, &report, hour, is_moving))
     });
     let arrow = el()
-        .size(ARROW, ARROW)
+        .size(ARROW_SQUARE, ARROW_SQUARE)
         .radius(3.0)
         .rotate(FRAC_PI_4)
         .live_fill(&marks.arrow_color)
         .live_offset(marks.arrow_along_its_edge.smooth(GLIDE));
-    let casts_the_shadow_under_the_card = Tide::Rain.color();
+    let under_the_card_to_cast_its_shadow = Tide::Rain.color();
     let bubble = el()
         .key("bubble")
         .size(SIZE[0], SIZE[1])
         .radius(RADIUS)
-        .fill(casts_the_shadow_under_the_card.into())
+        .fill(under_the_card_to_cast_its_shadow.into())
         .shadow(6.0, 22.0, rgb(0).alpha(0.3))
         .role("button")
         .label("Close the details")
@@ -50,6 +49,15 @@ pub fn view(s: &State) -> El {
 fn details(s: &State, report: &Report, hour: &Hour, is_moving: bool) -> El {
     let fall = report.fall_in(hour);
     let depth = if fall.is_snow { hour.snow } else { hour.water };
+    let chance = hour.chance.unwrap_or(0.0).clamp(0.0, 1.0);
+    let marks = &s.classic.marks;
+    {
+        let mut blend = marks.blend.borrow_mut();
+        blend.side_of_the_row = s.classic.side_of_the_bubble;
+        blend.aim(Card::new(Tide::of(hour, report.is_dark(hour)), chance, depth), is_moving);
+    }
+    marks.show_card();
+    let card = marks.blend.borrow().draw(&marks.share, SIZE, is_moving);
     let content = col()
         .size(SIZE[0], SIZE[1])
         .px(SPACE_AT_THE_SIDES)
@@ -57,9 +65,7 @@ fn details(s: &State, report: &Report, hour: &Hour, is_moving: bool) -> El {
         .gap(12.0)
         .child(fall_and_sky(report, hour, fall))
         .child(facts(report, hour));
-    el().size(SIZE[0], SIZE[1])
-        .child(card(s, Tide::of(hour, report.is_dark(hour)), hour, depth, is_moving).absolute(0.0, 0.0))
-        .child(content)
+    el().size(SIZE[0], SIZE[1]).child(card.absolute(0.0, 0.0)).child(content)
 }
 
 fn quiet(words: impl Into<String>, size: f32) -> El {
@@ -82,22 +88,10 @@ fn fall_and_sky(report: &Report, hour: &Hour, Fall { is_snow, amount_with_unit, 
 fn facts(report: &Report, hour: &Hour) -> El {
     let fact = |(name, value): (&'static str, String)| {
         col()
-            .w((SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / FACTS_IN_A_ROW)
+            .w((SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / 5.0)
             .items_center()
             .child(print(value, 12.5, 700.0, WHITE))
             .child(quiet(name, 9.5))
     };
     row().w_full().children(report.facts_of(hour).into_iter().map(fact))
-}
-
-fn card(s: &State, tide: Tide, hour: &Hour, depth: f32, is_moving: bool) -> El {
-    let marks = &s.classic.marks;
-    let chance = hour.chance.unwrap_or(0.0).clamp(0.0, 1.0);
-    {
-        let mut blend = marks.blend.borrow_mut();
-        blend.side_of_the_row = s.classic.side_of_the_bubble;
-        blend.aim(Card::new(tide, chance, depth), is_moving);
-    }
-    marks.show_card();
-    marks.blend.borrow().draw(&marks.share, SIZE, is_moving)
 }

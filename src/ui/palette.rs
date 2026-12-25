@@ -39,10 +39,6 @@ impl Rgb {
         let (a, b) = (self.luminance_of_wcag() + 0.05, other.luminance_of_wcag() + 0.05);
         a.max(b) / a.min(b)
     }
-
-    pub fn more_readable_ink(self, light: Rgb, dark: Rgb) -> Rgb {
-        if self.contrast(light) >= self.contrast(dark) { light } else { dark }
-    }
 }
 
 fn mix_between_stops(stops: &[(f32, Rgb)], at: f32) -> Rgb {
@@ -85,16 +81,13 @@ pub enum Mood {
     Storm,
 }
 
-type MorningAndEvening = (u32, u32);
-type LightAndDark = (u32, u32);
-
 struct Ramp {
     night: u32,
-    twilight: MorningAndEvening,
-    sun_on_the_horizon: MorningAndEvening,
-    low_sun: MorningAndEvening,
+    twilight: (u32, u32),
+    sun_on_the_horizon: (u32, u32),
+    low_sun: (u32, u32),
     high_sun: u32,
-    headline_inks: LightAndDark,
+    headline_inks: (u32, u32),
     ground_below_the_hours: u32,
     temperature_bars: u32,
 }
@@ -181,7 +174,7 @@ impl Mood {
 
     pub fn sky(self, SunHeight { degrees, is_climbing }: SunHeight) -> Rgb {
         let ramp = self.ramp();
-        let side = |ramp: MorningAndEvening| rgb(if is_climbing { ramp.0 } else { ramp.1 });
+        let side = |(morning, evening)| rgb(if is_climbing { morning } else { evening });
         let stops = [
             (-14.0, rgb(ramp.night)),
             (-5.0, side(ramp.twilight)),
@@ -194,7 +187,8 @@ impl Mood {
 
     pub fn ink(self, sky: Rgb) -> Rgb {
         let (light, dark) = self.ramp().headline_inks;
-        sky.more_readable_ink(rgb(light), rgb(dark))
+        let (light, dark) = (rgb(light), rgb(dark));
+        if sky.contrast(light) >= sky.contrast(dark) { light } else { dark }
     }
 
     pub fn light_and_ground_under_the_hours(self, sun: SunHeight) -> [Rgb; 2] {

@@ -4,16 +4,14 @@ use std::sync::OnceLock;
 
 const MOST_FLOATS_THAT_RUNE_SENDS: usize = 64;
 
-pub struct Constant(pub &'static str, pub f32);
-
 pub struct Source {
     wgsl: &'static str,
-    constants: &'static [Constant],
+    constants: &'static [(&'static str, f32)],
     compiled: OnceLock<ShaderSpec>,
 }
 
 impl Source {
-    pub const fn new(wgsl: &'static str, constants: &'static [Constant]) -> Source {
+    pub const fn new(wgsl: &'static str, constants: &'static [(&'static str, f32)]) -> Source {
         Source { wgsl, constants, compiled: OnceLock::new() }
     }
 }
@@ -60,12 +58,12 @@ impl Parameters {
         ElementShader::new(compiled).uniforms(self.values)
     }
 
-    fn header(&self, constants: &[Constant]) -> String {
+    fn header(&self, constants: &[(&'static str, f32)]) -> String {
         let mut header = String::new();
         for (name, index) in &self.first_index_by_name {
             writeln!(header, "const {name}: u32 = {index}u;").expect("a string takes everything");
         }
-        for Constant(name, value) in constants {
+        for (name, value) in constants {
             writeln!(header, "const {name}: f32 = {value:?};").expect("a string takes everything");
         }
         header
@@ -80,7 +78,7 @@ mod tests {
     fn a_shader_knows_every_parameter_by_the_name_it_has_here() {
         let parameters = Parameters::default().with("COLOR", &[0.1, 0.2, 0.3]).with("SUN", &[1.0]).with("WIND", &[0.5]);
         let header = "const COLOR: u32 = 0u;\nconst SUN: u32 = 3u;\nconst WIND: u32 = 4u;\nconst RADIUS: f32 = 18.0;\n";
-        assert_eq!(parameters.header(&[Constant("RADIUS", 18.0)]), header);
+        assert_eq!(parameters.header(&[("RADIUS", 18.0)]), header);
     }
 
     #[test]

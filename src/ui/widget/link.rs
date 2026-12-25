@@ -42,9 +42,7 @@ impl Tap {
     }
 }
 
-type KeyOfAPlace<'a> = &'a str;
-
-pub fn read_link(link: &str) -> Option<(Tap, Option<KeyOfAPlace<'_>>)> {
+pub fn read_link(link: &str) -> Option<(Tap, Option<&str>)> {
     let (link, key) =
         link.split_once(BEFORE_THE_KEY_OF_THE_PLACE).map_or((link, None), |(link, key)| (link, Some(key)));
     Some((Tap::read(link)?, key))

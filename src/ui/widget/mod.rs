@@ -32,11 +32,9 @@ impl PictureSize {
     }
 }
 
-type PixelsFromLeftTopRightAndBottom = [i32; 4];
-
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Zone {
-    pub inset: PixelsFromLeftTopRightAndBottom,
+    pub inset: [i32; 4],
     pub label: String,
     pub link: String,
 }
@@ -60,7 +58,7 @@ pub struct Widget {
 
 impl Widget {
     pub fn place_to_name(&self) -> Option<&Place> {
-        self.place.as_ref().filter(|_| !self.choice.spot.goes_with_the_app())
+        self.place.as_ref().filter(|_| self.choice.spot != Spot::App)
     }
 
     pub fn stands_on_a_light_wallpaper(&self) -> bool {
@@ -100,15 +98,11 @@ impl Widget {
         let shows_the_home_screen_around_its_round_corners = true;
         runtime.set_transparent(shows_the_home_screen_around_its_round_corners);
         before_the_first_frame(&mut runtime);
-        land_every_animation(&mut runtime);
+        runtime.frame(0.0);
+        runtime.settle_all();
+        runtime.frame(1.0 / 60.0);
         runtime
     }
-}
-
-fn land_every_animation(runtime: &mut Runtime<Rc<Widget>>) {
-    runtime.frame(0.0);
-    runtime.settle_all();
-    runtime.frame(1.0 / 60.0);
 }
 
 fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {

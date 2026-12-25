@@ -11,7 +11,7 @@ pub struct Setting {
 }
 
 impl Setting {
-    pub fn keeping_the_rows_if_they_come_out_large_enough(rows: &[String], room: [f32; 2]) -> Setting {
+    pub fn keeping_the_rows_if_large_enough(rows: &[String], room: [f32; 2]) -> Setting {
         const LEAST_PART_OF_THE_LARGEST: f32 = 0.65;
         let kept = Setting::largest(room, |_| rows.to_vec());
         let filling = Setting::filling(&rows.join(" "), room);

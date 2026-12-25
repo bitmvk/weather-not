@@ -4,7 +4,7 @@ use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::place::Zone;
 use crate::units::{
-    Celsius, Centimetres, DegreesFromNorth, Hectopascals, Kilometres, KilometresPerHour, Millimetres, Percent,
+    Celsius, Centimetres, DegreesFromNorth, Extent, Hectopascals, Kilometres, KilometresPerHour, Millimetres, Percent,
     UnixSeconds, ZeroToOne,
 };
 use serde::{Deserialize, Serialize};
@@ -220,6 +220,7 @@ impl Forecast {
 
     fn day(&self, zone: &Zone, start: UnixSeconds, range: Range<usize>) -> Day {
         let hours = &self.hours[range.clone()];
+        let Extent { least: low, most: high } = temperatures(hours);
         let windiest = hours.iter().max_by(|a, b| a.wind.total_cmp(&b.wind)).expect("a day has hours");
         let water: Millimetres = hours.iter().map(|h| h.water).sum();
         let wettest_sky = || {
@@ -238,8 +239,8 @@ impl Forecast {
         let has_enough_water = water >= LEAST_WATER_ON_A_WET_DAY;
         Day {
             start,
-            high: highest(hours),
-            low: lowest(hours),
+            high,
+            low,
             chance: hours.iter().filter_map(|h| h.chance).reduce(f32::max),
             water,
             snow: hours.iter().map(|h| h.snow).sum(),
@@ -251,12 +252,8 @@ impl Forecast {
     }
 }
 
-pub fn highest(hours: &[Hour]) -> Celsius {
-    hours.iter().map(|h| h.temp).fold(f32::MIN, f32::max)
-}
-
-pub fn lowest(hours: &[Hour]) -> Celsius {
-    hours.iter().map(|h| h.temp).fold(f32::MAX, f32::min)
+pub fn temperatures(hours: &[Hour]) -> Extent {
+    Extent::of(hours.iter().map(|h| h.temp))
 }
 
 #[cfg(test)]

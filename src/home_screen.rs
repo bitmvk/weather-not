@@ -4,7 +4,6 @@ use crate::ui::widget::{self, Kind, Picture, PictureSize, ToDraw, Zone};
 use jni::JNIEnv;
 use jni::objects::{JFloatArray, JIntArray, JObject, JString};
 use jni::sys::{jboolean, jobject};
-use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 const BYTES_PER_PIXEL: usize = 4;
@@ -36,7 +35,11 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_draw(
         let seconds = widget::draw_every_widget(&all, is_wallpaper_light != 0, |widget, pictures| {
             show(env, &display, widget, pictures)
         })?;
-        seconds.map(|seconds| boxed(env, seconds)).transpose()
+        let boxed = |seconds: i64| {
+            let boxed = env.call_static_method("java/lang/Long", "valueOf", "(J)Ljava/lang/Long;", &[seconds.into()]);
+            boxed.and_then(|value| value.l()).map_err(text)
+        };
+        seconds.map(boxed).transpose()
     });
     seconds.flatten().map_or(std::ptr::null_mut(), JObject::into_raw)
 }
@@ -94,20 +97,12 @@ fn show(env: &mut JNIEnv, display: &JObject, widget: &ToDraw, mut pictures: Vec<
         jni::errors::Result::Ok(())
     })
     .map_err(|error| {
-        log_and_forget_what_kotlin_threw_so_that_the_next_widget_can_be_shown(env);
+        let would_keep_the_next_widget_from_being_shown = env.exception_check().unwrap_or(false);
+        if would_keep_the_next_widget_from_being_shown {
+            env.exception_describe().and_then(|()| env.exception_clear()).expect("both work while an exception waits");
+        }
         text(error)
     })
-}
-
-fn log_and_forget_what_kotlin_threw_so_that_the_next_widget_can_be_shown(env: &mut JNIEnv) {
-    if env.exception_check().unwrap_or(false) {
-        env.exception_describe().and_then(|()| env.exception_clear()).expect("both work while an exception waits");
-    }
-}
-
-fn boxed<'local>(env: &mut JNIEnv<'local>, number: i64) -> Result<JObject<'local>, String> {
-    let boxed = env.call_static_method("java/lang/Long", "valueOf", "(J)Ljava/lang/Long;", &[number.into()]);
-    boxed.and_then(|value| value.l()).map_err(text)
 }
 
 fn read_ints(env: &JNIEnv, array: &JIntArray) -> Result<Vec<i32>, String> {
@@ -136,18 +131,15 @@ fn or_throw<'local, T>(
     env: &mut JNIEnv<'local>,
     work: impl FnOnce(&mut JNIEnv<'local>) -> Result<T, String>,
 ) -> Option<T> {
-    let result = catch_unwind(AssertUnwindSafe(|| work(env))).unwrap_or_else(|panic| Err(message_of(&*panic)));
-    result.map_err(|error| throw(env, &error)).ok()
-}
-
-fn throw(env: &mut JNIEnv, error: &str) {
-    let kotlin_threw_the_cause_itself = env.exception_check().unwrap_or(false);
-    if !kotlin_threw_the_cause_itself {
-        env.throw_new("java/lang/IllegalStateException", error).expect("a class every Android has");
+    let result = catch_unwind(AssertUnwindSafe(|| work(env))).unwrap_or_else(|panic| {
+        let literal = panic.downcast_ref::<&str>().map(|words| words.to_string());
+        Err(literal.or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "it panicked".to_owned()))
+    });
+    if let Err(error) = &result {
+        let kotlin_threw_the_cause_itself = env.exception_check().unwrap_or(false);
+        if !kotlin_threw_the_cause_itself {
+            env.throw_new("java/lang/IllegalStateException", error).expect("a class every Android has");
+        }
     }
-}
-
-fn message_of(panic: &(dyn Any + Send)) -> String {
-    let literal = panic.downcast_ref::<&str>().map(|words| words.to_string());
-    literal.or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "it panicked".to_owned())
+    result.ok()
 }

@@ -5,15 +5,13 @@ use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
 use crate::ui::app::{Page, State};
-use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words};
+use crate::ui::design::{Home, button_that_may_help, button_that_updates_and_its_words, tab_of_a_day};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, wind_arrow};
-use crate::weather::Day;
 use rune::{Cx, El, ScrollSpec, Tx, col, el, row};
 
 const BUTTONS: f32 = 50.0;
 const FIRST_PAGE: usize = 100;
-const PAGES_OF_THE_DAYS: usize = 201;
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, _: bool) -> El {
     let [top, _, bottom, _] = cx.safe_area();
@@ -61,6 +59,8 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
     let comment = |words: &str| col().py(10.0).child(g.tell_across_the_page(words, CYAN));
     let gap = || el().h(20.0);
     let trouble = s.error().map(|error| g.tell_across_the_page(problem(error, report.forecast.source), WHITE));
+    let (button, words) = button_that_updates_and_its_words(s, report);
+    let button = button.min_h(48.0).mt(14.0).child(g.tell_across_the_page(words, GREEN));
     col()
         .w_full()
         .child(banner(g, &report.place.name))
@@ -78,7 +78,7 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
         .child(g.band("Right now", 103, BLUE, WHITE))
         .child(details(g, &report.details()))
         .children(trouble)
-        .child(credit(s, g, report))
+        .child(button)
 }
 
 fn rain_soon(g: Grid, soon: &NextTwoHours) -> El {
@@ -91,11 +91,6 @@ fn rain_soon(g: Grid, soon: &NextTwoHours) -> El {
         .child(g.say(&soon.sentence, GREEN))
         .child(rain(&soon.millimetres_per_hour_by_quarter, [g.x(38.0), 48.0]))
         .child(row().w_full().children(times))
-}
-
-fn credit(s: &State, g: Grid, report: &Report) -> El {
-    let (button, words) = button_that_updates_and_its_words(s, report);
-    button.min_h(48.0).mt(14.0).child(g.tell_across_the_page(words, GREEN))
 }
 
 fn banner(g: Grid, name: &str) -> El {
@@ -216,45 +211,52 @@ pub fn line(_: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let g = Grid::of_a_page(cx.window_size().0);
-    let day = &report.days[index];
+    let (day, units) = (&report.days[index], report.units);
+    let title = el()
+        .w_full()
+        .h(48.0)
+        .mt(8.0)
+        .child(g.from(1.0, g.big(report.day_name(index), 2.0, YELLOW)))
+        .child(g.up_to(39.0, g.say(report.away(index), CYAN)));
+    let reading = row()
+        .w_full()
+        .h(84.0)
+        .px(g.letter)
+        .gap(g.letter * 2.0)
+        .items_center()
+        .child(weather(day.sky, false, block_of_a_large_picture(g)))
+        .child(g.big(units.temp(day.high), 3.0, WHITE))
+        .child(g.big(units.temp(day.low), 2.0, CYAN));
+    let facts = [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)];
+    let facts = col().px(g.letter).pt(6.0).pb(18.0).gap(4.0).children(facts.map(|fact| g.say(fact, WHITE)));
     let content = col()
         .key(format!("day{}", day.start))
         .w_full()
         .pb(bottom + 32.0)
-        .child(title_of_a_day(g, report, index))
-        .child(reading_of_a_day(g, report, day))
-        .child(facts_of_a_day(g, report, day))
+        .child(title)
+        .child(reading)
+        .child(facts)
         .child(g.band("Hour by hour", 211 + index, BLUE, WHITE))
         .child(hours(s, g, report, report.hours_of(day)))
         .child(el().h(20.0))
         .child(g.band("The day", 221 + index, BLUE, WHITE))
         .child(details(g, &report.details_of(day)));
-    let clock = Clock { date: report.date_of(index), time: report.units.clock(report.zone.hour(report.time)) };
+    let clock = Clock { date: report.date_of(index), time: units.clock(report.zone.hour(report.time)) };
     col()
         .key("day page")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .fill(BLACK.into())
         .pt(top)
-        .child(top_row(g, PAGES_OF_THE_DAYS + index, Some(clock)))
+        .child(top_row(g, 201 + index, Some(clock)))
         .child(back_and_days_to_step_between(g, report, index))
         .child(scrolling("day", content))
 }
 
 fn back_and_days_to_step_between(g: Grid, report: &Report, shown: usize) -> El {
     const HEIGHT: f32 = 44.0;
-    let tabs = report.days.iter().enumerate().map(|(i, day)| {
-        let start = day.start;
+    let tabs = (0..report.days.len()).map(|i| {
         let (ground, ink) = if i == shown { (YELLOW, BLACK) } else { (BLUE, WHITE) };
-        el().grow(1.0)
-            .flex_basis(0.0)
-            .h(HEIGHT)
-            .center()
-            .fill(ground.into())
-            .role("tab")
-            .checked(i == shown)
-            .label(format!("{}, {}", report.day_name(i), report.date_of(i)))
-            .pick(move |s, _| s.open_day(start))
-            .child(g.say(&report.day_name(i)[..2], ink))
+        tab_of_a_day(report, i, i == shown).h(HEIGHT).fill(ground.into()).child(g.say(&report.day_name(i)[..2], ink))
     });
     let back = el()
         .size(g.x(6.0), HEIGHT)
@@ -267,31 +269,6 @@ fn back_and_days_to_step_between(g: Grid, report: &Report, shown: usize) -> El {
         })
         .child(Icon::Back.draw(20.0, WHITE));
     row().w_full().gap(2.0).child(back).children(tabs)
-}
-
-fn title_of_a_day(g: Grid, report: &Report, index: usize) -> El {
-    el().w_full()
-        .h(48.0)
-        .mt(8.0)
-        .child(g.from(1.0, g.big(report.day_name(index), 2.0, YELLOW)))
-        .child(g.up_to(39.0, g.say(report.away(index), CYAN)))
-}
-
-fn reading_of_a_day(g: Grid, report: &Report, day: &Day) -> El {
-    row()
-        .w_full()
-        .h(84.0)
-        .px(g.letter)
-        .gap(g.letter * 2.0)
-        .items_center()
-        .child(weather(day.sky, false, block_of_a_large_picture(g)))
-        .child(g.big(report.units.temp(day.high), 3.0, WHITE))
-        .child(g.big(report.units.temp(day.low), 2.0, CYAN))
-}
-
-fn facts_of_a_day(g: Grid, report: &Report, day: &Day) -> El {
-    let facts = [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)];
-    col().px(g.letter).pt(6.0).pb(18.0).gap(4.0).children(facts.map(|fact| g.say(fact, WHITE)))
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {

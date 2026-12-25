@@ -1,6 +1,5 @@
 use super::chart::{
-    AlongAndValue, flowing_past_hourly_values, likely_range, line_coloured_by_heat,
-    through_every_point_and_never_beyond, values_under_a_label,
+    curve_past_hours, curve_without_overshoot, likely_range, line_coloured_by_heat, values_under_a_label,
 };
 use super::strip::light_averaged_around;
 use super::widget::{
@@ -11,10 +10,10 @@ use crate::ui::palette::Rgb;
 use crate::ui::parts::print;
 use crate::ui::sky;
 use crate::units::{Celsius, Extent, chance_worth_saying};
+use crate::weather::forecast::temperatures;
 use crate::weather::{HOUR, Hour};
 use rune::{El, Shape, canvas, el, row};
 
-const HOURS_WHERE_IT_IS_NARROW: usize = 13;
 const NEAR_AN_EDGE: f32 = 24.0;
 
 struct Graph<'a> {
@@ -26,7 +25,7 @@ struct Graph<'a> {
     top: f32,
     bottom: f32,
     extent: Extent,
-    temps: Vec<AlongAndValue>,
+    temps: Vec<[f32; 2]>,
 }
 
 pub fn view(face: &Face) -> El {
@@ -34,7 +33,14 @@ pub fn view(face: &Face) -> El {
     let graph = Graph::new(face);
     let reading =
         face.reading_in_the_top_corner(if face.is_low() { 26.0 } else { 34.0 }, graph.ink, room_for_the_title(face));
-    let title = title(face, [width - 2.0 * EDGE - reading.width - GAP_BESIDE_A_NAME, graph.head - 14.0]);
+    let room = [width - 2.0 * EDGE - reading.width - GAP_BESIDE_A_NAME, graph.head - 14.0];
+    let comment = face.report.about_hours().filter(|_| room[0] >= 100.0);
+    let title = warning_or_comment(face, comment, 0.88, [EDGE, 10.0], room);
+    let taps = face.taps_on_three_hours_each(graph.hours, |hours| {
+        let left = hours.start as f32 * graph.hour_width;
+        let wide = (hours.len() as f32 * graph.hour_width).min(width - left).max(0.0);
+        el().absolute(left, graph.head).size(wide, height - graph.head)
+    });
     face.sheet_that_opens_the_app(|| graph.daylight())
         .child(canvas(graph.curves()).absolute(0.0, 0.0).size(width, height))
         .child(reading.view)
@@ -42,15 +48,15 @@ pub fn view(face: &Face) -> El {
         .children(graph.warmest_and_coldest(reading.width))
         .children(graph.most_likely_rain())
         .children(graph.times())
-        .children(graph.taps())
+        .children(taps)
 }
 
 impl<'a> Graph<'a> {
     fn new(face: &'a Face<'a>) -> Graph<'a> {
         let [width, height] = face.size;
-        let shown = if width < 260.0 { HOURS_WHERE_IT_IS_NARROW } else { usize::MAX };
         let ahead = &face.report.ahead;
-        let hours = &ahead[..ahead.len().min(shown)];
+        let count = if width < 260.0 { ahead.len().min(13) } else { ahead.len() };
+        let hours = &ahead[..count];
         let hour_width = width / (hours.len() - 1) as f32;
         let (head, foot) = if face.is_low() { (36.0, 46.0) } else { (69.0, 56.0) };
         Graph {
@@ -61,8 +67,8 @@ impl<'a> Graph<'a> {
             head,
             top: head + 20.0,
             bottom: height - foot,
-            extent: Extent::of(hours.iter().map(|h| h.temp)),
-            temps: flowing_past_hourly_values(&hourly(hours, hour_width, |h| h.temp), hour_width),
+            extent: temperatures(hours),
+            temps: curve_past_hours(&hourly(hours, hour_width, |h| h.temp), hour_width),
         }
     }
 
@@ -93,12 +99,12 @@ impl<'a> Graph<'a> {
         let height = self.face.size[1];
         let deep = height * 0.62;
         let wet = hourly(self.hours, self.hour_width, Hour::wetness);
-        let level = |x: f32| deep * through_every_point_and_never_beyond(&wet, x);
-        let spot = |[x, temp]: AlongAndValue| [x, self.y(temp)];
-        let mut shape = rain_rising_from_the_bottom(Shape::new(), self.face.size, self.ink, Surface::Drawn, level);
+        let level = |x: f32| deep * curve_without_overshoot(&wet, x);
+        let spot = |[x, temp]: [f32; 2]| [x, self.y(temp)];
+        let mut shape = rain_rising_from_the_bottom(self.face.size, self.ink, Surface::Drawn, level);
         if self.hours.iter().any(|h| h.margin.is_some()) {
             let margins = hourly(self.hours, self.hour_width, |h| h.margin.unwrap_or(0.0));
-            let margins = flowing_past_hourly_values(&margins, self.hour_width);
+            let margins = curve_past_hours(&margins, self.hour_width);
             shape = shape.triangles(likely_range(&self.temps, &margins, spot), [self.ink.alpha(0.13)]);
         }
         line_coloured_by_heat(shape, &self.temps, spot, 3.6, |temp| self.face.heat(temp))
@@ -163,33 +169,17 @@ impl<'a> Graph<'a> {
         };
         self.hours.iter().enumerate().filter(is_named).map(name).collect()
     }
-
-    fn taps(&self) -> Vec<El> {
-        let [width, height] = self.face.size;
-        self.face.taps_on_three_hours_each(self.hours, |hours| {
-            let left = hours.start as f32 * self.hour_width;
-            let wide = (hours.len() as f32 * self.hour_width).min(width - left).max(0.0);
-            el().absolute(left, self.head).size(wide, height - self.head)
-        })
-    }
 }
 
-fn hourly(hours: &[Hour], hour_width: f32, value: impl Fn(&Hour) -> f32) -> Vec<AlongAndValue> {
+fn hourly(hours: &[Hour], hour_width: f32, value: impl Fn(&Hour) -> f32) -> Vec<[f32; 2]> {
     hours.iter().enumerate().map(|(i, hour)| [i as f32 * hour_width, value(hour)]).collect()
 }
 
 fn room_for_the_title(face: &Face) -> f32 {
-    const COMMENT: f32 = 116.0;
-    let has_no_room_for_both_a_comment_and_the_temperature = face.is_low() && face.size[0] < 290.0;
+    let fits_no_comment = face.is_low() && face.size[0] < 290.0;
     match face.warning() {
         Some(title) => print_width(title, WARNING_SIZE, 700.0) + GAP_BESIDE_A_NAME,
-        None if has_no_room_for_both_a_comment_and_the_temperature => 0.0,
-        None => COMMENT + GAP_BESIDE_A_NAME,
+        None if fits_no_comment => 0.0,
+        None => 116.0 + GAP_BESIDE_A_NAME,
     }
-}
-
-fn title(face: &Face, room: [f32; 2]) -> Option<El> {
-    const LEAST_WIDTH_OF_A_COMMENT: f32 = 100.0;
-    let comment = face.report.about_hours().filter(|_| room[0] >= LEAST_WIDTH_OF_A_COMMENT);
-    warning_or_comment(face, comment, 0.88, [EDGE, 10.0], room)
 }

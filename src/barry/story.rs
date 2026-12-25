@@ -1,6 +1,6 @@
 use crate::place::Place;
 use crate::units::{Celsius, UnixSeconds};
-use crate::weather::forecast::{highest, lowest};
+use crate::weather::forecast::temperatures;
 use crate::weather::sun::SunHeight;
 use crate::weather::{Day, Forecast, Hour, Sky};
 use serde::{Deserialize, Serialize};
@@ -153,9 +153,9 @@ impl DayTale {
             DayTale::WetEnds
         } else if rain.starts.is_some() {
             DayTale::WetStarts
-        } else if highest(hours) >= HOT {
+        } else if temperatures(hours).most >= HOT {
             DayTale::Hot
-        } else if lowest(hours) <= COLD {
+        } else if temperatures(hours).least <= COLD {
             DayTale::Cold
         } else {
             DayTale::Dry

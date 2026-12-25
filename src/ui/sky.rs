@@ -1,5 +1,5 @@
 use super::palette::{Mood, Rgb, WATER};
-use super::shader::{Constant, Parameters, Source};
+use super::shader::{Parameters, Source};
 use crate::barry::{Conditions, Scene};
 use crate::place::Place;
 use crate::report::Report;
@@ -146,22 +146,20 @@ impl Look {
     }
 }
 
-pub type LightAndGround = [Rgb; 2];
-
 pub const ROUND_TOP_OF_THE_GROUND: f32 = 28.0;
 const STOPS_OF_THE_GROUND: usize = 31;
 
-pub fn ground_running_down(color_at: impl Fn(ZeroToOne) -> LightAndGround) -> El {
+pub fn ground_running_down(color_at: impl Fn(ZeroToOne) -> [Rgb; 2]) -> El {
     ground(color_at, false)
 }
 
-pub fn ground_running_right(color_at: impl Fn(ZeroToOne) -> LightAndGround) -> El {
+pub fn ground_running_right(color_at: impl Fn(ZeroToOne) -> [Rgb; 2]) -> El {
     ground(color_at, true)
 }
 
-fn ground(color_at: impl Fn(ZeroToOne) -> LightAndGround, runs_to_the_right: bool) -> El {
-    static SOURCE: Source = Source::new(include_str!("ground.wgsl"), &[Constant("RADIUS", ROUND_TOP_OF_THE_GROUND)]);
-    let colors: [LightAndGround; STOPS_OF_THE_GROUND] =
+fn ground(color_at: impl Fn(ZeroToOne) -> [Rgb; 2], runs_to_the_right: bool) -> El {
+    static SOURCE: Source = Source::new(include_str!("ground.wgsl"), &[("RADIUS", ROUND_TOP_OF_THE_GROUND)]);
+    let colors: [[Rgb; 2]; STOPS_OF_THE_GROUND] =
         std::array::from_fn(|i| color_at(i as f32 / (STOPS_OF_THE_GROUND - 1) as f32));
     let packed = |k: usize| colors.map(|pair| pair[k].as_one_number_for_a_shader());
     let shader = Parameters::default()
@@ -176,8 +174,14 @@ fn ground(color_at: impl Fn(ZeroToOne) -> LightAndGround, runs_to_the_right: boo
 pub fn water(millimetres_per_hour_by_quarter: &[f32], size: [f32; 2], is_moving: bool) -> El {
     static SOURCE: Source = Source::new(include_str!("water.wgsl"), &[]);
     const LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD: usize = 9;
-    let rate = |i: usize| millimetres_per_hour_by_quarter.get(i).copied().unwrap_or(0.0);
-    let levels: [f32; LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD] = std::array::from_fn(|i| level_of_the_water(rate(i)));
+    const DRY_BELOW: f32 = 0.1;
+    const DOWNPOUR: f32 = 9.0;
+    const LEVEL_OF_A_DRIZZLE: ZeroToOne = 0.12;
+    let levels: [ZeroToOne; LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD] =
+        std::array::from_fn(|i| match millimetres_per_hour_by_quarter.get(i) {
+            Some(&rate) if rate >= DRY_BELOW => (rate / DOWNPOUR).sqrt().clamp(LEVEL_OF_A_DRIZZLE, 1.0),
+            _ => 0.0,
+        });
     let last = millimetres_per_hour_by_quarter.len().clamp(2, LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD) - 1;
     let shader = Parameters::default()
         .with("LEVELS", &levels)
@@ -187,14 +191,4 @@ pub fn water(millimetres_per_hour_by_quarter: &[f32], size: [f32; 2], is_moving:
     let shader = if is_moving { shader.with_clock() } else { shader };
     let almost_nothing_until_the_shader_is_ready = Color::WHITE.alpha(0.01);
     el().key("water").size(size[0], size[1]).fill(almost_nothing_until_the_shader_is_ready).shader(shader)
-}
-
-fn level_of_the_water(millimetres_per_hour: f32) -> ZeroToOne {
-    const DRY_BELOW: f32 = 0.1;
-    const DOWNPOUR: f32 = 9.0;
-    const LEVEL_OF_A_DRIZZLE: ZeroToOne = 0.12;
-    if millimetres_per_hour < DRY_BELOW {
-        return 0.0;
-    }
-    (millimetres_per_hour / DOWNPOUR).sqrt().clamp(LEVEL_OF_A_DRIZZLE, 1.0)
 }

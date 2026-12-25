@@ -32,7 +32,7 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         width,
         start_of_the_hours,
         visible_from_top_to_bottom: room,
-        covered: is_covered,
+        is_covered,
     };
     let night = Look::sample(Scene::Night);
     match home {
@@ -40,9 +40,10 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             let look = Look::of_report(report);
             let foot = look.mood.foot();
             let is_hero_moving = is_moving && !is_covered && !s.classic.sky_hidden;
-            let hero = Hero::new(s, report, &look, [width, top], is_hero_moving);
-            let sheet = sheet("forecast", hero.height);
-            let hours = strip::next_24_hours(s, report, look.mood, sheet);
+            let (hero, height) = hero(s, report, &look, [width, top], is_hero_moving);
+            let sheet = sheet("forecast", height);
+            let hours =
+                strip::view(s, report, &report.ahead, "The next 24 hours", report.about_hours(), look.mood, sheet);
             let rest = col()
                 .w_full()
                 .fill(foot.into())
@@ -52,12 +53,12 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 .child(footer(s, report));
             let content = col()
                 .w_full()
-                .child(hero.view)
+                .child(hero)
                 .child(hours.view)
                 .child(rest)
                 .child(hours.bubble_that_reaches_past_the_hours);
             let has_words_under_the_clock = s.classic.sky_hidden && top > 0.0;
-            sheet::view(s, sheet, &look, is_moving, hours.open_row_down_the_page, content)
+            sheet::view(s, sheet, &look, is_moving, hours.open_row, content)
                 .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
         }
         Home::WaitingForAForecast(error) => {
@@ -65,9 +66,9 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             sheet::view(s, sheet("forecast", HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, None, content)
         }
         Home::AdBreak(ad) => {
-            let own_key_that_starts_at_the_top = "break";
+            let own_scroll_that_starts_at_the_top = "break";
             let content = ad::view(s, ad, &night, [width, height], [top, bottom]);
-            sheet::view(s, sheet(own_key_that_starts_at_the_top, height), &night, is_moving, None, content)
+            sheet::view(s, sheet(own_scroll_that_starts_at_the_top, height), &night, is_moving, None, content)
         }
     }
 }
@@ -150,43 +151,34 @@ pub fn fact(words: String, ink: Rgb) -> El {
     print(words, 15.0, 400.0, ink)
 }
 
-struct Hero {
-    view: El,
-    height: f32,
-}
-
-impl Hero {
-    fn new(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], is_moving: bool) -> Hero {
-        const RAIN_SOON: f32 = 76.0;
-        const ADVISORY: f32 = 46.0;
-        let ink = look.ink();
-        let words = match report.headline() {
-            Headline::Warning { title, remark: advice } => warning(title, advice, ink, [width, top]),
-            Headline::Barry { rows, remark } => {
-                written(s, rows, remark, look, [width, top]).label(format!("{} {remark}", rows.join(" ")))
-            }
-        };
-        let mut height = 612.0 + top;
-        let mut extras = Vec::new();
-        if let Some(soon) = &report.soon {
-            let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, 62.0 + LIP], is_moving);
-            extras.push(print(&soon.sentence, 15.0, 600.0, ink).absolute(SIDE, top + 600.0));
-            extras.push(water.absolute(0.0, top + 626.0));
-            height += RAIN_SOON;
+fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], is_moving: bool) -> (El, f32) {
+    let ink = look.ink();
+    let words = match report.headline() {
+        Headline::Warning { title, remark: advice } => warning(title, advice, ink, [width, top]),
+        Headline::Barry { rows, remark } => {
+            written(s, rows, remark, look, [width, top]).label(format!("{} {remark}", rows.join(" ")))
         }
-        if let Some(alert) = report.advisory() {
-            extras.push(pill(alert, ink).absolute(SIDE - 4.0, height - 14.0));
-            height += ADVISORY;
-        }
-        height += LIP;
-        let view = el()
-            .w(width)
-            .h(height)
-            .child(words.absolute(0.0, 0.0))
-            .child(reading(report, ink).absolute(SIDE - 3.0, top + 508.0))
-            .children(extras);
-        Hero { view, height }
+    };
+    let mut height = 612.0 + top;
+    let mut extras = Vec::new();
+    if let Some(soon) = &report.soon {
+        let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, 62.0 + LIP], is_moving);
+        extras.push(print(&soon.sentence, 15.0, 600.0, ink).absolute(SIDE, top + 600.0));
+        extras.push(water.absolute(0.0, top + 626.0));
+        height += 76.0;
     }
+    if let Some(alert) = report.advisory() {
+        extras.push(pill(alert, ink).absolute(SIDE - 4.0, height - 14.0));
+        height += 46.0;
+    }
+    height += LIP;
+    let view = el()
+        .w(width)
+        .h(height)
+        .child(words.absolute(0.0, 0.0))
+        .child(reading(report, ink).absolute(SIDE - 3.0, top + 508.0))
+        .children(extras);
+    (view, height)
 }
 
 fn reading(report: &Report, ink: Rgb) -> El {

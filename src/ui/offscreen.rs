@@ -2,17 +2,18 @@ use rune::Runtime;
 use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
 
 pub struct Painter {
-    gpu_as_software_has_no_shaders_and_no_tilted_text: Gpu,
+    gpu: Gpu,
     renderer: Renderer,
 }
 
 impl Painter {
     pub fn new() -> Result<Painter, String> {
-        let gpu = Gpu::try_new(Gpu::instance(), None)?;
+        let as_software_has_no_shaders_and_no_tilted_text = Gpu::instance();
+        let gpu = Gpu::try_new(as_software_has_no_shaders_and_no_tilted_text, None)?;
         let mut renderer = Renderer::try_new(&gpu.device, OFFSCREEN_FORMAT)?;
         let the_first_frame_is_the_last = true;
         renderer.set_sync_element_shaders(the_first_frame_is_the_last);
-        Ok(Painter { gpu_as_software_has_no_shaders_and_no_tilted_text: gpu, renderer })
+        Ok(Painter { gpu, renderer })
     }
 
     pub fn tell_text_which_glyph_shaders_exist<S: 'static>(&self, runtime: &mut Runtime<S>) {
@@ -24,14 +25,9 @@ impl Painter {
         runtime: &mut Runtime<S>,
         [width, height]: [u32; 2],
     ) -> Vec<u8> {
-        let target = Offscreen::new(&self.gpu_as_software_has_no_shaders_and_no_tilted_text.device, width, height);
-        self.renderer.render_runtime_to_offscreen(
-            &self.gpu_as_software_has_no_shaders_and_no_tilted_text.device,
-            &self.gpu_as_software_has_no_shaders_and_no_tilted_text.queue,
-            &target,
-            runtime,
-        );
-        target.read(&self.gpu_as_software_has_no_shaders_and_no_tilted_text.device)
+        let target = Offscreen::new(&self.gpu.device, width, height);
+        self.renderer.render_runtime_to_offscreen(&self.gpu.device, &self.gpu.queue, &target, runtime);
+        target.read(&self.gpu.device)
     }
 }
 

@@ -10,7 +10,7 @@ use crate::barry::{Scene, Spoken};
 use crate::net::Error;
 use crate::report::Report;
 use crate::weather::Source;
-use rune::{Cx, El, el};
+use rune::{Cx, El, col, el};
 
 pub struct Design {
     pub id: &'static str,
@@ -50,6 +50,18 @@ pub fn button_that_updates_and_its_words(s: &State, report: &Report) -> (El, Str
     let button =
         el().w_full().role("button").label(format!("{words}. Tap to update.")).tap(|s: &mut State, _| s.refresh(true));
     (button, words)
+}
+
+pub fn tab_of_a_day(report: &Report, index: usize, is_shown: bool) -> El {
+    let start = report.days[index].start;
+    col()
+        .grow(1.0)
+        .flex_basis(0.0)
+        .center()
+        .role("tab")
+        .checked(is_shown)
+        .label(format!("{}, {}", report.day_name(index), report.date_of(index)))
+        .pick(move |s, _| s.open_day(start))
 }
 
 impl State {
