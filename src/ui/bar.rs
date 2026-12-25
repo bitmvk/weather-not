@@ -110,7 +110,7 @@ fn saved(s: &State) -> El {
     let t = s.theme();
     let rows = s.settings.places.iter().enumerate().map(|(i, place)| {
         let line = glance(s, place).unwrap_or_else(|| place.area.clone());
-        let temp = s.weather_now(place).map_or(String::new(), |now| s.units().temp(now.temp));
+        let temp = s.forecast_for(place).map_or(String::new(), |forecast| s.units().temp(forecast.at(s.now).temp));
         let name = row()
             .gap(6.0)
             .items_center()

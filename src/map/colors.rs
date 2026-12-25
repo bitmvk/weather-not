@@ -40,9 +40,8 @@ fn rain_on_dark_land() -> Vec<Stop> {
 }
 
 fn temperature() -> Vec<Stop> {
-    const COVER_OF_EVERY_DEGREE: f32 = 0.62;
     let every_second_degree = (-18..=46).step_by(2).map(|celsius| celsius as f32);
-    every_second_degree.map(|t| Stop { part: heat_part(t), color: heat(t), cover: COVER_OF_EVERY_DEGREE }).collect()
+    every_second_degree.map(|t| Stop { part: heat_part(t), color: heat(t), cover: 0.62 }).collect()
 }
 
 fn wind() -> Vec<Stop> {
@@ -75,11 +74,9 @@ fn clouds(style: Style) -> Vec<Stop> {
     stops(|part| part, if style.is_light() { dark_on_pale_land } else { white_on_dark_land })
 }
 
-pub type Paint = [f32; 4];
-
 pub const COVER: usize = 3;
 
-pub struct Ramp([Paint; Ramp::STEPS]);
+pub struct Ramp([[f32; 4]; Ramp::STEPS]);
 
 impl Ramp {
     const STEPS: usize = 256;
@@ -111,7 +108,7 @@ impl Ramp {
     }
 
     #[inline(always)]
-    pub fn between_steps(&self, step: f32) -> Paint {
+    pub fn between_steps(&self, step: f32) -> [f32; 4] {
         let step = step.clamp(0.0, Ramp::LAST_STEP);
         let (low, part) = (step as usize, step.fract());
         let (from, to) = (self.0[low], self.0[(low + 1).min(Ramp::STEPS - 1)]);

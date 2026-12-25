@@ -64,9 +64,8 @@ fn credit(style: Style, words: &str) -> El {
 }
 
 fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
-    const LEAST_WIDTH_FOR_AN_ICON: f32 = 330.0;
     let kind = s.map.kind;
-    let icon = (width > LEAST_WIDTH_FOR_AN_ICON).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
+    let icon = (width > 330.0).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
     let what_is_on = pill(t, row().px(14.0).gap(7.0), HEIGHT_FOR_A_THUMB)
         .key("Maps and layers")
         .label("Maps and layers")
@@ -156,18 +155,24 @@ impl Word<'_> {
 
 fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
     let (layers, topic) = (s.settings.map_layers, s.map.kind.topic());
+    let lines = layers.over(topic).lines;
     let is_on = layers.has(layer, topic);
     let waits_for_a_closer_look = is_on && layer == Layer::CityTemps && !s.map.has_room_for_city_temps();
-    let name = match (layer, layers.over(topic).lines) {
+    let name = match (layer, lines) {
         (Layer::Wind, Lines::Still) => "Still wind",
         (Layer::Wind, Lines::Moving) => "Moving wind",
         _ if waits_for_a_closer_look => "Zoom in",
         _ => layer.name(),
     };
     let ink = if is_on && !waits_for_a_closer_look { t.ink.into() } else { t.soft_ink(0.65) };
+    let dot = |is_lit: bool| {
+        let color = if is_lit { t.ink.into() } else { t.soft_ink(0.3) };
+        el().size(5.0, 5.0).radius(2.5).fill(color)
+    };
+    let disc = || el().size(11.0, 11.0).radius(5.5).center().fill(t.ink.into());
     let mark = match layer {
-        Layer::Wind => Some(two_dots(t, layers.over(topic).lines)),
-        _ => is_on.then(|| tick(t)),
+        Layer::Wind => Some(row().gap(3.0).child(dot(lines != Lines::Off)).child(dot(lines == Lines::Moving))),
+        _ => is_on.then(|| disc().child(Icon::Check.draw(8.0, t.panel_over_the_map))),
     };
     col()
         .key(format!("switch {}", layer.name()))
@@ -185,19 +190,6 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
         .child(layer_icon(layer).draw(18.0, ink))
         .child(t.print(name, 10.5, if is_on { 700.0 } else { 550.0 }, ink))
         .children(mark.map(|mark| mark.pin(None, Some(5.0), Some(6.0), None)))
-}
-
-fn two_dots(t: &Theme, lines: Lines) -> El {
-    let dot = |is_lit: bool| {
-        let color = if is_lit { t.ink.into() } else { t.soft_ink(0.3) };
-        el().size(5.0, 5.0).radius(2.5).fill(color)
-    };
-    row().gap(3.0).child(dot(lines != Lines::Off)).child(dot(lines == Lines::Moving))
-}
-
-fn tick(t: &Theme) -> El {
-    let disc = el().size(11.0, 11.0).radius(5.5).center().fill(t.ink.into());
-    disc.child(Icon::Check.draw(8.0, t.panel_over_the_map))
 }
 
 fn layer_icon(layer: Layer) -> Icon {

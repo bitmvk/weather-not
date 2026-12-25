@@ -1,4 +1,3 @@
-mod bands;
 mod colors;
 pub mod dusk;
 mod field;

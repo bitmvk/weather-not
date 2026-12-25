@@ -31,11 +31,9 @@ enum Feature {
     Border,
 }
 
-type Shape = Vec<[f32; 2]>;
-
 #[derive(Default)]
 pub struct StreetTile {
-    shapes: BTreeMap<Feature, Vec<Shape>>,
+    shapes: BTreeMap<Feature, Vec<Vec<[f32; 2]>>>,
     towns: Vec<TownOnTile>,
 }
 
@@ -61,10 +59,10 @@ fn tag(bytes: &[u8]) -> Tag<'_> {
     }
 }
 
-fn shapes(mut commands: impl Iterator<Item = u32>, extent: f32) -> Vec<Shape> {
+fn shapes(mut commands: impl Iterator<Item = u32>, extent: f32) -> Vec<Vec<[f32; 2]>> {
     const LINE_TO: u32 = 2;
     const CLOSE: u32 = 7;
-    let mut shapes: Vec<Shape> = Vec::new();
+    let mut shapes: Vec<Vec<[f32; 2]>> = Vec::new();
     let mut at = [0_i32; 2];
     while let Some(command) = commands.next() {
         let (what, count) = (command & 7, command >> 3);

@@ -1,4 +1,4 @@
-use super::{Feature, Shape, StreetTile};
+use super::{Feature, StreetTile};
 use crate::map::Style;
 use crate::map::outline::{Ends, Outline};
 use crate::map::tiles::{TileId, street_depth};
@@ -16,8 +16,7 @@ enum Look {
 }
 
 fn look(feature: Feature, depth: f32) -> Look {
-    const GROWS_BY: f32 = 1.5;
-    let width_from_depth_12 = |width: f32, least: f32| (width * GROWS_BY.powf(depth - 12.0)).max(least);
+    let width_from_depth_12 = |width: f32, least: f32| (width * 1.5_f32.powf(depth - 12.0)).max(least);
     let edge_from = |least_depth: f32, color: u32| (depth >= least_depth).then_some(rgb(color));
     let road = |width: f32, color: u32, edge: Option<Rgb>| Look::Road { width, color: rgb(color), edge };
     match feature {
@@ -102,7 +101,7 @@ fn stroke(picture: &mut PixmapMut, canvas: &Canvas, paths: &[Path], width: f32, 
     }
 }
 
-fn outline(canvas: &Canvas, square: Square, shapes: &[Shape], ends: Ends) -> Option<Path> {
+fn outline(canvas: &Canvas, square: Square, shapes: &[Vec<[f32; 2]>], ends: Ends) -> Option<Path> {
     let [right_edge, bottom_edge] = canvas.pixels().map(|v| v as f32);
     let side = (square.side * canvas.view.zoom) as f32 * canvas.scale;
     let mut outline = Outline::new(ends);

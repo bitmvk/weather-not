@@ -7,15 +7,10 @@ use crate::units::UnixSeconds;
 use crate::weather::sun::Sun;
 use rune::{LineCap, LiveShape, Shape};
 
-const SHADE_STRENGTH: f32 = 0.46;
 const GLOW_REACH: f32 = 22.0;
 const GLOW_STEPS: usize = 8;
-const GLOW_STRENGTH: f32 = 0.3;
-const LINE_WIDTH: f32 = 1.6;
 const ROOM_AROUND_THE_SCREEN: f32 = 30.0;
 const POLES_ARE_WITHIN: f64 = 1e-6;
-
-type Triangles = Vec<[f32; 2]>;
 
 #[derive(PartialEq)]
 struct DrawnFor {
@@ -59,8 +54,8 @@ fn shape(time: UnixSeconds, camera: &Camera, style: Style) -> Shape {
     let end_of_the_night = if is_night_to_the_north { on_page(1, 0.0).max(top) } else { on_page(1, 1.0).min(bottom) };
     let held = |y: f32| if is_night_to_the_north { y.max(end_of_the_night) } else { y.min(end_of_the_night) };
 
-    let mut shade = Triangles::new();
-    let mut glow: [Triangles; GLOW_STEPS] = Default::default();
+    let mut shade = Vec::new();
+    let mut glow: [Vec<[f32; 2]>; GLOW_STEPS] = Default::default();
     let mut line = Vec::new();
     let turn_at = |x: f32| {
         let in_the_world = base.center[0] + f64::from(x - camera.size[0] / 2.0) / base.zoom;
@@ -106,13 +101,13 @@ fn shape(time: UnixSeconds, camera: &Camera, style: Style) -> Shape {
     }
 
     let ink = style.dusk();
-    let mut shape = Shape::new().triangles(shade, [rgb(0x040916).alpha(SHADE_STRENGTH)]);
+    let mut shape = Shape::new().triangles(shade, [rgb(0x040916).alpha(0.46)]);
     for (step, glow) in glow.into_iter().enumerate() {
         let left = 1.0 - (step as f32 + 0.5) / GLOW_STEPS as f32;
-        shape = shape.triangles(glow, [ink.alpha(GLOW_STRENGTH * left * left)]);
+        shape = shape.triangles(glow, [ink.alpha(0.3 * left * left)]);
     }
     for [a, b] in line {
-        shape = shape.segment(a, b, LINE_WIDTH / scale, LineCap::Butt, ink.into());
+        shape = shape.segment(a, b, 1.6 / scale, LineCap::Butt, ink.into());
     }
     shape
 }

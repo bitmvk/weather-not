@@ -1,10 +1,10 @@
 use super::camera::Camera;
 use super::grid::Grid;
 use super::marks::{Inks, dot, pinned};
+use super::names::Signpost;
 use super::page::Layout;
 use super::painter::Painted;
-use super::signs::Signpost;
-use super::{Map, storms, tape};
+use super::{Map, tape, tracks};
 use crate::map::world::{EVERY_COPY_IN_REACH, Point};
 use crate::map::{Kind, Layer, Number};
 use crate::ui::app::State;
@@ -41,10 +41,10 @@ pub fn view(s: &State, layout: &Layout) -> El {
         .children(has(Layer::Night).then(|| overlay("night", &s.map.night.shape)))
         .children(has(Layer::Grid).then(|| ground.grid()))
         .children(has(Layer::Wind).then(|| overlay("streaks", &s.map.breeze.shape)))
-        .children(s.map.storm_on_card().map(|storm| storms::track(s, layout, storm, &ground.inks)))
+        .children(s.map.storm_on_card().map(|storm| tracks::track(s, layout, storm, &ground.inks)))
         .children(ground.signs(has(Layer::Labels)))
         .children(ground.city.map(|city| ground.city(city)))
-        .children(has(Layer::Tropical).then(|| storms::marks(s, &ground.inks)).into_iter().flatten());
+        .children(has(Layer::Tropical).then(|| tracks::marks(s, &ground.inks)).into_iter().flatten());
     s.map.page_laid_out_for.set(Some(camera.view));
     s.map.opacity_of_what_is_laid_out_for_a_view.snap(1.0);
     world

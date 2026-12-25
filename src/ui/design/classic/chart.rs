@@ -67,7 +67,7 @@ pub fn two_triangles([a, b]: [[f32; 2]; 2], [c, d]: [[f32; 2]; 2]) -> [[f32; 2];
     [a, b, d, a, d, c]
 }
 
-pub fn mesh_as_a_fill_leaves_notches(
+pub fn mesh_as_a_fill_leaves_notches_in_a_tall_curve(
     one: &[[f32; 2]],
     other: &[[f32; 2]],
     has_something_to_show: impl Fn([f32; 2]) -> bool,
@@ -82,7 +82,7 @@ pub fn likely_range(temps: &[[f32; 2]], margins: &[[f32; 2]], spot: impl Fn([f32
         let ends = temps.iter().zip(margins);
         ends.map(|(&[along, temp], &[_, margin])| spot([along, temp + sign * margin])).collect()
     };
-    mesh_as_a_fill_leaves_notches(&edge(-1.0), &edge(1.0), |_| true)
+    mesh_as_a_fill_leaves_notches_in_a_tall_curve(&edge(-1.0), &edge(1.0), |_| true)
 }
 
 pub fn line_coloured_by_heat(
@@ -140,8 +140,8 @@ mod tests {
             mesh.chunks(3).map(of).sum()
         };
         let (top, bottom) = ([[0.0, 0.0], [10.0, 4.0], [20.0, 0.0]], [[0.0, 10.0], [10.0, 10.0], [20.0, 10.0]]);
-        assert_eq!(area(&mesh_as_a_fill_leaves_notches(&top, &bottom, |_| true)), 160.0);
+        assert_eq!(area(&mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, |_| true)), 160.0);
         let first_half_only = |point: [f32; 2]| point[0] < 10.0;
-        assert_eq!(area(&mesh_as_a_fill_leaves_notches(&top, &bottom, first_half_only)), 80.0);
+        assert_eq!(area(&mesh_as_a_fill_leaves_notches_in_a_tall_curve(&top, &bottom, first_half_only)), 80.0);
     }
 }

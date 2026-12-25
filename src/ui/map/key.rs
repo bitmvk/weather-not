@@ -11,7 +11,6 @@ use std::ops::Range;
 
 pub const HEIGHT: f32 = 40.0;
 const WIDTH: f32 = 176.0;
-const WIDTH_WHEN_OPEN: f32 = 252.0;
 
 pub fn view(s: &State) -> El {
     const LEFT: f32 = 12.0;
@@ -20,7 +19,7 @@ pub fn view(s: &State) -> El {
     const ICON: f32 = 18.0;
     let t = s.theme();
     let is_open = s.map.open == Some(Panel::Key);
-    let width = if is_open { WIDTH_WHEN_OPEN } else { WIDTH };
+    let width = if is_open { 252.0 } else { WIDTH };
     let head = row()
         .key("Key and sources")
         .w_full()
@@ -103,17 +102,6 @@ fn colors(kind: Kind, style: Style, parts: Range<f32>, width: f32) -> El {
     el().size(width, HEIGHT).clip_rounded(HEIGHT / 2.0).child(canvas(shape).size(width, HEIGHT))
 }
 
-const OWNERS: [&str; 3] = ["NOAA", "DWD", "ECMWF"];
-
-fn owners_of(by: By) -> &'static [&'static str] {
-    match by {
-        By::Noaa => &["NOAA"],
-        By::Dwd => &["DWD"],
-        By::Ecmwf => &["ECMWF"],
-        By::DwdIntoEcmwf => &["DWD", "ECMWF"],
-    }
-}
-
 fn map_in_words(kind: Kind) -> &'static str {
     match kind {
         Kind::Rain => "rain",
@@ -126,26 +114,29 @@ fn map_in_words(kind: Kind) -> &'static str {
     }
 }
 
-fn layer_in_words(element: Element) -> &'static str {
-    match element {
-        Element::Temperature => "city temps",
-        Element::Wind => "wind lines",
-        Element::Clouds | Element::Rain | Element::Gusts | Element::Humidity => element.name_on_server(),
-    }
-}
-
 fn owners_of_what_is_on(s: &State) -> String {
     let map = &s.map;
     let layers = s.settings.map_layers;
     let time = map.time_shown(s.now);
     let mut owned: Vec<(&str, &str)> = Vec::new();
     let mut add = |element: Element, time: UnixSeconds, words: &'static str| {
-        let by = map.stock.index.times(element).by(time);
-        owned.extend(by.map_or(&[][..], owners_of).iter().map(|&owner| (owner, words)));
+        let owners: &[&str] = match map.stock.index.times(element).by(time) {
+            Some(By::Noaa) => &["NOAA"],
+            Some(By::Dwd) => &["DWD"],
+            Some(By::Ecmwf) => &["ECMWF"],
+            Some(By::DwdIntoEcmwf) => &["DWD", "ECMWF"],
+            None => &[],
+        };
+        owned.extend(owners.iter().map(|&owner| (owner, words)));
     };
     add(map.kind.timed_by(), time, map_in_words(map.kind));
     for (element, time) in map.extras(layers, time) {
-        add(element, time, layer_in_words(element));
+        let words = match element {
+            Element::Temperature => "city temps",
+            Element::Wind => "wind lines",
+            Element::Clouds | Element::Rain | Element::Gusts | Element::Humidity => element.name_on_server(),
+        };
+        add(element, time, words);
     }
     if layers.has(Layer::Tropical, map.kind.topic()) && !map.stock.index.storms.is_empty() {
         owned.push(("NOAA", "tropical"));
@@ -157,7 +148,7 @@ fn owners_of_what_is_on(s: &State) -> String {
         let what: Vec<&str> = owned.iter().filter(|(by, _)| *by == owner).map(|(_, words)| *words).collect();
         (!what.is_empty()).then(|| format!("{} {}", owner, what.join(", ")))
     };
-    OWNERS.into_iter().filter_map(all_of).collect::<Vec<_>>().join(" · ")
+    ["NOAA", "DWD", "ECMWF"].into_iter().filter_map(all_of).collect::<Vec<_>>().join(" · ")
 }
 
 fn more(s: &State, t: &Theme) -> El {

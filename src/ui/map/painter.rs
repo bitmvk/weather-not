@@ -151,13 +151,6 @@ impl Map {
         canvas.size == self.canvas_for_the_view().size && is_sharp && is_near
     }
 
-    fn next_order(&self, on: On, choice: Choice) -> Option<Order> {
-        match on {
-            On::Picture => self.next_picture(choice),
-            On::Atlas => self.next_atlas(choice),
-        }
-    }
-
     fn next_picture(&self, choice: Choice) -> Option<Order> {
         let is_laid_out = self.camera.size[0] >= 1.0;
         if self.picture.is_being_painted || !is_laid_out {
@@ -207,7 +200,8 @@ impl Map {
         let mut packed: Vec<(Element, PackedMoment)> = Vec::new();
         for (element, time) in own.chain(weather.extras.iter().copied()) {
             if packed.iter().all(|(known, _)| *known != element) {
-                packed.extend(self.stock.gather(element, time, canvas).map(|moment| (element, moment)));
+                let frames = self.stock.index.times(element).around(time);
+                packed.extend(self.stock.pieces.gather(&frames, canvas).map(|moment| (element, moment)));
             }
         }
         packed
@@ -255,7 +249,11 @@ impl State {
     pub(super) fn paint_map(&mut self, choice: Choice) -> bool {
         let mut is_page_new = false;
         for on in [On::Picture, On::Atlas] {
-            let Some(order) = self.map.next_order(on, choice) else { continue };
+            let order = match on {
+                On::Picture => self.map.next_picture(choice),
+                On::Atlas => self.map.next_atlas(choice),
+            };
+            let Some(order) = order else { continue };
             let paints_right_here = self.handle().is_none();
             if paints_right_here {
                 self.map.hang(on, order.carry_out(), choice.layers);

@@ -68,11 +68,6 @@ impl Tape {
     pub fn stop(&mut self) {
         self.motion = Motion::Still;
     }
-
-    fn rushes_through_days(&self) -> bool {
-        const A_RUSH: f64 = 6.0 * HOUR as f64;
-        matches!(&self.motion, Motion::Gliding(glide) if glide.seconds_of_weather_left.abs() > A_RUSH)
-    }
 }
 
 impl Map {
@@ -128,7 +123,6 @@ impl Map {
 
     fn play(&mut self, choice: Choice, clock: f64) {
         const LONGEST_STEP: f64 = 0.1;
-        const SECONDS_TO_REST_AT_THE_END: f64 = 1.0;
         let head = self.head(choice.now);
         let is_at_the_end = self.times().after(head).next().is_none();
         let Motion::Playing(play) = &mut self.tape.motion else { return };
@@ -138,7 +132,7 @@ impl Map {
             return;
         }
         play.seconds_at_the_end += passed;
-        if play.seconds_at_the_end > SECONDS_TO_REST_AT_THE_END {
+        if play.seconds_at_the_end > 1.0 {
             play.seconds_at_the_end = 0.0;
             self.time_unless_latest = Some(play.from);
         }
@@ -226,8 +220,11 @@ impl State {
     }
 
     pub fn tick_as_hours_pass(&self, was: UnixSeconds, tx: &mut Tx) {
+        const A_RUSH_THROUGH_DAYS: f64 = 6.0 * HOUR as f64;
         let hour = |time: UnixSeconds| time.div_euclid(HOUR);
-        if !self.map.tape.rushes_through_days() && hour(self.map.time_shown(self.now)) != hour(was) {
+        let is_rushing = matches!(&self.map.tape.motion, Motion::Gliding(glide)
+            if glide.seconds_of_weather_left.abs() > A_RUSH_THROUGH_DAYS);
+        if !is_rushing && hour(self.map.time_shown(self.now)) != hour(was) {
             tx.haptic(Haptic::Selection);
         }
     }

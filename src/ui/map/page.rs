@@ -1,4 +1,4 @@
-use super::{Map, Panel, foot, ground, key, storms, tape};
+use super::{Map, Panel, foot, ground, key, storms, tape, tracks};
 use crate::ui::app::State;
 use crate::ui::parts::{FeltPress, Icon, Slides};
 use crate::ui::theme::Theme;
@@ -20,8 +20,7 @@ pub struct Layout {
 impl Layout {
     fn new((width, height): (f32, f32), [top, _, bottom, _]: [f32; 4]) -> Layout {
         const MARGIN: f32 = 8.0;
-        const LEAST_AT_THE_BOTTOM: f32 = 4.0;
-        Layout { width, height, top: top + MARGIN, bottom_inset: bottom.max(LEAST_AT_THE_BOTTOM) + MARGIN }
+        Layout { width, height, top: top + MARGIN, bottom_inset: bottom.max(4.0) + MARGIN }
     }
 
     pub fn sheet(&self) -> El {
@@ -37,10 +36,9 @@ impl Layout {
     }
 
     fn length_of_the_tape(&self) -> f32 {
-        const MOST_OF_THE_SCREEN: f32 = 0.45;
         let key_and_buttons_over_it = key::HEIGHT + HEIGHT_OF_A_SMALL_BUTTON + HEIGHT_FOR_A_THUMB + 3.0 * GAP;
         let what_is_left = self.height - self.top - self.bottom_inset - key_and_buttons_over_it - tape::HEIGHT_OF_PLAY;
-        (self.height * MOST_OF_THE_SCREEN).min(what_is_left)
+        (self.height * 0.45).min(what_is_left)
     }
 
     pub fn height_of_the_tape(&self) -> Range<f32> {
@@ -73,7 +71,7 @@ fn page(s: &State, cx: &Cx<State>) -> El {
     over_everything(el().key("map"))
         .fill(s.settings.map_style.space_past_the_poles().into())
         .child(surface().child(ground::view(s, &layout)))
-        .children(storms::tags(s, &layout))
+        .children(tracks::tags(s, &layout))
         .children(times)
         .children(storm_button)
         .child(foot::view(s, layout.width_of_the_foot()).pin(side, None, None, bottom))
@@ -103,13 +101,18 @@ fn surface() -> El {
 
 fn times(s: &State, layout: &Layout) -> El {
     let t = s.theme();
+    let Map { camera, picture, .. } = &s.map;
+    let is_city_out_of_the_middle = s.city_on_map().filter(|_| picture.painted.is_some()).is_some_and(|city| {
+        let at = camera.place_on_page(city);
+        (0..2).any(|i| (at[i] - camera.size[i] / 2.0).abs() > camera.size[i] / 4.0)
+    });
     col()
         .key("timeline")
         .pr(FROM_THE_SIDES)
         .items_center()
         .gap(GAP)
         .slides(Edge::Trailing)
-        .children(is_city_out_of_the_middle(s).then(|| {
+        .children(is_city_out_of_the_middle.then(|| {
             round_button(&t, Icon::Pin, "Back to your city", |s, tx| {
                 if let Some(city) = s.city_on_map() {
                     s.map.camera.go_to(city, s.map.camera.view.zoom, tx.clock());
@@ -119,14 +122,6 @@ fn times(s: &State, layout: &Layout) -> El {
         }))
         .children(back_to_now(s, &t))
         .child(tape::view(s, layout.length_of_the_tape()))
-}
-
-fn is_city_out_of_the_middle(s: &State) -> bool {
-    let Map { camera, picture, .. } = &s.map;
-    s.city_on_map().filter(|_| picture.painted.is_some()).is_some_and(|city| {
-        let at = camera.place_on_page(city);
-        (0..2).any(|i| (at[i] - camera.size[i] / 2.0).abs() > camera.size[i] / 4.0)
-    })
 }
 
 fn back_to_now(s: &State, t: &Theme) -> Option<El> {

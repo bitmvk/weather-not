@@ -47,7 +47,7 @@ fn paint_now_and_tomorrow(folder: &str, index: &Index, ground: &Ground, kind: Ki
     for (name, time) in [("now", latest), ("tomorrow", now + DAY)] {
         let started = Instant::now();
         let mut pieces = Pieces::default();
-        let frames = index.frames_around(kind, time);
+        let frames: Vec<_> = kind.made_of().iter().flat_map(|&element| index.times(element).around(time)).collect();
         let missing: Vec<_> = frames.iter().flat_map(|(frame, _)| pieces.missing_on_screen(frame, canvas)).collect();
         let (count, Fetched { pieces: found, failed }) = (missing.len(), fetch_pieces(&missing));
         let kilobytes = found.iter().map(|(_, piece)| piece.len()).sum::<usize>() / 1000;

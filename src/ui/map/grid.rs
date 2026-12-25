@@ -18,17 +18,12 @@ struct Figure {
     words: String,
 }
 
-struct Halves {
-    minus: &'static str,
-    plus: &'static str,
-}
-
-fn degrees_in_words(degrees: i32, halves: Halves) -> String {
+fn degrees_in_words(degrees: i32, [minus, plus]: [&str; 2]) -> String {
     let belongs_to_both = degrees % 180 == 0;
     let half = match degrees {
         _ if belongs_to_both => "",
-        ..0 => halves.minus,
-        _ => halves.plus,
+        ..0 => minus,
+        _ => plus,
     };
     format!("{}°{half}", degrees.abs())
 }
@@ -76,13 +71,11 @@ impl Grid<'_> {
         let corner = self.camera.point_on_screen([LEFT_OF_THE_FIGURES, self.top_of_the_figures]);
         let along_the_top = self.meridians().map(|(lon, x)| Figure {
             at: [copy_nearest_to(self.camera.base.center[0], x), corner[1]],
-            words: degrees_in_words(lon, Halves { minus: "W", plus: "E" }),
+            words: degrees_in_words(lon, ["W", "E"]),
         });
         let along_the_top: Vec<Figure> = along_the_top.filter(|figure| self.is_on_screen(figure)).collect();
-        let down_the_side = self.parallels().map(|(lat, y)| Figure {
-            at: [corner[0], y],
-            words: degrees_in_words(lat, Halves { minus: "S", plus: "N" }),
-        });
+        let down_the_side =
+            self.parallels().map(|(lat, y)| Figure { at: [corner[0], y], words: degrees_in_words(lat, ["S", "N"]) });
         let is_free = |figure: &Figure| along_the_top.iter().all(|other| !self.is_on(figure, other));
         let down_the_side: Vec<Figure> =
             down_the_side.filter(|figure| self.is_on_screen(figure) && is_free(figure)).collect();
@@ -110,7 +103,7 @@ mod tests {
 
     #[test]
     fn the_equator_and_the_date_line_belong_to_no_half() {
-        let lon = |lon| degrees_in_words(lon, Halves { minus: "W", plus: "E" });
+        let lon = |lon| degrees_in_words(lon, ["W", "E"]);
         assert_eq!([-180, -30, 0, 30].map(lon), ["180°", "30°W", "0°", "30°E"]);
     }
 }

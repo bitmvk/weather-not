@@ -198,7 +198,6 @@ impl Face<'_> {
     }
 
     fn winds(&self, storm: &Storm) -> El {
-        const LONGEST_BAR: f32 = 24.0;
         let t = &self.t;
         let (mut bars, mut numbers) = (Shape::new(), Vec::new());
         let strongest = storm
@@ -208,7 +207,7 @@ impl Face<'_> {
         let seen = storm.seen.iter().map(|fix| (fix, 0.95));
         let expected = storm.expected.iter().map(|fix| (fix, 0.45));
         for (fix, strength) in seen.chain(expected).filter(|(fix, _)| (self.from..=self.to).contains(&fix.time)) {
-            let (y, length) = (self.y(fix.time), LONGEST_BAR * fix.metres_per_second / strongest);
+            let (y, length) = (self.y(fix.time), 24.0 * fix.metres_per_second / strongest);
             bars = bars.rounded_rect([7.0, y - 3.0, length, 6.0], 2.0, t.soft_ink(strength));
             let number = t.print(self.s.units().wind(fix.kmh()), 10.5, 650.0, t.ink);
             numbers.push(number.absolute(10.0 + length, y - 7.0));

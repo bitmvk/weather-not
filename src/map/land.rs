@@ -28,14 +28,14 @@ struct Reader {
 }
 
 impl Reader {
-    fn next_point(&mut self) -> [f32; 2] {
-        self.last = self.last.map(|v| v + self.file.step());
-        let [lon, lat] = self.last.map(|v| f64::from(v) / HALF_A_TURN_IN_THE_FILE * 180.0);
-        world(lon, lat).map(|v| v as f32)
-    }
-
     fn line(&mut self) -> Line {
-        let points: Vec<_> = (0..self.file.count()).map(|_| self.next_point()).collect();
+        let points: Vec<_> = (0..self.file.count())
+            .map(|_| {
+                self.last = self.last.map(|v| v + self.file.step());
+                let [lon, lat] = self.last.map(|v| f64::from(v) / HALF_A_TURN_IN_THE_FILE * 180.0);
+                world(lon, lat).map(|v| v as f32)
+            })
+            .collect();
         let edge = |start: f32, further: fn(f32, f32) -> f32| {
             std::array::from_fn(|i| points.iter().map(|at| at[i]).fold(start, further))
         };
@@ -82,8 +82,6 @@ impl Land<'_> {
     }
 
     pub fn coasts_and_borders(&self) -> Vec<u8> {
-        const BORDER_STRENGTH: u8 = 150;
-        const DISPUTED_STRENGTH: u8 = 70;
         let borders = |lines| outline(self.canvas, &[lines], Ends::Open);
         let one_point_wide = Stroke { width: self.canvas.scale, ..Stroke::default() };
         let mut strongest = self.mask();
@@ -96,8 +94,8 @@ impl Land<'_> {
             }
         };
         trace(self.coasts.as_ref(), u8::MAX);
-        trace(borders(&shapes().borders).as_ref(), BORDER_STRENGTH);
-        trace(borders(&shapes().disputed_borders).as_ref(), DISPUTED_STRENGTH);
+        trace(borders(&shapes().borders).as_ref(), 150);
+        trace(borders(&shapes().disputed_borders).as_ref(), 70);
         strongest.take()
     }
 }

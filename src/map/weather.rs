@@ -1,4 +1,4 @@
-use super::{Element, Kind, Storm};
+use super::{Element, Storm};
 use crate::net::{self, Error};
 use crate::units::UnixSeconds;
 use crate::weather::HOUR;
@@ -30,8 +30,6 @@ pub struct Frame {
     #[serde(default)]
     pub by: By,
 }
-
-pub type Weighted<'a> = (&'a Frame, f32);
 
 #[derive(Deserialize)]
 struct Listed {
@@ -78,10 +76,6 @@ impl Index {
         let frames = self.frames.get(&element).map_or(&[][..], Vec::as_slice);
         let last_seen = frames.iter().rfind(|frame| frame.is_seen).map(|frame| frame.time);
         Times { element, frames, last_seen }
-    }
-
-    pub fn frames_around(&self, kind: Kind, time: UnixSeconds) -> Vec<Weighted<'_>> {
-        kind.made_of().iter().flat_map(|&element| self.times(element).around(time)).collect()
     }
 }
 
@@ -142,7 +136,7 @@ impl<'a> Times<'a> {
         })
     }
 
-    pub fn around(self, time: UnixSeconds) -> Vec<Weighted<'a>> {
+    pub fn around(self, time: UnixSeconds) -> Vec<(&'a Frame, f32)> {
         let before = self.without_forecasts_of_what_was_seen().rfind(|frame| frame.time <= time);
         let after = self.without_forecasts_of_what_was_seen().find(|frame| frame.time > time);
         match (before, after) {
@@ -160,7 +154,6 @@ impl<'a> Times<'a> {
 mod sample {
     use super::*;
 
-    const DAYS_AGO: i64 = 7;
     const FORECASTS: i64 = 41;
 
     impl Index {
@@ -174,7 +167,7 @@ mod sample {
                     is_seen,
                     by: if is_seen { By::Noaa } else { By::Ecmwf },
                 };
-                let past = (-DAYS_AGO * 24..-3).map(|k| frame(hour + k * HOUR, element.moves_on_between_frames()));
+                let past = (-7 * 24..-3).map(|k| frame(hour + k * HOUR, element.moves_on_between_frames()));
                 let every_ten_minutes = (0..18).map(|k| frame(hour - (17 - k) * 600, true));
                 let recent = every_ten_minutes.filter(|_| element == Element::Rain);
                 let first = now.div_euclid(3 * HOUR) * 3 * HOUR;

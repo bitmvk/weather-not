@@ -1,14 +1,53 @@
+use super::camera::Camera;
+use super::page::round_button;
+use super::{Map, Panel, day_in_short};
 use crate::map::{Fix, Layer, Storm};
 use crate::ui::app::State;
-use crate::ui::map::page::round_button;
-use crate::ui::map::{Panel, day_in_short};
 use crate::ui::parts::{FeltPress, Icon, Slides};
 use crate::ui::theme::Theme;
-use crate::units::{Kilometres, compass};
-use rune::{Edge, El, LineCap, ScrollSpec, Shape, canvas, col, el, row};
+use crate::units::{Kilometres, UnixSeconds, compass};
+use rune::{Edge, El, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row};
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
+const ZOOM_TO_SEE_A_STORM: RangeInclusive<f64> = 3000.0..=Camera::HOME_ZOOM;
+const ROOM_FOR_THE_CARD: f32 = 240.0;
 const ROW: f32 = 46.0;
+
+impl Map {
+    pub fn storms(&self, now: UnixSeconds) -> Vec<(&Storm, Fix)> {
+        let time = self.time_shown(now);
+        self.stock.index.storms.iter().filter_map(|storm| Some((storm, storm.at(time)?))).collect()
+    }
+
+    pub fn storm_on_card(&self) -> Option<&Storm> {
+        let Some(Panel::Storm { id, .. }) = &self.open else { return None };
+        self.stock.index.storms.iter().find(|storm| storm.id == *id)
+    }
+
+    fn fix_shown(&self, id: &str, now: UnixSeconds) -> Option<Fix> {
+        self.storms(now).into_iter().find(|(storm, _)| &*storm.id == id).map(|(_, fix)| fix)
+    }
+}
+
+impl State {
+    pub fn show_storm(&mut self, id: Arc<str>) {
+        let map = &mut self.map;
+        let Some(fix) = map.fix_shown(&id, self.now) else { return };
+        let ([x, y], [width, height]) = (map.camera.place_on_screen(fix.at()), map.camera.size);
+        let would_be_under_its_card = y > height - ROOM_FOR_THE_CARD && x < width * 0.75;
+        map.open = Some(Panel::Storm { id, is_card_on_top: would_be_under_its_card });
+    }
+
+    pub fn go_to_storm(&mut self, id: Arc<str>, tx: &mut Tx) {
+        let map = &mut self.map;
+        let Some(fix) = map.fix_shown(&id, self.now) else { return };
+        let zoom = map.camera.view.zoom.clamp(*ZOOM_TO_SEE_A_STORM.start(), *ZOOM_TO_SEE_A_STORM.end());
+        map.camera.go_to(fix.at(), zoom, tx.clock());
+        tx.wake_at(tx.clock());
+        map.open = Some(Panel::Storm { id, is_card_on_top: false });
+    }
+}
 
 pub fn has_button(s: &State) -> bool {
     let map = &s.map;
@@ -61,8 +100,6 @@ fn about_how_far_from_the_city(s: &State, fix: &Fix) -> Option<String> {
 }
 
 pub fn card(s: &State, width: f32) -> Option<El> {
-    const WIDEST: f32 = 250.0;
-    const LEAST_WIDTH_FOR_BOTH_LINES_IN_A_ROW: f32 = 240.0;
     let (t, storm) = (s.theme(), s.map.storm_on_card()?);
     let time = s.map.time_shown(s.now);
     let here = storm.at(time);
@@ -86,7 +123,7 @@ pub fn card(s: &State, width: f32) -> Option<El> {
         let (wind, day) = (s.units().wind_with_unit(fix.kmh()), day_in_short(&city.zone(), fix.time));
         t.smallest_print(format!("Strongest ahead: {wind}, {day}"))
     });
-    let lines = if width < LEAST_WIDTH_FOR_BOTH_LINES_IN_A_ROW { col().gap(3.0) } else { row().gap(12.0) };
+    let lines = if width < 240.0 { col().gap(3.0) } else { row().gap(12.0) };
     let solid = [[0.0, 21.0]];
     let dashed = [[0.0, 5.0], [8.0, 13.0], [16.0, 21.0]];
     let lines = lines
@@ -100,7 +137,7 @@ pub fn card(s: &State, width: f32) -> Option<El> {
         .children(away.map(|(far, city)| t.smallest_print(format!("{far} from {city}"))))
         .children(strongest)
         .child(lines);
-    Some(t.panel().key("storm card").w(width.min(WIDEST)).child(head(&t, name)).child(body))
+    Some(t.panel().key("storm card").w(width.min(250.0)).child(head(&t, name)).child(body))
 }
 
 fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {

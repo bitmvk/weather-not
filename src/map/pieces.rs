@@ -1,5 +1,5 @@
 use super::field::{Field, Moment};
-use super::weather::{Frame, Index, SERVER, Weighted};
+use super::weather::{Frame, Index, SERVER};
 use super::webp;
 use super::world::{Canvas, DegreesAround};
 use crate::net::{self, Error};
@@ -72,16 +72,14 @@ pub struct PieceId {
     y: u16,
 }
 
-type Packed = Arc<[u8]>;
-
 #[derive(Default)]
 pub struct Pieces {
-    here: HashMap<PieceId, Packed>,
+    here: HashMap<PieceId, Arc<[u8]>>,
     bytes: usize,
 }
 
 impl Pieces {
-    pub fn insert(&mut self, id: PieceId, piece: Packed) {
+    pub fn insert(&mut self, id: PieceId, piece: Arc<[u8]>) {
         if self.bytes > MOST_BYTES_KEPT {
             *self = Pieces::default();
         }
@@ -118,7 +116,7 @@ impl Pieces {
         missing
     }
 
-    fn find(&self, window: Window, path: &Arc<str>) -> impl Iterator<Item = Option<&Packed>> {
+    fn find(&self, window: Window, path: &Arc<str>) -> impl Iterator<Item = Option<&Arc<[u8]>>> {
         window.pieces(path).map(|id| self.here.get(&id))
     }
 
@@ -129,16 +127,16 @@ impl Pieces {
         (is_whole || self.find(WHOLE_WORLD, &frame.path).all(|piece| piece.is_some())).then_some(count)
     }
 
-    pub fn count_if_all_covered(&self, frames: &[Weighted], canvas: &Canvas) -> Option<usize> {
+    pub fn count_if_all_covered(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<usize> {
         let counts = frames.iter().map(|(frame, _)| self.count_if_covered(frame, canvas));
         counts.sum::<Option<usize>>().filter(|_| !frames.is_empty())
     }
 
-    pub fn gather(&self, frames: &[Weighted], canvas: &Canvas) -> Option<PackedMoment> {
+    pub fn gather(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<PackedMoment> {
         self.count_if_all_covered(frames, canvas)?;
-        let part = |&(frame, weight): &Weighted| {
+        let part = |&(frame, weight): &(&Frame, f32)| {
             let window = Window::of_frame(frame, canvas);
-            let find = |window| self.find(window, &frame.path).map(Option::<&Packed>::cloned).collect();
+            let find = |window| self.find(window, &frame.path).map(|piece| piece.cloned()).collect();
             (Part { path: frame.path.clone(), window, pieces: find(window), world: find(WHOLE_WORLD) }, weight)
         };
         Some(PackedMoment(frames.iter().map(part).collect()))
@@ -175,7 +173,7 @@ impl Pieces {
 
 #[derive(Default)]
 pub struct Fetched {
-    pub pieces: Vec<(PieceId, Packed)>,
+    pub pieces: Vec<(PieceId, Arc<[u8]>)>,
     pub failed: Option<Error>,
 }
 
@@ -208,8 +206,8 @@ pub struct PackedMoment(Vec<(Part, f32)>);
 struct Part {
     path: Arc<str>,
     window: Window,
-    pieces: Vec<Option<Packed>>,
-    world: Vec<Option<Packed>>,
+    pieces: Vec<Option<Arc<[u8]>>>,
+    world: Vec<Option<Arc<[u8]>>>,
 }
 
 impl Part {
@@ -220,7 +218,7 @@ impl Part {
     }
 }
 
-fn lay_out(window: Window, pieces: &[Option<Packed>], behind_gaps: Option<&Field>) -> Result<Field, Error> {
+fn lay_out(window: Window, pieces: &[Option<Arc<[u8]>>], behind_gaps: Option<&Field>) -> Result<Field, Error> {
     let across = window.across as usize;
     let (width, height) = (across * SIDE, window.down as usize * SIDE);
     let step = window.step();
@@ -322,11 +320,11 @@ mod tests {
         assert_eq!(Window::covering(more_than_the_world, 1.0, 4), WHOLE_WORLD);
     }
 
-    fn piece(value: u8) -> Packed {
+    fn piece(value: u8) -> Arc<[u8]> {
         webp::pack_gray(SIDE, SIDE, &vec![value; SIDE * SIDE])
     }
 
-    fn part(pieces: Vec<Option<Packed>>) -> Part {
+    fn part(pieces: Vec<Option<Arc<[u8]>>>) -> Part {
         let window = Window { level: 1, left: 1, top: 0, across: 2, down: 1 };
         Part { path: "x".into(), window, pieces, world: vec![Some(piece(90)); 2] }
     }
@@ -353,7 +351,7 @@ mod tests {
 
     #[test]
     fn unreadable_pieces_are_named_and_can_be_forgotten() {
-        let torn: Packed = [1, 2, 3].as_slice().into();
+        let torn: Arc<[u8]> = [1, 2, 3].as_slice().into();
         let unreadable = Fields::default().unpack(&PackedMoment(vec![(part(vec![Some(torn.clone()), None]), 1.0)]));
         let path = unreadable.err().unwrap().path;
         let mut pieces = Pieces::default();
