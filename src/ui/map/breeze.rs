@@ -134,7 +134,7 @@ impl Crowd<'_> {
     const SIDE: f32 = 30.0;
 
     fn on(screen: &Screen) -> Crowd<'_> {
-        let [across, down] = screen.size.map(|v| ((v + 2.0 * ROOM) * screen.scale / Crowd::SIDE) as usize + 2);
+        let [across, down] = screen.size.map(|v| ((v * screen.scale + 2.0 * ROOM) / Crowd::SIDE) as usize + 1);
         Crowd { screen, across, drops_in_squares: vec![0; across * down] }
     }
 
@@ -348,6 +348,18 @@ mod tests {
         let is = camera.point_on_page(breeze.drops[0].place());
         let without_turns_around_the_world = (was[0] - is[0]) - (was[0] - is[0]).round();
         assert!(without_turns_around_the_world.abs() < 1e-5 && (was[1] - is[1]).abs() < 1e-5, "{was:?} {is:?}");
+    }
+
+    #[test]
+    fn a_drop_just_off_the_screen_is_counted_at_any_zoom() {
+        for height in (780..810).map(|height| height as f32) {
+            for scale in [0.05, 0.5, 1.0, 3.0] {
+                let screen = Screen { corner: [0.0; 2], size: [SCREEN[0], height].map(|v| v / scale), scale };
+                let mut crowd = Crowd::on(&screen);
+                crowd.add(screen.size.map(|v| v + 0.99 * ROOM / scale));
+                assert_eq!(crowd.drops_in_squares.iter().sum::<u8>(), 1, "{height} at {scale}");
+            }
+        }
     }
 
     #[test]
