@@ -21,7 +21,7 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let room = [6.0, height - top - CALENDAR - bottom.max(6.0) - 6.0];
     let sheet =
         Sheet { key: "day", width, start_of_the_hours: HERO, visible_from_top_to_bottom: room, is_covered: false };
-    let hours = strip::view(s, report, report.hours_of(day), "Hour by hour", None, look.mood, sheet);
+    let hours = strip::view(s, report, report.forecast.hours_of(day), "Hour by hour", None, look.mood, sheet);
     let details = grid(&report.details_of(day));
     let rest = col().w_full().fill(look.mood.foot().into()).pb(bottom + 32.0).child(details);
     let at_once_so_the_sky_never_shines_through_two_days = Curve::tween(0.01, Easing::EASE_OUT);
