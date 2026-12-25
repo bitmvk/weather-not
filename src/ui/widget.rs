@@ -220,12 +220,15 @@ impl Widget {
         // The home screen shows around the round corners.
         runtime.set_transparent(true);
         prepare(&mut runtime);
-        // Until the pen has come to rest.
-        for _ in 0..240 {
-            runtime.frame(1.0 / 60.0);
-        }
+        land_every_animation(&mut runtime);
         runtime
     }
+}
+
+fn land_every_animation(runtime: &mut Runtime<Rc<Widget>>) {
+    runtime.frame(0.0);
+    runtime.settle_all();
+    runtime.frame(1.0 / 60.0);
 }
 
 fn view(widget: &Rc<Widget>, cx: &mut Cx<Rc<Widget>>) -> El {
