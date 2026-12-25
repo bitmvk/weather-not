@@ -244,8 +244,9 @@ impl State {
     }
 
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        let has_moved =
-            self.search_when_typing_stops(clock, tx) | self.move_map(clock, tx) | self.time_the_ad_break(clock, tx);
+        let has_moved = self.search_when_typing_stops(clock, tx)
+            | self.move_map(clock, tx)
+            | self.has_ended_the_ad_break(clock, tx);
         self.blend_the_card_without_building_the_page(clock, tx);
         let has_a_new_minute = !self.frozen && self.start_a_new_minute();
         tx.wake_after(Duration::from_secs((MINUTE - unix_time().rem_euclid(MINUTE)) as u64));
@@ -277,6 +278,7 @@ impl State {
 
     pub fn on_visible(&mut self, visible: bool, tx: &mut Tx) {
         if !visible {
+            self.save_server();
             return;
         }
         self.widgets = widget::placed();
@@ -407,6 +409,16 @@ mod tests {
         assert!(update(&rt.state).is_err(), "took an old one for a new one");
         rt.state.settings.places.clear();
         store::delete_forecasts_nobody_shows(&rt.state.settings);
+    }
+
+    #[test]
+    fn a_server_typed_in_the_settings_is_kept_when_the_app_is_left() {
+        let mut rt = aged(0);
+        rt.update(|s, tx| {
+            s.server = TextEdit::new("weather.example/");
+            s.on_visible(false, tx);
+        });
+        assert_eq!(rt.state.settings.open_meteo_server, "https://weather.example");
     }
 
     #[test]

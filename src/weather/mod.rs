@@ -16,8 +16,8 @@ pub const HOUR: i64 = 60 * MINUTE;
 pub const DAY: i64 = 24 * HOUR;
 pub const FORECAST_GETS_STALE_AFTER: i64 = 2 * HOUR;
 pub const HOURS_IN_A_DAY: usize = 24;
+const HUMIDITY_WHEN_UNKNOWN: Percent = 60.0;
 const DAYS_ASKED_FOR: usize = 8;
-const FEWEST_USEFUL_HOURS: usize = HOURS_IN_A_DAY;
 const KMH_PER_METRE_PER_SECOND: f32 = 3.6;
 const COORDINATE_DECIMALS_TOLD_TO_SOURCES: usize = 2;
 
@@ -59,15 +59,11 @@ impl Source {
     }
 
     pub fn fetch_blocking(self, place: &Place, open_meteo_server: &str) -> Result<Forecast, Error> {
-        let forecast = match self {
+        match self {
             Source::OpenMeteo => open_meteo::fetch(place, open_meteo_server),
             Source::MetNorway => met_norway::fetch(place),
             Source::Nws => nws::fetch(place),
-        }?;
-        if forecast.hours.len() < FEWEST_USEFUL_HOURS {
-            return Err(Error::Bad("The forecast was too short".into()));
         }
-        Ok(forecast)
     }
 }
 

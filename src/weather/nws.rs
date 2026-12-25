@@ -1,13 +1,12 @@
 use super::{
-    Alert, COORDINATE_DECIMALS_TOLD_TO_SOURCES, DAYS_ASKED_FOR, Forecast, HOUR, HOURS_IN_A_DAY, Hour, Sky, Source,
-    apparent_temperature,
+    Alert, COORDINATE_DECIMALS_TOLD_TO_SOURCES, DAYS_ASKED_FOR, Forecast, HOUR, HOURS_IN_A_DAY, HUMIDITY_WHEN_UNKNOWN,
+    Hour, Sky, Source, apparent_temperature,
 };
 use crate::net::{self, Error};
 use crate::place::Place;
 use crate::units::{Percent, UnixSeconds, ZeroToOne};
 use serde::Deserialize;
 
-const HUMIDITY_WHEN_UNKNOWN: Percent = 60.0;
 const LEAST_CHANCE_THAT_SHOWS_IN_THE_SKY: Percent = 30.0;
 
 #[derive(Deserialize)]
@@ -121,8 +120,8 @@ impl<T: Clone> Layer<T> {
 }
 
 fn read(grid: &Layers) -> Result<Forecast, Error> {
-    let empty = || Error::Bad("The forecast was empty".into());
-    let start = grid.temperature.values.first().and_then(|v| start_and_hours(&v.valid_time)).ok_or_else(empty)?.0;
+    let first = grid.temperature.values.first().and_then(|v| start_and_hours(&v.valid_time));
+    let (start, _) = first.ok_or_else(Error::empty_forecast)?;
     let count = DAYS_ASKED_FOR * HOURS_IN_A_DAY;
     let same = |v: &f32, _: i64| *v;
     let split = |v: &f32, hours: i64| *v / hours as f32;
@@ -170,10 +169,7 @@ fn read(grid: &Layers) -> Result<Forecast, Error> {
             })
         })
         .collect();
-    if hours.len() < 2 {
-        return Err(empty());
-    }
-    Ok(Forecast::just_fetched(Source::Nws, hours))
+    Forecast::just_fetched(Source::Nws, hours)
 }
 
 fn most_serious_sky(conditions: &[Condition], cloud: Option<ZeroToOne>, chance: Option<Percent>) -> Sky {

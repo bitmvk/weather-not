@@ -16,6 +16,12 @@ pub enum Error {
     Bad(String),
 }
 
+impl Error {
+    pub fn empty_forecast() -> Error {
+        Error::Bad("The forecast was empty".into())
+    }
+}
+
 pub struct Answer<T> {
     pub body: T,
     pub expires: Option<UnixSeconds>,
