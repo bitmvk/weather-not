@@ -11,17 +11,14 @@ enum Flourish {
     Scratch,
 }
 
-type TimesTheSize = f32;
-type Seconds = f32;
-
 pub struct Hand {
     pub name: &'static str,
     font: &'static str,
     weight: f32,
     largest_headline: f32,
-    leading: TimesTheSize,
+    leading: f32,
     size_of_a_remark: f32,
-    leading_of_a_remark: TimesTheSize,
+    leading_of_a_remark: f32,
     slope_in_degrees: f32,
     wobble: f32,
     flourish: Flourish,
@@ -111,10 +108,10 @@ pub static INTRODUCTION: &Hand = &HANDS[AN_EASY_ONE_TO_READ];
 
 const TRIAL_SIZE: f32 = 50.0;
 const ROOM_FOR_TAILS_AND_FLOURISHES: f32 = 24.0;
-const SECONDS_PER_LINE: Seconds = 0.42;
-const SECONDS_FOR_THE_GUESS: Seconds = 0.5;
+const SECONDS_PER_LINE: f32 = 0.42;
+const SECONDS_FOR_THE_GUESS: f32 = 0.5;
 
-fn appears_as_if_being_written(element: El, delay: Seconds) -> El {
+fn appears_as_if_being_written(element: El, delay: f32) -> El {
     element
         .transition(Transition::asymmetric(Transition::reveal(Edge::Leading), Transition::none()))
         .transition_motion(Curve::tween(0.55, Easing::cubic(0.45, 0.1, 0.5, 1.0)), Curve::Instant)
@@ -131,7 +128,7 @@ impl Hand {
         self.slope_in_degrees < -4.0
     }
 
-    fn font(&self, size: f32, leading: TimesTheSize) -> TextStyle {
+    fn font(&self, size: f32, leading: f32) -> TextStyle {
         TextStyle { line_height: size * leading, ..style(self.font, size, self.weight) }
     }
 

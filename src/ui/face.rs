@@ -9,9 +9,7 @@ use std::ops::Range;
 pub const ROUND: f32 = 26.0;
 pub const WIDE_FROM: f32 = 220.0;
 pub const SPACE_AT_THE_SIDES: f32 = 16.0;
-const NO_LONGER_LOW_FROM: f32 = 155.0;
 const HOURS_TOGETHER: usize = 3;
-const LEAST_WIDTH_OF_AN_HOUR: f32 = 46.0;
 
 pub struct Face<'a> {
     pub widget: &'a Widget,
@@ -81,6 +79,7 @@ impl<'a> Face<'a> {
     }
 
     pub fn every_third_hour_that_fits(&self) -> Vec<Part> {
+        const LEAST_WIDTH_OF_AN_HOUR: f32 = 46.0;
         let room = self.size[0] - 2.0 * SPACE_AT_THE_SIDES;
         let most = self.report.ahead.len().div_ceil(HOURS_TOGETHER);
         let count = ((room / LEAST_WIDTH_OF_AN_HOUR) as usize).clamp(1, most);
@@ -98,7 +97,7 @@ impl<'a> Face<'a> {
     }
 
     pub fn is_low(&self) -> bool {
-        self.size[1] < NO_LONGER_LOW_FROM
+        self.size[1] < 155.0
     }
 
     pub fn is_wide(&self) -> bool {

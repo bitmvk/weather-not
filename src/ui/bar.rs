@@ -3,7 +3,6 @@ use super::palette::rgb;
 use super::parts::{FeltPress, Icon};
 use crate::barry::{Briefing, SplitMix64};
 use crate::place::Place;
-use crate::units::UnixSeconds;
 use crate::weather::HOUR;
 use rune::{Cx, Drag, Edge, El, Phase, ScrollSpec, Transition, Tx, col, el, row};
 
@@ -157,13 +156,11 @@ fn glance(s: &State, place: &Place) -> Option<String> {
         return Some(alert.title.clone());
     }
     let briefing = Briefing::new(forecast, place, s.units(), s.now);
-    let mut random = SplitMix64(seed_for_an_hour(place, s.now));
+    let hour = (s.now / HOUR) as u64;
+    let same_all_hour =
+        place.key().bytes().fold(hour, |seed, byte| seed.wrapping_mul(31).wrapping_add(u64::from(byte)));
+    let mut random = SplitMix64(same_all_hour);
     Some(briefing.headline(s.level(), &[], &mut random).head.join(" "))
-}
-
-fn seed_for_an_hour(place: &Place, now: UnixSeconds) -> u64 {
-    let hour = (now / HOUR) as u64;
-    place.key().bytes().fold(hour, |seed, byte| seed.wrapping_mul(31).wrapping_add(u64::from(byte)))
 }
 
 pub fn search_field(s: &State) -> El {

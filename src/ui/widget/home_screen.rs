@@ -17,8 +17,7 @@ fn notes_file(id: i32) -> String {
     format!("widget_{id}.json")
 }
 
-type Listener = Box<dyn Fn(Vec<Placed>) + Send>;
-static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
+static LISTENER: Mutex<Option<Box<dyn Fn(Vec<Placed>) + Send>>> = Mutex::new(None);
 
 pub fn placed() -> Vec<Placed> {
     store::read(PLACED_FILE).unwrap_or_default()
@@ -56,13 +55,11 @@ impl ToDraw {
     }
 }
 
-type SecondsUntilAForecastIsDue = Option<i64>;
-
 pub fn draw_every_widget(
     all: &[ToDraw],
     on_light: bool,
     mut show: impl FnMut(&ToDraw, Vec<Picture>) -> Result<(), String>,
-) -> Result<SecondsUntilAForecastIsDue, String> {
+) -> Result<Option<i64>, String> {
     let placed: Vec<Placed> = all.iter().map(ToDraw::placed).collect();
     set_placed(placed.clone());
     if all.is_empty() {
@@ -133,7 +130,7 @@ impl HomeScreen {
         self.settings.place_of(spot).filter(|_| self.settings.onboarded)
     }
 
-    fn widget(&self, placed: &Placed, on_light: bool) -> (Widget, SecondsUntilAForecastIsDue) {
+    fn widget(&self, placed: &Placed, on_light: bool) -> (Widget, Option<i64>) {
         let (settings, choice, file) = (&self.settings, self.settings.widget(placed), notes_file(placed.id));
         let mut notes: Notes = store::read(&file).unwrap_or_default();
         let find = |place: &Place, source| store::load_forecast(place, source, self.now).map(Rc::new);
@@ -142,7 +139,7 @@ impl HomeScreen {
         if self.update(&mut notes, &showing, level, &choice.spot) {
             store::write(&file, &notes);
         }
-        let due = self.due_in(&choice.spot, &showing);
+        let due = self.seconds_until_due(&choice.spot, &showing);
         let widget = Widget {
             design: design::find_or_first(&settings.design_id),
             always_print: settings.always_print,
@@ -172,7 +169,7 @@ impl HomeScreen {
         found(wanted, self.settings.source).or_else(what_was_shown_before).unwrap_or_else(nothing_yet)
     }
 
-    fn due_in(&self, spot: &Spot, showing: &Showing) -> SecondsUntilAForecastIsDue {
+    fn seconds_until_due(&self, spot: &Spot, showing: &Showing) -> Option<i64> {
         let wanted = self.wanted(spot)?;
         let is_what_is_wanted = |forecast: &&Rc<Forecast>| {
             let is_here = showing.place.as_ref().is_some_and(|place| place.key() == wanted.key());
@@ -240,7 +237,7 @@ mod tests {
         let show = |home: &HomeScreen, before: Option<&(Place, Source)>, saved: &[&Place]| {
             let find = |place: &Place, from| (from == source && saved.contains(&place)).then(|| forecast.clone());
             let showing = home.show(&Spot::App, before, find);
-            let due = home.due_in(&Spot::App, &showing);
+            let due = home.seconds_until_due(&Spot::App, &showing);
             (showing.place.map(|place| place.name), showing.forecast.is_some(), due)
         };
 

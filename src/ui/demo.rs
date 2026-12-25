@@ -8,9 +8,7 @@ use crate::units::Units;
 use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
 use std::f32::consts::PI;
 
-type NameAndSetup = (&'static str, fn(&mut State));
-
-pub const SCENES: &[NameAndSetup] = &[
+pub const SCENES: &[(&str, fn(&mut State))] = &[
     ("welcome", |s| s.step = Some(Step::Level)),
     ("where", |s| s.step = Some(Step::Place)),
     ("source", |s| {

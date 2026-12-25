@@ -68,10 +68,6 @@ impl Spot {
         }
     }
 
-    pub fn goes_with_the_app(&self) -> bool {
-        *self == Spot::App
-    }
-
     pub fn city(&self) -> Option<&Place> {
         if let Spot::City(city) = self { Some(city) } else { None }
     }
