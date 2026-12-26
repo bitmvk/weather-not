@@ -1849,6 +1849,7 @@ dependencies = [
  "jiff",
  "jni",
  "rune",
+ "rune-font",
  "serde",
  "serde_json",
  "tiny-skia",

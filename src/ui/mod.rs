@@ -27,6 +27,7 @@ use rune::{App, AppSpec, Cx, El, el};
 
 mod fonts {
     pub const ARCHIVO: &[u8] = include_bytes!("../../assets/fonts/Archivo.ttf");
+    pub const COUSINE: &[u8] = include_bytes!("../../assets/fonts/Cousine-Bold.ttf");
 }
 
 const FONTS: &[&[u8]] = &[
@@ -42,6 +43,7 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/Jersey10.ttf"),
     include_bytes!("../../assets/fonts/GoogleSansFlex.ttf"),
     include_bytes!("../../assets/fonts/Inter.ttf"),
+    fonts::COUSINE,
 ];
 
 const ENOUGH_FRAMES_FOR_A_DRIFTING_SKY: f32 = 40.0;

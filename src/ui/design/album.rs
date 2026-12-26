@@ -22,4 +22,14 @@ impl Album {
         }
         shown.pixels.clone()
     }
+
+    pub fn upload_once(&self, name: &str, size: [usize; 2], paint: impl FnOnce() -> Vec<u8>) -> Pixels {
+        let mut album = self.0.borrow_mut();
+        let shown = album.entry(name.to_owned()).or_default();
+        if shown.size != size {
+            shown.pixels.set(size[0] as u32, size[1] as u32, paint());
+            shown.size = size;
+        }
+        shown.pixels.clone()
+    }
 }

@@ -9,7 +9,7 @@ pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
 use super::design::slide::Bubble;
-use super::design::{classic, grouped, one_ui, pixel};
+use super::design::{ascii, classic, grouped, one_ui, pixel};
 use super::desk::{self, Desk};
 use super::failures::Failures;
 use super::hand::Hand;
@@ -79,6 +79,7 @@ pub struct State {
     pub bubble: Bubble,
     pub classic: classic::Own,
     pub pixel: pixel::Own,
+    pub ascii: ascii::Own,
     pub grouped: grouped::Marks,
     pub one_ui: one_ui::Own,
     pub map: Map,
@@ -111,6 +112,7 @@ impl State {
             bubble: Bubble::default(),
             classic: classic::Own::new(),
             pixel: pixel::Own::default(),
+            ascii: ascii::Own::default(),
             grouped: grouped::Marks::default(),
             one_ui: one_ui::Own::default(),
             map: Map::new(settings.map_style),
@@ -240,6 +242,7 @@ impl State {
         self.settings.design_id = id.to_owned();
         self.settings.save();
         (self.hour, self.classic, self.pixel) = (None, classic::Own::new(), pixel::Own::default());
+        self.ascii = ascii::Own::default();
     }
 
     pub fn set_units(&mut self, units: Units) {

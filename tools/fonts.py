@@ -20,6 +20,7 @@ AXES_OF_ONE_UI = {"opsz": 18, "wght": (400, 700)}
 NO_AXES = {}
 RULES_THAT_PUT_LETTERS_TOGETHER = ("kern", "liga", "mark", "mkmk", "ccmp", "locl", "calt")
 ACCENTS_ARE_READY_MADE = ()
+EVERY_LETTER_KEEPS_ITS_COLUMN = ()
 
 FAMILY_NAME = 1
 TYPOGRAPHIC_FAMILY_AND_STYLE = (16, 17)
@@ -64,7 +65,7 @@ def main():
         description="Cuts the app's fonts down to what it draws with them, which makes them about seven times smaller."
     )
     fonts_and_where_from = (
-        f"Archivo, Google Sans Flex, Inter, Jersey 10 and the handwriting from {GOOGLE_FONTS}, "
+        f"Archivo, Cousine, Google Sans Flex, Inter, Jersey 10 and the handwriting from {GOOGLE_FONTS}, "
         f"Bedstead from {BEDSTEAD_FONTS}"
     )
     parser.add_argument("source", help=f"folder with the full fonts: {fonts_and_where_from}")
@@ -74,6 +75,7 @@ def main():
     cut(paths, "GoogleSansFlex.ttf", PRINTED_LETTERS, axes=AXES_OF_MATERIAL)
     cut(paths, "Inter.ttf", PRINTED_LETTERS, axes=AXES_OF_ONE_UI)
     cut(paths, "Jersey10.ttf", PRINTED_LETTERS)
+    cut(paths, "Cousine-Bold.ttf", PRINTED_LETTERS, EVERY_LETTER_KEEPS_ITS_COLUMN)
     for name in HANDWRITING:
         cut(paths, f"{name}.ttf", LETTERS_BARRY_WRITES)
     for width in BEDSTEAD_WIDTHS:

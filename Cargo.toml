@@ -25,6 +25,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f12
     "uber-shaders",
     "wgsl-compiler",
 ] }
+rune-font = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250", default-features = false }
 jiff = { version = "0.2", features = ["serde", "tzdb-bundle-always"] }
 image-webp = "0.2"
 serde = { version = "1", features = ["derive", "rc"] }

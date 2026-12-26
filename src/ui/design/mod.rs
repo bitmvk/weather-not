@@ -1,4 +1,5 @@
 mod album;
+pub mod ascii;
 mod chart;
 pub mod classic;
 pub mod grouped;
@@ -48,7 +49,8 @@ pub enum Home<'a> {
     AdBreak(&'a AdBreak),
 }
 
-pub static DESIGNS: &[Design] = &[classic::DESIGN, teletext::DESIGN, pixel::DESIGN, material::DESIGN, one_ui::DESIGN];
+pub static DESIGNS: &[Design] =
+    &[classic::DESIGN, teletext::DESIGN, pixel::DESIGN, material::DESIGN, one_ui::DESIGN, ascii::DESIGN];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];
 
 pub fn find_or_first(id: &str) -> &'static Design {

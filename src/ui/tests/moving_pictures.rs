@@ -6,8 +6,10 @@ struct MovingPicture {
     in_a_second_of_rain: std::ops::RangeInclusive<u32>,
 }
 
-const MOVING_PICTURES: [MovingPicture; 1] =
-    [MovingPicture { design: "pixel", drawn: |s| s.pixel.beats(), in_a_second_of_rain: 9..=13 }];
+const MOVING_PICTURES: [MovingPicture; 2] = [
+    MovingPicture { design: "pixel", drawn: |s| s.pixel.beats(), in_a_second_of_rain: 9..=13 },
+    MovingPicture { design: "ascii", drawn: |s| s.ascii.beats(), in_a_second_of_rain: 7..=9 },
+];
 
 #[test]
 fn barrys_line_is_typed_a_few_letters_at_a_time() {
@@ -24,6 +26,7 @@ fn barrys_line_is_typed_a_few_letters_at_a_time() {
         rt.update(|s, _| {
             s.frozen = false;
             s.pixel = design::pixel::Own::default();
+            s.ascii = design::ascii::Own::default();
         });
         let mut typed = Vec::new();
         for _ in 0..2 {

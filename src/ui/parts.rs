@@ -13,6 +13,7 @@ pub mod family {
     pub const PIXEL: &str = "Jersey 10";
     pub const MATERIAL: &str = "Google Sans Flex";
     pub const ONE_UI: &str = "Inter";
+    pub const LINE_PRINTER: &str = "Cousine";
 }
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {

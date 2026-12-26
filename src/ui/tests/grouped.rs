@@ -3,7 +3,7 @@ use crate::appearance::Appearance;
 use crate::ui::palette::rgb;
 use rune::ElementInfo;
 
-const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 2] = ["material", "one-ui"];
+const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 3] = ["material", "one-ui", "ascii"];
 const NARROW_AND_USUAL_PHONES: [f32; 2] = [320.0, 360.0];
 
 fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {

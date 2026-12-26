@@ -218,6 +218,7 @@ pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
         "-grey" => |s| clear_with_colors_from(s, 0x757575),
     },
     scenes_of_a_design_that_follows_the_phone!("one-ui"),
+    scenes_of_a_design_that_follows_the_phone!("ascii"),
     &[
         ("teletext", |s| teletext(s, |s| rain(s, 2))),
         ("teletext-hour", |s| {
