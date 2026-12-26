@@ -13,6 +13,7 @@ use crate::weather::forecast::temperatures;
 use crate::weather::{Hour, Sky};
 use rune::text::measure;
 use rune::{Color, El, LineCap, Shape, canvas, col, el, row};
+use std::f32::consts::FRAC_PI_2;
 
 const SIDE: f32 = 12.0;
 const ICON: f32 = 24.0;
@@ -429,12 +430,14 @@ impl Page<'_> {
         });
         let mut ends_at = 0;
         let nights = hours.chunk_by(|a, b| face.report.is_dark(a) == face.report.is_dark(b)).filter_map(|part| {
-            const STRENGTH: f32 = 0.06;
-            const CORNER: f32 = 12.0;
+            const HOURS_OF_TWILIGHT: f32 = 1.5;
             ends_at += part.len();
             let left = (ends_at - part.len()) as f32 * wide;
-            let night = el().absolute(left, top).size(part.len() as f32 * wide, height - foot - top);
-            face.report.is_dark(&part[0]).then(|| night.radius(CORNER).fill(look.inks.ink.alpha(STRENGTH)))
+            let night = el().absolute(left, 0.0).size(part.len() as f32 * wide, height);
+            let [day, dark] = [0.0, 0.08].map(|strength| look.inks.ink.alpha(strength));
+            let twilight = (HOURS_OF_TWILIGHT / part.len() as f32).min(0.5);
+            let stops = [(0.0, day), (twilight, dark), (1.0 - twilight, dark), (1.0, day)];
+            face.report.is_dark(&part[0]).then(|| night.linear_gradient(FRAC_PI_2, stops))
         });
         let rain = hours.iter().enumerate().filter_map(|(i, hour)| {
             const STRENGTH: f32 = 0.35;

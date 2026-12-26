@@ -146,11 +146,14 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
 
     let cloud = rune_param(CLOUD) * in_sight;
     if (cloud > 0.0) {
-        let n = soft_noise(vec2<f32>(p.x * 0.006 + t * 0.018, p.y * 0.012));
-        c = mix(c, c + (n - 0.5) * 0.34, cloud * (1.0 - softness));
-        let bank = soft_noise(vec2<f32>(p.x * 0.0045 + t * 0.012, p.y * 0.0085));
-        let lit = c + (vec3<f32>(1.0) - c) * mix(0.18, 0.32, is_a_light_sky);
-        c = mix(c, lit, smoothstep(0.42, 0.72, bank) * (1.0 - 0.8 * in.uv.y) * cloud * softness);
+        if (softness > 0.0) {
+            let bank = soft_noise(vec2<f32>(p.x * 0.0045 + t * 0.012, p.y * 0.0085));
+            let lit = c + (vec3<f32>(1.0) - c) * mix(0.18, 0.32, is_a_light_sky);
+            c = mix(c, lit, smoothstep(0.42, 0.72, bank) * (1.0 - 0.8 * in.uv.y) * cloud);
+        } else {
+            let n = soft_noise(vec2<f32>(p.x * 0.006 + t * 0.018, p.y * 0.012));
+            c = mix(c, c + (n - 0.5) * 0.34, cloud);
+        }
     }
 
     let fog = rune_param(FOG) * in_sight;
@@ -199,12 +202,15 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
 
     let lightning = rune_param(LIGHTNING) * in_sight;
     if (lightning > 0.0) {
-        let turn = floor(t / SECONDS_BETWEEN_FLASHES);
-        let since = t - turn * SECONDS_BETWEEN_FLASHES - 1.0 - 3.0 * hash_alike_on_every_chip(vec2<f32>(turn, 2.0));
-        let dim_slow_flash = smoothstep(0.0, 0.08, since) * exp(-max(since, 0.0) * 4.0);
-        c = mix(c, vec3<f32>(0.86, 0.88, 1.0), dim_slow_flash * 0.3 * lightning * (1.0 - in.uv.y * 0.6) * (1.0 - softness));
-        let bolt = lightning_bolt((p - beside_the_reading + vec2<f32>(0.0, 14.0)) * 1.55) * (1.0 - before_what_falls);
-        c = mix(c, vec3<f32>(1.0, 0.93, 0.7), bolt * lightning * softness);
+        if (softness > 0.0) {
+            let bolt = lightning_bolt((p - beside_the_reading + vec2<f32>(0.0, 14.0)) * 1.55) * (1.0 - before_what_falls);
+            c = mix(c, vec3<f32>(1.0, 0.93, 0.7), bolt * lightning);
+        } else {
+            let turn = floor(t / SECONDS_BETWEEN_FLASHES);
+            let since = t - turn * SECONDS_BETWEEN_FLASHES - 1.0 - 3.0 * hash_alike_on_every_chip(vec2<f32>(turn, 2.0));
+            let dim_slow_flash = smoothstep(0.0, 0.08, since) * exp(-max(since, 0.0) * 4.0);
+            c = mix(c, vec3<f32>(0.86, 0.88, 1.0), dim_slow_flash * 0.3 * lightning * (1.0 - in.uv.y * 0.6));
+        }
     }
 
     let towards_the_hours = smoothstep(size.y - 150.0, size.y, p.y);

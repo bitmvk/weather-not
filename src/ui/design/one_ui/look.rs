@@ -132,7 +132,7 @@ impl Colours {
             pill: plain_block.mix(WHITE, 0.08),
             line: plain_block.mix(plain.ink, 0.12),
             card: plain_block.mix(WHITE, 0.06),
-            picked: plain_block.mix(plain.accent, if appearance.is_dark { 0.3 } else { 0.16 }),
+            picked: plain_block.mix(plain.accent, if appearance.is_dark { 0.22 } else { 0.16 }),
             ..plain
         }
     }
