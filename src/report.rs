@@ -6,6 +6,7 @@ use crate::units::{
     Celsius, DegreesFromNorth, Extent, KilometresPerHour, Millimetres, Percent, Units, UnixSeconds, ZeroToOne,
     chance_worth_saying, compass, initials_of_the_compass, percent,
 };
+use crate::weather::moon::{Phase, share_of_the_moon_that_is_lit};
 use crate::weather::sun::{Daylight, SunHeight};
 use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
 
@@ -32,6 +33,7 @@ pub enum Subject {
     NextSunrise,
     LikelyRange,
     RainAndSnow,
+    Moon,
 }
 
 impl Subject {
@@ -52,6 +54,7 @@ impl Subject {
             Subject::NextSunrise => "Next sunrise",
             Subject::LikelyRange => "Likely range",
             Subject::RainAndSnow => "Rain and snow",
+            Subject::Moon => "Moon",
         }
     }
 }
@@ -405,7 +408,7 @@ impl<'a> Report<'a> {
                 } else {
                     "Steady"
                 };
-                detail(format!("{pressure:.0} hPa"), Subject::Pressure, trend)
+                detail(units.pressure(pressure), Subject::Pressure, trend)
             }),
             Fact::Visibility => now.visibility.map(|km| {
                 let word = match km {
@@ -419,6 +422,7 @@ impl<'a> Report<'a> {
             Fact::Gusts => now.gust.map(|gust| detail(units.wind(gust), Subject::GustsNow, units.wind_unit())),
             Fact::Cloud => now.cloud.map(cloud_cover),
             Fact::Daylight => Some(self.daylight(self.time)),
+            Fact::Moon => Some(self.moon(self.time)),
             Fact::Wind => Some(detail(units.wind(now.wind), Subject::WindNow, units.wind_unit())),
             Fact::FeelsLike | Fact::ChanceOfRain | Fact::AmountOfRain | Fact::LikelyRange => None,
         }
@@ -443,9 +447,10 @@ impl<'a> Report<'a> {
                 gust.map(|g| detail(units.wind(g), Subject::TopGust, units.wind_unit()))
             }
             Fact::Daylight => Some(self.daylight(day.start)),
+            Fact::Moon => Some(self.moon(day.start)),
             Fact::Cloud => mean(|h| h.cloud).map(cloud_cover),
             Fact::LikelyRange => mean(|h| h.margin).map(|m| detail(units.margin(m), Subject::LikelyRange, "")),
-            Fact::Pressure => mean(|h| h.pressure).map(|p| detail(format!("{p:.0} hPa"), Subject::Pressure, "")),
+            Fact::Pressure => mean(|h| h.pressure).map(|p| detail(units.pressure(p), Subject::Pressure, "")),
             Fact::DewPoint => mean(|h| h.dew).map(|d| detail(units.temp(d), Subject::DewPoint, "")),
             Fact::Wind => Some(detail(units.wind(day.wind), Subject::StrongestWind, units.wind_unit())),
             Fact::AmountOfRain => Some(detail(units.rain(day.water), Subject::RainAndSnow, "")),
@@ -521,11 +526,19 @@ impl<'a> Report<'a> {
             Fact::Uv => of_an_hour(["UV", "UV"], format!("{:.0}", hour.uv?), ""),
             Fact::Cloud => of_an_hour(["Cloud", "cloud"], percent(hour.cloud?), ""),
             Fact::DewPoint => of_an_hour(["Dew point", "dew"], units.temp(hour.dew?), ""),
-            Fact::Pressure => of_an_hour(["Pressure", "hPa"], format!("{:.0}", hour.pressure?), "hPa"),
+            Fact::Pressure => {
+                let unit = units.pressure_unit();
+                of_an_hour(["Pressure", unit], units.pressure_number(hour.pressure?), unit)
+            }
             Fact::Visibility => of_an_hour(["Visibility", "sight"], units.distance(hour.visibility?), ""),
             Fact::Wind => of_an_hour(["Wind", "wind"], units.wind(hour.wind), units.wind_unit()),
             Fact::FeelsLike => of_an_hour(["Feels like", "feels"], units.temp(hour.feels), ""),
-            Fact::ChanceOfRain | Fact::AmountOfRain | Fact::LikelyRange | Fact::AirQuality | Fact::Daylight => None,
+            Fact::ChanceOfRain
+            | Fact::AmountOfRain
+            | Fact::LikelyRange
+            | Fact::AirQuality
+            | Fact::Daylight
+            | Fact::Moon => None,
         }
     }
 
@@ -545,10 +558,10 @@ impl<'a> Report<'a> {
             Fact::DewPoint => "Dew",
             Fact::Uv => "UV",
             Fact::Cloud => "Cloud",
-            Fact::Pressure => "hPa",
+            Fact::Pressure => units.pressure_unit(),
             Fact::Visibility => units.distance_unit(),
             Fact::LikelyRange => "Likely",
-            Fact::AirQuality | Fact::Daylight => return None,
+            Fact::AirQuality | Fact::Daylight | Fact::Moon => return None,
         };
         let value = |hour: &Hour| match fact {
             Fact::ChanceOfRain => Some(self.rain_of(hour, hours)),
@@ -638,6 +651,12 @@ impl<'a> Report<'a> {
                 detail(next.map_or("None".into(), |day| self.zone.date(day)), Subject::NextSunrise, "")
             }
         }
+    }
+
+    fn moon(&self, time: UnixSeconds) -> Detail {
+        let midnight = self.zone.midnight(time);
+        let lit = share_of_the_moon_that_is_lit(midnight + DAY / 2);
+        detail(format!("{} lit", percent(lit)), Subject::Moon, Phase::on_the_day_from(midnight).name()).reaching(lit)
     }
 
     pub fn updated(&self) -> String {
@@ -786,6 +805,7 @@ pub fn title_in_two_rows(title: &str) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::shown::FactsToShow;
+    use crate::units::SetOfUnits;
     use crate::weather::{Air, RainByQuarterHour};
 
     const HOURS_OF_THE_FORECAST: i64 = 72;
@@ -831,7 +851,7 @@ mod tests {
     fn with_a_report<T>(hour: Hour, shown: &Shown, look: impl FnOnce(&Report) -> T) -> T {
         let glasgow = crate::place::nearest_built_in_town(55.86, -4.25).unwrap();
         let (forecast, script) = (forecast_with(hour), Script::default());
-        look(&Report::new(&glasgow, &forecast, &script, Units::Metric, shown, 600))
+        look(&Report::new(&glasgow, &forecast, &script, SetOfUnits::Metric.units(), shown, 600))
     }
 
     fn subjects(details: Vec<Detail>) -> Vec<Subject> {

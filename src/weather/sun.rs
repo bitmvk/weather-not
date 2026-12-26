@@ -53,11 +53,15 @@ impl Sun {
     }
 }
 
-fn declination_and_equation_of_time_in_radians_by_noaa(time: UnixSeconds) -> (f64, f64) {
+pub(super) fn centuries_since_2000(time: UnixSeconds) -> f64 {
     const JULIAN_DAY_OF_1970: f64 = 2_440_587.5;
     const JULIAN_DAY_OF_2000: f64 = 2_451_545.0;
     const DAYS_IN_A_CENTURY: f64 = 36_525.0;
-    let century = (time as f64 / DAY as f64 + JULIAN_DAY_OF_1970 - JULIAN_DAY_OF_2000) / DAYS_IN_A_CENTURY;
+    (time as f64 / DAY as f64 + JULIAN_DAY_OF_1970 - JULIAN_DAY_OF_2000) / DAYS_IN_A_CENTURY
+}
+
+fn declination_and_equation_of_time_in_radians_by_noaa(time: UnixSeconds) -> (f64, f64) {
+    let century = centuries_since_2000(time);
     let mean = (280.46646 + century * 36_000.769_83).to_radians();
     let anomaly = (357.52911 + century * 35_999.050_29).to_radians();
     let eccentricity = 0.016_708_634;

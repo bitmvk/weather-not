@@ -6,7 +6,7 @@ use super::sky::Look;
 use super::theme::Theme;
 use crate::barry::{Level, Scene};
 use crate::place::Place;
-use crate::units::Units;
+use crate::units::SetOfUnits;
 use crate::weather::Source;
 use rune::{Cx, El, ScrollSpec, col, el, row};
 
@@ -136,8 +136,9 @@ pub fn units(s: &State, t: &Theme) -> El {
         .gap(8.0)
         .child(
             row().w_full().flex_wrap().gaps(8.0, 8.0).children(
-                Units::ALL.map(|units| t.chip(units.name(), s.units() == units, move |s, _| s.set_units(units))),
+                SetOfUnits::ALL
+                    .map(|set| t.chip(set.name(), s.units() == set.units(), move |s, _| s.use_the_set_of_units(set))),
             ),
         )
-        .child(t.note(s.units().about()))
+        .child(t.note(&s.units().about()))
 }

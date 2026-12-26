@@ -99,6 +99,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             Page::Settings => settings::view(s, cx),
             Page::Designs => settings::designs(s, cx),
             Page::WhatIsShown(place) => what_is_shown::page(s, cx, *place),
+            Page::Units => settings::each_unit(s, cx),
             Page::Lines => settings::all_lines(s, cx),
             Page::Preview(scene, index) => settings::preview(s, cx, *scene, *index),
             Page::Alerts => settings::alerts(s, cx),

@@ -292,7 +292,8 @@ pub fn grid(details: &[Detail]) -> El {
 fn card(Detail { subject, value, note, .. }: &Detail) -> El {
     let name_and_note = row()
         .w_full()
-        .gap(8.0)
+        .flex_wrap()
+        .gaps(8.0, 0.0)
         .justify_between()
         .child(print(subject.name(), 14.0, 400.0, WHITE))
         .child(print(note, 14.0, 400.0, WHITE.alpha(0.75)).shrink().truncate());

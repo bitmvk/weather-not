@@ -1,4 +1,4 @@
-use serde::de::IgnoredAny;
+use crate::saved;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,7 @@ pub enum Fact {
     LikelyRange,
     AirQuality,
     Daylight,
+    Moon,
 }
 
 impl Fact {
@@ -36,6 +37,7 @@ impl Fact {
             Fact::LikelyRange => "Likely range",
             Fact::AirQuality => "Air quality",
             Fact::Daylight => "Daylight",
+            Fact::Moon => "Moon",
         }
     }
 }
@@ -71,10 +73,10 @@ impl PlaceForFacts {
             ],
             PlaceForFacts::AnOpenHour => &[Gusts, Humidity, Uv, Cloud, DewPoint, Pressure, Visibility, Wind, FeelsLike],
             PlaceForFacts::BelowTheWeek => {
-                &[Humidity, DewPoint, Uv, AirQuality, Pressure, Visibility, Gusts, Cloud, Daylight, Wind]
+                &[Humidity, DewPoint, Uv, AirQuality, Pressure, Visibility, Gusts, Cloud, Daylight, Wind, Moon]
             }
             PlaceForFacts::ADaysPage => {
-                &[Humidity, Uv, Gusts, Daylight, Cloud, LikelyRange, Pressure, DewPoint, Wind, AmountOfRain]
+                &[Humidity, Uv, Gusts, Daylight, Cloud, LikelyRange, Pressure, DewPoint, Wind, AmountOfRain, Moon]
             }
         }
     }
@@ -87,7 +89,10 @@ impl PlaceForFacts {
                 let wind_and_feels_like_are_in_its_row = 2;
                 &all[..all.len() - wind_and_feels_like_are_in_its_row]
             }
-            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => all,
+            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => {
+                let the_moon_comes_only_when_chosen = 1;
+                &all[..all.len() - the_moon_comes_only_when_chosen]
+            }
         }
     }
 
@@ -127,32 +132,9 @@ impl Serialize for FactsToShow {
 
 impl<'de> Deserialize<'de> for FactsToShow {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<FactsToShow, D::Error> {
-        let saved: Option<Vec<SavedFact>> = Deserialize::deserialize(deserializer)?;
-        Ok(saved.map_or(FactsToShow::TheUsual, |facts| {
-            FactsToShow::Chosen(facts.into_iter().filter_map(SavedFact::known).collect())
-        }))
+        let chosen = saved::only_what_this_version_knows(deserializer)?;
+        Ok(chosen.map_or(FactsToShow::TheUsual, FactsToShow::Chosen))
     }
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum SavedFact {
-    Known(Fact),
-    OfALaterVersion(IgnoredAny),
-}
-
-impl SavedFact {
-    fn known(self) -> Option<Fact> {
-        match self {
-            SavedFact::Known(fact) => Some(fact),
-            SavedFact::OfALaterVersion(IgnoredAny) => None,
-        }
-    }
-}
-
-pub fn fact_if_this_version_knows_it<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Fact>, D::Error> {
-    let saved: Option<SavedFact> = Deserialize::deserialize(deserializer)?;
-    Ok(saved.and_then(SavedFact::known))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -319,7 +301,7 @@ mod tests {
         let on_the_screen =
             [Fact::Humidity, Fact::DewPoint, Fact::Uv, Fact::AirQuality, Fact::Pressure, Fact::Visibility];
         assert_eq!(usual.shown, on_the_screen);
-        assert_eq!(usual.not_shown, [Fact::Gusts, Fact::Cloud, Fact::Daylight, Fact::Wind]);
+        assert_eq!(usual.not_shown, [Fact::Gusts, Fact::Cloud, Fact::Daylight, Fact::Wind, Fact::Moon]);
         assert_eq!(usual.without(Fact::Uv), FactsToShow::Chosen([&on_the_screen[..2], &on_the_screen[3..]].concat()));
         assert_eq!(usual.with(Fact::Wind), FactsToShow::Chosen([&on_the_screen[..], &[Fact::Wind]].concat()));
         let FactsToShow::Chosen(moved) = usual.moved(5, 0) else { panic!("not chosen") };

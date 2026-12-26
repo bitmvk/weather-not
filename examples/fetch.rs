@@ -1,7 +1,7 @@
 use weather_not::{
     barry::{Briefing, Level, Script, SplitMix64},
     place,
-    units::Units,
+    units::SetOfUnits,
     weather::{Source, open_meteo},
 };
 
@@ -35,7 +35,7 @@ fn main() {
                 day.sky
             );
         }
-        let briefing = Briefing::new(&forecast, &here, Units::expected_in(&here.country_code), now);
+        let briefing = Briefing::new(&forecast, &here, SetOfUnits::expected_in(&here.country_code).units(), now);
         println!("  {:?} {:?} {:?}", briefing.scene, briefing.day, briefing.week);
         for level in Level::ALL {
             println!("  {:?}", briefing.write(level, &Script::default(), &mut SplitMix64::seeded_by_the_clock()));

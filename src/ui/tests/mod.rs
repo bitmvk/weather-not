@@ -7,6 +7,7 @@ mod moving_shaders;
 mod pages;
 mod pixel;
 mod teletext;
+mod units;
 mod what_is_shown;
 
 use super::design::DESIGNS;
@@ -72,7 +73,7 @@ pub fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
 
 pub fn tap_the_one_called(rt: &mut Runtime<State>, label: &str) {
     let all = rt.elements();
-    let one = all.iter().rfind(|e| e.label.as_deref() == Some(label));
+    let one = all.iter().rfind(|e| e.label.as_deref().or(e.text.as_deref()) == Some(label));
     let [x, y, wide, tall] = one.unwrap_or_else(|| panic!("nothing is called {label}")).rect;
     tap(rt, x + wide / 2.0, y + tall / 2.0);
     wait(rt, 60);

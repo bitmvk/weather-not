@@ -86,8 +86,10 @@ fn fall_and_sky(report: &Report, hour: &Hour, fall: Fall) -> El {
 
 fn facts(report: &Report, hour: &Hour) -> El {
     const MOST_IN_COLUMNS_OF_ONE_WIDTH: usize = 5;
+    const MOST_LETTERS_IN_A_COLUMN: usize = 5;
     let facts = report.facts_of(hour);
-    let are_in_columns = facts.len() <= MOST_IN_COLUMNS_OF_ONE_WIDTH;
+    let fits_a_column = |fact: &FactOfAnHour| fact.value.chars().count() <= MOST_LETTERS_IN_A_COLUMN;
+    let are_in_columns = facts.len() <= MOST_IN_COLUMNS_OF_ONE_WIDTH && facts.iter().all(fits_a_column);
     let width_of_a_column = (SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / MOST_IN_COLUMNS_OF_ONE_WIDTH as f32;
     let fact = |fact: FactOfAnHour| {
         let column = if are_in_columns { col().w(width_of_a_column) } else { col() };
