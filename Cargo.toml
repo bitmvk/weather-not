@@ -4,7 +4,7 @@ default-members = [".", "lint"]
 
 [package]
 name = "weather-not"
-version = "0.1.0-alpha.40"
+version = "0.1.0-alpha.41"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "A weather app for Android, presented by a fired TV weatherman."
