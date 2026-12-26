@@ -2,10 +2,10 @@ use super::picture::{bar_from_to, weather};
 use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::report::{self, Detail, FactOfAnHour, Report};
 use crate::shown::Fact;
-use crate::ui::app::State;
 use crate::ui::design::{button_that_closes_the_details, row_that_opens_a_day, row_that_opens_an_hour};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::wind_arrow;
+use crate::units::UnixSeconds;
 use crate::weather::forecast::temperatures_of_days;
 use crate::weather::{HOUR, Hour};
 use rune::{El, col, el, row};
@@ -87,11 +87,11 @@ impl ColumnsOfTheHours {
     }
 }
 
-pub fn hours(s: &State, g: Grid, report: &Report, hours: &[Hour]) -> El {
+pub fn hours(open: Option<UnixSeconds>, g: Grid, report: &Report, hours: &[Hour]) -> El {
     let columns = ColumnsOfTheHours::of(report, hours);
     let mut table = col().key("strip").w_full().pt(4.0).child(titles(g, columns.titles()));
     for (i, hour) in hours.iter().enumerate() {
-        let is_open = s.hour == Some(hour.time);
+        let is_open = open == Some(hour.time);
         let suns = report.suns(hour.time, hour.time + HOUR).into_iter().map(|sun| {
             let words = g.say(report.words_of(&sun), RED);
             el().key(format!("sun{}", sun.time)).w_full().h(26.0).child(g.from(1.0, words))
@@ -174,7 +174,10 @@ pub fn week(g: Grid, report: &Report) -> El {
     col().w_full().pt(4.0).child(titles).children(rows)
 }
 
-pub fn details(g: Grid, details: &[Detail]) -> El {
+pub fn details(g: Grid, band: El, details: &[Detail]) -> El {
+    if details.is_empty() {
+        return el();
+    }
     const NAMES_DOTS_AND_VALUES: usize = 26;
     const SPACES: usize = 2;
     let rows = details.iter().map(|Detail { subject, value, note, .. }| {
@@ -188,5 +191,5 @@ pub fn details(g: Grid, details: &[Detail]) -> El {
             .child(g.up_to(1.0 + NAMES_DOTS_AND_VALUES as f32, g.say(value, WHITE)))
             .child(g.from(28.0, g.say(note, CYAN)))
     });
-    col().w_full().py(10.0).children(rows)
+    col().w_full().child(band).child(col().w_full().py(10.0).children(rows))
 }

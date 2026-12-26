@@ -5,6 +5,7 @@ use super::palette::{Rgb, rgb};
 use super::theme::Theme;
 use super::widget::{Choice, Kind, Phone, Spot, Widget};
 use crate::barry::{Briefing, Level, SplitMix64};
+use crate::shown::Fact;
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
 
@@ -27,19 +28,39 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
             s.set_widget(id, |c| c.see_through = see_through);
         })
     });
-    let chips = |chips: Vec<El>| row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips);
     let content = col()
         .gap(30.0)
         .child(preview(s, cx, id, chosen.clone()))
         .child(t.section("What it shows").children(t.options(kinds)))
+        .children(facts(&t, id, &chosen))
         .child(cities(s, &t, id, &chosen.spot))
         .child(
             t.section("How rude is Barry?")
                 .child(t.note("Other people can see your home screen."))
-                .child(chips(std::iter::once(same).chain(levels).collect())),
+                .child(chips(std::iter::once(same).chain(levels))),
         )
-        .child(t.section("Behind it").child(chips(behind.into())));
+        .child(t.section("Behind it").child(chips(behind)));
     t.page(cx, "Widget", "widget", content)
+}
+
+fn chips(chips: impl IntoIterator<Item = El>) -> El {
+    row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips)
+}
+
+fn facts(t: &Theme, id: i32, choice: &Choice) -> Option<El> {
+    let kind = choice.kind();
+    let title = match kind {
+        Kind::Forecast | Kind::Hours => "Under each hour",
+        Kind::Week => "Under each day",
+        Kind::Small => "Beside the temperature",
+        Kind::Barry | Kind::Graph => return None,
+    };
+    let chip = |words: &str, fact: Option<Fact>| {
+        t.chip(words, choice.fact() == fact, move |s, _| s.set_widget(id, |c| c.fact = fact))
+    };
+    let usual = chip("The usual", None);
+    let facts = kind.facts_to_choose_from().iter().map(|&fact| chip(fact.name(), Some(fact)));
+    Some(t.section(title).child(chips(std::iter::once(usual).chain(facts))))
 }
 
 fn cities(s: &State, t: &Theme, id: i32, chosen: &Spot) -> El {

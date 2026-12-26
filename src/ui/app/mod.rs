@@ -21,6 +21,7 @@ use crate::appearance::{self, Appearance};
 use crate::barry::{Briefing, Level, Scene};
 use crate::net::Error;
 use crate::place::Place;
+use crate::shown::{FactsToShow, PlaceForFacts};
 use crate::store::Settings;
 use crate::units::{Units, UnixSeconds};
 use crate::weather::{Forecast, HOUR, MINUTE};
@@ -35,6 +36,7 @@ pub enum Page {
     Day(UnixSeconds),
     Settings,
     Designs,
+    WhatIsShown(PlaceForFacts),
     Lines,
     Preview(Scene, usize),
     Alerts,
@@ -264,6 +266,11 @@ impl State {
         self.settings.units = units;
         self.settings.save();
         self.brief();
+    }
+
+    pub fn show_facts(&mut self, place: PlaceForFacts, facts: FactsToShow) {
+        self.settings.shown.show(place, facts);
+        self.settings.save();
     }
 
     pub fn appearance_on_screen(&self) -> Appearance {

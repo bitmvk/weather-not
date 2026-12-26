@@ -7,6 +7,7 @@ mod moving_shaders;
 mod pages;
 mod pixel;
 mod teletext;
+mod what_is_shown;
 
 use super::design::DESIGNS;
 use super::*;
@@ -67,6 +68,14 @@ pub fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
 
 pub fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
     rt.elements().iter().filter(|e| e.key.as_deref() == Some(key)).map(|e| e.rect[1]).collect()
+}
+
+pub fn tap_the_one_called(rt: &mut Runtime<State>, label: &str) {
+    let all = rt.elements();
+    let one = all.iter().rfind(|e| e.label.as_deref() == Some(label));
+    let [x, y, wide, tall] = one.unwrap_or_else(|| panic!("nothing is called {label}")).rect;
+    tap(rt, x + wide / 2.0, y + tall / 2.0);
+    wait(rt, 60);
 }
 
 fn tap_on_the_home_screen(rt: &mut Runtime<State>, tap: widget::Tap) {

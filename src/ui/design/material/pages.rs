@@ -20,7 +20,7 @@ use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, SkyInks, always_in_its_place, sky_icon_in};
 use crate::ui::sky;
 use crate::units::ZeroToOne;
-use crate::weather::Sky;
+use crate::weather::{Hour, Sky};
 use rune::{Color, Cx, El, ScrollSpec, Tx, col, el, row};
 
 const APP_BAR: f32 = 64.0;
@@ -563,4 +563,11 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .child(weather)
         .child(cities)
         .child(map)
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let look = Look::new(s, cx, &sky::Look::of_report(report));
+    let title = look.title_of_a_card(Icon::Clock, "For example");
+    let hours = HoursInABlock { title, hours, after_the_block: el(), screen: Screen::OF_AN_EXAMPLE };
+    hours_in_a_block(s, look.grouped, report, hours)
 }

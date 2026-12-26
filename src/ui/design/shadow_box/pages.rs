@@ -18,6 +18,7 @@ use crate::ui::design::{
     severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
 };
 use crate::ui::parts::{Icon, always_in_its_place, family};
+use crate::weather::Hour;
 use rune::{Cx, El, Live, Pixels, ScrollPos, ScrollSpec, Tx, col, el, row};
 
 const BAR: f32 = 56.0;
@@ -310,8 +311,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, is_covered:
         .children(report.about_week().map(|words| title(look, words, BODY).pt(2.0)))
         .child(el().h(8.0))
         .child(week(look, report))
-        .child(title(look, "Right now", TITLE_OF_THE_WEEK).pt(BELOW_A_PART).pb(10.0))
-        .child(details(look, &report.details()))
+        .child(details(look, title(look, "Right now", TITLE_OF_THE_WEEK).pt(BELOW_A_PART).pb(10.0), &report.details()))
         .children(trouble)
         .child(button.child(look.note(words_of_the_button)));
     let hours = Hours {
@@ -378,10 +378,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let date = format!("{}, {}", report.date_of(index), report.away(index));
     let facts = [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)];
     let facts = facts.map(|fact| look.news.tell(fact, BODY, look.colours.on_the_front.ink));
-    let after_the_hours = col()
-        .w_full()
-        .child(title(&look, "The day", TITLE_OF_THE_WEEK).pt(14.0).pb(10.0))
-        .child(details(&look, &report.details_of(day)));
+    let title_of_the_day = title(&look, "The day", TITLE_OF_THE_WEEK).pt(14.0).pb(10.0);
+    let after_the_hours = details(&look, title_of_the_day, &report.details_of(day));
     let hours = Hours {
         hours: report.forecast.hours_of(day),
         after_the_hours,
@@ -486,4 +484,11 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .h(tall)
         .child(paper_at_the_foot(&look, &shown, zoom_that_leaves_room_for_barry(cx), tall))
         .child(bar.view().pb(cx.safe_area()[2]).h(tall))
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let look = Look::new(s.shadow_box.home.show(s, Sight::of_report(report)).colours, cx);
+    let hours = Hours { hours, after_the_hours: el(), screen: Screen::OF_AN_EXAMPLE };
+    let hours = hours::view(s, look, report, hours, &s.shadow_box.day.hole);
+    el().w_full().fill(look.colours.front.into()).child(hours)
 }

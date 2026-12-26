@@ -125,6 +125,9 @@ macro_rules! few_and_many_facts {
                 rain_with(s, many_facts());
                 open_day(s, 2);
             },
+            "-choose-hours" => |s| choose(s, PlaceForFacts::TheHours, Shown::default()),
+            "-choose-hours-when-full" => |s| choose(s, PlaceForFacts::TheHours, many_facts()),
+            "-choose-cards" => |s| choose(s, PlaceForFacts::BelowTheWeek, few_facts()),
         }
     };
 }
@@ -371,6 +374,12 @@ fn rain_in_clean_words(s: &mut State) {
 fn rain_with(s: &mut State, shown: Shown) {
     s.settings.shown = shown;
     rain(s, 2);
+}
+
+fn choose(s: &mut State, place: PlaceForFacts, shown: Shown) {
+    rain_with(s, shown);
+    s.open(Page::Settings);
+    s.open(Page::WhatIsShown(place));
 }
 
 fn few_facts() -> Shown {

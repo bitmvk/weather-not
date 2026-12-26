@@ -31,6 +31,7 @@ pub const DESIGN: Design = Design {
     home: pages::home,
     bar: pages::bar,
     day: pages::day,
+    example_of_the_hours: pages::example_of_the_hours,
     line: pages::line,
     widget: |widget, size, _| widget::view(widget, size),
     step: |_, _, _| false,

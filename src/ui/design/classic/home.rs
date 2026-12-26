@@ -6,6 +6,7 @@ use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::State;
 use crate::ui::bar;
+use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, button_that_may_help, button_that_updates_and_its_words, row_that_opens_a_day,
     severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
@@ -15,8 +16,8 @@ use crate::ui::palette::{Rgb, WHITE, heat, rgb};
 use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style, wind_arrow};
 use crate::ui::sky::{self, Look};
 use crate::units::{Celsius, Extent};
-use crate::weather::forecast::temperatures_of_days;
 use crate::weather::{Alert, Day, Source};
+use crate::weather::{Hour, forecast::temperatures_of_days};
 use rune::{Cx, El, Transition, col, el, row, text};
 use std::f32::consts::PI;
 
@@ -312,4 +313,18 @@ fn footer(s: &State, report: &Report) -> El {
     let button = button.min_h(44.0).items_center().child(words);
     let trouble = s.error().map(|error| trouble(error, report.forecast.source));
     col().w_full().px(SIDE).pt(14.0).gap(4.0).children(trouble).child(button)
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let screen = Screen::OF_AN_EXAMPLE;
+    let sheet = Sheet {
+        key: screen.key,
+        width: cx.window_size().0,
+        y_on_screen: 0.0,
+        start_of_the_hours: 0.0,
+        visible_from_top_to_bottom: screen.visible_from_top_to_bottom,
+        is_covered: screen.is_covered,
+    };
+    let strip = strip::view(s, report, hours, "For example", None, Look::of_report(report).mood, sheet);
+    el().w_full().pb(LIP).child(strip.view)
 }

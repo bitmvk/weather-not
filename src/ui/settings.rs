@@ -4,7 +4,7 @@ use super::onboarding::units;
 use super::palette::{WHITE, rgb};
 use super::parts::{FeltPress, Icon};
 use super::theme::Theme;
-use super::widget_page;
+use super::{what_is_shown, widget_page};
 use crate::barry::lines::{self, LevelBlocks, Sayings};
 use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
 use crate::weather::{Source, open_meteo};
@@ -50,6 +50,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
             &format!("Design, {}", design.name),
             |s, _| s.open(Page::Designs),
         )))
+        .child(what_is_shown::rows(s, &t))
         .child(t.section("How rude is Barry?").children(t.options(levels)))
         .child(widget_page::list(s, &t))
         .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))

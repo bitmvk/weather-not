@@ -46,6 +46,7 @@ pub struct Design {
     pub home: fn(&State, &Cx<State>, &Home, bool) -> El,
     pub bar: fn(&State, &Cx<State>) -> El,
     pub day: fn(&State, &Cx<State>, &Report, usize) -> El,
+    pub example_of_the_hours: fn(&State, &Cx<State>, &Report, &[Hour]) -> El,
     pub line: fn(&State, &Cx<State>, Scene, &Spoken) -> El,
     pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,

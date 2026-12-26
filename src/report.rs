@@ -69,6 +69,15 @@ fn detail(value: String, subject: Subject, note: impl Into<String>) -> Detail {
 }
 
 impl Detail {
+    pub fn value_with_unit(&self) -> String {
+        match self.subject {
+            Subject::GustsNow | Subject::TopGust | Subject::WindNow | Subject::StrongestWind => {
+                format!("{} {}", self.value, self.note)
+            }
+            _ => self.value.clone(),
+        }
+    }
+
     fn reaching(self, share: f32) -> Detail {
         Detail { share_of_its_scale: Some(share.clamp(0.0, 1.0)), ..self }
     }
@@ -340,6 +349,26 @@ impl<'a> Report<'a> {
             Daylight::Between { .. } => format!("Sun from {}", self.sunrise_to_sunset(day)),
             Daylight::AllDay => "The sun never sets".to_owned(),
             Daylight::Never => "The sun never rises".to_owned(),
+        }
+    }
+
+    pub fn value_right_now(&self, place: PlaceForFacts, fact: Fact) -> Option<String> {
+        match place {
+            PlaceForFacts::TheHours | PlaceForFacts::AnOpenHour => self.value_of_this_hour(fact),
+            PlaceForFacts::BelowTheWeek => self.detail_of_now(fact).map(|detail| detail.value_with_unit()),
+            PlaceForFacts::ADaysPage => {
+                self.detail_of_a_day(fact, self.days.first()?).map(|detail| detail.value_with_unit())
+            }
+        }
+    }
+
+    fn value_of_this_hour(&self, fact: Fact) -> Option<String> {
+        let (units, hour) = (self.units, &self.ahead[0]);
+        match fact {
+            Fact::ChanceOfRain => hour.chance.map(percent),
+            Fact::AmountOfRain => Some(units.rain(hour.water)),
+            Fact::LikelyRange => hour.margin.map(|margin| units.margin(margin)),
+            _ => self.fact_of_an_hour(fact, hour).map(|fact| fact.value_with_unit()),
         }
     }
 
@@ -627,6 +656,21 @@ pub fn name_of_what_falls_on(days: &[Day]) -> &'static str {
 
 pub fn name_of_what_falls(hours: &[Hour]) -> &'static str {
     snow_or_rain(hours.iter().any(Hour::is_snowy))
+}
+
+pub fn name_of_a_fact(fact: Fact, place: PlaceForFacts) -> &'static str {
+    let subject = match (place, fact) {
+        (PlaceForFacts::TheHours | PlaceForFacts::AnOpenHour, _) => return fact.name(),
+        (_, Fact::Uv) => Subject::PeakUv,
+        (_, Fact::Cloud) => Subject::CloudCover,
+        (_, Fact::AmountOfRain) => Subject::RainAndSnow,
+        (PlaceForFacts::BelowTheWeek, Fact::Gusts) => Subject::GustsNow,
+        (PlaceForFacts::BelowTheWeek, Fact::Wind) => Subject::WindNow,
+        (PlaceForFacts::ADaysPage, Fact::Gusts) => Subject::TopGust,
+        (PlaceForFacts::ADaysPage, Fact::Wind) => Subject::StrongestWind,
+        _ => return fact.name(),
+    };
+    subject.name()
 }
 
 fn snow_or_rain(is_snowy: bool) -> &'static str {

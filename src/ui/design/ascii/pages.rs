@@ -502,3 +502,10 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .fill(paper.inks.paper.into())
         .child(block.print(&s.ascii.album, "bar").absolute(0.0, 0.0).inert())
 }
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let paper = paper_for_a_page(cx, inks_on_screen(s));
+    let mut roll = Roll::new(paper, &s.ascii.album, "example");
+    hours_and_their_card(&mut roll, s, paper, report, hours, Screen::OF_AN_EXAMPLE);
+    roll.on_striped_paper(0, 0.0)
+}
