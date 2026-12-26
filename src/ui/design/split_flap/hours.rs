@@ -8,6 +8,7 @@ use super::pace::SLIDING;
 use super::signs::Signs;
 use super::table::{Column, Table, WhatDoesNotFit};
 use crate::report::Report;
+use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen};
@@ -36,15 +37,22 @@ pub fn table<'a>(report: &Report, hours: &'a [Hour], wide: usize, what_does_not_
         };
         (0..wide).map(bar).collect()
     };
-    let falls = report.what_falls_in(hours).unwrap_or("Rain");
-    let columns = vec![
+    let mut columns = vec![
         Column::of_words("Time", 0, words(&|hour| report.name_of(hour))).written_from_the_left(),
         Column::of_words("Temp", 1, words(&|hour| units.temp(hour.temp))),
-        Column::of_words("Feels", 5, words(&|hour| units.temp(hour.feels))).quietly(),
         Column::of_bars("Likely range", 2, Box::new(bars)),
-        Column::of_words(falls, 3, words(&|hour| report.rain_of(hour, hours))),
-        Column::of_words(units.wind_unit(), 4, words(&|hour| units.wind(hour.wind))).quietly(),
     ];
+    const RANK_OF_THE_FIRST_FACT: usize = 3;
+    const PLACE_BESIDE_THE_TEMPERATURE: usize = 2;
+    for (i, fact) in report.columns(hours).into_iter().enumerate() {
+        let with_their_name = (0..hours.len()).map(|row| fact.value_that_needs_no_head(row)).collect();
+        let is_rain = matches!(fact.fact, Fact::ChanceOfRain | Fact::AmountOfRain);
+        let place = if fact.fact == Fact::FeelsLike { PLACE_BESIDE_THE_TEMPERATURE } else { columns.len() };
+        let column =
+            Column::of_words(fact.head, RANK_OF_THE_FIRST_FACT + i, fact.values).that_can_stand_below(with_their_name);
+        let column = if is_rain { column } else { column.quietly() };
+        columns.insert(place, column);
+    }
     Table::new(columns, wide, what_does_not_fit)
 }
 
@@ -61,35 +69,41 @@ pub fn flap_of(celsius: Celsius, all: Extent, count: usize) -> usize {
     (share * last).round().clamp(0.0, last) as usize
 }
 
-struct Fact {
+struct NameAndValue {
     name: &'static str,
     name_in_short: &'static str,
     value: String,
 }
 
-impl Fact {
+impl NameAndValue {
+    fn has_room_for(&self, name: &str, columns: usize) -> bool {
+        count_of_flaps(name) + 1 + count_of_flaps(&self.value) <= columns
+    }
+
+    fn fits(&self, columns: usize) -> bool {
+        [self.name, self.name_in_short].into_iter().any(|name| self.has_room_for(name, columns))
+    }
+
     fn line(&self, columns: usize) -> Line {
-        let has_room_for = |name: &str| count_of_flaps(name) + 1 + count_of_flaps(&self.value) <= columns;
-        let name = if has_room_for(self.name) { self.name } else { self.name_in_short };
+        let name = if self.has_room_for(self.name, columns) { self.name } else { self.name_in_short };
         line_with_a_value(name, &self.value, columns, Look::OF_A_DETAIL)
     }
 }
 
-fn facts_of(report: &Report, hour: &Hour) -> Vec<Fact> {
+fn facts_of(report: &Report, hour: &Hour) -> Vec<NameAndValue> {
     let likely = report.likely_from_and_to(hour).map(|[least, most]| {
         let is_below_zero = !least.starts_with(|sign: char| sign.is_ascii_digit());
         let margin = report.units.margin(hour.margin.unwrap_or(0.0));
         let value = if is_below_zero { margin } else { format!("{}\u{2013}{most}", least.trim_end_matches('°')) };
-        Fact { name: "Likely", name_in_short: "Range", value }
+        NameAndValue { name: "Likely", name_in_short: "Range", value }
     });
     let facts = report.facts_of(hour).into_iter();
-    let facts = facts.map(|fact| Fact { name: fact.name, name_in_short: fact.name_in_short, value: fact.value });
+    let facts =
+        facts.map(|fact| NameAndValue { name: fact.name, name_in_short: fact.name_in_short, value: fact.value });
     facts.chain(likely).collect()
 }
 
 fn details_of(report: &Report, hour: &Hour, columns: usize) -> Vec<Line> {
-    const FEWEST_COLUMNS_FOR_TWO_FACTS: usize = 26;
-    const BETWEEN_TWO_FACTS: usize = 2;
     let look = Look::OF_A_DETAIL;
     let (sky, amount) = report.sky_and_amount(hour);
     let mut lines = match amount {
@@ -105,20 +119,29 @@ fn details_of(report: &Report, hour: &Hour, columns: usize) -> Vec<Line> {
         }
         None => lines_saying(sky, columns, look),
     };
-    let facts = facts_of(report, hour);
-    if columns < FEWEST_COLUMNS_FOR_TWO_FACTS {
-        lines.extend(facts.iter().map(|fact| fact.line(columns)));
-        return lines;
-    }
-    let wide = (columns - BETWEEN_TWO_FACTS) / 2;
-    lines.extend(facts.chunks(2).map(|pair| {
-        let mut line = blank(columns, look.ground);
-        line[..wide].copy_from_slice(&pair[0].line(wide));
-        if let Some(second) = pair.get(1) {
-            line[columns - wide..].copy_from_slice(&second.line(wide));
+    lines.extend(lines_of_facts(facts_of(report, hour), columns));
+    lines
+}
+
+fn lines_of_facts(facts: Vec<NameAndValue>, columns: usize) -> Vec<Line> {
+    const FEWEST_COLUMNS_FOR_TWO: usize = 26;
+    const BETWEEN_TWO: usize = 2;
+    let wide = if columns < FEWEST_COLUMNS_FOR_TWO { columns } else { (columns - BETWEEN_TWO) / 2 };
+    let has_room_for_two = wide < columns;
+    let mut lines = Vec::new();
+    let mut facts = facts.into_iter().peekable();
+    while let Some(fact) = facts.next() {
+        if !(has_room_for_two && fact.fits(wide)) {
+            lines.push(fact.line(columns));
+            continue;
         }
-        line
-    }));
+        let mut line = blank(columns, Look::OF_A_DETAIL.ground);
+        line[..wide].copy_from_slice(&fact.line(wide));
+        if let Some(beside_it) = facts.next_if(|next| next.fits(wide)) {
+            line[columns - wide..].copy_from_slice(&beside_it.line(wide));
+        }
+        lines.push(line);
+    }
     lines
 }
 
@@ -168,9 +191,24 @@ impl Hours {
         let hour = &self.rows[row].lines;
         let wanted = self.lines_of_details;
         match side {
-            Side::Above => Some(hour.start.checked_sub(wanted)?..hour.start),
-            Side::Below => Some(hour.end..hour.end + wanted).filter(|lines| lines.end <= self.lines.len()),
+            Side::Above => Some(self.start_of_the_hour_at(hour.start.checked_sub(wanted)?)..hour.start),
+            Side::Below => {
+                let to = hour.end + wanted;
+                (to <= self.lines.len()).then(|| hour.end..self.end_of_the_hour_before(to))
+            }
         }
+    }
+
+    fn hour_cut_at(&self, line: usize) -> Option<&Range<usize>> {
+        self.rows.iter().map(|row| &row.lines).find(|lines| lines.start < line && line < lines.end)
+    }
+
+    fn start_of_the_hour_at(&self, line: usize) -> usize {
+        self.hour_cut_at(line).map_or(line, |hour| hour.start)
+    }
+
+    fn end_of_the_hour_before(&self, line: usize) -> usize {
+        self.hour_cut_at(line).map_or(line, |hour| hour.end)
     }
 
     fn lines_of_the_details(&self, row: usize, side: Side) -> Range<usize> {
@@ -195,7 +233,7 @@ impl Hours {
             let RowOfAnHour { hour, lines: place, when_picked, .. } = &self.rows[row];
             lines[place.clone()].clone_from_slice(when_picked);
             let mut details = details_of(report, hour, self.grid.columns);
-            details.resize(self.lines_of_details, blank(self.grid.columns, Look::OF_A_DETAIL.ground));
+            details.resize(place_of_the_details.len(), blank(self.grid.columns, Look::OF_A_DETAIL.ground));
             lines[place_of_the_details].clone_from_slice(&details);
         }
         lines
@@ -294,4 +332,26 @@ pub fn list(
         el().key("marks").child(flaps.absolute(0.0, 0.0).size(grid.width, grid.tall(lines.len()))),
         lines,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::face::words_on;
+    use super::*;
+
+    fn said(facts: &[(&'static str, &'static str, &str)], columns: usize) -> Vec<String> {
+        let facts = facts.iter().map(|&(name, name_in_short, value)| NameAndValue {
+            name,
+            name_in_short,
+            value: value.to_owned(),
+        });
+        lines_of_facts(facts.collect(), columns).iter().map(|line| words_on(line)).collect()
+    }
+
+    #[test]
+    fn facts_stand_in_pairs_and_one_that_is_too_long_has_a_line_of_its_own() {
+        let facts = [("Gusts", "gusts", "44"), ("Visibility", "sight", "10 miles"), ("Dew point", "dew", "−12°")];
+        assert_eq!(said(&facts, 28), ["GUSTS      44", "VISIBILITY          10 MILES", "DEW      −12°"]);
+        assert_eq!(said(&facts[..1], 14), ["GUSTS       44"]);
+    }
 }

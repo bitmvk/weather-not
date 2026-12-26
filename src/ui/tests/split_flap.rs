@@ -59,6 +59,29 @@ fn every_hour_opens_into_whole_rows_beside_it_and_the_same_tap_closes_it() {
 }
 
 #[test]
+fn the_details_never_cover_half_an_hour() {
+    for text_scale in [1.3, 2.0] {
+        let mut rt = open_the_board("rain");
+        rt.set_system_text_scale(text_scale);
+        wait(&mut rt, 2);
+        let times = times_on_the_board(&rt);
+        for &time in times.iter().step_by(3) {
+            put_the_hour_at(&mut rt, time, 300.0);
+            tap_the_hour(&mut rt, time);
+            wait(&mut rt, 2);
+            let [_, top, _, tall] = place_of(&rt, "bubble").expect("its details");
+            for edge in [top, top + tall] {
+                let is_cut = |time: &&UnixSeconds| {
+                    let [_, from, _, tall] = place_of(&rt, &format!("hour{time}")).expect("an hour");
+                    from + 1.0 < edge && edge < from + tall - 1.0
+                };
+                assert_eq!(times.iter().find(is_cut), None, "beside {time} at {text_scale}");
+            }
+        }
+    }
+}
+
+#[test]
 fn an_hour_under_the_details_is_back_after_one_tap() {
     let mut rt = open_the_board("rain");
     let [first, second] = [3, 4].map(|ahead| times_on_the_board(&rt)[ahead]);

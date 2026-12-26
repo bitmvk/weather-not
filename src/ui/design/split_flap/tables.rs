@@ -43,8 +43,11 @@ pub fn week(stack: &mut Stack, report: &Report) {
     }
 }
 
-pub fn details(stack: &mut Stack, details: &[Detail]) {
+pub fn details(stack: &mut Stack, title: &str, details: &[Detail]) {
     let columns = stack.grid.columns;
+    if !details.is_empty() {
+        stack.say_aloud_too(title, Look::USUAL);
+    }
     for detail in details {
         let subject = detail.subject.name();
         let with_the_note = format!("{subject}, {}", after_a_comma(&detail.note));

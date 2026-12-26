@@ -217,8 +217,7 @@ fn forecast(
 
     title(stack, report.about_week().unwrap_or("The week"));
     week(stack, report);
-    stack.say_aloud_too("Right now", Look::USUAL);
-    details(stack, &report.details());
+    details(stack, "Right now", &report.details());
     if let Some(error) = s.error() {
         title(stack, &problem(error, report.forecast.source));
     }
@@ -297,8 +296,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     title(&mut stack, "Hour by hour");
     let hours = report.forecast.hours_of(day);
     hours::list(s, &mut stack, report, hours, screen, |s| &s.split_flap.hours_of_the_day, turning);
-    title(&mut stack, "The day");
-    details(&mut stack, &report.details_of(day));
+    stack.blank_line();
+    details(&mut stack, "The day", &report.details_of(day));
     let content = stack.print(&own.day, &own.signs, BELOW_THE_LAST_LINE, turning);
     col()
         .key("day page")

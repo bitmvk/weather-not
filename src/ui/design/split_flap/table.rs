@@ -5,6 +5,7 @@ use std::ops::Range;
 const FEWEST_BARS: usize = 5;
 const FEWEST_FLAPS_UNDER_A_NAME: usize = 2;
 const BETWEEN_COLUMNS: usize = 1;
+const BETWEEN_COLUMNS_WITH_THEIR_NAME: usize = 2;
 
 pub type PaintBars<'a> = Box<dyn Fn(usize, usize) -> Vec<Bar> + 'a>;
 
@@ -17,15 +18,25 @@ pub struct Column<'a> {
     pub name: String,
     pub rank: usize,
     pub cells: Cells<'a>,
+    with_their_name: Option<Vec<String>>,
+}
+
+fn most_flaps(words: &[String]) -> usize {
+    words.iter().map(|words| count_of_flaps(words)).max().unwrap_or(0)
 }
 
 impl<'a> Column<'a> {
     pub fn of_words(name: impl Into<String>, rank: usize, words: Vec<String>) -> Column<'a> {
-        Column { name: name.into(), rank, cells: Cells::Words { words, side: Side::Right, is_quiet: false } }
+        Column {
+            name: name.into(),
+            rank,
+            cells: Cells::Words { words, side: Side::Right, is_quiet: false },
+            with_their_name: None,
+        }
     }
 
     pub fn of_bars(name: impl Into<String>, rank: usize, paint: PaintBars<'a>) -> Column<'a> {
-        Column { name: name.into(), rank, cells: Cells::Bars(paint) }
+        Column { name: name.into(), rank, cells: Cells::Bars(paint), with_their_name: None }
     }
 
     pub fn written_from_the_left(mut self) -> Column<'a> {
@@ -42,15 +53,25 @@ impl<'a> Column<'a> {
         self
     }
 
+    pub fn that_can_stand_below(self, with_their_name: Vec<String>) -> Column<'a> {
+        Column { with_their_name: Some(with_their_name), ..self }
+    }
+
+    fn flaps_with_its_name(&self) -> Option<usize> {
+        self.with_their_name.as_deref().map(most_flaps)
+    }
+
+    fn has_nothing_to_say(&self) -> bool {
+        matches!(&self.cells, Cells::Words { words, .. } if words.iter().all(String::is_empty))
+    }
+
     fn has_bars(&self) -> bool {
         matches!(self.cells, Cells::Bars(_))
     }
 
     fn fewest_flaps(&self) -> usize {
         match &self.cells {
-            Cells::Words { words, .. } => {
-                words.iter().map(|words| count_of_flaps(words)).max().unwrap_or(0).max(FEWEST_FLAPS_UNDER_A_NAME)
-            }
+            Cells::Words { words, .. } => most_flaps(words).max(FEWEST_FLAPS_UNDER_A_NAME),
             Cells::Bars(_) => FEWEST_BARS,
         }
     }
@@ -107,9 +128,26 @@ fn line_with_the_widest_bars(columns: &[Column], some: &[usize], wide: usize) ->
     some.iter().map(span).collect()
 }
 
-fn lines_below(columns: &[Column], rest: &[usize], wide: usize) -> Vec<Vec<Span>> {
+struct LineOfARow {
+    spans: Vec<Span>,
+    says_the_names_itself: bool,
+}
+
+fn line_that_says_the_names_itself(columns: &[Column], some: &[usize], wide: usize) -> Option<LineOfARow> {
+    let mut from = 0;
+    let span = |&column: &usize| {
+        let empty_before = if from == 0 { 0 } else { BETWEEN_COLUMNS_WITH_THEIR_NAME };
+        let flaps = from..from + empty_before + columns[column].flaps_with_its_name()?;
+        from = flaps.end;
+        Some(Span { column, flaps, empty_before })
+    };
+    let spans = some.iter().map(span).collect::<Option<_>>()?;
+    (from <= wide).then_some(LineOfARow { spans, says_the_names_itself: true })
+}
+
+fn lines_under_painted_names(columns: &[Column], some: &[usize], wide: usize) -> Vec<LineOfARow> {
     let mut lines: Vec<Vec<usize>> = Vec::new();
-    for &column in rest {
+    for &column in some {
         match lines.last_mut() {
             Some(line) if fewest_flaps_of_a_line(columns, &[&line[..], &[column]].concat()) <= wide => {
                 line.push(column)
@@ -120,14 +158,23 @@ fn lines_below(columns: &[Column], rest: &[usize], wide: usize) -> Vec<Vec<Span>
     let shared_equally = |line: Vec<usize>| {
         let count = line.len();
         let span = |(i, column)| Span { column, flaps: wide * i / count..wide * (i + 1) / count, empty_before: 0 };
-        line.into_iter().enumerate().map(span).collect()
+        LineOfARow { spans: line.into_iter().enumerate().map(span).collect(), says_the_names_itself: false }
     };
     lines.into_iter().map(shared_equally).collect()
 }
 
+fn lines_below(columns: &[Column], rest: &[usize], wide: usize) -> Vec<LineOfARow> {
+    let some: Vec<usize> = rest.iter().copied().filter(|&column| !columns[column].has_nothing_to_say()).collect();
+    if some.is_empty() {
+        return Vec::new();
+    }
+    let one_line = line_that_says_the_names_itself(columns, &some, wide);
+    one_line.map_or_else(|| lines_under_painted_names(columns, &some, wide), |line| vec![line])
+}
+
 pub struct Table<'a> {
     columns: Vec<Column<'a>>,
-    lines: Vec<Vec<Span>>,
+    lines: Vec<LineOfARow>,
     wide: usize,
 }
 
@@ -143,7 +190,8 @@ impl<'a> Table<'a> {
             some.sort_unstable();
             some
         };
-        let mut lines = vec![line_with_the_widest_bars(&columns, &in_order(first), wide)];
+        let spans = line_with_the_widest_bars(&columns, &in_order(first), wide);
+        let mut lines = vec![LineOfARow { spans, says_the_names_itself: false }];
         if what_does_not_fit == WhatDoesNotFit::GoesBelow {
             lines.extend(lines_below(&columns, &in_order(rest), wide));
         }
@@ -155,16 +203,21 @@ impl<'a> Table<'a> {
     }
 
     pub fn bars(&self) -> Option<Range<usize>> {
-        let span = self.lines.iter().flatten().find(|span| self.columns[span.column].has_bars())?;
+        let span = self.lines.iter().flat_map(|line| &line.spans).find(|span| self.columns[span.column].has_bars())?;
         Some(span.filled())
     }
 
     pub fn row(&self, row: usize, look: Look) -> Vec<Line> {
-        let line = |spans: &Vec<Span>| {
+        let line = |LineOfARow { spans, says_the_names_itself }: &LineOfARow| {
             let mut line = blank(self.wide, look.ground);
             for span in spans {
                 let cells = &mut line[span.filled()];
-                match &self.columns[span.column].cells {
+                let column = &self.columns[span.column];
+                if let Some(words) = column.with_their_name.as_ref().filter(|_| *says_the_names_itself) {
+                    write(cells, &words[row], Side::Left, look.quietly());
+                    continue;
+                }
+                match &column.cells {
                     Cells::Words { words, side, is_quiet } => {
                         let look = if *is_quiet { look.quietly() } else { look };
                         write(cells, &words[row], *side, look);
@@ -181,9 +234,9 @@ impl<'a> Table<'a> {
     }
 
     pub fn paint_the_names(&self, stack: &mut Stack) {
-        for spans in &self.lines {
+        for names in self.lines.iter().filter(|line| !line.says_the_names_itself) {
             let line = stack.bare_lines(1).start;
-            for span in spans {
+            for span in &names.spans {
                 let column = &self.columns[span.column];
                 let flaps = if column.has_bars() { span.filled() } else { span.flaps.clone() };
                 stack.paint(&column.name, flaps, line, column.side_of_its_name());
@@ -202,10 +255,14 @@ mod tests {
         let columns = vec![
             Column::of_words("Time", 0, words(["Now", "15:00"])).written_from_the_left(),
             Column::of_words("Temp", 1, words(["10°", "9°"])),
-            Column::of_words("Feels", 5, words(["6°", "5°"])).quietly(),
+            Column::of_words("Feels", 3, words(["6°", "5°"]))
+                .that_can_stand_below(words(["Feels 6°", "Feels 5°"]))
+                .quietly(),
             Column::of_bars("Likely range", 2, Box::new(|_, wide| vec![Bar::Likely; wide])),
-            Column::of_words("Rain", 3, words(["90%", "5%"])),
-            Column::of_words("km/h", 4, words(["20", "9"])).quietly(),
+            Column::of_words("Rain", 4, words(["90%", "5%"])).that_can_stand_below(words(["Rain 90%", "Rain 5%"])),
+            Column::of_words("km/h", 5, words(["20", "9"]))
+                .that_can_stand_below(words(["20 km/h", "9 km/h"]))
+                .quietly(),
         ];
         Table::new(columns, wide, what_does_not_fit)
     }
@@ -237,6 +294,20 @@ mod tests {
             Column::of_words("Rain", 2, vec![String::new()]),
         ];
         assert_eq!(Table::new(columns, 20, WhatDoesNotFit::GoesBelow).bars(), Some(6..17));
+    }
+
+    #[test]
+    fn a_single_fact_below_says_its_name_itself() {
+        assert_eq!(words(&table(21, WhatDoesNotFit::GoesBelow)), ["15:00  9° 5°       5%", "9 KM/H"]);
+    }
+
+    #[test]
+    fn a_fact_that_says_nothing_all_day_takes_no_line_below() {
+        let columns = vec![
+            Column::of_words("Time", 0, vec!["15:00".to_owned()]).written_from_the_left(),
+            Column::of_words("Rain", 1, vec![String::new()]).that_can_stand_below(vec![String::new()]),
+        ];
+        assert_eq!(Table::new(columns, 5, WhatDoesNotFit::GoesBelow).lines_of_a_row(), 1);
     }
 
     #[test]
