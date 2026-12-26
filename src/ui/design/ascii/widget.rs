@@ -8,16 +8,19 @@ use super::tables::{BARRY, bar_from_to, dot_at};
 use super::vignettes::{COLUMNS_OF_A_SKY, ROWS_OF_A_SKY, Vignette};
 use super::widget_graph::graph;
 use crate::barry::{Scene, read_aloud};
-use crate::report::Headline;
+use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::album::Album;
 use crate::ui::design::sight::{Sight, Weather};
 use crate::ui::design::wrapping::wrap;
-use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES, on_tap, sheet, temperatures_of};
+use crate::ui::face::{
+    Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES, facts_as_wide_as, on_tap, sheet, temperatures_of,
+};
 use crate::ui::widget::{Kind, Tap, Widget};
 use rune::{El, el};
 
 const LEAST_ROWS_OF_A_PICTURE: usize = 5;
+const LEAST_COLUMNS_OF_A_PART: usize = 6;
 const LEAST_ROWS_WHERE_ITS_NUMBER_CAN_BE_READ: usize = 12;
 
 pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -> El {
@@ -27,8 +30,16 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
     let slip = Slip::new(widget, size, &Sight::of_report(&face.report), pixels_per_point);
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face, slip),
-        Kind::Week => table(&face, slip, face.week()),
-        Kind::Hours => table(&face, slip, face.hours()),
+        Kind::Week => {
+            let least_width_of_a_day = slip.block.paper.wide(LEAST_COLUMNS_OF_A_PART);
+            table(&face, slip, face.week(), least_width_of_a_day)
+        }
+        Kind::Hours => {
+            let paper = slip.block.paper;
+            let least_width = paper.wide(LEAST_COLUMNS_OF_A_PART);
+            let least_width = face.width_of_an_hour_with_the_chosen_fact(least_width, |fact| paper.wide(count(fact)));
+            table(&face, slip, face.hours(), least_width)
+        }
         Kind::Graph => graph(&face, slip),
         Kind::Barry => barry(&face, slip),
         Kind::Forecast | Kind::Small => small(&face, slip),
@@ -365,29 +376,40 @@ fn without_a_forecast(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsP
 }
 
 fn forecast(face: &Face, mut slip: Slip) -> El {
-    const NAME: usize = 5;
+    const LEAST_COLUMNS_OF_AN_HOUR: usize = 5;
     const NAME_AND_TEMPERATURE: usize = 2;
     const LEAST_ROWS_OF_WORDS: usize = 4;
+    let paper = slip.block.paper;
     let room = face.size[0] - 2.0 * SPACE_AT_THE_SIDES;
-    let hours = face.every_third_hour_that_fits(room, LEAST_WIDTH_OF_AN_HOUR);
+    let with_a_space = |fact: &str| paper.wide(count(fact) + 1);
+    let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_AN_HOUR, with_a_space);
+    let hours = face.every_third_hour_that_fits(room, least_width);
+    let step = room / hours.len() as f32;
     let free = slip.free;
     let units = face.report.units;
-    let apart = free.wide().saturating_sub(NAME) as f32 / (hours.len() - 1).max(1) as f32;
-    let has_the_sky = free.tall() >= NAME_AND_TEMPERATURE + ROWS_OF_A_SKY + LEAST_ROWS_OF_WORDS;
-    let tall = NAME_AND_TEMPERATURE + if has_the_sky { ROWS_OF_A_SKY } else { 0 };
+    let facts = facts_as_wide_as(step, &hours, with_a_space)
+        .filter(|_| face.widget.choice.fact().is_some())
+        .filter(|_| free.tall() > NAME_AND_TEMPERATURE + LEAST_ROWS_OF_WORDS);
+    let widest = facts.iter().flatten().map(|fact| count(fact)).fold(LEAST_COLUMNS_OF_AN_HOUR, usize::max);
+    let apart = free.wide().saturating_sub(widest) as f32 / (hours.len() - 1).max(1) as f32;
+    let rows_of_words = NAME_AND_TEMPERATURE + usize::from(facts.is_some());
+    let has_the_sky = free.tall() >= rows_of_words + ROWS_OF_A_SKY + LEAST_ROWS_OF_WORDS;
+    let tall = rows_of_words + if has_the_sky { ROWS_OF_A_SKY } else { 0 };
     let top = free.rows[1].saturating_sub(tall);
     slip.number_and_words(face, free.above(top));
-    let step = room / hours.len() as f32;
-    let inks = slip.block.paper.inks;
+    let inks = paper.inks;
     for (i, hour) in hours.into_iter().enumerate() {
         let sides = [i, i + 1].map(|i| SPACE_AT_THE_SIDES + step * i as f32);
         let column = free.columns[0] + (apart * i as f32) as usize;
         let block = &mut slip.block;
         block.say([column, top], &hour.name, inks.black);
         block.say([column, top + 1], units.temp(hour.high), inks.black);
+        if let Some(facts) = &facts {
+            block.say([column, top + NAME_AND_TEMPERATURE], &facts[i], inks.blue);
+        }
         if has_the_sky {
             let sky = Vignette::sky(hour.sky, hour.is_dark, inks);
-            block.draw_vignette(block.sign_at([column, top + NAME_AND_TEMPERATURE]), &sky);
+            block.draw_vignette(block.sign_at([column, top + rows_of_words]), &sky);
         }
         slip.add_zones([on_tap(slip.zone(sides, top), hour.tap, hour.label)]);
     }
@@ -404,32 +426,45 @@ fn barry(face: &Face, mut slip: Slip) -> El {
 }
 
 fn small(face: &Face, mut slip: Slip) -> El {
-    const ROWS_THAT_LEAVE_ROOM_FOR_HIGH_AND_LOW: usize = 9;
+    const ROWS_THAT_LEAVE_ROOM_FOR_A_LINE_BELOW: usize = 9;
+    const ROWS_THAT_LEAVE_ROOM_FOR_TWO: usize = 12;
     let free = slip.free;
     let report = &face.report;
-    let has_high_and_low = face.warning().is_none() && free.tall() >= ROWS_THAT_LEAVE_ROOM_FOR_HIGH_AND_LOW;
-    let end = free.rows[1] - usize::from(has_high_and_low);
+    let inks = slip.block.paper.inks;
+    let lines_below = match free.tall() {
+        _ if face.warning().is_some() => 0,
+        ROWS_THAT_LEAVE_ROOM_FOR_TWO.. => 2,
+        ROWS_THAT_LEAVE_ROOM_FOR_A_LINE_BELOW.. => 1,
+        _ => 0,
+    };
+    let fits = |words: &String| count(words) <= free.wide();
+    let chosen = face.chosen_fact_beside_the_temperature().map(|FactBesideTheTemperature { name, value }| {
+        let whole = format!("{name} {value}");
+        (if fits(&whole) { whole } else { value }, inks.blue)
+    });
+    let [high, low] = [report.high, report.low].map(|celsius| report.units.temp(celsius));
+    let whole = format!("High {high}  Low {low}");
+    let high_and_low = (if fits(&whole) { whole } else { format!("{high} {low}") }, inks.quiet);
+    let below: Vec<_> = chosen.into_iter().chain([high_and_low]).take(lines_below).collect();
+    let end = free.rows[1] - below.len();
     slip.number_and_words(face, free.above(end));
-    if has_high_and_low {
-        let [high, low] = [report.high, report.low].map(|celsius| report.units.temp(celsius));
-        let whole = format!("High {high}  Low {low}");
-        let words = if count(&whole) <= free.wide() { whole } else { format!("{high} {low}") };
-        slip.block.say([free.columns[0], end], words, slip.block.paper.inks.quiet);
+    for (i, (words, ink)) in below.into_iter().enumerate() {
+        slip.block.say([free.columns[0], end + i], words, ink);
     }
     slip.on_a_page_that_opens_the_app(face)
 }
 
 struct ColumnsOfATable {
     sky: Option<Column>,
-    rain_ends: Option<Column>,
+    fact_ends: Option<Column>,
     low_ends: Option<Column>,
     bar: Option<[Column; 2]>,
 }
 
 impl ColumnsOfATable {
-    fn new(area: Area, low: Option<usize>, high: usize) -> ColumnsOfATable {
+    fn new(area: Area, low: Option<usize>, high: usize, widest_fact: usize) -> ColumnsOfATable {
         const NAME: usize = 5;
-        const RAIN: usize = 4;
+        const LEAST_COLUMNS_OF_A_FACT: usize = 4;
         const NARROWEST_BAR: usize = 4;
         let names_end = area.columns[0] + NAME;
         let bar_ends = area.columns[1].saturating_sub(high + 1);
@@ -441,24 +476,24 @@ impl ColumnsOfATable {
         };
         let low = low.map_or(0, &mut take);
         let sky = take(COLUMNS_OF_A_SKY);
-        let rain = take(RAIN);
-        let low_ends = names_end + sky + rain + low;
+        let fact = take(widest_fact.max(LEAST_COLUMNS_OF_A_FACT));
+        let low_ends = names_end + sky + fact + low;
         let bar = [low_ends + 1, bar_ends];
         ColumnsOfATable {
             sky: (sky > 0).then_some(names_end + 1),
-            rain_ends: (rain > 0).then_some(names_end + sky + rain),
+            fact_ends: (fact > 0).then_some(names_end + sky + fact),
             low_ends: (low > 0).then_some(low_ends),
             bar: (bar[1] >= bar[0] + NARROWEST_BAR).then_some(bar),
         }
     }
 }
 
-fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
-    const LEAST_WIDTH_OF_A_COLUMN: usize = 6;
+fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>, least_width_of_a_part: f32) -> El {
     const MOST_THAT_MUST_ALL_FIT: usize = 9;
     slip.alarm_above_the_chart(face);
     let area = slip.free;
-    let columns = (area.wide() / LEAST_WIDTH_OF_A_COLUMN).clamp(1, parts.len());
+    let paper = slip.block.paper;
+    let columns = ((paper.wide(area.wide()) / least_width_of_a_part) as usize).clamp(1, parts.len());
     if area.tall() < columns.min(parts.len()) {
         parts.truncate(columns);
         side_by_side(face, &mut slip, area, parts);
@@ -475,7 +510,12 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
     };
     let high = widest(&|part| Some(part.high)).unwrap_or(0);
     let low = widest(&|part| part.low);
-    let columns = ColumnsOfATable::new(area, low, high);
+    let [in_full, in_short] = [f32::MAX, 0.0].map(|width_of_each| {
+        let facts = facts_as_wide_as(width_of_each, &parts, |fact| paper.wide(count(fact))).unwrap_or_default();
+        let widest = facts.iter().map(|fact| count(fact)).max().unwrap_or(0);
+        (ColumnsOfATable::new(area, low, high, widest), facts)
+    });
+    let (columns, facts) = if in_full.0.fact_ends.is_some() { in_full } else { in_short };
     let first = area.rows[0] + (area.tall() - spread * parts.len()) / 2;
     let last = parts.len() - 1;
     let inks @ Inks { black, blue, quiet, .. } = slip.block.paper.inks;
@@ -486,8 +526,8 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
             let draw = if has_two_rows_each { Vignette::sky } else { Vignette::sky_on_one_row };
             block.draw_vignette(block.sign_at([column, row]), &draw(part.sky, part.is_dark, inks));
         }
-        if let (Some(end), Some(rain)) = (columns.rain_ends, part.chance_worth_saying()) {
-            block.say_up_to([end, row], rain, blue);
+        if let (Some(end), Some(fact)) = (columns.fact_ends, facts.get(i)) {
+            block.say_up_to([end, row], fact, blue);
         }
         if let (Some(end), Some(low)) = (columns.low_ends, part.low) {
             block.say_up_to([end, row], units.temp(low), quiet);
@@ -508,8 +548,11 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
 
 fn side_by_side(face: &Face, slip: &mut Slip, area: Area, parts: Vec<Part>) {
     let wide = area.wide() / parts.len();
+    let paper = slip.block.paper;
+    let facts = facts_as_wide_as(paper.wide(wide), &parts, |fact| paper.wide(count(fact)))
+        .filter(|_| face.widget.choice.fact().is_some());
     let units = face.report.units;
-    let inks @ Inks { black, quiet, .. } = slip.block.paper.inks;
+    let inks @ Inks { black, blue, quiet, .. } = paper.inks;
     let last = parts.len() - 1;
     for (i, part) in parts.into_iter().enumerate() {
         let left = area.columns[0] + i * wide;
@@ -519,6 +562,10 @@ fn side_by_side(face: &Face, slip: &mut Slip, area: Area, parts: Vec<Part>) {
         let mut row = area.rows[0] + 2;
         if let Some(low) = part.low.filter(|_| row < area.rows[1]) {
             block.say([left, row], units.temp(low), quiet);
+            row += 1;
+        }
+        if let Some(facts) = facts.as_ref().filter(|_| row < area.rows[1]) {
+            block.say([left, row], &facts[i], blue);
             row += 1;
         }
         if row + ROWS_OF_A_SKY <= area.rows[1] {

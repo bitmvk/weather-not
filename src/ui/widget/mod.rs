@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn a_chosen_fact_is_there_and_never_touches_the_next_one() {
-        const DESIGNS_THAT_DO_NOT_SHOW_IT_YET: [&str; 2] = ["ascii", "split-flap"];
+        const DESIGNS_THAT_DO_NOT_SHOW_IT_YET: [&str; 1] = ["split-flap"];
         const SCENES_WITH_WIDE_VALUES: [&str; 3] = ["rain", "american", "material-windy"];
         const SMALLEST_THAT_SHOW_FACTS: [[u32; 2]; 4] = [[250, 180], [320, 180], [360, 180], [411, 300]];
         let designs = DESIGNS.iter().filter(|design| !DESIGNS_THAT_DO_NOT_SHOW_IT_YET.contains(&design.id));
