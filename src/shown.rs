@@ -130,6 +130,11 @@ impl SavedFact {
     }
 }
 
+pub fn fact_if_this_version_knows_it<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Fact>, D::Error> {
+    let saved: Option<SavedFact> = Deserialize::deserialize(deserializer)?;
+    Ok(saved.and_then(SavedFact::known))
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Shown {

@@ -1,14 +1,16 @@
 use super::colors::{Colors, NIGHT};
 use super::dots::{Dots, Raster};
-use super::lettering::{Letters, Setting, print};
+use super::lettering::{Letters, Setting, print, print_width};
 use super::number::{Number, Turn};
 use super::stage::{Cutout, View};
 use super::widget_charts::{graph, hours, table, week};
 use crate::barry::{Scene, read_aloud};
-use crate::report::Headline;
+use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::sight::Sight;
-use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
+use crate::ui::face::{
+    Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, facts_as_wide_as, on_tap, sheet,
+};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};
 use rune::{El, col, el, row};
@@ -239,19 +241,21 @@ fn headline(face: &Face, brush: Brush, reading: Reading, size: [f32; 2]) -> El {
 
 fn forecast(face: &Face, brush: Brush) -> El {
     let [width, height] = face.size;
-    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * SIDE, LEAST_WIDTH_OF_AN_HOUR);
-    let has_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
-    let tall = if has_rain { 62.0 } else { 46.0 };
+    let width_of = |fact: &str| print_width(fact, 12.5, 400.0);
+    let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_AN_HOUR, width_of);
+    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * SIDE, least_width);
     let wide = (width - 2.0 * SIDE) / hours.len() as f32;
+    let facts = facts_as_wide_as(wide, &hours, width_of).filter(|_| !face.is_low());
+    let tall = if facts.is_some() { 62.0 } else { 46.0 };
     let hours = hours.into_iter().enumerate().map(|(i, hour)| {
-        let rain = || print(hour.chance_worth_saying().unwrap_or_default(), 12.5, 400.0, brush.quiet).h(16.0);
+        let fact = facts.as_ref().map(|facts| print(&facts[i], 12.5, 400.0, brush.quiet).h(16.0));
         let column = col()
             .absolute(SIDE + wide * i as f32, height - tall)
             .size(wide, tall)
             .items_center()
             .child(print(&hour.name, 12.5, 400.0, brush.quiet).h(16.0))
             .child(print(face.report.units.temp(hour.high), 17.0, 700.0, brush.ink).h(20.0))
-            .children(has_rain.then(rain));
+            .children(fact);
         on_tap(column, hour.tap, hour.label)
     });
     face.sheet_that_opens_the_app(|| brush.ground())
@@ -268,19 +272,27 @@ fn barry(face: &Face, brush: Brush) -> El {
 
 fn small(face: &Face, brush: Brush) -> El {
     let ([width, height], report) = (face.size, &face.report);
-    let has_high_and_low = face.warning().is_none() && !face.is_low();
-    let foot = if has_high_and_low { 26.0 } else { 0.0 };
-    let high_and_low = || {
+    let has_a_foot = face.warning().is_none() && !face.is_low();
+    let foot = if has_a_foot { 26.0 } else { 0.0 };
+    let words_in_the_foot = || match face.chosen_fact_beside_the_temperature() {
+        Some(FactBesideTheTemperature { name, value }) => {
+            [print(name, 15.0, 400.0, brush.quiet), print(value, 15.0, 700.0, brush.ink)]
+        }
+        None => [
+            print(report.units.temp(report.high), 15.0, 700.0, brush.ink),
+            print(report.units.temp(report.low), 15.0, 400.0, brush.quiet),
+        ],
+    };
+    let foot_with_words = || {
         row()
             .absolute(SIDE, height - foot)
             .size(width - 2.0 * SIDE, 18.0)
             .gap(8.0)
             .items_center()
-            .child(print(report.units.temp(report.high), 15.0, 700.0, brush.ink))
-            .child(print(report.units.temp(report.low), 15.0, 400.0, brush.quiet))
+            .children(words_in_the_foot())
     };
     face.sheet_that_opens_the_app(|| brush.ground())
         .child(headline(face, brush, Reading::WithTheTemperature, [width, height - foot]))
         .children(brush.name_of_a_chosen_place(face.widget, width))
-        .children(has_high_and_low.then(high_and_low))
+        .children(has_a_foot.then(foot_with_words))
 }

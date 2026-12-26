@@ -255,7 +255,7 @@ mod tests {
         assert!(oslo.follows_the_phone && !leeds.follows_the_phone);
         assert_eq!((&*leeds.country_code, &*leeds.zone_name), ("GB", "Europe/London"));
         assert_eq!(settings.design_id, "teletext");
-        let widget = Choice { kind: Some(Kind::Week), spot: Spot::Here, level: None, see_through: true };
+        let widget = Choice { kind: Some(Kind::Week), spot: Spot::Here, level: None, see_through: true, fact: None };
         assert_eq!(settings.chosen(7), widget);
         assert_eq!(settings.chosen(8).level, Some(Level::OnAir), "one that nothing was chosen for");
         assert_eq!(settings.shown, Shown::default());
@@ -265,13 +265,19 @@ mod tests {
     fn facts_of_a_later_version_never_cost_the_cities() {
         let mut settings = Settings { places: vec![glasgow()], ..Settings::default() };
         settings.shown.in_the_hours = FactsToShow::Chosen(vec![Fact::Wind, Fact::Uv]);
+        let choice = Choice { kind: Some(Kind::Week), spot: Spot::Here, fact: Some(Fact::Uv), ..Choice::default() };
+        settings.widgets.insert(7, choice.clone());
         let saved = serde_json::to_string(&settings).unwrap();
         assert_eq!(serde_json::from_str::<Settings>(&saved).unwrap(), settings);
-        let of_a_later_version = saved.replace(r#""Uv""#, r#""Pollen""#).replace("in_an_open_hour", "in_a_new_place");
+        let of_a_later_version = saved
+            .replace(r#""fact":"Uv""#, r#""fact":"Pollen""#)
+            .replace(r#""Uv""#, r#""Pollen""#)
+            .replace("in_an_open_hour", "in_a_new_place");
         assert_ne!(of_a_later_version, saved);
         let settings: Settings = serde_json::from_str(&of_a_later_version).unwrap();
         assert_eq!(settings.places, [glasgow()]);
         assert_eq!(settings.shown.in_the_hours, FactsToShow::Chosen(vec![Fact::Wind]));
+        assert_eq!(settings.chosen(7), Choice { fact: None, ..choice });
     }
 
     #[test]
