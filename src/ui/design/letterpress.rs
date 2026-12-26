@@ -15,7 +15,11 @@ impl Typeface {
     }
 
     pub fn heaviest_archivo() -> Typeface {
-        Typeface::read(fonts::ARCHIVO, &[(Tag::new(*b"wght"), 900.0)])
+        Typeface::archivo(900.0)
+    }
+
+    pub fn archivo(weight: f32) -> Typeface {
+        Typeface::read(fonts::ARCHIVO, &[(Tag::new(*b"wght"), weight)])
     }
 
     pub fn inter(weight: f32) -> Typeface {
@@ -33,6 +37,10 @@ impl Typeface {
             normalize_coords(&axes, avar.as_ref(), settings, &mut coordinates).expect(FAULTLESS);
         }
         Typeface { font, coordinates, units_per_size, ascent_per_size }
+    }
+
+    pub fn has(&self, letter: char) -> bool {
+        self.font.cmap().expect("a font with letters").map(letter).is_some()
     }
 
     pub fn write(&self, words: &str, size: f32, [left, baseline]: [f32; 2]) -> (Option<Path>, f32) {

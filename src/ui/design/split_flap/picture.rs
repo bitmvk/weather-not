@@ -3,14 +3,15 @@ use crate::ui::design::sight::Weather;
 use crate::units::ZeroToOne;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, TAU};
 
-pub const FLAPS_DOWN: usize = 28;
-pub const FLAPS_ACROSS_THE_PICTURE: usize = 30;
-pub const TALL_PER_WIDE: f32 = 0.925;
+const SPOTS_DOWN: f32 = 28.0;
+const SPOTS_ACROSS: f32 = 30.0;
+const TALL_PER_WIDE: f32 = 0.925;
+pub const SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE: f32 = SPOTS_DOWN * TALL_PER_WIDE / SPOTS_ACROSS / 2.0;
 
 type Point = [f32; 2];
 
 const SUN: Point = [17.5, 12.0];
-const FIRST_ROW_UNDER_THE_CLOUD: i32 = 15;
+const FIRST_SPOT_UNDER_THE_CLOUD: f32 = 15.2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Picture {
@@ -24,6 +25,31 @@ pub struct Tip {
     pub is_signal: bool,
 }
 
+#[derive(Clone, Copy)]
+struct Print {
+    spots_of_a_leaf: [f32; 2],
+    left: f32,
+}
+
+impl Print {
+    fn as_large_as_fits([across, down]: [usize; 2]) -> Print {
+        let tall = SPOTS_DOWN / down as f32;
+        let wide = tall * TALL_PER_WIDE;
+        Print { spots_of_a_leaf: [wide, tall], left: (SPOTS_ACROSS - across as f32 * wide) / 2.0 }
+    }
+
+    fn spot(self, [column, row]: Point) -> Point {
+        [self.left + column * self.spots_of_a_leaf[0], row * self.spots_of_a_leaf[1]]
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Leaf {
+    column: i32,
+    row: i32,
+    middle: Point,
+}
+
 impl Picture {
     pub fn moves(self) -> bool {
         use Weather::*;
@@ -31,17 +57,18 @@ impl Picture {
             || self.is_dark && matches!(self.weather, Clear | Hot | Cold | Partly)
     }
 
-    pub fn tips(self, flaps_across: usize, beat: i32) -> Vec<Tip> {
-        let first = (flaps_across as i32 - FLAPS_ACROSS_THE_PICTURE as i32).div_euclid(2);
-        let places = (0..FLAPS_DOWN as i32).flat_map(|row| (0..flaps_across as i32).map(move |i| [i - first, row]));
-        places.map(|place| self.tip(place, beat)).collect()
+    pub fn tips(self, size: [usize; 2], beat: i32) -> Vec<Tip> {
+        let print = Print::as_large_as_fits(size);
+        let [across, down] = size.map(|count| count as i32);
+        let leaves = (0..down).flat_map(|row| (0..across).map(move |column| [column, row]));
+        leaves.map(|leaf| self.tip(print, leaf, beat)).collect()
     }
 
-    fn tip(self, [column, row]: [i32; 2], beat: i32) -> Tip {
+    fn tip(self, print: Print, [column, row]: [i32; 2], beat: i32) -> Tip {
         const ACROSS: usize = 5;
         let points = (0..ACROSS * ACROSS).map(|k| {
             let within = |k: usize| (k as f32 + 0.5) / ACROSS as f32;
-            [column as f32 + within(k % ACROSS), row as f32 + within(k / ACROSS)]
+            print.spot([column as f32 + within(k % ACROSS), row as f32 + within(k / ACROSS)])
         });
         let count = (ACROSS * ACROSS) as f32;
         if self.weather == Weather::Storm {
@@ -52,7 +79,8 @@ impl Picture {
             }
         }
         let shape = points.map(|point| self.shape(point, beat)).sum::<f32>() / count;
-        Tip { up: self.what_falls_or_shines(column, row, beat, shape).clamp(0.0, 1.0), is_signal: false }
+        let leaf = Leaf { column, row, middle: print.spot([column as f32 + 0.5, row as f32 + 0.5]) };
+        Tip { up: self.what_falls_or_shines(leaf, beat, shape).clamp(0.0, 1.0), is_signal: false }
     }
 
     fn shape(self, p: Point, beat: i32) -> f32 {
@@ -87,13 +115,14 @@ impl Picture {
         }
     }
 
-    fn what_falls_or_shines(self, column: i32, row: i32, beat: i32, shape: f32) -> f32 {
-        let is_under_the_cloud = row >= FIRST_ROW_UNDER_THE_CLOUD;
+    fn what_falls_or_shines(self, leaf: Leaf, beat: i32, shape: f32) -> f32 {
+        let Leaf { column, row, middle } = leaf;
+        let is_under_the_cloud = middle[1] >= FIRST_SPOT_UNDER_THE_CLOUD;
         let light = if self.is_dark { 0.92 } else { 1.0 };
         match self.weather {
             Weather::Clear | Weather::Hot | Weather::Cold | Weather::Partly if self.is_dark => {
                 const DARK_ENOUGH_FOR_A_STAR: f32 = 0.2;
-                if shape < DARK_ENOUGH_FOR_A_STAR { shape.max(star(column, row, beat)) } else { shape }
+                if shape < DARK_ENOUGH_FOR_A_STAR { shape.max(star(leaf, beat)) } else { shape }
             }
             Weather::Rain if is_under_the_cloud => shape.max(light * streak([column, row], beat, [4, 6, 9])),
             Weather::Drizzle if is_under_the_cloud => shape.max(light * 0.80 * streak([column, row], beat, [4, 2, 7])),
@@ -101,7 +130,7 @@ impl Picture {
                 || shape.max(light * 0.8 * streak([column, row], beat, [3, 4, 7])),
                 |hail| shape.max(light * hail),
             ),
-            Weather::Snow => light * if is_in_a_small_flake(column, row, beat) { shape.max(0.62) } else { shape },
+            Weather::Snow => light * if is_in_a_small_flake(middle, beat) { shape.max(0.62) } else { shape },
             _ => shape,
         }
     }
@@ -148,12 +177,11 @@ fn moon(p: Point, at: Point, radius: f32) -> f32 {
     if is_lit { 0.96 } else { rings_around(p, at, radius, [0.24, 0.04]) }
 }
 
-fn star(column: i32, row: i32, beat: i32) -> f32 {
+fn star(Leaf { column, row, middle }: Leaf, beat: i32) -> f32 {
     const RARE: f32 = 0.955;
     const CLEAR_OF_THE_MOON: f32 = 8.6;
     const BEATS_BETWEEN_TWINKLES: i32 = 11;
     let of_this_one = |salt: i32| grain(column * 3 + salt, row * 7 + 5 * salt);
-    let middle = [column as f32 + 0.5, row as f32 + 0.5];
     if of_this_one(1) < RARE || apart_as_seen(middle, SUN) < CLEAR_OF_THE_MOON {
         return 0.0;
     }
@@ -207,7 +235,7 @@ fn streak([column, row]: [i32; 2], beat: i32, [between, long, period]: [i32; 3])
 
 fn hail(column: i32, row: i32, beat: i32) -> Option<f32> {
     const FIELD: i32 = 6;
-    let row = row - FIRST_ROW_UNDER_THE_CLOUD - beat;
+    let row = row - beat;
     let is_a_field_of_hail = (column.div_euclid(FIELD) + row.div_euclid(FIELD)) % 2 == 0;
     let is_a_stone = [column, row].into_iter().all(|place| [1, 2].contains(&place.rem_euclid(FIELD)));
     is_a_field_of_hail.then_some(if is_a_stone { 1.0 } else { 0.0 })
@@ -227,10 +255,11 @@ fn is_in_the_large_flake(p: Point) -> bool {
     })
 }
 
-fn is_in_a_small_flake(column: i32, row: i32, beat: i32) -> bool {
+fn is_in_a_small_flake([x, y]: Point, beat: i32) -> bool {
     const FLAKE: [&[u8; 5]; 5] = [b"..#..", b".#.#.", b"#.#.#", b".#.#.", b"..#.."];
     const COLUMNS_AND_STARTS: [[i32; 2]; 6] = [[26, 3], [2, 4], [25, 22], [4, 23], [27, 13], [1, 14]];
-    const PATH: i32 = FLAPS_DOWN as i32 + 5;
+    const PATH: i32 = SPOTS_DOWN as i32 + 5;
+    let (column, row) = (x.floor() as i32, y.floor() as i32);
     COLUMNS_AND_STARTS.iter().any(|&[x, start]| {
         let y = (start + beat).rem_euclid(PATH);
         let (i, j) = (column - x + 2, row - y + 2);
@@ -288,23 +317,31 @@ fn gust(p: Point, beat: i32) -> f32 {
 mod tests {
     use super::*;
 
+    const USUAL: [usize; 2] = [28, 24];
+
     #[test]
-    fn a_sun_is_as_wide_as_it_is_tall() {
+    fn a_sun_is_as_wide_as_it_is_tall_on_every_board() {
         const LIT: f32 = 0.9;
-        let tips = Picture { weather: Weather::Clear, is_dark: false }.tips(FLAPS_ACROSS_THE_PICTURE, 0);
-        let is_lit = |column: usize, row: usize| tips[row * FLAPS_ACROSS_THE_PICTURE + column].up > LIT;
-        let columns = (0..FLAPS_ACROSS_THE_PICTURE).filter(|&column| (0..FLAPS_DOWN).any(|row| is_lit(column, row)));
-        let rows = (0..FLAPS_DOWN).filter(|&row| (0..FLAPS_ACROSS_THE_PICTURE).any(|column| is_lit(column, row)));
-        let (wide, tall) = (columns.count() as f32, rows.count() as f32 * TALL_PER_WIDE);
-        assert!((wide - tall).abs() < 1.5, "{wide} by {tall}");
+        for [across, down] in [USUAL, [28, 16], [14, 12], [32, 26]] {
+            let tips = Picture { weather: Weather::Clear, is_dark: false }.tips([across, down], 0);
+            let is_lit = |column: usize, row: usize| tips[row * across + column].up > LIT;
+            let wide = (0..across).filter(|&column| (0..down).any(|row| is_lit(column, row))).count();
+            let tall = (0..down).filter(|&row| (0..across).any(|column| is_lit(column, row))).count();
+            assert!(wide > 3 && wide.abs_diff(tall) <= 1, "{wide} by {tall} on {across} by {down}");
+        }
     }
 
     #[test]
-    fn a_wider_wall_has_the_same_picture_in_its_middle() {
-        let picture = Picture { weather: Weather::Storm, is_dark: false };
-        let (usual, wide) = (picture.tips(30, 0), picture.tips(40, 0));
-        for row in 0..FLAPS_DOWN {
-            assert_eq!(usual[row * 30..(row + 1) * 30], wide[row * 40 + 5..row * 40 + 35]);
+    fn a_wider_board_has_the_same_picture_in_its_middle() {
+        let picture = Picture { weather: Weather::Partly, is_dark: false };
+        let [across, down] = USUAL;
+        let (usual, wide) = (picture.tips(USUAL, 0), picture.tips([across + 10, down], 0));
+        for row in 0..down {
+            let from = row * (across + 10) + 5;
+            for (usual, wide) in usual[row * across..(row + 1) * across].iter().zip(&wide[from..from + across]) {
+                assert_eq!(usual.is_signal, wide.is_signal);
+                assert!((usual.up - wide.up).abs() < 0.001, "{} and {}", usual.up, wide.up);
+            }
         }
     }
 }

@@ -4,6 +4,7 @@ use rune::{Haptic, ImpactStrength};
 
 pub const DESIGNS_WITH_A_BUBBLE: [&str; 8] =
     ["classic", "pixel", "material", "one-ui", "ascii", "split-flap", "shadow-box", "ink"];
+const DESIGNS_WHOSE_BUBBLE_FLOATS: [&str; 7] = ["classic", "pixel", "material", "one-ui", "ascii", "shadow-box", "ink"];
 const DESIGNS_WHOSE_BUBBLE_GLIDES: [&str; 6] = ["classic", "pixel", "material", "one-ui", "shadow-box", "ink"];
 const X_OF_THE_TIMES: f32 = 60.0;
 
@@ -61,7 +62,7 @@ fn the_bubble_turns_from_one_hour_to_the_next() {
 
 #[test]
 fn a_bubble_follows_its_hour_and_leaves_with_it() {
-    for design in DESIGNS_WITH_A_BUBBLE {
+    for design in DESIGNS_WHOSE_BUBBLE_FLOATS {
         let mut rt = open_with_the_hours_at(design, 0.0);
         let on_screen = starts_and_middles_of_visible_hours(&rt);
         let &(time, y) = on_screen.last().expect("an hour on screen");
@@ -367,7 +368,7 @@ fn a_bubble_opens_and_follows_a_finger_on_the_page_of_a_day() {
 
 #[test]
 fn a_card_beside_the_hours_covers_no_time_no_temperature_and_no_name_of_a_column() {
-    for design in ["ascii", "split-flap", "shadow-box", "ink"] {
+    for design in ["ascii", "shadow-box", "ink"] {
         let mut rt = open_with_the_hours_at(design, 100.0);
         let is_a_time_or_a_temperature = |text: &str| {
             let is_a_number = |text: &str| text.parse::<u8>().is_ok();

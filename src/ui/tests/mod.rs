@@ -6,6 +6,7 @@ mod moving_pictures;
 mod moving_shaders;
 mod pages;
 mod pixel;
+mod split_flap;
 mod teletext;
 
 use super::design::DESIGNS;

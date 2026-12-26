@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn every_kind_opens_what_it_shows() {
         const LEAST_FOR_A_FINGER: i32 = 48;
-        const WITH_EIGHT_HOURS_NARROWER_THAN_A_FINGER: [&str; 4] = ["classic", "teletext", "pixel", "split-flap"];
+        const WITH_EIGHT_HOURS_NARROWER_THAN_A_FINGER: [&str; 3] = ["classic", "teletext", "pixel"];
         for design in DESIGNS {
             let count = |kind, size, link: &str| {
                 let zones = zones_of(design, "rain", of(kind), size);

@@ -1,89 +1,85 @@
-use super::pace::{CHANGING, Pace};
-use super::plate::{Ink, Plate, Row, Tone, WIDTH_OF_A_FLAP_FOR_EACH_POINT, Words};
-use crate::ui::design::letterpress::{Typeface, ink_of};
+use super::face::{DARK, Face, Line};
+use super::pace::Pace;
+use super::signs::{COUNT_OF_DIGITS, FIRST_SIGN_IN_BETWEEN, SIGNS_IN_A_TILE, SIGNS_IN_BETWEEN, Signs, TILES_ACROSS};
+use crate::ui::app::State;
 use crate::ui::design::noise::grain;
 use crate::ui::design::{PixelsPerPoint, Seconds};
-use crate::ui::palette::rgb;
 use crate::ui::shader::{Parameters, Source};
-use rune::{BlendMode, Color, El, Live, Pixels, Tx, el};
-use std::collections::HashMap;
-use std::sync::LazyLock;
+use rune::{El, ImageFilter, Live, Pixels, Tx, el};
+use std::cell::RefCell;
 use std::time::Duration;
 
 const SETTLES_FOR_TURNS: f32 = 0.9;
-const SIZE_ON_THE_SHEET: f32 = 100.0;
-const CELL: [usize; 2] = [96, 128];
-const CELLS_IN_A_ROW: usize = 8;
-const BASELINE_ON_THE_SHEET: f32 = 100.0;
-const SIGNS: &str = "0123456789abcdefghiklmnopqrstuwy";
-const DIGITS: u8 = 0;
-const SMALL_LETTERS: u8 = 10;
+const TEXELS_OF_A_FACE: usize = 4;
+const TEXELS_OF_A_TURN: usize = 2;
+const TEXELS_OF_A_TURNING_FLAP: usize = 2 * TEXELS_OF_A_FACE + TEXELS_OF_A_TURN;
+const NOW_IN_MILLISECONDS: f32 = 30_000.0;
 
 static FLAPS: Source = Source::new(
     include_str!("board.wgsl"),
-    &[
-        ("SETTLES_FOR_TURNS", SETTLES_FOR_TURNS),
-        ("WIDTH_OF_A_FLAP_FOR_EACH_POINT", WIDTH_OF_A_FLAP_FOR_EACH_POINT),
-        ("SIZE_ON_THE_SHEET", SIZE_ON_THE_SHEET),
-        ("HALF_A_CAPITAL", 0.3636),
-        ("CELL_WIDE", CELL[0] as f32),
-        ("CELL_TALL", CELL[1] as f32),
-        ("BASELINE_ON_THE_SHEET", BASELINE_ON_THE_SHEET),
-    ],
+    &[("SETTLES_FOR_TURNS", SETTLES_FOR_TURNS), ("NOW_IN_MILLISECONDS", NOW_IN_MILLISECONDS)],
 )
 .telling_apart(&[
-    ("DARK", Tone::Dark as u32),
-    ("LIGHT", Tone::Light as u32),
-    ("SIGNAL", Tone::Signal as u32),
-    ("LIKELY", Tone::Likely as u32),
-    ("BLANK", Tone::Blank as u32),
-    ("BLANK_ON_LIGHT", Tone::BlankOnLight as u32),
-    ("CARD", Tone::Card as u32),
-    ("FACT", Tone::Fact as u32),
-    ("NOTHING", Tone::Nothing as u32),
-    ("LIT", Tone::Lit as u32),
-    ("ALARM", Tone::Alarm as u32),
+    ("TEXELS_OF_A_FACE", TEXELS_OF_A_FACE as u32),
+    ("SIGNS_IN_A_TILE", SIGNS_IN_A_TILE as u32),
+    ("TILES_ACROSS", TILES_ACROSS as u32),
+    ("FIRST_DIGIT", FIRST_SIGN_IN_BETWEEN as u32),
+    ("COUNT_OF_DIGITS", COUNT_OF_DIGITS as u32),
+    ("FIRST_LETTER", (FIRST_SIGN_IN_BETWEEN + COUNT_OF_DIGITS) as u32),
+    ("COUNT_OF_LETTERS", (SIGNS_IN_BETWEEN.len() - COUNT_OF_DIGITS) as u32),
 ]);
 
-static SHEET_OF_SIGNS: LazyLock<Pixels> = LazyLock::new(|| {
-    const AS_HEAVY_AS_THE_WORDS: f32 = 500.0;
-    let typeface = Typeface::inter(AS_HEAVY_AS_THE_WORDS);
-    let size = [CELLS_IN_A_ROW * CELL[0], SIGNS.len().div_ceil(CELLS_IN_A_ROW) * CELL[1]];
-    let mut rgba = vec![0; size[0] * size[1] * 4];
-    for (i, sign) in SIGNS.chars().enumerate() {
-        let (_, wide) = typeface.write(&sign.to_string(), SIZE_ON_THE_SHEET, [0.0, 0.0]);
-        let at = [(CELL[0] as f32 - wide) / 2.0, BASELINE_ON_THE_SHEET];
-        let (path, _) = typeface.write(&sign.to_string(), SIZE_ON_THE_SHEET, at);
-        let [left, top] = [i % CELLS_IN_A_ROW * CELL[0], i / CELLS_IN_A_ROW * CELL[1]];
-        for (k, ink) in ink_of(path.as_ref(), CELL).into_iter().enumerate() {
-            let place = (top + k / CELL[0]) * size[0] + left + k % CELL[0];
-            rgba[4 * place + 3] = ink;
-        }
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FlapSize {
+    pub pixels_wide: usize,
+    pub pixels_per_point: PixelsPerPoint,
+}
+
+impl FlapSize {
+    pub fn wide(self) -> f32 {
+        self.pixels_wide as f32 / self.pixels_per_point
     }
-    let sheet = Pixels::new();
-    sheet.set(size[0] as u32, size[1] as u32, rgba);
-    sheet
-});
 
-type Turning = Option<&'static Pace>;
+    pub fn tall(self) -> f32 {
+        2.0 * self.wide()
+    }
+}
 
-struct Move {
-    before: Plate,
+pub type Turning = Option<&'static Pace>;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Turn {
+    before: Face,
     starts: f32,
-    pace: &'static Pace,
+    seconds: f32,
+    count: u8,
+    seed: u8,
+}
+
+impl Turn {
+    fn ends(&self) -> f32 {
+        self.starts + (f32::from(self.count) + SETTLES_FOR_TURNS) * self.seconds
+    }
+
+    fn still_hides_the_last_face_at(&self, now: f32) -> bool {
+        const SHARE_OF_A_TURN_UNTIL_THE_LEAF_IS_FLAT: f32 = 0.65;
+        let shown_from = f32::from(self.count) - 1.0 + SHARE_OF_A_TURN_UNTIL_THE_LEAF_IS_FLAT;
+        now < self.starts + shown_from * self.seconds
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Flap {
+    face: Option<Face>,
+    turn: Option<Turn>,
 }
 
 #[derive(Default)]
 pub struct Board {
-    asked: Vec<Row>,
-    rows: Vec<Row>,
-    moves: HashMap<(String, usize), Move>,
-    turning: Turning,
-    size: [f32; 2],
-    pixels_per_point: PixelsPerPoint,
+    flaps: Vec<Flap>,
+    columns: usize,
+    size: FlapSize,
     data: Pixels,
-    first_column: usize,
-    first_flap: usize,
     now: Option<Live<f32>>,
     started: Option<Seconds>,
     ends: f32,
@@ -91,450 +87,292 @@ pub struct Board {
 }
 
 impl Board {
-    pub fn show(&mut self, rows: Vec<Row>, size: [f32; 2], pixels_per_point: PixelsPerPoint, turning: Turning) -> El {
-        self.show_over(&[], rows, size, pixels_per_point, turning)
-    }
-
     pub fn is_blank(&self) -> bool {
-        self.asked.is_empty()
+        self.flaps.is_empty()
     }
 
     pub fn is_turning(&self) -> bool {
-        self.turning.is_some()
+        self.ends > 0.0
     }
 
-    pub fn show_over(
-        &mut self,
-        under: &[Row],
-        rows: Vec<Row>,
-        size: [f32; 2],
-        pixels_per_point: PixelsPerPoint,
-        turning: Turning,
-    ) -> El {
-        let is_the_same = rows == self.asked && size == self.size && pixels_per_point == self.pixels_per_point;
-        if turning.is_none() {
-            self.moves.clear();
-            self.turning = None;
+    pub fn show(&mut self, signs: &RefCell<Signs>, lines: &[Line], size: FlapSize, turning: Turning) -> El {
+        self.turn_to(signs, lines, size, turning);
+        self.view(signs)
+    }
+
+    pub fn turn_to(&mut self, signs: &RefCell<Signs>, lines: &[Line], size: FlapSize, turning: Turning) {
+        let columns = lines.first().map_or(1, Vec::len);
+        assert!(lines.iter().all(|line| line.len() == columns), "a board has lines of one length");
+        let has_the_same_flaps = columns == self.columns && size == self.size;
+        let turning = turning.filter(|_| has_the_same_flaps || self.is_blank());
+        let faces = lines.iter().flatten().copied();
+        let is_the_same = has_the_same_flaps && self.flaps.iter().map(|flap| flap.face).eq(faces.clone());
+        if is_the_same && (turning.is_some() || !self.is_turning()) {
+            return;
         }
-        if !is_the_same || (turning.is_none() && self.ends > 0.0) {
-            self.asked.clone_from(&rows);
-            let rows = match turning {
-                Some(pace) => self.turn_what_changed(under, rows, pace),
-                None => rows,
-            };
-            (self.rows, self.size, self.pixels_per_point) = (rows, size, pixels_per_point);
-            self.write_down();
-        }
-        self.view()
+        (self.columns, self.size) = (columns, size);
+        self.flaps = match turning {
+            Some(pace) => self.flaps_turning_to(faces, pace),
+            None => faces.map(|face| Flap { face, turn: None }).collect(),
+        };
+        self.changes = self.changes.wrapping_add(1);
+        self.write_down(signs);
     }
 
     fn now(&mut self) -> &Live<f32> {
         self.now.get_or_insert_with(|| Live::new(0.0))
     }
 
-    fn turn_what_changed(&mut self, under: &[Row], mut rows: Vec<Row>, pace: &'static Pace) -> Vec<Row> {
-        if self.turning.is_none() {
-            (self.started, self.ends) = (None, 0.0);
-            self.moves.clear();
-            self.now().snap(0.0);
-        }
+    fn flaps_turning_to(&mut self, faces: impl Iterator<Item = Option<Face>>, pace: &'static Pace) -> Vec<Flap> {
         let now = self.now().get();
-        let mut plates: HashMap<(&str, usize), &Plate> = HashMap::new();
-        let turns_back = |row: &&Row| {
-            let is_shown = self.rows.iter().any(|shown| shown.key == row.key);
-            is_shown && rows.iter().all(|asked| asked.key != row.key && !asked.touches(row))
-        };
-        let turning_back: Vec<Row> = under.iter().filter(turns_back).cloned().collect();
-        rows.extend(turning_back);
-        for row in under.iter().chain(&self.rows) {
-            plates.extend(row.plates.iter().enumerate().map(|(i, plate)| ((row.key.as_str(), i), plate)));
-        }
-        let mut moves = HashMap::new();
-        for row in &rows {
-            for (i, plate) in row.plates.iter().enumerate() {
-                let key = (row.key.clone(), i);
-                let before = plates.get(&(row.key.as_str(), i));
-                if before.is_some_and(|before| before.words == plate.words && before.tone == plate.tone) {
-                    if let Some(already) = self.moves.remove(&key) {
-                        moves.insert(key, already);
-                    }
-                    continue;
-                }
-                let blank = || Plate { words: Vec::new(), tone: blank(plate.tone), ..plate.clone() };
-                let before =
-                    before.map_or_else(blank, |before| Plate { x: plate.x, wide: plate.wide, ..(*before).clone() });
-                moves.insert(key, Move { before, starts: now, pace });
+        let mut first_changed_line = None;
+        let flap = |(place, face): (usize, Option<Face>)| {
+            let before = self.flaps.get(place).copied();
+            let Some(face) = face else { return Flap { face: None, turn: None } };
+            let was = before.unwrap_or(Flap { face: Some(Face::blank(DARK)), turn: None });
+            let Some(face_before) = was.face.filter(|_| was.face != Some(face)) else {
+                return Flap { face: Some(face), turn: was.turn };
+            };
+            if let Some(turn) = was.turn.filter(|turn| turn.still_hides_the_last_face_at(now)) {
+                let has_not_begun_and_need_not = now <= turn.starts && turn.before == face;
+                return Flap { face: Some(face), turn: (!has_not_begun_and_need_not).then_some(turn) };
             }
-        }
-        if !moves.is_empty() {
-            self.turning = Some(pace);
-        }
-        self.moves = moves;
-        rows
+            let line = place / self.columns;
+            let lines_later = line - *first_changed_line.get_or_insert(line);
+            let turn = turn_from(face_before, &face, pace, [place % self.columns, line], lines_later, self.columns);
+            Flap { face: Some(face), turn: Some(Turn { starts: now + turn.starts, ..turn }) }
+        };
+        faces.enumerate().map(flap).collect()
     }
 
-    pub fn step(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
-        if self.turning.is_none() {
-            return false;
+    pub fn step(&mut self, signs: &RefCell<Signs>, clock: Seconds, tx: &mut Tx) {
+        if !self.is_turning() {
+            return;
         }
         let started = *self.started.get_or_insert(clock);
         let now = (clock - started) as f32;
         self.now().snap(now);
         if now < self.ends {
             tx.wake_after(Duration::ZERO);
-            return false;
+        } else {
+            self.write_down(signs);
         }
-        self.turning = None;
-        self.moves.clear();
-        self.ends = 0.0;
-        self.rows.clone_from(&self.asked);
-        self.write_down();
-        true
     }
 
-    fn pixels(&self, points: f32) -> usize {
-        (points * self.pixels_per_point).round().max(0.0) as usize
-    }
-
-    fn write_down(&mut self) {
-        let [wide, tall] = self.size.map(|points| self.pixels(points));
-        let across = self.size[0];
-        let mut ends: f32 = 0.0;
-        let first_changed = self.rows.iter().position(|row| self.moves.keys().any(|(key, _)| *key == row.key));
-        let mut sheet = Sheet::new(tall);
-        let flaps_by_row: Vec<([usize; 2], Vec<Flap>)> = self
-            .rows
-            .iter()
-            .enumerate()
-            .map(|(index, row)| {
-                let rows_from_the_first = index.saturating_sub(first_changed.unwrap_or(index));
-                let flaps_of_a_plate = |(i, plate): (usize, &Plate)| {
-                    let moved = self.moves.get(&(row.key.clone(), i));
-                    let before = moved.map_or(plate, |moved| &moved.before);
-                    let strips = strips_of(plate);
-                    let flap = |strip: usize| {
-                        let sides = [strip, strip + 1].map(|k| plate.x + plate.wide * k as f32 / strips as f32);
-                        let turn = moved
-                            .and_then(|moved| {
-                                turn_of(moved, plate, sides, [index, i + strip], rows_from_the_first, across)
-                            })
-                            .unwrap_or_default();
-                        Flap {
-                            sides: sides.map(|x| self.pixels(x).min(wide)),
-                            tones: [before.tone, plate.tone],
-                            inks: [before.ink, plate.ink],
-                            is_first_and_last: [strip == 0, strip + 1 == strips],
-                            turn,
-                        }
-                    };
-                    (0..strips).map(flap).collect::<Vec<_>>()
-                };
-                let flaps: Vec<Flap> = row.plates.iter().enumerate().flat_map(flaps_of_a_plate).collect();
-                let end =
-                    |flap: &Flap| flap.turn.starts + (flap.turn.count as f32 + SETTLES_FOR_TURNS) * flap.turn.seconds;
-                ends = flaps.iter().filter(|flap| flap.turn.count > 0).map(end).fold(ends, f32::max);
-                ([self.pixels(row.y), self.pixels(row.y + row.tall).min(tall)], flaps)
-            })
-            .collect();
-        let mut edges: Vec<usize> = flaps_by_row.iter().flat_map(|(rows, _)| *rows).collect();
-        edges.sort_unstable();
-        edges.dedup();
-        for band in edges.windows(2) {
-            let mut line = vec![NOTHING; wide];
-            let first_flap = sheet.count_of_flaps();
-            let in_the_band = flaps_by_row.iter().filter(|([top, bottom], _)| *top <= band[0] && *bottom >= band[1]);
-            for (rows, flaps) in in_the_band {
-                for flap in flaps {
-                    line[flap.sides[0].min(flap.sides[1])..flap.sides[1]]
-                        .fill((sheet.count_of_flaps() - first_flap) as u8);
-                    sheet.write_flap(*rows, flap, self.pixels_per_point);
-                }
+    fn write_down(&mut self, signs: &RefCell<Signs>) {
+        let passed = self.now().get();
+        for flap in &mut self.flaps {
+            flap.turn = flap.turn.filter(|turn| passed < turn.ends());
+            if let Some(turn) = &mut flap.turn {
+                turn.starts -= passed;
             }
-            sheet.write_band([band[0], band[1]], line, first_flap);
         }
-        self.ends = ends;
-        self.changes = self.changes.wrapping_add(1);
-        let (size, rgba) = sheet.finish(&mut self.first_column, &mut self.first_flap);
-        self.data.set(size[0] as u32, size[1] as u32, rgba);
+        let turns = self.flaps.iter().filter_map(|flap| flap.turn);
+        self.ends = turns.map(|turn| turn.ends()).fold(0.0, f32::max);
+        self.started = self.started.filter(|_| self.is_turning()).map(|started| started + Seconds::from(passed));
+        self.now().snap(0.0);
+
+        let mut signs = signs.borrow_mut();
+        signs.cut_for_flaps_as_wide_as(self.size.pixels_wide);
+        let texels_of_a_flap = if self.is_turning() { TEXELS_OF_A_TURNING_FLAP } else { TEXELS_OF_A_FACE };
+        let mut texels = Vec::with_capacity(1 + self.flaps.len() * texels_of_a_flap);
+        texels.push([texels_of_a_flap as u8, 0, 0]);
+        for flap in &self.flaps {
+            texels.extend(texels_of(flap.face, &mut signs));
+            if self.is_turning() {
+                texels.extend(texels_of_a_turn(flap));
+                texels.extend(texels_of(flap.turn.map(|turn| turn.before), &mut signs));
+            }
+        }
+        self.write_texels(texels);
     }
 
-    fn view(&mut self) -> El {
-        let is_turning = self.turning.is_some();
-        let [wide, tall] = self.size;
-        let board = self.size.map(|points| self.pixels(points) as f32);
-        let seconds_of_a_turn = self.turning.unwrap_or(&CHANGING).seconds_of_a_turn;
-        let now = self.now().clone();
+    fn write_texels(&self, mut texels: Vec<Texel>) {
+        const TEXELS_ACROSS: usize = 512;
+        let down = texels.len().div_ceil(TEXELS_ACROSS);
+        texels.resize(down * TEXELS_ACROSS, [0; 3]);
+        let rgba = texels.into_iter().flat_map(|[r, g, b]| [r, g, b, u8::MAX]).collect();
+        self.data.set(TEXELS_ACROSS as u32, down as u32, rgba);
+    }
+
+    fn view(&mut self, signs: &RefCell<Signs>) -> El {
+        let lines = self.flaps.len() / self.columns;
+        let [wide, tall] = [self.columns as f32 * self.size.wide(), lines as f32 * self.size.tall()];
         let shader = Parameters::default()
-            .with("BOARD", &board)
-            .with("FIRST_COLUMN", &[self.first_column as f32])
-            .with("FIRST_FLAP", &[self.first_flap as f32])
-            .with("SECONDS_OF_A_TURN", &[seconds_of_a_turn])
-            .with("INKS", &Ink::ALL.map(|ink| ink.rgb().0).concat())
-            .with("IS_TURNING", &[f32::from(is_turning)])
-            .with_live("NOW", &now)
+            .with("COLUMNS", &[self.columns as f32])
+            .with("LINES", &[lines as f32])
+            .with("WIDTH_OF_A_FLAP", &[self.size.pixels_wide as f32])
+            .with_live("NOW", self.now())
             .of(&FLAPS)
             .texture(&self.data)
-            .texture(&SHEET_OF_SIGNS);
-        let layer = || el().absolute(0.0, 0.0).size(wide, tall);
-        let flaps = layer().shader(shader);
-        if !is_turning {
-            return layer()
-                .inert()
-                .instant_changes()
-                .child(flaps)
-                .child(layer().children(self.words()))
-                .child(layer().children(self.hinges()));
-        }
-        let [red, green] = [0xFF0000, 0x00FF00].map(Color::srgb);
-        let before = self.rows.iter().flat_map(|row| {
-            let words = |(i, plate): (usize, &Plate)| {
-                let moved = self.moves.get(&(row.key.clone(), i))?;
-                Some(
-                    moved
-                        .before
-                        .words
-                        .iter()
-                        .map(|words| words.view(plate, [row.y, row.tall], red))
-                        .collect::<Vec<_>>(),
-                )
-            };
-            row.plates.iter().enumerate().filter_map(words).flatten().collect::<Vec<_>>()
-        });
-        let after = self.rows.iter().flat_map(|row| {
-            row.plates
-                .iter()
-                .flat_map(|plate| plate.words.iter().map(|words| words.view(plate, [row.y, row.tall], green)))
-        });
-        let wakes_up = el().key(format!("turn {}", self.changes)).size(0.0, 0.0).on_mount(
-            |_: &mut crate::ui::app::State, tx: &mut Tx| {
-                tx.live_only();
-                tx.wake_after(Duration::ZERO);
-            },
-        );
-        let faces =
-            flaps.child(layer().children(before)).child(layer().blend_mode(BlendMode::PlusLighter).children(after));
-        layer().inert().instant_changes().child(faces).child(wakes_up)
+            .texture(signs.borrow_mut().sheet());
+        let flaps = el().absolute(0.0, 0.0).size(wide, tall).image_filter(ImageFilter::Nearest).shader(shader);
+        let wakes_up = self.is_turning().then(|| wakes_up_once(format!("turn {}", self.changes)));
+        el().size(wide, tall).inert().instant_changes().child(flaps).child(el().absolute(0.0, 0.0).children(wakes_up))
     }
 
-    fn words(&self) -> impl Iterator<Item = El> {
-        self.rows.iter().flat_map(|row| {
-            row.plates.iter().flat_map(|plate| {
-                plate.words.iter().map(|words| words.view(plate, [row.y, row.tall], plate.ink.color()))
-            })
-        })
+    #[cfg(test)]
+    pub fn size(&self) -> Option<FlapSize> {
+        (!self.is_blank()).then_some(self.size)
     }
 
-    fn hinges(&self) -> impl Iterator<Item = El> {
-        const LETTERS_SO_LARGE_THAT_THE_HINGE_SHOWS: f32 = 56.0;
-        const HINGE: f32 = 1.0;
-        let is_large = |words: &Words| words.letters.size >= LETTERS_SO_LARGE_THAT_THE_HINGE_SHOWS;
-        self.rows.iter().flat_map(move |row| {
-            row.plates.iter().filter(move |plate| plate.words.iter().any(is_large)).map(|plate| {
-                el().absolute(plate.x, row.y + (row.tall - HINGE) / 2.0).size(plate.wide, HINGE).fill(rgb(0).into())
-            })
-        })
+    #[cfg(test)]
+    pub fn faces(&self) -> Vec<Line> {
+        self.flaps.chunks(self.columns).map(|line| line.iter().map(|flap| flap.face).collect()).collect()
     }
 }
 
-fn blank(tone: Tone) -> Tone {
-    match tone {
-        Tone::Dark | Tone::Fact | Tone::Nothing => tone,
-        Tone::Light | Tone::Card | Tone::Alarm => Tone::Dark,
-        Tone::Signal | Tone::Lit | Tone::Likely | Tone::Blank | Tone::BlankOnLight => Tone::Blank,
-    }
+pub fn wakes_up_once(key: String) -> El {
+    el().key(key).size(0.0, 0.0).on_mount(|_: &mut State, tx: &mut Tx| {
+        tx.live_only();
+        tx.wake_after(Duration::ZERO);
+    })
 }
 
-fn strips_of(plate: &Plate) -> usize {
-    let words = plate.words.first().filter(|_| plate.is_cut_into_strips);
-    words.map_or(1, |words| ((plate.wide / words.letters.width_of_a_flap()).round() as usize).max(1))
-}
-
-struct Flap {
-    sides: [usize; 2],
-    tones: [Tone; 2],
-    inks: [Ink; 2],
-    is_first_and_last: [bool; 2],
-    turn: Turn,
-}
-
-#[derive(Clone, Copy, Default)]
-struct Turn {
-    starts: f32,
-    seconds: f32,
-    count: usize,
-    seed: u8,
-    signs: usize,
-    first_sign: f32,
-    width_of_a_sign: f32,
-    first_of_the_signs: u8,
-}
-
-fn turn_of(
-    moved: &Move,
-    plate: &Plate,
-    [left, right]: [f32; 2],
-    [row, flap]: [usize; 2],
-    rows_from_the_first: usize,
-    wide: f32,
-) -> Option<Turn> {
-    let said_here = |plate: &Plate| -> Vec<Words> {
-        let is_here = |words: &&Words| {
-            let [from, to] = words.reach(plate);
-            from < right && to > left
-        };
-        plate.words.iter().filter(is_here).cloned().collect()
-    };
-    let (before, after) = (said_here(&moved.before), said_here(plate));
-    if moved.before.tone == plate.tone && before == after {
-        return None;
-    }
-    let chance = |salt: i32| grain(row as i32 * 31 + flap as i32, salt * 17 + 3);
-    let pace = moved.pace;
-    let count = if pace.shows_faces_in_between && !plate.words.is_empty() { 2 + (chance(1) * 2.0) as usize } else { 1 };
-    let in_order = (rows_from_the_first as f32 * pace.every_row_later).min(pace.latest_row);
-    let delay = in_order + left / wide * pace.from_left_to_right + chance(2) * pace.uneven;
-    let mut turn = Turn {
-        starts: moved.starts + delay,
+fn turn_from(
+    before: Face,
+    after: &Face,
+    pace: &Pace,
+    [column, line]: [usize; 2],
+    lines_later: usize,
+    columns: usize,
+) -> Turn {
+    let chance = |salt: i32| grain(line as i32 * 31 + column as i32, salt * 17 + 3);
+    let shows_more = pace.shows_signs_in_between && after.is_a_letter();
+    let in_order = (lines_later as f32 * pace.every_line_later).min(pace.latest_line);
+    let along = column as f32 / columns as f32 * pace.from_left_to_right;
+    Turn {
+        before,
+        starts: in_order + along + chance(2) * pace.uneven,
         seconds: pace.seconds_of_a_turn,
-        count,
+        count: if shows_more { 2 + (chance(1) * 2.0) as u8 } else { 1 },
         seed: (chance(3) * 255.0) as u8,
-        ..Turn::default()
-    };
-    if let Some(words) = after.first().or(before.first()) {
-        let is_a_number = words.words.starts_with(|letter: char| letter.is_ascii_digit() || letter == '−');
-        turn.first_of_the_signs = if is_a_number { DIGITS } else { SMALL_LETTERS };
-        turn.width_of_a_sign = words.letters.width_of_a_flap();
-        if plate.is_cut_into_strips {
-            const LEAST_SHARE_OF_A_FLAP_FOR_A_SIGN: f32 = 0.4;
-            let [from, to] = words.reach(plate);
-            let is_mostly_beside = to.min(right) - from.max(left) < LEAST_SHARE_OF_A_FLAP_FOR_A_SIGN * (right - left);
-            turn.signs = usize::from(!is_mostly_beside);
-            turn.first_sign = (left + right - turn.width_of_a_sign) / 2.0;
-        } else {
-            let [from, to] = words.reach(plate);
-            turn.signs = ((to - from) / turn.width_of_a_sign).round().max(1.0) as usize;
-            turn.first_sign = (from + to - turn.signs as f32 * turn.width_of_a_sign) / 2.0;
-        }
     }
-    Some(turn)
 }
 
-const NOTHING: u8 = 255;
-const TEXELS_OF_A_FLAP: usize = 8;
-const TEXELS_OF_A_SHEET_ACROSS: usize = 512;
 type Texel = [u8; 3];
 
-struct Sheet {
-    band_at: Vec<u8>,
-    bands: Vec<Texel>,
-    lines: Vec<Vec<u8>>,
-    flaps: Vec<Texel>,
-}
-
-fn number_and(number: usize, third: u8) -> Texel {
-    let [low, high] = (number.min(usize::from(u16::MAX)) as u16).to_le_bytes();
+fn number_and(number: u16, third: u8) -> Texel {
+    let [low, high] = number.to_le_bytes();
     [low, high, third]
 }
 
-impl Sheet {
-    fn new(tall: usize) -> Sheet {
-        Sheet { band_at: vec![NOTHING; tall], bands: Vec::new(), lines: Vec::new(), flaps: Vec::new() }
-    }
+fn texels_of(face: Option<Face>, signs: &mut Signs) -> [Texel; TEXELS_OF_A_FACE] {
+    let bare = [[0; 3]; TEXELS_OF_A_FACE];
+    face.map_or(bare, |face| [face.top, face.foot, face.ink, number_and(signs.place_of(face.sign), 1)])
+}
 
-    fn count_of_flaps(&self) -> usize {
-        self.flaps.len() / TEXELS_OF_A_FLAP
-    }
-
-    fn write_band(&mut self, [top, bottom]: [usize; 2], line: Vec<u8>, first_flap: usize) {
-        if self.count_of_flaps() == first_flap {
-            return;
-        }
-        self.band_at[top..bottom].fill(self.bands.len() as u8);
-        let known = self.lines.iter().position(|other| *other == line);
-        let line = known.unwrap_or_else(|| {
-            self.lines.push(line);
-            self.lines.len() - 1
-        });
-        self.bands.push(number_and(first_flap, line as u8));
-    }
-
-    fn write_flap(&mut self, [top, bottom]: [usize; 2], flap: &Flap, pixels_per_point: PixelsPerPoint) {
-        const LEFT_CORNER: u8 = 16;
-        const RIGHT_CORNER: u8 = 32;
-        const SO_IT_IS_NEVER_NEGATIVE: f32 = 1000.0;
-        let Flap { sides: [left, right], tones: [before, after], inks, is_first_and_last: [is_first, is_last], turn } =
-            flap;
-        let corners = u8::from(*is_first) * LEFT_CORNER + u8::from(*is_last) * RIGHT_CORNER;
-        let first_sign = (turn.first_sign * pixels_per_point + SO_IT_IS_NEVER_NEGATIVE).max(0.0) as usize;
-        self.flaps.extend([
-            number_and(*left, *after as u8 | corners),
-            number_and(*right, *before as u8),
-            number_and(top, 0),
-            number_and(bottom - top, 0),
-            number_and((turn.starts * 1000.0) as usize, turn.count as u8),
-            [inks[0] as u8, inks[1] as u8, turn.signs as u8],
-            number_and(first_sign, (turn.width_of_a_sign * pixels_per_point).round().clamp(1.0, 255.0) as u8),
-            [turn.seed, turn.first_of_the_signs, 0],
-        ]);
-    }
-
-    fn finish(self, first_column: &mut usize, first_flap: &mut usize) -> ([usize; 2], Vec<u8>) {
-        let mut texels: Vec<Texel> = self.band_at.into_iter().map(|band| [band, 0, 0]).collect();
-        texels.extend(self.bands);
-        *first_column = texels.len();
-        texels.extend(self.lines.into_iter().flatten().map(|flap| [flap, 0, 0]));
-        *first_flap = texels.len();
-        texels.extend(self.flaps);
-        let down = texels.len().div_ceil(TEXELS_OF_A_SHEET_ACROSS).max(1);
-        texels.resize(down * TEXELS_OF_A_SHEET_ACROSS, [0; 3]);
-        let rgba = texels.into_iter().flat_map(|[r, g, b]| [r, g, b, u8::MAX]).collect();
-        ([TEXELS_OF_A_SHEET_ACROSS, down], rgba)
-    }
+fn texels_of_a_turn(flap: &Flap) -> [Texel; TEXELS_OF_A_TURN] {
+    let (Some(face), Some(turn)) = (flap.face, flap.turn) else { return [[0; 3]; TEXELS_OF_A_TURN] };
+    let milliseconds = |seconds: f32| seconds * 1000.0;
+    let is_a_number = face.is_a_number() || turn.before.is_a_number();
+    [
+        number_and((NOW_IN_MILLISECONDS + milliseconds(turn.starts)).max(0.0) as u16, turn.count),
+        [milliseconds(turn.seconds) as u8, turn.seed, u8::from(is_a_number)],
+    ]
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::pace::SLIDING;
-    use super::super::plate::{Letters, Side};
+    use super::super::face::{Look, Side, line_saying};
+    use super::super::pace::{CHANGING, SLIDING};
     use super::*;
 
-    fn departures(words: [&str; 2]) -> Vec<Row> {
-        let plate = |(i, words)| {
-            let words = Words::new(words, Letters::new(17.0, 500.0), Side::Middle);
-            Plate::new(i as f32 * 100.0, 98.0, Tone::Dark).saying(words)
-        };
-        vec![Row { key: "row".into(), y: 0.0, tall: 30.0, plates: words.into_iter().enumerate().map(plate).collect() }]
+    const COLUMNS: usize = 10;
+    const SIZE: FlapSize = FlapSize { pixels_wide: 24, pixels_per_point: 2.0 };
+
+    #[derive(Default)]
+    struct Hall {
+        board: Board,
+        signs: RefCell<Signs>,
     }
 
-    fn show(board: &mut Board, words: [&str; 2], turning: Turning) {
-        board.show(departures(words), [200.0, 30.0], 2.0, turning);
+    impl Hall {
+        fn show(&mut self, lines: &[&str], turning: Turning) {
+            let lines: Vec<Line> =
+                lines.iter().map(|words| line_saying(words, COLUMNS, Side::Left, Look::USUAL)).collect();
+            self.board.turn_to(&self.signs, &lines, SIZE, turning);
+        }
+
+        fn turning(&self) -> Vec<usize> {
+            let flaps = self.board.flaps.iter().enumerate();
+            flaps.filter(|(_, flap)| flap.turn.is_some()).map(|(place, _)| place).collect()
+        }
+
+        fn wait(&mut self, seconds: f32) {
+            self.board.now().snap(seconds);
+        }
     }
 
     #[test]
-    fn only_a_changed_plate_turns() {
-        let mut board = Board::default();
-        show(&mut board, ["14:00", "22°"], None);
-        assert!(!board.is_turning());
-        show(&mut board, ["15:00", "22°"], Some(&SLIDING));
-        assert_eq!(board.moves.keys().cloned().collect::<Vec<_>>(), [("row".to_owned(), 0)]);
-        assert_eq!(board.moves[&("row".to_owned(), 0)].before.words[0].words, "14:00");
+    fn only_a_changed_flap_turns() {
+        let mut hall = Hall::default();
+        hall.show(&["14:00 22°"], None);
+        assert!(!hall.board.is_turning());
+        hall.show(&["15:00 22°"], Some(&SLIDING));
+        assert_eq!(hall.turning(), [1]);
+        hall.show(&["15:00 22°"], Some(&SLIDING));
+        assert_eq!(hall.turning(), [1], "building the page again starts nothing");
     }
 
     #[test]
     fn the_new_words_are_there_at_once_without_a_pace() {
-        let mut board = Board::default();
-        show(&mut board, ["14:00", "22°"], None);
-        show(&mut board, ["15:00", "22°"], Some(&CHANGING));
-        show(&mut board, ["16:00", "21°"], None);
-        assert!(!board.is_turning());
-        assert_eq!(board.rows, departures(["16:00", "21°"]));
+        let mut hall = Hall::default();
+        hall.show(&["14:00"], None);
+        hall.show(&["15:00"], Some(&CHANGING));
+        hall.show(&["16:00"], None);
+        assert!(!hall.board.is_turning() && hall.turning().is_empty());
+        assert_eq!(hall.board.faces(), [line_saying("16:00", COLUMNS, Side::Left, Look::USUAL)]);
     }
 
     #[test]
     fn a_whole_change_takes_less_than_a_second() {
-        let mut board = Board::default();
-        show(&mut board, ["", ""], None);
-        show(&mut board, ["Glasgow", "Rain"], Some(&CHANGING));
-        assert!((0.2..1.0).contains(&board.ends), "{}", board.ends);
+        let mut hall = Hall::default();
+        hall.show(&["Glasgow", "Rain"], Some(&CHANGING));
+        assert!((0.2..1.0).contains(&hall.board.ends), "{}", hall.board.ends);
+    }
+
+    #[test]
+    fn a_flap_changed_again_while_it_turns_brings_the_newest_face_in_the_same_turn() {
+        let mut hall = Hall::default();
+        hall.show(&["1"], None);
+        hall.show(&["2"], Some(&SLIDING));
+        hall.wait(0.04);
+        hall.show(&["3"], Some(&SLIDING));
+        let turn = hall.board.flaps[0].turn.expect("a turning flap");
+        assert_eq!(Some(turn.before), line_saying("1", 1, Side::Left, Look::USUAL)[0]);
+        assert!((turn.starts + 0.04).abs() < 0.001, "started again at {}", turn.starts);
+    }
+
+    #[test]
+    fn a_flap_that_already_shows_its_face_turns_on_from_it() {
+        let mut hall = Hall::default();
+        hall.show(&["1"], None);
+        hall.show(&["2"], Some(&SLIDING));
+        hall.wait(0.11);
+        hall.show(&["3"], Some(&SLIDING));
+        let turn = hall.board.flaps[0].turn.expect("a turning flap");
+        assert_eq!(Some(turn.before), line_saying("2", 1, Side::Left, Look::USUAL)[0]);
+        assert_eq!(turn.starts, 0.0);
+    }
+
+    #[test]
+    fn a_flap_that_need_not_turn_after_all_stays() {
+        let mut hall = Hall::default();
+        hall.show(&["Now"], None);
+        hall.show(&["Not"], Some(&SLIDING));
+        hall.show(&["Now"], Some(&SLIDING));
+        assert!(hall.turning().is_empty());
+        assert!(!hall.board.is_turning());
+    }
+
+    #[test]
+    fn another_size_of_flap_is_there_at_once() {
+        let mut hall = Hall::default();
+        hall.show(&["14:00"], None);
+        let larger = FlapSize { pixels_wide: 48, ..SIZE };
+        let lines = [line_saying("15:00", COLUMNS / 2, Side::Left, Look::USUAL)];
+        hall.board.turn_to(&hall.signs, &lines, larger, Some(&CHANGING));
+        assert!(!hall.board.is_turning());
     }
 }

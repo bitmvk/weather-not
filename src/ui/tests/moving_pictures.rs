@@ -90,8 +90,8 @@ fn a_new_city_turns_the_flaps_unless_motion_is_reduced() {
         rt.update(|s, _| s.show_place(1));
         wait(&mut rt, 5);
         assert_eq!(rt.state.split_flap.is_turning(), !is_motion_reduced);
-        let names_the_city = |rt: &Runtime<State>| rt.elements().iter().any(|e| e.text.as_deref() == Some("Glasgow"));
-        assert!(names_the_city(&rt), "screen readers and tests find the new words at once");
+        let names_the_city = labels(&rt).iter().any(|label| label.contains("Glasgow"));
+        assert!(names_the_city, "screen readers and tests find the new words at once");
         wait(&mut rt, 90);
         assert!(!rt.state.split_flap.is_turning());
     }
