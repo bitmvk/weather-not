@@ -1,10 +1,10 @@
 use super::{LEAST_FOR_A_FINGER, Letters, Pair, Size};
 use crate::barry::{Scene, read_aloud};
 use crate::interpolation::curve_past_hours;
-use crate::report::Headline;
+use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::brush::Brush;
 use crate::ui::design::chart::{likely_range, values_under_a_label};
-use crate::ui::face::{Face, Part, on_tap, sheet, temperatures_of};
+use crate::ui::face::{Face, Part, facts_as_wide_as, on_tap, sheet, temperatures_of};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{Icon, SkyInks, sky_icon_in};
 use crate::ui::sky;
@@ -29,6 +29,7 @@ const BELOW_THE_COLUMNS: f32 = 8.0;
 const GAP_ABOVE_A_REMARK: f32 = 4.0;
 const LOST_BY_ROUNDING_TO_WHOLE_PIXELS: f32 = 1.0;
 const HEIGHT_OF_A_NAME: f32 = 20.0;
+const SPACE_ABOVE_A_FACT: f32 = 6.0;
 const LEAST_FOR_A_NUMBER_AND_ITS_SKY: f32 = 96.0;
 const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x16181C);
 
@@ -145,8 +146,12 @@ pub fn view(widget: &Widget, size: [f32; 2], look: Look) -> El {
     let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => page.forecast(),
-        Kind::Week if has_room_for_a_chart => page.side_by_side(face.report.about_week(), face.week()),
-        Kind::Hours if has_room_for_a_chart => page.side_by_side(face.report.about_hours(), face.hours()),
+        Kind::Week if has_room_for_a_chart => {
+            page.side_by_side(face.report.about_week(), face.week(), LEAST_FOR_A_FINGER)
+        }
+        Kind::Hours if has_room_for_a_chart => {
+            page.side_by_side(face.report.about_hours(), face.hours(), page.least_width_of_an_hour())
+        }
         Kind::Graph if has_room_for_a_chart => page.graph(),
         Kind::Barry => page.barry(),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => page.small(),
@@ -271,21 +276,47 @@ impl Page<'_> {
             let emblem = height.min(width * 0.36).min(140.0);
             let beside = width - emblem - 2.0 * GAP;
             let words = col().w(beside).children(name).child(self.words([beside, height - above]));
-            let side = el().w(emblem).h_full().center().child(self.emblem([emblem; 2]));
+            let side = col().w(emblem).h_full().items_center().justify_center().gap(GAP);
+            let side = side.child(self.emblem([emblem; 2])).children(self.chosen_fact());
             return page.child(row().absolute(SIDE, SIDE).size(width, height).gap(2.0 * GAP).child(side).child(words));
         }
         let emblem = (height * 0.42).clamp(28.0, 88.0).min(width);
-        let words = self.words([width, height - above - emblem - GAP]);
+        let fact = self.chosen_fact();
+        let below = if fact.is_some() { self.look.letters.height(self.look.small) + SPACE_ABOVE_A_FACT } else { 0.0 };
+        let words = self.words([width, height - above - emblem - GAP - below]);
         let foot = row().w_full().h(emblem).items_center().child(self.emblem([width, emblem]));
-        page.child(whole().px(SIDE).py(SIDE).children(name).child(words).child(el().h(GAP)).child(foot))
+        page.child(whole().px(SIDE).py(SIDE).children(name).child(words).child(el().h(GAP)).child(foot).children(fact))
+    }
+
+    fn chosen_fact(&self) -> Option<El> {
+        let FactBesideTheTemperature { name, value } = self.face.chosen_fact_beside_the_temperature()?;
+        let Look { letters, small, inks, .. } = self.look;
+        let words = row().gap(4.0).child(letters.say(name, small, inks.quiet));
+        Some(words.child(letters.say(value, small.weighing(700.0), inks.ink)).pt(SPACE_ABOVE_A_FACT))
+    }
+
+    fn has_a_chosen_fact(&self) -> bool {
+        self.face.widget.choice.fact().is_some()
+    }
+
+    fn height_of_an_hour_and_its_fact(&self) -> f32 {
+        let Look { letters, small, body, .. } = self.look;
+        BELOW_THE_COLUMNS + SPACE_IN_A_COLUMN + 2.0 * letters.height(small) + letters.height(body)
+    }
+
+    fn least_width_of_an_hour(&self) -> f32 {
+        let Look { letters, small, .. } = self.look;
+        self.face.width_of_an_hour_with_the_chosen_fact(LEAST_FOR_A_FINGER, |fact| letters.width(fact, small))
     }
 
     fn forecast(&self) -> El {
         const GAP: f32 = 12.0;
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
-        let hours = self.face.every_third_hour_that_fits(room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS, LEAST_FOR_A_FINGER);
+        let least_width = self.least_width_of_an_hour();
+        let hours = self.face.every_third_hour_that_fits(room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS, least_width);
         let tall = (height * 0.45).clamp(LEAST_FOR_A_FINGER + BELOW_THE_COLUMNS, 112.0);
+        let tall = tall.max(if self.has_a_chosen_fact() { self.height_of_an_hour_and_its_fact() } else { 0.0 });
         let (name, above) = self.name();
         let top = (height - tall - SIDE).max(1.0);
         let emblem = (top - 4.0).clamp(1.0, 112.0);
@@ -298,12 +329,12 @@ impl Page<'_> {
             .child(self.columns(hours, tall, 1).absolute(SIDE, height - tall))
     }
 
-    fn side_by_side(&self, comment: Option<&str>, parts: Vec<Part>) -> El {
+    fn side_by_side(&self, comment: Option<&str>, parts: Vec<Part>, least_width: f32) -> El {
         const GAP: f32 = 6.0;
         const SPACE_BETWEEN_ROWS: f32 = 8.0;
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
-        let count = (((room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS) / LEAST_FOR_A_FINGER) as usize).clamp(1, parts.len());
+        let count = (((room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS) / least_width) as usize).clamp(1, parts.len());
         let (head, above) = self.head(comment, room);
         let top = if above > 0.0 { SIDE + above + GAP } else { SIDE / 2.0 };
         let (count_of_all, tall) = (parts.len(), height - top);
@@ -351,8 +382,12 @@ impl Page<'_> {
         let (tall, in_a_row) = (tall / rows as f32, parts.len().div_ceil(rows).max(1));
         let has_lows = parts.iter().any(|part| part.low.is_some());
         let widest_name = look.letters.widest(parts.iter().map(|part| part.name.clone()), look.small).max(1.0);
+        let is_chosen = self.has_a_chosen_fact();
+        let widest_fact =
+            |look: &Look| look.letters.widest(parts.iter().map(|part| part.fact.in_full.clone()), look.small);
+        let widest = if is_chosen { widest_name.max(widest_fact(look) + 3.0) } else { widest_name };
         let times = (tall / self.height_of_a_column(&parts))
-            .min(wide / in_a_row as f32 / (widest_name + 4.0))
+            .min(wide / in_a_row as f32 / (widest + 4.0))
             .clamp(1.0, MOST_TIMES_LARGER);
         let look = &Look { letters: Letters { times, ..look.letters }, ..*look };
         let icon = ICON * times;
@@ -363,8 +398,11 @@ impl Page<'_> {
             left -= if fits { height } else { 0.0 };
             fits
         };
+        let facts = facts_as_wide_as(wide / in_a_row as f32, &parts, |fact| look.letters.width(fact, look.small));
+        let comes_before_the_sky = is_chosen && facts.is_some() && has_room_for(small);
         let has_icons = has_room_for(icon + 2.0);
-        let has_rain = parts.iter().any(|part| part.chance_worth_saying().is_some()) && has_room_for(small);
+        let has_facts = comes_before_the_sky || (!is_chosen && facts.is_some() && has_room_for(small));
+        let facts = facts.filter(|_| has_facts);
         let bar = if has_lows && has_room_for(LEAST_FOR_A_BAR) {
             (left + LEAST_FOR_A_BAR - AROUND_A_BAR).min(120.0)
         } else {
@@ -374,9 +412,9 @@ impl Page<'_> {
         let mut columns = parts.into_iter().enumerate().map(|(i, part)| {
             let inks = look.now.filter(|_| i == 0).unwrap_or(look.inks);
             let track = if inks == look.inks { look.track } else { inks.ink.alpha(STRENGTH_OF_A_TRACK) };
-            let ink_of_rain = if inks == look.inks { look.accent } else { inks.ink };
+            let ink_of_a_fact = if inks == look.inks { look.accent } else { inks.ink };
             let print = |words: String, size: Size, ink: Rgb| look.letters.say(words, size, ink);
-            let rain = has_rain.then(|| print(part.chance_worth_saying().unwrap_or_default(), look.small, ink_of_rain));
+            let fact = facts.as_ref().map(|facts| print(facts[i].clone(), look.small, ink_of_a_fact));
             let low = part.low.map(|low| print(face.report.units.temp(low), look.small, inks.quiet));
             let range = part.low.filter(|_| bar > 0.0).map(|low| self.range([low, part.high], temps, bar, track));
             let words = col()
@@ -388,7 +426,7 @@ impl Page<'_> {
                 .child(print(face.report.units.temp(part.high), look.body.weighing(700.0), inks.ink))
                 .children(range)
                 .children(low)
-                .children(rain);
+                .children(fact);
             let words = match look.now.filter(|_| i == 0) {
                 Some(now) => words.radius(16.0 * look.roundness).fill(now.ground.into()),
                 None => words,

@@ -1,8 +1,10 @@
 use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::{Scene, read_aloud};
-use crate::report::{Headline, title_in_two_rows};
+use crate::report::{FactBesideTheTemperature, Headline, title_in_two_rows};
 use crate::ui::design::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
-use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, sheet};
+use crate::ui::face::{
+    Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES as EDGE, facts_as_wide_as, on_tap, sheet,
+};
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
 use crate::ui::parts::{Icon, family, print, style};
@@ -11,7 +13,7 @@ use crate::ui::widget::{Kind, Tap, Widget};
 use crate::units::Celsius;
 use rune::text::measure;
 use rune::tok::TextStyle;
-use rune::{El, Shape, col, el, row, text};
+use rune::{Color, El, Shape, col, el, row, text};
 use std::borrow::Cow;
 
 pub const LEAST_WIDTH_OF_A_NAME: f32 = 72.0;
@@ -200,10 +202,11 @@ fn large_print_width(temperature: &str, size: f32) -> f32 {
 
 fn forecast(face: &Face) -> El {
     let [width, height] = face.size;
-    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * EDGE, LEAST_WIDTH_OF_AN_HOUR);
-    let may_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
+    let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_AN_HOUR, width_of_a_fact);
+    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * EDGE, least_width);
+    let facts = if face.is_low() { None } else { facts_under(&hours, (width - 2.0 * EDGE) / hours.len() as f32) };
     let foot = if face.is_low() { 10.0 } else { EDGE };
-    let tall = if may_rain { 56.0 } else { 41.0 };
+    let tall = if facts.is_some() { 56.0 } else { 41.0 };
     let top_of_the_hours = height - foot - tall;
 
     let size = if face.is_low() { 34.0 } else { 44.0 };
@@ -222,26 +225,41 @@ fn forecast(face: &Face) -> El {
     face.sheet_that_opens_the_app(|| face.look.draw(false))
         .child(reading.view)
         .child(tappable(headline, &words))
-        .child(hours_side_by_side(face, hours, may_rain, tall + foot).absolute(EDGE, top_of_the_hours))
+        .child(hours_side_by_side(face, hours, facts, tall + foot).absolute(EDGE, top_of_the_hours))
 }
 
 fn tappable(part: El, words: &Words) -> El {
     on_tap(part, words.tap, read_aloud(&words.rows, words.remark))
 }
 
-fn hours_side_by_side(face: &Face, hours: Vec<Part>, may_rain: bool, tall: f32) -> El {
+const SIZE_OF_A_FACT: f32 = 11.5;
+const WEIGHT_OF_A_FACT: f32 = 600.0;
+
+pub fn width_of_a_fact(fact: &str) -> f32 {
+    print_width(fact, SIZE_OF_A_FACT, WEIGHT_OF_A_FACT)
+}
+
+pub fn facts_under(parts: &[Part], width_of_each: f32) -> Option<Vec<String>> {
+    facts_as_wide_as(width_of_each, parts, width_of_a_fact)
+}
+
+pub fn print_a_fact(fact: &str, ink: Color) -> El {
+    print(fact, SIZE_OF_A_FACT, WEIGHT_OF_A_FACT, ink)
+}
+
+fn hours_side_by_side(face: &Face, hours: Vec<Part>, facts: Option<Vec<String>>, tall: f32) -> El {
     let ink = face.ink_on_the_sky();
     let room = face.size[0] - 2.0 * EDGE;
     let wide = room / hours.len() as f32;
     let columns = hours.into_iter().enumerate().map(|(i, hour)| {
-        let chance = || print(hour.chance_worth_saying().unwrap_or_default(), 11.5, 600.0, ink.alpha(0.85));
+        let fact = facts.as_ref().map(|facts| print_a_fact(&facts[i], ink.alpha(0.85)));
         let column = col()
             .items_center()
             .absolute(wide * i as f32, 0.0)
             .size(wide, tall)
             .child(print(&hour.name, 12.0, 400.0, ink.alpha(0.85)))
             .child(print(face.report.units.temp(hour.high), 17.0, 700.0, ink))
-            .children(may_rain.then(chance));
+            .children(fact);
         on_tap(column, hour.tap, hour.label)
     });
     el().size(room, tall).children(columns)
@@ -288,8 +306,11 @@ fn large_number_that_fits(face: &Face, room: f32, share_of_the_height: f32) -> f
     (face.size[1] * share_of_the_height).clamp(40.0, 84.0).min(fits)
 }
 
-fn high_and_low(face: &Face) -> [El; 2] {
+fn high_and_low_or_the_chosen_fact(face: &Face) -> [El; 2] {
     let (report, ink) = (&face.report, face.ink_on_the_sky());
+    if let Some(FactBesideTheTemperature { name, value }) = face.chosen_fact_beside_the_temperature() {
+        return [print(name, 13.0, 400.0, ink.alpha(0.85)), print(value, 15.0, 700.0, ink)];
+    }
     let high = print(report.units.temp(report.high), 15.0, 700.0, ink);
     let low = print(report.units.temp(report.low), 15.0, 400.0, ink.alpha(0.85));
     [high, low]
@@ -308,13 +329,16 @@ fn small_side_by_side(face: &Face, page: El) -> El {
     let line = tappable(el().absolute(0.0, 0.0).size(width - left, height - 8.0).child(line), &words);
     page.children(name.map(|name| name.view.absolute(EDGE, top - above)))
         .child(large_print(&face.temperature_now(), size, ink).absolute(EDGE - 2.0, top))
-        .child(row().absolute(EDGE, top + size + 2.0).gap(9.0).children(high_and_low(face)))
+        .child(row().absolute(EDGE, top + size + 2.0).gap(9.0).children(high_and_low_or_the_chosen_fact(face)))
         .child(el().absolute(left, 0.0).size(width - left, height).child(line))
 }
 
 fn small_one_under_the_other(face: &Face, page: El) -> El {
     const FOOT: f32 = 12.0;
-    const WIDTH_OF_HIGH_AND_LOW: f32 = 42.0;
+    const LEAST_WIDTH_BESIDE_THE_NUMBER: f32 = 42.0;
+    let chosen = face.chosen_fact_beside_the_temperature();
+    let width_of_the_fact = chosen.map_or(0.0, |fact| print_width(&fact.value, 15.0, 700.0));
+    let beside_the_number = width_of_the_fact.max(LEAST_WIDTH_BESIDE_THE_NUMBER);
     let [width, height] = face.size;
     let ink = face.ink_on_the_sky();
     let room = width - 2.0 * EDGE;
@@ -325,7 +349,7 @@ fn small_one_under_the_other(face: &Face, page: El) -> El {
     let size = if warning_needs_the_room {
         28.0
     } else {
-        large_number_that_fits(face, room - if has_high_and_low { WIDTH_OF_HIGH_AND_LOW } else { 0.0 }, 0.36)
+        large_number_that_fits(face, room - if has_high_and_low { beside_the_number } else { 0.0 }, 0.36)
     };
     let top = height - FOOT - size;
     let words = face.words();
@@ -333,10 +357,10 @@ fn small_one_under_the_other(face: &Face, page: El) -> El {
     let line = face.line(&words, "", [width, bottom_of_the_words - 6.0], 6.0);
     let high_and_low = || {
         col()
-            .absolute(width - EDGE - WIDTH_OF_HIGH_AND_LOW, height - FOOT - 40.0)
-            .w(WIDTH_OF_HIGH_AND_LOW)
+            .absolute(width - EDGE - beside_the_number, height - FOOT - 40.0)
+            .w(beside_the_number)
             .items_end()
-            .children(self::high_and_low(face))
+            .children(high_and_low_or_the_chosen_fact(face))
     };
     page.child(tappable(el().absolute(0.0, 0.0).size(width, bottom_of_the_words).child(line), &words))
         .children(name.map(|name| name.view.absolute(EDGE, top - HEIGHT_OF_A_NAME)))

@@ -135,12 +135,16 @@ impl Units {
         format!("{depth:.1} {}", self.snow_unit())
     }
 
+    pub fn distance_unit(self) -> &'static str {
+        if self == Units::Metric { "km" } else { "miles" }
+    }
+
+    pub fn distance_number(self, distance: Kilometres) -> String {
+        format!("{:.0}", if self == Units::Metric { distance } else { distance * MILES_PER_KILOMETRE })
+    }
+
     pub fn distance(self, distance: Kilometres) -> String {
-        if self == Units::Metric {
-            format!("{distance:.0} km")
-        } else {
-            format!("{:.0} miles", distance * MILES_PER_KILOMETRE)
-        }
+        format!("{} {}", self.distance_number(distance), self.distance_unit())
     }
 
     pub fn clock(self, hour_of_day: f32) -> String {

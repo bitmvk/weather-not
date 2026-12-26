@@ -4,6 +4,7 @@ mod link;
 mod on_android;
 
 pub use super::offscreen::Painter;
+pub use crate::shown::Fact;
 pub use crate::widget_choice::{Choice, Kind, Placed, Spot};
 pub use home_screen::{
     ToDraw, Wanted, draw_every_widget, fetch_what_is_due_blocking, follows_the_phone, on_placed, placed,
@@ -167,6 +168,7 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
 mod tests {
     use super::*;
     use crate::ui::design::{DESIGNS, Design};
+    use crate::ui::tests::overlap;
 
     const SIZES_FROM_THE_SMALLEST: [[u32; 2]; 6] =
         [[110, 110], [170, 110], [250, 110], [110, 220], [170, 180], [360, 215]];
@@ -247,6 +249,36 @@ mod tests {
                     zones.iter().filter(|zone| !zone.link.starts_with(&Tap::Open.link())).count()
                 });
                 assert!(parts >= 7 && parts == of_a_larger_one, "{} {kind:?}: {parts}", design.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_chosen_fact_is_there_and_never_touches_the_next_one() {
+        const DESIGNS_THAT_DO_NOT_SHOW_IT_YET: [&str; 2] = ["ascii", "split-flap"];
+        const SCENES_WITH_WIDE_VALUES: [&str; 3] = ["rain", "american", "material-windy"];
+        const SMALLEST_THAT_SHOW_FACTS: [[u32; 2]; 4] = [[250, 180], [320, 180], [360, 180], [411, 300]];
+        let designs = DESIGNS.iter().filter(|design| !DESIGNS_THAT_DO_NOT_SHOW_IT_YET.contains(&design.id));
+        for (design, scene) in designs.flat_map(|design| SCENES_WITH_WIDE_VALUES.map(|scene| (design, scene))) {
+            for (kind, size) in Kind::ALL.iter().flat_map(|kind| SMALLEST_THAT_SHOW_FACTS.map(|size| (*kind, size))) {
+                for &fact in kind.facts_to_choose_from() {
+                    let what = format!("{} {scene} {kind:?} {size:?} {fact:?}", design.id);
+                    let mut widget = sample(scene, design.id, Choice { fact: Some(fact), ..of(kind) }).unwrap();
+                    widget.always_print = true;
+                    let runtime = Rc::new(widget).lay_out(&one_pixel_per_point(size), |_| ());
+                    let words = runtime.elements().into_iter();
+                    let words = words.filter_map(|e| Some((e.text.filter(|text| !text.is_empty())?, e.rect)));
+                    let words: Vec<_> = words.collect();
+                    for (i, (text, rect)) in words.iter().enumerate() {
+                        let on_top = words[i + 1..].iter().find(|(_, other)| overlap(*rect, *other));
+                        assert!(on_top.is_none(), "{what}: {text} {rect:?} and {on_top:?}");
+                    }
+                    let says_the_wind =
+                        |text: &str| text.ends_with(['N', 'E', 'S', 'W']) || text.parse::<u32>().is_ok();
+                    if fact == Fact::Wind {
+                        assert!(words.iter().any(|(text, _)| says_the_wind(text)), "{what}: no wind in {words:?}");
+                    }
+                }
             }
         }
     }

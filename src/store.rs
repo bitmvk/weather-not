@@ -2,6 +2,7 @@ use crate::barry::Level;
 use crate::map::{Layers, Style};
 use crate::net::Error;
 use crate::place::Place;
+use crate::shown::Shown;
 use crate::units::{Units, UnixSeconds};
 use crate::weather::{DAY, Forecast, HOURS_IN_A_DAY, Source, open_meteo};
 use crate::widget_choice::{Choice, Placed, Spot};
@@ -28,6 +29,7 @@ pub struct Settings {
     pub design_id: String,
     pub always_print: bool,
     pub units: Units,
+    pub shown: Shown,
     pub source: Source,
     pub open_meteo_server: String,
     pub map_style: Style,
@@ -46,6 +48,7 @@ impl Default for Settings {
             design_id: String::new(),
             always_print: false,
             units: Units::default(),
+            shown: Shown::default(),
             source: Source::default(),
             open_meteo_server: open_meteo::PUBLIC_SERVER.into(),
             map_style: Style::default(),
@@ -194,6 +197,7 @@ fn log_failure<T, E: std::fmt::Display>(name: &str, result: Result<T, E>) -> Opt
 mod tests {
     use super::*;
     use crate::place;
+    use crate::shown::{Fact, FactsToShow};
     use crate::weather::RainByQuarterHour;
     use crate::widget_choice::Kind;
 
@@ -251,9 +255,29 @@ mod tests {
         assert!(oslo.follows_the_phone && !leeds.follows_the_phone);
         assert_eq!((&*leeds.country_code, &*leeds.zone_name), ("GB", "Europe/London"));
         assert_eq!(settings.design_id, "teletext");
-        let widget = Choice { kind: Some(Kind::Week), spot: Spot::Here, level: None, see_through: true };
+        let widget = Choice { kind: Some(Kind::Week), spot: Spot::Here, level: None, see_through: true, fact: None };
         assert_eq!(settings.chosen(7), widget);
         assert_eq!(settings.chosen(8).level, Some(Level::OnAir), "one that nothing was chosen for");
+        assert_eq!(settings.shown, Shown::default());
+    }
+
+    #[test]
+    fn facts_of_a_later_version_never_cost_the_cities() {
+        let mut settings = Settings { places: vec![glasgow()], ..Settings::default() };
+        settings.shown.in_the_hours = FactsToShow::Chosen(vec![Fact::Wind, Fact::Uv]);
+        let choice = Choice { kind: Some(Kind::Week), spot: Spot::Here, fact: Some(Fact::Uv), ..Choice::default() };
+        settings.widgets.insert(7, choice.clone());
+        let saved = serde_json::to_string(&settings).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&saved).unwrap(), settings);
+        let of_a_later_version = saved
+            .replace(r#""fact":"Uv""#, r#""fact":"Pollen""#)
+            .replace(r#""Uv""#, r#""Pollen""#)
+            .replace("in_an_open_hour", "in_a_new_place");
+        assert_ne!(of_a_later_version, saved);
+        let settings: Settings = serde_json::from_str(&of_a_later_version).unwrap();
+        assert_eq!(settings.places, [glasgow()]);
+        assert_eq!(settings.shown.in_the_hours, FactsToShow::Chosen(vec![Fact::Wind]));
+        assert_eq!(settings.chosen(7), Choice { fact: None, ..choice });
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use super::Look;
-use crate::report::{FactOfAnHour, Fall, MOST_FACTS_OF_AN_HOUR, Report};
+use crate::report::{FactOfAnHour, Fall, Report};
 use crate::ui::app::State;
 use crate::ui::design::floating_card::{self, Card};
 use crate::ui::parts::sky_icon_in;
@@ -21,12 +21,13 @@ pub struct Size {
 }
 
 impl Size {
-    pub fn of_a_card(look: &Look) -> Size {
+    pub fn of_a_card(look: &Look, report: &Report) -> Size {
         let height = |size| look.letters.height(size);
         let wide = (look.width_of_a_group() - 2.0 * look.margin).clamp(1.0, WIDEST.max(1.0));
         let facts_in_a_row = ((wide - 2.0 * PADDING) / (NARROWEST_FACT * look.letters.times)) as usize;
-        let facts_in_a_row = facts_in_a_row.clamp(1, MOST_FACTS_OF_AN_HOUR);
-        let rows = MOST_FACTS_OF_AN_HOUR.div_ceil(facts_in_a_row) as f32;
+        let most_facts = report.most_facts_of_an_hour().max(1);
+        let facts_in_a_row = facts_in_a_row.clamp(1, most_facts);
+        let rows = most_facts.div_ceil(facts_in_a_row) as f32;
         let (value, name) = (height(look.sizes.title), height(look.sizes.small));
         let name_above = if look.has_letters_that_need_the_whole_width() { value } else { 0.0 };
         let sky_and_fall = name_above + (value + name).max(ICON);

@@ -13,12 +13,6 @@ fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
     elements[start..].iter().filter(is_on_the_page).filter_map(words).collect()
 }
 
-fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
-    const SPACE_AROUND_LETTERS: f32 = 1.0;
-    let share = |a: f32, wide: f32, b: f32, other: f32| (a + wide).min(b + other) - a.max(b);
-    share(ax, aw, bx, bw) > SPACE_AROUND_LETTERS && share(ay, ah, by, bh) > SPACE_AROUND_LETTERS
-}
-
 fn assert_nothing_is_cut_or_covered(words: &[(String, [f32; 4])], [left_edge, right_edge]: [f32; 2], what: &str) {
     for (text, [left, _, wide, _]) in words {
         assert!(*left >= left_edge && left + wide <= right_edge, "{what}: {text} goes from {left} to {}", left + wide);

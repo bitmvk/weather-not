@@ -5,6 +5,7 @@ use crate::appearance::Palettes;
 use crate::barry::{Level, Scene};
 use crate::map::{Kind, Layers, Lines, Style};
 use crate::place::Place;
+use crate::shown::{Fact, FactsToShow, PlaceForFacts, Shown};
 use crate::ui::palette::rgb;
 use crate::units::Units;
 use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
@@ -98,6 +99,31 @@ macro_rules! scenes_of_a_design {
                 rain(s, 2);
                 s.show_map(Kind::FeelsLike);
                 s.map.open = Some(Panel::Sheet);
+            },
+        }
+    };
+}
+
+macro_rules! few_and_many_facts {
+    ($design:literal $looks:ident) => {
+        $looks! { $design:
+            "-few" => |s| rain_with(s, few_facts()),
+            "-many" => |s| rain_with(s, many_facts()),
+            "-few-hour" => |s| {
+                rain_with(s, few_facts());
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-many-hour" => |s| {
+                rain_with(s, many_facts());
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-few-day" => |s| {
+                rain_with(s, few_facts());
+                open_day(s, 2);
+            },
+            "-many-day" => |s| {
+                rain_with(s, many_facts());
+                open_day(s, 2);
             },
         }
     };
@@ -248,6 +274,15 @@ pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
     in_light_and_dark! { "split-flap": "-small-picture" => rain_in_clean_words, },
     in_light_and_dark! { "ink": "-small-picture" => rain_in_clean_words, },
     in_light_and_dark! { "shadow-box": "-small-picture" => rain_in_clean_words, },
+    few_and_many_facts!("classic" in_light_and_dark),
+    few_and_many_facts!("teletext" in_light_and_dark),
+    few_and_many_facts!("pixel" in_light_and_dark),
+    few_and_many_facts!("material" in_light_and_dark),
+    few_and_many_facts!("one-ui" in_light_and_dark),
+    few_and_many_facts!("ascii" in_light_and_dark),
+    few_and_many_facts!("split-flap" always_dark),
+    few_and_many_facts!("ink" always_dark),
+    few_and_many_facts!("shadow-box" in_light_and_dark),
     scenes_of_a_design!("material" in_light_and_dark),
     in_light_and_dark! { "material":
         "-green" => |s| clear_with_colors_from(s, 0x3E7D32),
@@ -331,6 +366,32 @@ fn clear_with_colors_from(s: &mut State, wallpaper: u32) {
 fn rain_in_clean_words(s: &mut State) {
     s.settings.level = Level::OnAir;
     rain(s, 2);
+}
+
+fn rain_with(s: &mut State, shown: Shown) {
+    s.settings.shown = shown;
+    rain(s, 2);
+}
+
+fn few_facts() -> Shown {
+    let only = |fact| FactsToShow::Chosen(vec![fact]);
+    Shown {
+        in_the_hours: only(Fact::Wind),
+        in_an_open_hour: only(Fact::Uv),
+        below_the_week: only(Fact::Humidity),
+        on_a_days_page: only(Fact::Daylight),
+    }
+}
+
+fn many_facts() -> Shown {
+    use Fact::*;
+    let every_fact = |place: PlaceForFacts| FactsToShow::Chosen(place.facts_from_the_most_usual_on().to_vec());
+    Shown {
+        in_the_hours: FactsToShow::Chosen(vec![FeelsLike, ChanceOfRain, Gusts, Humidity]),
+        in_an_open_hour: FactsToShow::Chosen(vec![Wind, Gusts, Humidity, Pressure, DewPoint, Visibility]),
+        below_the_week: every_fact(PlaceForFacts::BelowTheWeek),
+        on_a_days_page: every_fact(PlaceForFacts::ADaysPage),
+    }
 }
 
 fn follow_two_more_cities(s: &mut State) {

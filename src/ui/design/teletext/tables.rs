@@ -1,6 +1,7 @@
 use super::picture::{bar_from_to, weather};
 use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
-use crate::report::{Detail, FactOfAnHour, Report};
+use crate::report::{self, Detail, FactOfAnHour, Report};
+use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::{button_that_closes_the_details, row_that_opens_a_day, row_that_opens_an_hour};
 use crate::ui::palette::Rgb;
@@ -15,9 +16,7 @@ const RIGHT_EDGE: Columns = 39.0;
 
 const HOUR_SKY: Columns = 8.0;
 const HOUR_TEMP: Columns = 17.0;
-const HOUR_FEELS: Columns = 23.0;
-const HOUR_RAIN: Columns = 30.0;
-const HOUR_WIND_ARROW: Columns = 35.0;
+const FROM_THE_WIND_TO_ITS_ARROW: Columns = 4.0;
 
 fn block_of_a_small_picture(g: Grid) -> f32 {
     g.letter / 6.0
@@ -28,46 +27,112 @@ fn titles(g: Grid, ending_at: impl IntoIterator<Item = (Columns, &'static str)>)
     el().w_full().h(TITLES).children(ending_at.into_iter().map(title))
 }
 
+struct Column {
+    is_beside_the_temperature: bool,
+    wide: Columns,
+    ends_at: Columns,
+    says: report::Column,
+}
+
+impl Column {
+    fn not_placed_yet(says: report::Column) -> Column {
+        const SPACE: Columns = 1.0;
+        let longest = says.values.iter().map(|value| value.chars().count()).max().unwrap_or(0);
+        let wide = match says.fact {
+            Fact::FeelsLike => 6.0,
+            Fact::ChanceOfRain => 7.0,
+            Fact::Wind => 9.0,
+            _ => longest.max(says.head.chars().count()) as Columns + SPACE,
+        };
+        Column { is_beside_the_temperature: says.fact == Fact::FeelsLike, wide, ends_at: RIGHT_EDGE, says }
+    }
+
+    fn colour(&self) -> Rgb {
+        match self.says.fact {
+            Fact::FeelsLike | Fact::ChanceOfRain | Fact::AmountOfRain | Fact::Humidity | Fact::DewPoint => CYAN,
+            _ => WHITE,
+        }
+    }
+}
+
+struct ColumnsOfTheHours {
+    in_the_row: Vec<Column>,
+    below_the_row: Vec<Column>,
+}
+
+impl ColumnsOfTheHours {
+    fn of(report: &Report, hours: &[Hour]) -> ColumnsOfTheHours {
+        let mut room = RIGHT_EDGE - HOUR_TEMP;
+        let mut has_room_for = |column: &Column| {
+            room -= column.wide;
+            room >= 0.0
+        };
+        let columns = report.columns(hours).into_iter().map(Column::not_placed_yet);
+        let (mut in_the_row, below_the_row): (Vec<_>, Vec<_>) = columns.partition(|column| has_room_for(column));
+        let mut end = RIGHT_EDGE;
+        for column in in_the_row.iter_mut().rev() {
+            if column.is_beside_the_temperature {
+                column.ends_at = HOUR_TEMP + column.wide;
+            } else {
+                column.ends_at = end;
+                end -= column.wide;
+            }
+        }
+        ColumnsOfTheHours { in_the_row, below_the_row }
+    }
+
+    fn titles(&self) -> impl Iterator<Item = (Columns, &'static str)> {
+        let columns = self.in_the_row.iter().filter(|column| !column.says.has_nothing_to_say());
+        std::iter::once((HOUR_TEMP, "Temp")).chain(columns.map(|column| (column.ends_at, column.says.head)))
+    }
+}
+
 pub fn hours(s: &State, g: Grid, report: &Report, hours: &[Hour]) -> El {
-    let titles = titles(
-        g,
-        [(HOUR_TEMP, "Temp"), (HOUR_FEELS, "Feels")]
-            .into_iter()
-            .chain(report.what_falls_in(hours).map(|rain| (HOUR_RAIN, rain)))
-            .chain([(RIGHT_EDGE, report.units.wind_unit())]),
-    );
-    let mut table = col().key("strip").w_full().pt(4.0).child(titles);
-    for hour in hours {
+    let columns = ColumnsOfTheHours::of(report, hours);
+    let mut table = col().key("strip").w_full().pt(4.0).child(titles(g, columns.titles()));
+    for (i, hour) in hours.iter().enumerate() {
         let is_open = s.hour == Some(hour.time);
         let suns = report.suns(hour.time, hour.time + HOUR).into_iter().map(|sun| {
             let words = g.say(report.words_of(&sun), RED);
             el().key(format!("sun{}", sun.time)).w_full().h(26.0).child(g.from(1.0, words))
         });
         table = table
-            .child(row_of_an_hour(g, report, hour, report.rain_of(hour, hours), is_open))
+            .child(row_of_an_hour(g, report, hour, &columns, i, is_open))
             .children(is_open.then(|| what_a_row_has_no_room_for(g, report, hour)))
             .children(suns);
     }
     table
 }
 
-fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, rain: String, is_open: bool) -> El {
-    let (units, name) = (report.units, report.name_of(hour));
-    let (temp, feels) = (units.temp(hour.temp), units.temp(hour.feels));
+fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, columns: &ColumnsOfTheHours, i: usize, is_open: bool) -> El {
+    const LINE_BELOW: f32 = 24.0;
+    let (name, temp) = (report.name_of(hour), report.units.temp(hour.temp));
     let (ground, ink): (Rgb, fn(Rgb) -> Rgb) = if is_open { (YELLOW, |_| BLACK) } else { (BLACK, |ink| ink) };
     let picture = weather(hour.sky, report.is_dark(hour), block_of_a_small_picture(g));
     let picture_always_on_black = el().px(3.0).h_full().center().fill(BLACK.into()).child(picture);
-    row_that_opens_an_hour(report, hour, is_open)
+    let cells = columns.in_the_row.iter().flat_map(|column| {
+        let value = g.up_to(column.ends_at, g.tall(&column.says.values[i], ink(column.colour())));
+        let arrow = || {
+            let arrow = wind_arrow(hour.wind_from, ink(GREEN));
+            g.up_to(column.ends_at - FROM_THE_WIND_TO_ITS_ARROW, arrow)
+        };
+        std::iter::once(value).chain((column.says.fact == Fact::Wind).then(arrow))
+    });
+    let row = el()
         .w_full()
         .h(ROW)
-        .fill(ground.into())
         .child(g.from(1.0, g.tall(name, ink(YELLOW))))
         .child(g.from(HOUR_SKY, picture_always_on_black))
         .child(g.up_to(HOUR_TEMP, g.tall(temp, ink(WHITE))))
-        .child(g.up_to(HOUR_FEELS, g.tall(feels, ink(CYAN))))
-        .child(g.up_to(HOUR_RAIN, g.tall(rain, ink(CYAN))))
-        .child(g.up_to(HOUR_WIND_ARROW, wind_arrow(hour.wind_from, ink(GREEN))))
-        .child(g.up_to(RIGHT_EDGE, g.tall(units.wind(hour.wind), ink(WHITE))))
+        .children(cells);
+    let below = columns.below_the_row.iter().map(|column| {
+        let words = g.say(column.says.value_that_needs_no_head(i), ink(column.colour()));
+        el().w_full().h(LINE_BELOW).child(g.from(HOUR_SKY, words))
+    });
+    row_that_opens_an_hour(report, hour, is_open)
+        .w_full()
+        .fill(ground.into())
+        .child(col().w_full().child(row).children(below))
 }
 
 fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {

@@ -57,6 +57,10 @@ pub fn print(words: impl Into<String>, size: f32, weight: f32, ink: Rgb) -> El {
     Letters::Print { weight }.write(words, size, ink)
 }
 
+pub fn print_width(words: &str, size: f32, weight: f32) -> f32 {
+    Letters::Print { weight }.width_per_size(words) * size
+}
+
 pub struct Setting {
     rows: Vec<String>,
     pub size: f32,
