@@ -134,11 +134,10 @@ pub fn details(roll: &mut Roll, paper: Paper, details: &[Detail]) {
 
 pub fn rain_soon(paper: Paper, soon: &NextTwoHours) -> Block {
     const TALL: usize = 4;
-    const LEAST_TO_FILL_THE_HEIGHT: f32 = 2.0;
     const QUARTERS_IN_HALF_AN_HOUR: usize = 2;
     let Inks { blue, quiet, .. } = paper.inks;
     let rates = &soon.millimetres_per_hour_by_quarter;
-    let most = rates.iter().copied().fold(LEAST_TO_FILL_THE_HEIGHT, f32::max);
+    let most = soon.rate_that_fills_the_height();
     let wide = paper.inside() / rates.len();
     let mut block = Block::new(paper, TALL + 1);
     for (i, rate) in rates.iter().enumerate() {
@@ -154,7 +153,7 @@ pub fn rain_soon(paper: Paper, soon: &NextTwoHours) -> Block {
         }
     }
     let names = if wide * QUARTERS_IN_HALF_AN_HOUR > count("+30 min") {
-        ["Now", "30 min", "1 hour", "90 min"]
+        NextTwoHours::HALF_HOURS
     } else {
         ["Now", "30", "60", "90"]
     };

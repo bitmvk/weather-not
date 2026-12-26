@@ -85,12 +85,12 @@ impl Stage {
             .children(self.rhythm.first_wake_up())
     }
 
-    pub fn has_a_new_picture(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
-        let Some(set) = &mut self.set else { return false };
+    pub fn step(&mut self, clock: Seconds, tx: &mut Tx) {
+        let Some(set) = &mut self.set else { return };
         let is_printing = set.printed < set.scene.size[1];
         let lasts = if is_printing { LINE_OF_THE_PRINTER } else { set.beat() };
         if !self.rhythm.has_a_new_beat(lasts, clock, tx) {
-            return false;
+            return;
         }
         if is_printing {
             set.printed = (set.printed + LINES_PRINTED_AT_ONCE).min(set.scene.size[1]);
@@ -99,8 +99,14 @@ impl Stage {
             set.beats = set.beats.wrapping_add(1);
             set.put_on(&self.signs, &self.stars);
         }
-        true
     }
+}
+
+pub fn still(scene: Scene, paper: &Paper, album: &Album) -> El {
+    let mut set = Set::new(scene, paper.finer());
+    let sky = (!set.stars.is_empty()).then(|| set.starry_sky().print(album, "stars", paper.letter));
+    let picture = set.picture().print(album, "picture", paper.letter.smaller(set.finer));
+    el().child(el().absolute(0.0, 0.0).children(sky)).child(picture.absolute(0.0, 0.0))
 }
 
 impl Set {
@@ -157,10 +163,14 @@ impl Set {
         self.poses[0] = Some(picture);
     }
 
-    fn put_on(&mut self, signs: &Pixels, stars: &Pixels) {
+    fn picture(&mut self) -> Sheet {
         let mut sheet = self.pose().clone();
         self.let_it_fall(&mut sheet);
-        sheet.put_on(signs);
+        sheet
+    }
+
+    fn put_on(&mut self, signs: &Pixels, stars: &Pixels) {
+        self.picture().put_on(signs);
         if !self.stars.is_empty() {
             self.starry_sky().put_on(stars);
         }

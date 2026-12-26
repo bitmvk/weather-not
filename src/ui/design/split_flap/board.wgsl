@@ -1,6 +1,6 @@
 const PI: f32 = 3.14159265;
 const NO_PLATE: vec3<f32> = vec3<f32>(0.0392, 0.0392, 0.0431);
-const NOTHING: u32 = 255u;
+const NO_FLAP: u32 = 255u;
 const TEXELS_OF_A_FLAP: u32 = 8u;
 
 fn texel(place: u32) -> vec3<u32> {
@@ -61,23 +61,20 @@ fn read_flap(at: u32) -> Flap {
 
 fn shades(tone: u32) -> array<vec3<f32>, 4> {
     switch tone {
-        case 0u: { return array<vec3<f32>, 4>(vec3<f32>(0.137, 0.137, 0.145), vec3<f32>(0.114, 0.114, 0.122), vec3<f32>(0.086, 0.086, 0.090), vec3<f32>(0.102, 0.102, 0.110)); }
-        case 1u, 8u: { return array<vec3<f32>, 4>(vec3<f32>(0.957, 0.957, 0.949), vec3<f32>(0.914, 0.914, 0.902), vec3<f32>(0.855, 0.855, 0.843), vec3<f32>(0.894, 0.894, 0.882)); }
-        case 2u, 9u: { return array<vec3<f32>, 4>(vec3<f32>(1.000, 0.416, 0.239), vec3<f32>(1.000, 0.416, 0.239), vec3<f32>(0.914, 0.341, 0.173), vec3<f32>(0.914, 0.341, 0.173)); }
-        case 3u: { return array<vec3<f32>, 4>(vec3<f32>(0.467, 0.467, 0.478), vec3<f32>(0.424, 0.424, 0.435), vec3<f32>(0.388, 0.388, 0.400), vec3<f32>(0.388, 0.388, 0.400)); }
-        case 4u: { return array<vec3<f32>, 4>(vec3<f32>(0.118, 0.118, 0.125), vec3<f32>(0.102, 0.102, 0.110), vec3<f32>(0.082, 0.082, 0.086), vec3<f32>(0.082, 0.082, 0.086)); }
-        case 5u: { return array<vec3<f32>, 4>(vec3<f32>(0.851, 0.851, 0.839), vec3<f32>(0.812, 0.812, 0.800), vec3<f32>(0.776, 0.776, 0.765), vec3<f32>(0.776, 0.776, 0.765)); }
-        case 6u: { return array<vec3<f32>, 4>(vec3<f32>(0.957, 0.957, 0.949), vec3<f32>(0.929, 0.929, 0.918), vec3<f32>(0.886, 0.886, 0.875), vec3<f32>(0.918, 0.918, 0.906)); }
+        case DARK: { return array<vec3<f32>, 4>(vec3<f32>(0.137, 0.137, 0.145), vec3<f32>(0.114, 0.114, 0.122), vec3<f32>(0.086, 0.086, 0.090), vec3<f32>(0.102, 0.102, 0.110)); }
+        case LIGHT, LIT: { return array<vec3<f32>, 4>(vec3<f32>(0.957, 0.957, 0.949), vec3<f32>(0.914, 0.914, 0.902), vec3<f32>(0.855, 0.855, 0.843), vec3<f32>(0.894, 0.894, 0.882)); }
+        case SIGNAL, ALARM: { return array<vec3<f32>, 4>(vec3<f32>(1.000, 0.416, 0.239), vec3<f32>(1.000, 0.416, 0.239), vec3<f32>(0.914, 0.341, 0.173), vec3<f32>(0.914, 0.341, 0.173)); }
+        case LIKELY: { return array<vec3<f32>, 4>(vec3<f32>(0.467, 0.467, 0.478), vec3<f32>(0.424, 0.424, 0.435), vec3<f32>(0.388, 0.388, 0.400), vec3<f32>(0.388, 0.388, 0.400)); }
+        case BLANK: { return array<vec3<f32>, 4>(vec3<f32>(0.118, 0.118, 0.125), vec3<f32>(0.102, 0.102, 0.110), vec3<f32>(0.082, 0.082, 0.086), vec3<f32>(0.082, 0.082, 0.086)); }
+        case BLANK_ON_LIGHT: { return array<vec3<f32>, 4>(vec3<f32>(0.851, 0.851, 0.839), vec3<f32>(0.812, 0.812, 0.800), vec3<f32>(0.776, 0.776, 0.765), vec3<f32>(0.776, 0.776, 0.765)); }
+        case CARD: { return array<vec3<f32>, 4>(vec3<f32>(0.957, 0.957, 0.949), vec3<f32>(0.929, 0.929, 0.918), vec3<f32>(0.886, 0.886, 0.875), vec3<f32>(0.918, 0.918, 0.906)); }
         default: { return array<vec3<f32>, 4>(NO_PLATE, NO_PLATE, NO_PLATE, NO_PLATE); }
     }
 }
 
 fn ink(kind: u32) -> vec3<f32> {
-    switch kind {
-        case 0u: { return as_blended(vec3<f32>(0.957, 0.957, 0.949)); }
-        case 1u, 8u: { return as_blended(vec3<f32>(1.0, 0.416, 0.239)); }
-        default: { return as_blended(vec3<f32>(0.063, 0.063, 0.067)); }
-    }
+    let at = INKS + kind * 3u;
+    return as_blended(vec3<f32>(rune_param(at), rune_param(at + 1u), rune_param(at + 2u)));
 }
 
 fn as_blended(shade: vec3<f32>) -> vec3<f32> {
@@ -85,11 +82,11 @@ fn as_blended(shade: vec3<f32>) -> vec3<f32> {
 }
 
 fn is_light(tone: u32) -> bool {
-    return tone == 1u || tone == 5u || tone == 6u || tone == 8u;
+    return tone == LIGHT || tone == BLANK_ON_LIGHT || tone == CARD || tone == LIT;
 }
 
 fn is_strip(tone: u32) -> bool {
-    return (tone >= 2u && tone <= 5u) || tone == 8u;
+    return tone == SIGNAL || tone == LIKELY || tone == BLANK || tone == BLANK_ON_LIGHT || tone == LIT;
 }
 
 fn is_hinge(tone: u32, y: f32, half: f32) -> bool {
@@ -105,9 +102,9 @@ fn ground(flap: Flap, tone: u32, x: f32, y: f32, half: f32) -> vec3<f32> {
     var color = as_blended(shade);
     let from_the_sides = vec2<f32>(x - flap.left, flap.right - x);
     if (is_hinge(tone, y, half)) {
-        color = select(vec3<f32>(0.0), color * 0.28, tone == 5u || tone == 6u);
+        color = select(vec3<f32>(0.0), color * 0.28, tone == BLANK_ON_LIGHT || tone == CARD);
     }
-    if (!is_strip(tone) && tone != 7u && abs(y) < 2.0 * point && half <= 28.0 * point) {
+    if (!is_strip(tone) && tone != NOTHING && abs(y) < 2.0 * point && half <= 28.0 * point) {
         let is_notch = (flap.has_corner.x && from_the_sides.x < 2.0 * point) || (flap.has_corner.y && from_the_sides.y < 2.0 * point);
         color = select(color, vec3<f32>(0.0), is_notch);
     }
@@ -212,13 +209,13 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         return vec4<f32>(0.0);
     }
     let band = texel(u32(at.y)).r;
-    if (band == NOTHING) {
+    if (band == NO_FLAP) {
         return vec4<f32>(0.0);
     }
     let across = u32(rune_param(BOARD));
     let first = texel(u32(rune_param(BOARD + 1u)) + band);
     let place = texel(u32(rune_param(FIRST_COLUMN)) + first.b * across + u32(at.x)).r;
-    if (place == NOTHING) {
+    if (place == NO_FLAP) {
         return vec4<f32>(0.0);
     }
     let flap = read_flap(u32(rune_param(FIRST_FLAP)) + (u32(number(first)) + place) * TEXELS_OF_A_FLAP);

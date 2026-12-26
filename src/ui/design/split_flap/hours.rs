@@ -4,7 +4,8 @@ use super::plate::{BETWEEN_PLATES, Ink, Letters, Plate, Row, Side as Edge, Tone,
 use super::stack::{FROM_THE_EDGE, Sizes, Stack};
 use crate::report::Report;
 use crate::ui::app::State;
-use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen};
+use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
+use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen, height_that_cuts_no_hour};
 use crate::ui::tide::Side;
 use crate::units::{Celsius, Extent};
 use crate::weather::{HOUR, Hour};
@@ -17,7 +18,9 @@ pub struct Hours {
     rows: Vec<RowOfAnHour>,
     temperatures: Extent,
     top: f32,
-    height_of_a_card: f32,
+    least_height_of_a_card: f32,
+    falls: &'static str,
+    unit_of_the_wind: &'static str,
 }
 
 struct RowOfAnHour {
@@ -28,6 +31,7 @@ struct RowOfAnHour {
     suns: Vec<String>,
 }
 
+const TALL_OF_A_SUN: f32 = 24.0;
 const TIME: usize = 0;
 const TEMPERATURE: usize = 1;
 const FEELS: usize = 2;
@@ -81,8 +85,6 @@ fn letters_of(sizes: &Sizes, column: usize) -> Letters {
 
 impl Hours {
     fn new(sizes: Sizes, report: &Report, hours: &[Hour], top: f32) -> Hours {
-        const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 6.0;
-        const TALL_OF_A_SUN: f32 = 24.0;
         let units = report.units;
         let words = |hour: &Hour| {
             [
@@ -110,10 +112,12 @@ impl Hours {
         let rows: Vec<_> = rows.collect();
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
         let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
-        let missing = (LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY - temps.length()).max(0.0) / 2.0;
+        let missing = (LEAST_DEGREES_IN_THE_HOURS - temps.length()).max(0.0) / 2.0;
         let temperatures = Extent { least: temps.least - missing, most: temps.most + missing };
-        let height_of_a_card = hours.iter().map(|hour| card::tall(&sizes, report, hour)).fold(0.0, f32::max);
-        Hours { sizes, columns, rows, temperatures, top, height_of_a_card }
+        let least_height_of_a_card = hours.iter().map(|hour| card::tall(&sizes, report, hour)).fold(0.0, f32::max);
+        let falls = report.what_falls_in(hours).unwrap_or("Rain");
+        let unit_of_the_wind = units.wind_unit();
+        Hours { sizes, columns, rows, temperatures, top, least_height_of_a_card, falls, unit_of_the_wind }
     }
 
     fn flaps_of_the_strip(&self) -> usize {
@@ -153,6 +157,10 @@ impl Hours {
             let [x, wide] = c.plates[column];
             let words = match column {
                 FEELS if c.is_stacked => format!("Feels {}", row.words[column]),
+                RAIN if c.is_stacked && !row.words[column].is_empty() => {
+                    format!("{} {}", self.falls, row.words[column])
+                }
+                WIND if c.is_stacked => format!("{} {}", row.words[column], self.unit_of_the_wind),
                 _ => row.words[column].clone(),
             };
             let letters =
@@ -178,25 +186,33 @@ impl Hours {
         self.rows.last().map_or(self.top, |row| row.y + self.columns.tall_of_an_hour() + BETWEEN_PLATES)
     }
 
+    fn height_of_the_card_of(&self, row: &RowOfAnHour, side: Side) -> f32 {
+        let tall = self.columns.tall_of_an_hour();
+        let from = if side == Side::Above { row.y - BETWEEN_PLATES } else { row.y + tall + BETWEEN_PLATES };
+        let hours = self.rows.iter().map(|row| [row.y, row.y + tall]);
+        height_that_cuts_no_hour(self.least_height_of_a_card, from, side, hours)
+    }
+
     fn picked(&self, s: &State, turning: Option<&'static Pace>, height: f32) -> El {
         let picked = self.rows.iter().position(|row| Some(row.hour.time) == s.hour);
         let mut asked = Vec::new();
         let mut button = None;
         if let (Some(report), Some(i)) = (s.report(), picked) {
             let row = &self.rows[i];
-            let y = match s.bubble.side_of_the_row {
-                Side::Above => row.y - BETWEEN_PLATES - self.height_of_a_card,
+            let side = s.bubble.side_of_the_row;
+            let tall = self.height_of_the_card_of(row, side);
+            let y = match side {
+                Side::Above => row.y - BETWEEN_PLATES - tall,
                 Side::Below => row.y + self.columns.tall_of_an_hour() + BETWEEN_PLATES,
             };
             asked = self.rows_of(i, true);
             asked.push(Row {
                 key: "card".to_owned(),
                 y,
-                tall: self.height_of_a_card,
-                plates: vec![card::plate(&self.sizes, &report, &row.hour, self.height_of_a_card)],
+                tall,
+                plates: vec![card::plate(&self.sizes, &report, &row.hour, tall)],
             });
-            button =
-                Some(card::button().absolute(self.sizes.margin, y).size(self.sizes.inner(), self.height_of_a_card));
+            button = Some(card::button().absolute(self.sizes.margin, y).size(self.sizes.inner(), tall));
         }
         let under: Vec<Row> = (0..self.rows.len()).flat_map(|i| self.rows_of(i, false)).collect();
         let size = [self.sizes.width, height];
@@ -225,12 +241,12 @@ impl slide::Marks for Rc<Hours> {
     fn follow(&self, _: &State, _: f32) {}
 }
 
-fn names_of_the_columns(stack: &mut Stack, columns: &Columns, report: &Report, hours: &[Hour]) {
+fn names_of_the_columns(stack: &mut Stack, hours: &Hours) {
     const TALL: f32 = 18.0;
     let letters = stack.sizes.letters(13.0, 500.0);
     let line = [stack.y, TALL * stack.sizes.times];
-    let falls = report.what_falls_in(hours).unwrap_or("Rain");
-    let names = ["Time", "Temp", "Feels", falls, report.units.wind_unit()];
+    let columns = &hours.columns;
+    let names = ["Time", "Temp", "Feels", hours.falls, hours.unit_of_the_wind];
     for (name, [x, wide]) in names.into_iter().zip(columns.plates) {
         stack.label(name, letters, x + (wide - letters.width_of(name)) / 2.0, line);
     }
@@ -251,21 +267,22 @@ pub fn list(
     turning: Option<&'static Pace>,
 ) -> El {
     let sizes = stack.sizes;
-    let widths = Hours::new(sizes, report, hours, stack.y).columns;
-    if !widths.is_stacked {
-        names_of_the_columns(stack, &widths, report, hours);
+    let without_names = Hours::new(sizes, report, hours, stack.y);
+    if !without_names.columns.is_stacked {
+        names_of_the_columns(stack, &without_names);
     }
     let top = stack.y;
     let hours = Rc::new(Hours::new(sizes, report, hours, top));
     let tall = hours.columns.tall_of_an_hour();
-    let room = hours.height_of_a_card + BETWEEN_PLATES;
     let place = |row: &RowOfAnHour| {
         let y = row.y - top;
-        let covers_no_title = y >= room;
+        let [above, below] =
+            [Side::Above, Side::Below].map(|side| hours.height_of_the_card_of(row, side) + BETWEEN_PLATES);
+        let covers_no_title = y >= above;
         PlaceOfAnHour {
             time: row.hour.time,
             y,
-            room: RoomForABubble { above: covers_no_title.then_some(room), below: room },
+            room: RoomForABubble { above: covers_no_title.then_some(above), below },
         }
     };
     let grip = Grip { hours: hours.rows.iter().map(place).collect(), row: tall, marks: hours.clone(), screen };
@@ -274,11 +291,10 @@ pub fn list(
     for (i, row) in hours.rows.iter().enumerate() {
         stack.rows.extend(hours.rows_of(i, false));
         for (k, words) in row.suns.iter().enumerate() {
-            const TALL: f32 = 24.0;
-            stack.y = row.y + tall + BETWEEN_PLATES + k as f32 * (TALL * sizes.times + BETWEEN_PLATES);
+            stack.y = row.y + tall + BETWEEN_PLATES + k as f32 * (TALL_OF_A_SUN * sizes.times + BETWEEN_PLATES);
             let words = Words::new(words, sizes.letters(14.0, 500.0), Edge::Left(FROM_THE_EDGE));
             let plate = stack.across(Tone::Dark).in_strips().in_ink(Ink::Signal).saying(words);
-            stack.row(format!("sun {i} {k}"), TALL * sizes.times, vec![plate]);
+            stack.row(format!("sun {i} {k}"), TALL_OF_A_SUN * sizes.times, vec![plate]);
         }
         presses.push(
             grip.row_that_opens_its_hour(i, row.label.clone(), open == Some(i))

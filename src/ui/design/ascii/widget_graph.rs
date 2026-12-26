@@ -3,9 +3,8 @@ use super::paper::Inks;
 use super::scene::print_field;
 use super::widget::{Area, Slip};
 use crate::report::{greatest_chance_in, name_of_what_falls};
-use crate::ui::design::chart::curve_without_overshoot;
+use crate::ui::design::chart::{LEAST_DEGREES_IN_A_GRAPH, curve_without_overshoot};
 use crate::ui::face::Face;
-use crate::units::Celsius;
 use rune::El;
 
 pub fn graph(face: &Face, mut slip: Slip) -> El {
@@ -40,8 +39,7 @@ pub fn graph(face: &Face, mut slip: Slip) -> El {
     let left_of = |hour: usize| area.columns[0] + (hour as f32 * columns_of_an_hour).round() as usize;
     if plot.tall() > 0 && plot.wide() > 0 {
         let points: Vec<_> = hours.iter().enumerate().map(|(i, hour)| [i as f32 + 0.5, hour.temp]).collect();
-        const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 4.0;
-        let degrees = temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+        let degrees = temps.length().max(LEAST_DEGREES_IN_A_GRAPH);
         let field = print_field([plot.wide(), plot.tall()].map(|v| v * paper.finer()), |[across, down]| {
             const LINE_FROM_THE_TOP: f32 = 0.12;
             const LINE_OVER_THE_FOOT: f32 = 0.35;

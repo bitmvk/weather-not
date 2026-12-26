@@ -1,6 +1,6 @@
 use super::picture::{bar_from_to, weather};
 use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
-use crate::report::{Detail, Report};
+use crate::report::{Detail, FactOfAnHour, Report};
 use crate::ui::app::State;
 use crate::ui::design::{button_that_closes_the_details, row_that_opens_a_day, row_that_opens_an_hour};
 use crate::ui::palette::Rgb;
@@ -72,8 +72,8 @@ fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, rain: String, is_open: 
 
 fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
     let [sky, fall] = report.sky_and_fall_of(hour);
-    let fact = |(name, value): (&str, String)| {
-        row().w(g.x(18.0)).gap(g.letter).child(g.say(name, CYAN)).child(g.say(value, WHITE))
+    let fact = |fact: FactOfAnHour| {
+        row().w(g.x(18.0)).gap(g.letter).child(g.say(fact.name_in_short, CYAN)).child(g.say(fact.value, WHITE))
     };
     button_that_closes_the_details()
         .key("details")

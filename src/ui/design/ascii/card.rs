@@ -73,9 +73,12 @@ pub fn card(paper: &Paper, report: &Report, hour: &Hour, line: Column, side: Sid
     block.rule_without_a_title(rule, [from, to], paper.inks.quiet);
     let in_a_row = facts_in_a_row(paper);
     let wide = (to - from - (in_a_row - 1) * BETWEEN_TWO_FACTS) / in_a_row;
-    for (i, (name, value)) in report.facts_of(hour).into_iter().enumerate() {
+    for (i, fact) in report.facts_of(hour).into_iter().enumerate() {
         let left = from + i % in_a_row * (wide + BETWEEN_TWO_FACTS);
-        block.fact(rule + 1 + i / in_a_row, [left, left + wide], &starting_with_a_capital(name), &value);
+        let whole = (fact.name.to_owned(), fact.value_with_unit());
+        let fits = count(&whole.0) + 1 + count(&whole.1) <= wide;
+        let (name, value) = if fits { whole } else { (starting_with_a_capital(fact.name_in_short), fact.value) };
+        block.fact(rule + 1 + i / in_a_row, [left, left + wide], &name, &value);
     }
     Card { block }
 }

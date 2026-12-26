@@ -174,7 +174,7 @@ fn seconds_of_a_beat(weather: Weather) -> Seconds {
 
 fn lamp(picture: Picture) -> [f32; 3] {
     match picture.weather {
-        _ if picture.is_dark => [0.78, 0.80, 0.95],
+        _ if picture.is_dark => [0.80, 0.85, 0.97],
         Weather::Clear | Weather::Hot | Weather::Partly => [1.0, 0.985, 0.95],
         _ => [0.90, 0.95, 1.0],
     }

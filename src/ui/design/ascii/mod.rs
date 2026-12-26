@@ -14,6 +14,7 @@ mod widget;
 mod widget_graph;
 
 use super::album::Album;
+use super::rhythm::Rhythm;
 use super::sight::Sight;
 use super::typist::Typist;
 use super::{Design, Seconds};
@@ -47,12 +48,17 @@ pub struct Own {
     home: RefCell<Stage>,
     day: RefCell<Stage>,
     typist: RefCell<Typist>,
+    typing: Rhythm,
     album: Album,
 }
 
 impl Own {
     fn step(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
-        self.home.get_mut().has_a_new_picture(clock, tx) && self.typist.get_mut().types_on()
+        const LETTERS_LAST: Seconds = 1.0 / 25.0;
+        self.home.get_mut().step(clock, tx);
+        let typist = self.typist.get_mut();
+        self.typing.is_moving = typist.is_typing();
+        self.typing.has_a_new_beat(LETTERS_LAST, clock, tx) && typist.types_on()
     }
 
     #[cfg(test)]
@@ -66,7 +72,8 @@ fn inks_on_screen(s: &State) -> Inks {
         (Some(place), Some(forecast), None) => Sight::under(&Conditions::over(place, forecast, s.now), place),
         _ => Sight::sample(Scene::Night),
     };
-    Inks::under(&sight, s.appearance.is_dark)
+    let is_over_the_night_of_the_onboarding = s.step.is_some();
+    Inks::under(&sight, s.appearance.is_dark || is_over_the_night_of_the_onboarding)
 }
 
 const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;

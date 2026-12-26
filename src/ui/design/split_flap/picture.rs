@@ -67,7 +67,10 @@ impl Picture {
             Weather::Clear | Weather::Cold | Weather::Hot => sun_or_moon(SUN, 7.0),
             Weather::Partly => {
                 let at = if is_dark { [21.5, 7.6] } else { [19.5, 8.6] };
-                cloud(p, ([12.5, 20.0], 1.12), shades).unwrap_or_else(|| sun_or_moon(at, 6.0))
+                let (cloud_at, times, gap) = ([12.5, 20.0], 1.12, 0.14);
+                let is_beside_the_cloud = cloud(p, (cloud_at, times + gap), shades).is_some();
+                let behind = || if is_beside_the_cloud { sky } else { sun_or_moon(at, 6.0) };
+                cloud(p, (cloud_at, times), shades).unwrap_or_else(behind)
             }
             Weather::Cloudy => cloud(p, ([12.6, 19.6], 1.25), shades)
                 .or_else(|| cloud(p, ([20.0, 9.6], 0.95), shades.map(|shade| shade * 0.5)))

@@ -77,9 +77,32 @@ impl Detail {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct FactOfAnHour {
+    pub name: &'static str,
+    pub name_in_short: &'static str,
+    pub value: String,
+    pub unit: &'static str,
+}
+
+impl FactOfAnHour {
+    pub fn value_with_unit(&self) -> String {
+        format!("{} {}", self.value, self.unit).trim_end().to_owned()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct NextTwoHours {
     pub sentence: String,
     pub millimetres_per_hour_by_quarter: Vec<f32>,
+}
+
+impl NextTwoHours {
+    pub const HALF_HOURS: [&str; 4] = ["Now", "30 min", "1 hour", "90 min"];
+
+    pub fn rate_that_fills_the_height(&self) -> f32 {
+        const LEAST: f32 = 2.0;
+        self.millimetres_per_hour_by_quarter.iter().copied().fold(LEAST, f32::max)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -370,16 +393,18 @@ impl<'a> Report<'a> {
         Fall { is_snow, amount_with_unit, chance: hour.chance.map(percent) }
     }
 
-    pub fn facts_of(&self, hour: &Hour) -> Vec<(&'static str, String)> {
+    pub fn facts_of(&self, hour: &Hour) -> Vec<FactOfAnHour> {
         let units = self.units;
+        let fact =
+            |[name, name_in_short]: [&'static str; 2], value, unit| FactOfAnHour { name, name_in_short, value, unit };
         let facts = [
-            hour.gust.map(|g| ("gusts", units.wind(g))),
-            Some(("humid", format!("{:.0}%", hour.humidity))),
-            hour.uv.map(|uv| ("UV", format!("{uv:.0}"))),
-            hour.cloud.map(|cloud| ("cloud", percent(cloud))),
-            hour.dew.map(|dew| ("dew", units.temp(dew))),
-            hour.pressure.map(|p| ("hPa", format!("{p:.0}"))),
-            hour.visibility.map(|v| ("sight", units.distance(v))),
+            hour.gust.map(|g| fact(["Gusts", "gusts"], units.wind(g), units.wind_unit())),
+            Some(fact(["Humidity", "humid"], format!("{:.0}%", hour.humidity), "")),
+            hour.uv.map(|uv| fact(["UV", "UV"], format!("{uv:.0}"), "")),
+            hour.cloud.map(|cloud| fact(["Cloud", "cloud"], percent(cloud), "")),
+            hour.dew.map(|dew| fact(["Dew point", "dew"], units.temp(dew), "")),
+            hour.pressure.map(|p| fact(["Pressure", "hPa"], format!("{p:.0}"), "hPa")),
+            hour.visibility.map(|v| fact(["Visibility", "sight"], units.distance(v), "")),
         ];
         facts.into_iter().flatten().take(MOST_FACTS_OF_AN_HOUR).collect()
     }
@@ -412,6 +437,10 @@ impl<'a> Report<'a> {
         let updated = self.clock(self.forecast.fetched);
         format!("Forecast from {}, updated {updated}", self.forecast.source.name())
     }
+}
+
+pub fn name_of_what_falls_on(days: &[Day]) -> &'static str {
+    if days.iter().any(Day::is_snowy) { "Snow" } else { "Rain" }
 }
 
 pub fn name_of_what_falls(hours: &[Hour]) -> &'static str {

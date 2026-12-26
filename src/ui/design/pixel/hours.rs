@@ -7,6 +7,7 @@ use super::marks::FADE_OF_THE_NUMBERS;
 use crate::interpolation::{curve_past_hours, lerp, value_on_a_curve};
 use crate::report::Report;
 use crate::ui::app::State;
+use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
 use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen};
 use crate::ui::palette::{Rgb, rgb};
@@ -185,7 +186,6 @@ impl Emphasis {
 
 impl Hours {
     fn new(look: Look, report: &Report, hours: &[Hour], is_moving: bool) -> Hours {
-        const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 6.0;
         let mut rows: Vec<Row> = Vec::with_capacity(hours.len());
         for hour in hours {
             let top = rows.last().map_or(0, Row::end);
@@ -193,7 +193,7 @@ impl Hours {
         }
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
         let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
-        let degrees = temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+        let degrees = temps.length().max(LEAST_DEGREES_IN_THE_HOURS);
         let [from, to] = [LINE_STARTS, line_ends(look)].map(|points| points / look.raster.dot);
         let dots_per_degree = (to - from) / degrees;
         let x = |hour: &Hour| from + (hour.temp - temps.least) * dots_per_degree;

@@ -238,35 +238,36 @@ fn facts(roll: &mut Roll, paper: Paper, report: &Report) {
     const VALUES_FROM: usize = 14;
     const BETWEEN: usize = 2;
     const LEAST_DOTS: usize = 2;
-    let (units, now, ink) = (report.units, &report.now, paper.inks.black);
+    let (units, now) = (report.units, &report.now);
     let sky = now.sky.name().to_lowercase();
     let [feels, high, low] = [now.feels, report.high, report.low].map(|celsius| units.temp(celsius));
     let wind = report.wind(now.wind, now.wind_from);
     let values_from = paper.first + VALUES_FROM;
     let second = (values_from + count(&sky).max(count(&feels)) + BETWEEN).max(24);
     let fits_twice = second + count("High") + LEAST_DOTS + 2 + count(&high).max(count(&low)) <= paper.end;
-    let fact = |block: &mut Block, row: usize, name: &str, value: &str| {
-        let fits = values_from + count(value) <= paper.end;
-        if fits {
+    if fits_twice {
+        let mut block = Block::new(paper, 3);
+        let wind = if values_from + count(&wind) <= paper.end { wind } else { units.wind_with_unit(now.wind) };
+        for (row, (name, value)) in [("Sky", &sky), ("Feels like", &feels), ("Wind", &wind)].into_iter().enumerate() {
             block.fact(row, [paper.first, values_from + count(value)], name, value);
-        } else {
-            block.say([paper.first, row], name, ink);
-            block.say_up_to([paper.end, row], value, ink);
         }
-    };
-    let whole_wind_fits = values_from + count(&wind) <= paper.end;
-    let wind = if whole_wind_fits { wind } else { units.wind_with_unit(now.wind) };
-    let rows = [("Sky", &sky), ("Feels like", &feels), ("Wind", &wind)];
-    let mut block = Block::new(paper, if fits_twice { rows.len() } else { rows.len() + 2 });
-    for (row, (name, value)) in rows.into_iter().enumerate() {
-        fact(&mut block, row, name, value);
-    }
-    for (row, (name, value)) in [("High", &high), ("Low", &low)].into_iter().enumerate() {
-        if fits_twice {
+        for (row, (name, value)) in [("High", &high), ("Low", &low)].into_iter().enumerate() {
             block.fact(row, [second, paper.end], name, value);
-        } else {
-            fact(&mut block, rows.len() + row, name, value);
         }
+        return roll.print(block);
+    }
+    let speed = units.wind_with_unit(now.wind);
+    let from = wind.strip_prefix(&speed).map(str::trim_start).unwrap_or_default();
+    let fits_in_a_row = paper.first + count("Wind") + LEAST_DOTS + 2 + count(&wind) <= paper.end;
+    let wind_from = (!fits_in_a_row).then_some(from);
+    let wind = if fits_in_a_row { &wind } else { &speed };
+    let rows = [("Sky", &sky), ("Feels like", &feels), ("High", &high), ("Low", &low), ("Wind", wind)];
+    let mut block = Block::new(paper, rows.len() + usize::from(wind_from.is_some()));
+    for (row, (name, value)) in rows.into_iter().enumerate() {
+        block.fact(row, [paper.first, paper.end], name, value);
+    }
+    if let Some(from) = wind_from {
+        block.say_up_to([paper.end, rows.len()], from, paper.inks.black);
     }
     roll.print(block);
 }
@@ -405,15 +406,14 @@ fn days_to_step_between(own: &super::Own, paper: Paper, report: &Report, shown: 
     const BORDER: usize = 1;
     let days = report.days.len();
     let first = BORDER;
-    let wide = (paper.columns - 2 * BORDER - 1) / days;
+    let left_of = |i: usize| first + i * (paper.columns - 2 * BORDER - 1) / days;
     let mut block = Block::new(paper, ROWS_OF_A_BAR);
     for i in 0..days {
-        let from = first + i * wide;
-        block.boxed([from, from + wide + 1], [0, ROWS_OF_A_BAR - 1], paper.inks.black);
+        block.boxed([left_of(i), left_of(i + 1) + 1], [0, ROWS_OF_A_BAR - 1], paper.inks.black);
     }
     let height = paper.tall(ROWS_OF_A_BAR);
     let tabs = (0..days).map(|i| {
-        let from = first + i * wide;
+        let (from, wide) = (left_of(i), left_of(i + 1) - left_of(i));
         let date = report.zone.day_of_the_month(report.days[i].noon()).to_string();
         let ink = if i == shown { paper.inks.paper } else { paper.inks.black };
         let letters = wide - 1;

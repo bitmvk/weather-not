@@ -4,7 +4,7 @@ use super::hours::{Hours, ROW, WORDS_IN_A_ROW};
 use super::lettering::print;
 use super::look::Look;
 use super::sprite::Sprite;
-use crate::report::Report;
+use crate::report::{FactOfAnHour, Report};
 use crate::ui::design::button_that_closes_the_details;
 use crate::ui::design::slide::RoomForABubble;
 use crate::ui::palette::Rgb;
@@ -175,8 +175,8 @@ fn sky_and_fall(look: Look, report: &Report, hour: &Hour, ink: Rgb) -> El {
 }
 
 fn facts(look: Look, report: &Report, hour: &Hour, ink: Rgb) -> El {
-    let fact = |(name, value): (&'static str, String)| {
-        col().items_center().child(look.big(value, 20.0, ink)).child(label(name, ink))
+    let fact = |fact: FactOfAnHour| {
+        col().items_center().child(look.big(fact.value, 20.0, ink)).child(label(fact.name_in_short, ink))
     };
     row().w_full().justify_between().children(report.facts_of(hour).into_iter().map(fact))
 }

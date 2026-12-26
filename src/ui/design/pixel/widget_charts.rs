@@ -6,6 +6,7 @@ use super::sprite::Sprite;
 use super::tables::bar_from_to;
 use super::widget::{ALARM, Brush, alarm, height_of_the_name};
 use crate::report::{greatest_chance_in, name_of_what_falls};
+use crate::ui::design::chart::LEAST_DEGREES_IN_A_GRAPH;
 use crate::ui::design::sight::Sight;
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, on_tap, temperatures_of};
 use crate::units::{Celsius, Extent, ZeroToOne};
@@ -297,11 +298,10 @@ fn temperature_and_facts(face: &Face, brush: Brush, hours: &[Hour], temps: Exten
 }
 
 fn bars(face: &Face, brush: Brush, hours: &[Hour], temps: Extent, [wide, tall]: [i32; 2]) -> Dots {
-    const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 4.0;
     const LINE_OF_DAYLIGHT_AND_THE_GAP_OVER_IT: i32 = 2;
     let foot = (tall - LINE_OF_DAYLIGHT_AND_THE_GAP_OVER_IT).max(3);
     let step = wide as f32 / hours.len() as f32;
-    let degrees = temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+    let degrees = temps.length().max(LEAST_DEGREES_IN_A_GRAPH);
     let mut dots = Dots::see_through(wide as usize, (foot + LINE_OF_DAYLIGHT_AND_THE_GAP_OVER_IT) as usize);
     for (i, hour) in hours.iter().enumerate() {
         let is_now = i == 0;

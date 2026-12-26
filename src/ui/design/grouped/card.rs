@@ -1,6 +1,6 @@
 use super::{Look, WeatherBehindAPage};
 use crate::interpolation::{lerp, neighbours_and_part_between};
-use crate::report::{Fall, MOST_FACTS_OF_AN_HOUR, Report};
+use crate::report::{FactOfAnHour, Fall, MOST_FACTS_OF_AN_HOUR, Report};
 use crate::ui::app::State;
 use crate::ui::design::{button_that_closes_the_details, slide};
 use crate::ui::parts::sky_icon_in;
@@ -174,14 +174,14 @@ fn sky_and_fall(look: &Look, report: &Report, hour: &Hour) -> El {
 
 fn facts(look: &Look, report: &Report, hour: &Hour, size: Size) -> El {
     let (letters, inks) = (look.letters, look.card.inks);
-    let fact = |(name, value): &(&'static str, String)| {
+    let fact = |fact: &FactOfAnHour| {
         col()
             .grow(1.0)
             .flex_basis(0.0)
             .min_w(0.0)
             .items_center()
-            .child(letters.say(value, look.sizes.title, inks.ink))
-            .child(letters.say(*name, look.sizes.small, inks.quiet))
+            .child(letters.say(&fact.value, look.sizes.title, inks.ink))
+            .child(letters.say(fact.name_in_short, look.sizes.small, inks.quiet))
     };
     let facts = report.facts_of(hour);
     let rows = facts.chunks(size.facts_in_a_row).map(|facts| row().w_full().children(facts.iter().map(fact)));

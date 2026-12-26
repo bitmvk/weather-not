@@ -5,9 +5,13 @@ pub struct Typist {
 }
 
 impl Typist {
+    pub fn is_typing(&self) -> bool {
+        self.typed < self.words.chars().count()
+    }
+
     pub fn types_on(&mut self) -> bool {
         const LETTERS_IN_A_BEAT: usize = 2;
-        let is_typing = self.typed < self.words.chars().count();
+        let is_typing = self.is_typing();
         self.typed = self.typed.saturating_add(LETTERS_IN_A_BEAT);
         is_typing
     }

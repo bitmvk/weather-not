@@ -2,6 +2,9 @@ use crate::ui::palette::Rgb;
 use crate::units::{Celsius, Extent};
 use rune::{LineCap, Shape};
 
+pub const LEAST_DEGREES_IN_THE_HOURS: Celsius = 6.0;
+pub const LEAST_DEGREES_IN_A_GRAPH: Celsius = 4.0;
+
 pub fn steps_across(width: f32) -> impl Iterator<Item = f32> {
     const STEP: f32 = 3.0;
     let steps = (width / STEP).ceil();

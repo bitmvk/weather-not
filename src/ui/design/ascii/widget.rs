@@ -1,9 +1,10 @@
 use super::block::{Block, columns_of_large_degrees, count};
 use super::headline::Lines;
 use super::paper::{Column, Inks, Paper, Row};
-use super::scene::{Pose, Scene as Picture};
+use super::scene::Scene as Picture;
 use super::signs::Sheet;
 use super::skies;
+use super::stage::still;
 use super::tables::{BARRY, bar_from_to};
 use super::widget_graph::graph;
 use crate::barry::{Scene, read_aloud};
@@ -157,7 +158,8 @@ impl Slip {
             temperature,
             size: [paper.columns * finer, (rows[1] - rows[0]) * finer],
         };
-        self.print_behind(picture.draw(Pose::First), "picture", [0, rows[0]]);
+        let view = still(picture, &paper, &self.album);
+        self.put_behind(view, [0, rows[0]]);
     }
 
     fn ground(&self) -> El {
@@ -338,9 +340,10 @@ fn forecast(face: &Face, mut slip: Slip) -> El {
     let hours = face.every_third_hour_that_fits(room, LEAST_WIDTH_OF_AN_HOUR);
     let free = slip.free;
     let units = face.report.units;
-    let room_after_the_first = free.wide().saturating_sub(NAME) as f32;
-    let apart = room_after_the_first / (hours.len() - 1).max(1) as f32;
-    let are_large = hours.iter().all(|hour| columns_of_large_degrees(&units.temp(hour.high)) as f32 <= apart);
+    let apart_before_a_last = |wide: usize| free.wide().saturating_sub(wide) as f32 / (hours.len() - 1).max(1) as f32;
+    let widest = hours.iter().map(|hour| columns_of_large_degrees(&units.temp(hour.high))).max().unwrap_or(0).max(NAME);
+    let are_large = widest as f32 <= apart_before_a_last(widest);
+    let apart = apart_before_a_last(if are_large { widest } else { NAME });
     let name_and_temperature = if are_large { 3 } else { 2 };
     let has_the_sky = free.tall() >= name_and_temperature + THE_SKY + LEAST_ROWS_OF_WORDS;
     let tall = name_and_temperature + if has_the_sky { THE_SKY } else { 0 };

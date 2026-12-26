@@ -3,7 +3,7 @@ use super::{ARROW_OR_DROP, LEAST_FOR_A_FINGER, Look, Pair, Sizes};
 use crate::interpolation::curve_past_hours;
 use crate::report::Report;
 use crate::ui::app::State;
-use crate::ui::design::chart::likely_range;
+use crate::ui::design::chart::{LEAST_DEGREES_IN_THE_HOURS, likely_range};
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{sky_icon_in, sun_on_the_horizon_in};
@@ -16,7 +16,6 @@ const GAP: f32 = 10.0;
 const NARROWEST_LINE: f32 = 24.0;
 const SPACE_IN_A_ROW: f32 = 12.0;
 const BELOW_THE_LAST_ROW: f32 = 8.0;
-const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 6.0;
 
 pub struct HoursInABlock<'a> {
     pub title: El,
@@ -205,7 +204,7 @@ impl Columns {
 
     fn x(&self, temp: Celsius) -> f32 {
         let [from, to] = self.line;
-        let degrees = self.temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+        let degrees = self.temps.length().max(LEAST_DEGREES_IN_THE_HOURS);
         from + (temp - self.temps.least) / degrees * (to - from)
     }
 

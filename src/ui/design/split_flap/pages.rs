@@ -9,7 +9,7 @@ use super::tables::{details, on_signal, rain_soon, title, week};
 use super::wall::{Motion, Wall};
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::net::Error;
-use crate::report::{Headline, Report, problem};
+use crate::report::{Headline, Report, name_of_what_falls_on, problem};
 use crate::ui::app::State;
 use crate::ui::design::rhythm::tell_when_the_top_is_out_of_sight;
 use crate::ui::design::sight::Sight;
@@ -32,10 +32,14 @@ fn height_of_the_bar(cx: &Cx<State>) -> f32 {
     HEIGHT_OF_THE_BAR + cx.safe_area()[2]
 }
 
-fn turning(s: &State, cx: &Cx<State>, board: &RefCell<Board>, first: &'static Pace) -> Option<&'static Pace> {
+fn may_turn(s: &State, cx: &Cx<State>, board: &RefCell<Board>) -> bool {
     let is_the_first_picture_of_a_scene = !s.plays_the_opening && board.borrow().is_blank();
+    !cx.is_reduced_motion() && !is_the_first_picture_of_a_scene
+}
+
+fn turning(s: &State, cx: &Cx<State>, board: &RefCell<Board>, first: &'static Pace) -> Option<&'static Pace> {
     let pace = if board.borrow().is_blank() { first } else { &CHANGING };
-    (!cx.is_reduced_motion() && !is_the_first_picture_of_a_scene).then_some(pace)
+    may_turn(s, cx, board).then_some(pace)
 }
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
@@ -260,7 +264,7 @@ fn forecast(
 }
 
 fn sliding(s: &State, cx: &Cx<State>) -> Option<&'static Pace> {
-    turning(s, cx, &s.split_flap.picked, &SLIDING).map(|_| &SLIDING)
+    may_turn(s, cx, &s.split_flap.picked).then_some(&SLIDING)
 }
 
 fn quiet_night(
@@ -314,7 +318,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     wall(&mut stack, cx, &own.wall_of_the_day, &sight, motion, SHARE_OF_THE_WALL_OF_HOME);
     let facts = [
         ("Low", units.temp(day.low)),
-        ("Rain", report.rain_on(day)),
+        (name_of_what_falls_on(&report.days[index..=index]), report.rain_on(day)),
         (units.wind_unit(), format!("{} {}", units.wind(day.wind), initials_of_the_compass(day.wind_from))),
     ]
     .map(|(name, value)| (name.to_owned(), value));

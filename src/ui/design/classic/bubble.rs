@@ -1,5 +1,5 @@
 use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
-use crate::report::{Fall, Report};
+use crate::report::{FactOfAnHour, Fall, Report};
 use crate::ui::app::State;
 use crate::ui::design::button_that_closes_the_details;
 use crate::ui::palette::{WHITE, rgb};
@@ -85,12 +85,12 @@ fn fall_and_sky(report: &Report, hour: &Hour, fall: Fall) -> El {
 }
 
 fn facts(report: &Report, hour: &Hour) -> El {
-    let fact = |(name, value): (&'static str, String)| {
+    let fact = |fact: FactOfAnHour| {
         col()
             .w((SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / 5.0)
             .items_center()
-            .child(print(value, 12.5, 700.0, WHITE))
-            .child(quiet(name, 9.5))
+            .child(print(fact.value, 12.5, 700.0, WHITE))
+            .child(quiet(fact.name_in_short, 9.5))
     };
     row().w_full().children(report.facts_of(hour).into_iter().map(fact))
 }

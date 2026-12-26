@@ -30,7 +30,19 @@ static FLAPS: Source = Source::new(
         ("CELL_TALL", CELL[1] as f32),
         ("BASELINE_ON_THE_SHEET", BASELINE_ON_THE_SHEET),
     ],
-);
+)
+.telling_apart(&[
+    ("DARK", Tone::Dark as u32),
+    ("LIGHT", Tone::Light as u32),
+    ("SIGNAL", Tone::Signal as u32),
+    ("LIKELY", Tone::Likely as u32),
+    ("BLANK", Tone::Blank as u32),
+    ("BLANK_ON_LIGHT", Tone::BlankOnLight as u32),
+    ("CARD", Tone::Card as u32),
+    ("NOTHING", Tone::Nothing as u32),
+    ("LIT", Tone::Lit as u32),
+    ("ALARM", Tone::Alarm as u32),
+]);
 
 static SHEET_OF_SIGNS: LazyLock<Pixels> = LazyLock::new(|| {
     const AS_HEAVY_AS_THE_WORDS: f32 = 500.0;
@@ -256,6 +268,7 @@ impl Board {
             .with("FIRST_COLUMN", &[self.first_column as f32])
             .with("FIRST_FLAP", &[self.first_flap as f32])
             .with("SECONDS_OF_A_TURN", &[seconds_of_a_turn])
+            .with("INKS", &Ink::ALL.map(|ink| ink.rgb().0).concat())
             .with("IS_TURNING", &[f32::from(is_turning)])
             .with_live("NOW", &now)
             .of(&FLAPS)

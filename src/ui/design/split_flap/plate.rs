@@ -1,3 +1,4 @@
+use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{family, style};
 use rune::tok::TextStyle;
 use rune::{Color, El, el, text};
@@ -27,12 +28,18 @@ pub enum Ink {
 }
 
 impl Ink {
-    pub fn color(self) -> Color {
+    pub const ALL: [Ink; 3] = [Ink::White, Ink::Signal, Ink::Black];
+
+    pub fn rgb(self) -> Rgb {
         match self {
-            Ink::White => Color::from(crate::ui::palette::rgb(0xF4F4F2)),
-            Ink::Signal => Color::from(crate::ui::palette::rgb(0xFF6A3D)),
-            Ink::Black => Color::from(crate::ui::palette::rgb(0x101011)),
+            Ink::White => rgb(0xF4F4F2),
+            Ink::Signal => rgb(0xFF6A3D),
+            Ink::Black => rgb(0x101011),
         }
+    }
+
+    pub fn color(self) -> Color {
+        self.rgb().into()
     }
 }
 

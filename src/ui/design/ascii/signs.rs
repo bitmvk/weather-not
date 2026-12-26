@@ -75,6 +75,16 @@ struct Signs {
     darkest: f32,
 }
 
+fn shade_of(typeface: &Typeface, sign: Sign) -> Shade {
+    const LARGER: usize = 8;
+    let ink = ink_of_a_sign(typeface, sign, [ACROSS * LARGER, DOWN * LARGER]);
+    std::array::from_fn(|i| {
+        let (left, top) = (i % ACROSS * LARGER, i / ACROSS * LARGER);
+        let rows = (top..top + LARGER).map(|y| &ink[y * ACROSS * LARGER + left..][..LARGER]);
+        rows.flatten().map(|&ink| f32::from(ink)).sum::<f32>() / (LARGER * LARGER) as f32 / f32::from(u8::MAX)
+    })
+}
+
 static SIGNS: LazyLock<Signs> = LazyLock::new(|| {
     const BLUR: f32 = 0.7;
     const PLAIN_AND_TWICE_STRUCK: usize = PLAIN_LETTERS + 9;
@@ -82,8 +92,7 @@ static SIGNS: LazyLock<Signs> = LazyLock::new(|| {
     let mean = |shade: &Shade| shade.iter().sum::<f32>() / POINTS as f32;
     let mut darkest: f32 = 0.0;
     let shaded = |sign: Sign| {
-        let ink = ink_of_a_sign(&typeface, sign, [ACROSS, DOWN]);
-        let shade: Shade = std::array::from_fn(|i| f32::from(ink[i]) / f32::from(u8::MAX));
+        let shade = shade_of(&typeface, sign);
         if usize::from(sign.0) < PLAIN_AND_TWICE_STRUCK {
             darkest = darkest.max(mean(&shade));
         }
@@ -91,7 +100,8 @@ static SIGNS: LazyLock<Signs> = LazyLock::new(|| {
         blur(&mut blurred, [ACROSS, DOWN], BLUR);
         Shaded { sign, mean: mean(&blurred), blurred }
     };
-    let all = Sign::all().map(shaded).collect();
+    let is_left_out = |sign: &Sign| *sign == Sign::of('`');
+    let all = Sign::all().filter(|sign| !is_left_out(sign)).map(shaded).collect();
     Signs { all, darkest }
 });
 

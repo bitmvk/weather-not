@@ -1,7 +1,7 @@
 use super::hours::letters_that_fit;
 use super::plate::{BETWEEN_PLATES, Ink, Letters, Plate, Side, Tone, Words};
 use super::stack::{FROM_THE_EDGE, Stack};
-use crate::report::{Detail, NextTwoHours, Report};
+use crate::report::{Detail, NextTwoHours, Report, name_of_what_falls_on};
 use crate::ui::design::row_that_opens_a_day;
 use crate::ui::design::wrapping::after_a_comma;
 use crate::weather::forecast::temperatures_of_days;
@@ -45,7 +45,8 @@ pub fn week(stack: &mut Stack, report: &Report) {
         let line = [stack.y, NAMES * sizes.times];
         let middle = |x: f32, wide: f32, words: &str| x + (wide - small.width_of(words)) / 2.0;
         stack.label("Day", small, start + 8.0, line);
-        stack.label("Rain", small, middle(start + wide_name + BETWEEN_PLATES, wide_rain, "Rain"), line);
+        let falls = name_of_what_falls_on(&report.days);
+        stack.label(falls, small, middle(start + wide_name + BETWEEN_PLATES, wide_rain, falls), line);
         stack.label("Low", small, middle(x_of_the_low, wide_low, "Low"), line);
         stack.label("High", small, middle(end - wide_high, wide_high, "High"), line);
         stack.skip(line[1] + BETWEEN_PLATES);
@@ -85,7 +86,12 @@ pub fn week(stack: &mut Stack, report: &Report) {
         } else {
             stack.row(format!("day {i}"), tall, vec![named, high_plate]);
             let half = (sizes.inner() - BETWEEN_PLATES) / 2.0;
-            let falls = plate(start, half, format!("Rain {}", report.rain_on(day(i))), rain);
+            let falls = plate(
+                start,
+                half,
+                format!("{} {}", name_of_what_falls_on(&report.days[i..=i]), report.rain_on(day(i))),
+                rain,
+            );
             let low = plate(start + half + BETWEEN_PLATES, half, format!("Low {}", units.temp(day(i).low)), rain);
             stack.row(format!("day {i} below"), tall, vec![falls, low]);
         }
@@ -125,11 +131,9 @@ pub fn rain_soon(stack: &mut Stack, soon: &NextTwoHours) {
     const TALL: f32 = 11.0;
     const FLAPS_IN_A_QUARTER: usize = 3;
     const BETWEEN: f32 = 1.0;
-    const LEAST_TO_FILL_THE_HEIGHT: f32 = 2.0;
-    const NAMES: [&str; 4] = ["Now", "30 min", "1 hour", "90 min"];
     let sizes = stack.sizes;
     let rates = &soon.millimetres_per_hour_by_quarter;
-    let most = rates.iter().copied().fold(LEAST_TO_FILL_THE_HEIGHT, f32::max);
+    let most = soon.rate_that_fills_the_height();
     let count = rates.len() * FLAPS_IN_A_QUARTER;
     let step = (sizes.inner() + BETWEEN) / count.max(1) as f32;
     for down in 0..FLAPS_DOWN {
@@ -144,9 +148,9 @@ pub fn rain_soon(stack: &mut Stack, soon: &NextTwoHours) {
         stack.y -= BETWEEN_PLATES - BETWEEN;
     }
     let letters = sizes.letters(13.0, 500.0);
-    let quarter = sizes.inner() / NAMES.len() as f32;
+    let quarter = sizes.inner() / NextTwoHours::HALF_HOURS.len() as f32;
     let line = [stack.y + BETWEEN_PLATES, 18.0 * sizes.times];
-    for (i, name) in NAMES.into_iter().enumerate() {
+    for (i, name) in NextTwoHours::HALF_HOURS.into_iter().enumerate() {
         let letters = letters_that_fit(letters, name, quarter - 4.0);
         stack.label(name, letters, sizes.margin + i as f32 * quarter, line);
     }

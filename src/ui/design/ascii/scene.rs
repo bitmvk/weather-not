@@ -379,7 +379,7 @@ impl Drawing<'_> {
     }
 
     fn draw(&mut self, pose: Pose) {
-        let (width, height, times) = (self.width(), self.height(), self.times);
+        let (height, times) = (self.height(), self.times);
         let is_dark = self.scene.inks.is_dark;
         let grey_sky = |s: &mut Self| {
             let [most, share_of_the_height] = if s.scene.is_night { [0.44, 0.62] } else { [0.34, 0.6] };
@@ -460,16 +460,15 @@ impl Drawing<'_> {
         let a_little_darker = 1.2;
         self.density.iter_mut().for_each(|v| *v *= a_little_darker);
         self.number(self.number_over_the_picture());
-        self.leave_the_edges_to_the_holes(width);
+        self.leave_the_edges_to_the_holes();
     }
 
-    fn leave_the_edges_to_the_holes(&mut self, width: f32) {
-        const EDGE: f32 = 15.0;
-        let edge = (EDGE * self.times) as usize;
-        let last = width as usize - edge.min(width as usize);
+    fn leave_the_edges_to_the_holes(&mut self) {
+        const EDGE: usize = 15;
+        let edge = EDGE.min(self.wide / 2);
         for row in self.density.chunks_exact_mut(self.wide) {
-            row[..edge.min(width as usize)].fill(0.0);
-            row[last..].fill(0.0);
+            row[..edge].fill(0.0);
+            row[self.wide - edge..].fill(0.0);
         }
     }
 

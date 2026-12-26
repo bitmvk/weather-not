@@ -9,7 +9,7 @@ use super::wall::{Motion, Wall};
 use crate::barry::read_aloud;
 use crate::report::{Headline, greatest_chance_in, name_of_what_falls};
 use crate::ui::design::PixelsPerPoint;
-use crate::ui::design::chart::curve_without_overshoot;
+use crate::ui::design::chart::{LEAST_DEGREES_IN_A_GRAPH, curve_without_overshoot};
 use crate::ui::design::sight::Sight;
 use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, on_tap, sheet, temperatures_of};
 use crate::ui::widget::{Kind, Tap, Widget};
@@ -154,7 +154,7 @@ impl Case {
         const LEAST_WITH_A_REMARK: u32 = 14;
         const LEAST: u32 = 9;
         const MOST_STRETCHED: f32 = 1.5;
-        const LEAST_FOR_AN_EMPTY_PLATE: f32 = 10.0;
+        const LEAST_FOR_AN_EMPTY_PLATE: f32 = 24.0;
         let room = (area.wide - 2.0 * BESIDE_THE_WORDS).max(1.0);
         let lines = |size: u32, remark: Option<&str>| {
             let large = Letters::new(size as f32, 600.0);
@@ -425,7 +425,6 @@ fn graph(face: &Face, case: &mut Case) {
     const TALL_OF_A_FLAP: f32 = 9.0;
     const WIDTH_OF_A_FLAP: f32 = 8.0;
     const BETWEEN: f32 = 1.0;
-    const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: f32 = 4.0;
     const UNDER_THE_LINE: f32 = 0.35;
     case.alarm_above_the_rest(face);
     let ahead = &face.report.ahead;
@@ -465,7 +464,7 @@ fn graph(face: &Face, case: &mut Case) {
     let across = hours.len() * flaps_of_an_hour;
     let down = ((plot.tall / TALL_OF_A_FLAP).round() as usize).clamp(3, 16);
     let points: Vec<_> = hours.iter().enumerate().map(|(i, hour)| [i as f32 + 0.5, hour.temp]).collect();
-    let degrees = temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+    let degrees = temps.length().max(LEAST_DEGREES_IN_A_GRAPH);
     let [step, step_down] = [(plot.wide + BETWEEN) / across as f32, (plot.tall + BETWEEN) / down as f32];
     let share_of = |i: usize| {
         let along = (i as f32 + 0.5) / flaps_of_an_hour as f32;

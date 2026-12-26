@@ -1,5 +1,6 @@
 const PLATE: f32 = 0.92;
 const FLAT: f32 = -0.35;
+const LEAN: f32 = 0.07;
 
 fn swing(time: f32) -> f32 {
     let t = clamp(time, 0.0, 1.0);
@@ -30,16 +31,19 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let tip = mix(from_tip, read.g, share);
 
     let inside = (at - edges.xy) / (edges.zw - edges.xy) * 2.0 - 1.0;
+    let from_the_middle = (flap.x + 0.5) / flaps.x * 2.0 - 1.0;
     let theta = radians(60.0 - 66.0 * clamp(tip, -0.35, 1.06));
     let half = PLATE * cos(theta);
     let pixel_down = 2.0 / (edges.w - edges.y);
-    let edge = pixel_down * (max(round(u_rune.scale * 0.5), 1.0) + 0.01);
+    let edge = pixel_down * (max(round(u_rune.scale * 0.75), 1.0) + 0.01);
     var light = 0.012;
-    if (abs(inside.x) < PLATE && abs(inside.y) < half) {
+    let leans = LEAN * from_the_middle * sin(theta) * inside.y / max(half, 0.01);
+    if (abs(inside.x + leans) < PLATE && abs(inside.y) < half) {
         let facing = max(-sin(theta) * 0.80 + cos(theta) * 0.60, 0.0);
-        light = 0.035 + facing * 0.95 * (1.0 - 0.10 * (inside.y * 0.5 + 0.5));
+        let at_rest = mix(0.07, 0.17, smoothstep(0.60, 0.84, sin(theta)));
+        light = at_rest + facing * (1.0 - at_rest) * (1.0 - 0.10 * (inside.y * 0.5 + 0.5));
         if (inside.y < -half + edge) {
-            light += 0.10 + 0.50 * max(sin(theta), 0.0);
+            light += 0.10 + 0.62 * max(sin(theta), 0.0);
         }
         if (inside.y > half - pixel_down) {
             light *= 0.6;

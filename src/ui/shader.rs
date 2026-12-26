@@ -7,12 +7,18 @@ const MOST_FLOATS_THAT_RUNE_SENDS: usize = 64;
 pub struct Source {
     wgsl: &'static str,
     constants: &'static [(&'static str, f32)],
+    kinds: &'static [(&'static str, u32)],
     compiled: OnceLock<ShaderSpec>,
 }
 
 impl Source {
     pub const fn new(wgsl: &'static str, constants: &'static [(&'static str, f32)]) -> Source {
-        Source { wgsl, constants, compiled: OnceLock::new() }
+        Source { wgsl, constants, kinds: &[], compiled: OnceLock::new() }
+    }
+
+    pub const fn telling_apart(mut self, kinds: &'static [(&'static str, u32)]) -> Source {
+        self.kinds = kinds;
+        self
     }
 }
 
@@ -54,17 +60,21 @@ impl Parameters {
     }
 
     pub fn of(self, source: &'static Source) -> ElementShader {
-        let compiled = source.compiled.get_or_init(|| ShaderSpec::new(self.header(source.constants) + source.wgsl));
+        let compiled =
+            source.compiled.get_or_init(|| ShaderSpec::new(self.header(source.constants, source.kinds) + source.wgsl));
         ElementShader::new(compiled).uniforms(self.values)
     }
 
-    fn header(&self, constants: &[(&'static str, f32)]) -> String {
+    fn header(&self, constants: &[(&'static str, f32)], kinds: &[(&'static str, u32)]) -> String {
         let mut header = String::new();
         for (name, index) in &self.first_index_by_name {
             writeln!(header, "const {name}: u32 = {index}u;").expect("a string takes everything");
         }
         for (name, value) in constants {
             writeln!(header, "const {name}: f32 = {value:?};").expect("a string takes everything");
+        }
+        for (name, kind) in kinds {
+            writeln!(header, "const {name}: u32 = {kind}u;").expect("a string takes everything");
         }
         header
     }
@@ -77,8 +87,8 @@ mod tests {
     #[test]
     fn a_shader_knows_every_parameter_by_the_name_it_has_here() {
         let parameters = Parameters::default().with("COLOR", &[0.1, 0.2, 0.3]).with("SUN", &[1.0]).with("WIND", &[0.5]);
-        let header = "const COLOR: u32 = 0u;\nconst SUN: u32 = 3u;\nconst WIND: u32 = 4u;\nconst RADIUS: f32 = 18.0;\n";
-        assert_eq!(parameters.header(&[("RADIUS", 18.0)]), header);
+        let header = "const COLOR: u32 = 0u;\nconst SUN: u32 = 3u;\nconst WIND: u32 = 4u;\nconst RADIUS: f32 = 18.0;\nconst ROUND: u32 = 2u;\n";
+        assert_eq!(parameters.header(&[("RADIUS", 18.0)], &[("ROUND", 2)]), header);
     }
 
     #[test]
@@ -86,6 +96,6 @@ mod tests {
         let card = |all: Parameters| all.with("COLOR", &[0.1, 0.2, 0.3]).with("SUN", &[1.0]);
         let both = card(Parameters::default()).with_the_same_again("NEXT", card).with("SHARE", &[0.5]);
         let header = "const COLOR: u32 = 0u;\nconst SUN: u32 = 3u;\nconst NEXT: u32 = 4u;\nconst SHARE: u32 = 8u;\n";
-        assert_eq!(both.header(&[]), header);
+        assert_eq!(both.header(&[], &[]), header);
     }
 }

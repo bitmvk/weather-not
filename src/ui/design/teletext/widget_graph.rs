@@ -4,11 +4,12 @@ use super::widget::{
 };
 use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
 use crate::report::{greatest_chance_in, name_of_what_falls};
+use crate::ui::design::chart::LEAST_DEGREES_IN_A_GRAPH;
 use crate::ui::design::wrapping::wrap;
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, on_tap};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::Tap;
-use crate::units::{Celsius, Extent};
+use crate::units::Extent;
 use crate::weather::Hour;
 use rune::{El, Shape, canvas, col, el, row};
 
@@ -113,11 +114,10 @@ impl Piles<'_> {
     }
 
     fn blocks_from_the_ground_up(&self, hour: &Hour) -> Vec<Rgb> {
-        const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 4.0;
         let coldest = self.temps.least;
         let most = (self.height / BLOCK).max(2.0);
         let under_the_coldest = most * 0.3;
-        let span = self.temps.length().max(LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY);
+        let span = self.temps.length().max(LEAST_DEGREES_IN_A_GRAPH);
         let degrees = span / (most * 0.7);
         let count = (under_the_coldest + (hour.temp - coldest) / degrees).round() as usize;
         let wet = (hour.wetness() * most * 0.28).ceil() as usize;
