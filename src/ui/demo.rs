@@ -145,6 +145,12 @@ macro_rules! few_and_many_facts {
                 rain_with_units_of_no_set(s);
                 s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
             },
+            "-bare-choose-hours" => |s| {
+                many_facts_of_a_source_that_gives_little(s);
+                s.settings.shown = Shown::default();
+                s.open(Page::Settings);
+                s.open(Page::WhatIsShown(PlaceForFacts::TheHours));
+            },
             "-choose-units" => |s| {
                 rain_with_units_of_no_set(s);
                 s.open(Page::Settings);

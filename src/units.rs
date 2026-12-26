@@ -319,6 +319,14 @@ impl Units {
         }
     }
 
+    pub fn rain_number_where_room_is_short(self, amount: Millimetres) -> String {
+        const MOST_WITH_A_PART_OF_A_MILLIMETRE: Millimetres = 9.95;
+        match self.rain {
+            UnitOfRain::Millimetres if amount >= MOST_WITH_A_PART_OF_A_MILLIMETRE => format!("{amount:.0}"),
+            UnitOfRain::Millimetres | UnitOfRain::Inches => self.rain_number(amount),
+        }
+    }
+
     pub fn rain(self, amount: Millimetres) -> String {
         format!("{} {}", self.rain_number(amount), self.rain_unit())
     }

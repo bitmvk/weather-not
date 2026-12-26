@@ -390,10 +390,15 @@ impl Theme {
         Choice { view, is_picked: picked }
     }
 
-    fn mark_of_a_tick(&self, is_on: bool) -> El {
+    fn mark_of_a_tick(&self, is_on: bool, has_room: bool) -> El {
         const LARGEST_TIMES_THE_LETTERS: f32 = 1.4;
         let on = self.control_that_is_on();
-        let (ground, ring) = if is_on { (on.into(), on.into()) } else { (rgb(0).alpha(0.0), self.soft_ink(0.45)) };
+        let unseen = rgb(0).alpha(0.0);
+        let (ground, ring) = match (is_on, has_room) {
+            (true, _) => (on.into(), on.into()),
+            (false, true) => (unseen, self.soft_ink(0.45)),
+            (false, false) => (unseen, unseen),
+        };
         let size = 24.0 * self.times_the_letters.clamp(AS_DESIGNED, LARGEST_TIMES_THE_LETTERS);
         el().size(size, size)
             .radius(self.corner(7.0))
@@ -409,7 +414,8 @@ impl Theme {
         handle: Option<El>,
         press: impl Fn(&mut State, &mut Tx) + 'static,
     ) -> El {
-        const FADED: f32 = 0.6;
+        let ink_of_the_title = if has_room { self.ink.into() } else { self.soft_ink(0.78) };
+        let label = if value.is_empty() { title.to_owned() } else { format!("{title}, {value}") };
         let value = (!value.is_empty()).then(|| self.print(value, 15.0, 400.0, self.soft_ink(0.78)));
         let title_and_value = row()
             .grow(1.0)
@@ -419,7 +425,7 @@ impl Theme {
             .gaps(14.0, 1.0)
             .items_center()
             .justify_between()
-            .child(self.print(title, 17.0, 600.0, self.ink).wrap().shrink())
+            .child(self.print(title, 17.0, 600.0, ink_of_the_title).wrap().shrink())
             .children(value);
         let tick = row()
             .grow(1.0)
@@ -431,12 +437,11 @@ impl Theme {
             .gap(14.0)
             .items_center()
             .role("checkbox")
-            .label(title)
+            .label(label)
             .checked(is_on)
             .disabled(!has_room)
-            .opacity(if has_room { 1.0 } else { FADED })
             .pick(press)
-            .child(self.mark_of_a_tick(is_on))
+            .child(self.mark_of_a_tick(is_on, has_room))
             .child(title_and_value);
         row()
             .w_full()

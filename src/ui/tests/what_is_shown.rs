@@ -62,6 +62,36 @@ fn dragging_its_handle_takes_a_fact_along_and_scrolls_nothing() {
 }
 
 #[test]
+fn a_drag_that_comes_back_or_is_cancelled_chooses_nothing() {
+    for ending in [TouchPhase::Ended, TouchPhase::Cancelled] {
+        let mut rt = choosing_the_hours();
+        let handle = rt.elements().into_iter().rfind(|e| e.label.as_deref() == Some("Move Feels like down")).unwrap();
+        let [x, y, wide, tall] = handle.rect;
+        let (x, y) = (x + wide / 2.0, y + tall / 2.0);
+        rt.touch(1, TouchPhase::Started, x, y, 0.0);
+        rt.frame(FRAME);
+        let away = 2.0 * tall;
+        for (i, way) in [0.3, 0.6, 1.0].into_iter().enumerate() {
+            rt.touch(1, TouchPhase::Moved, x, y + away * way, (i + 1) as f64 * FRAME);
+            rt.frame(FRAME);
+        }
+        assert_ne!(in_the_hours(&rt), FactsToShow::TheUsual, "{ending:?} moved nothing");
+        let last = if ending == TouchPhase::Ended { y } else { y + away };
+        rt.touch(1, TouchPhase::Moved, x, last, 5.0 * FRAME);
+        rt.frame(FRAME);
+        rt.touch(1, ending, x, last, 6.0 * FRAME);
+        wait(&mut rt, 10);
+        assert_eq!(in_the_hours(&rt), FactsToShow::TheUsual, "{ending:?}");
+    }
+}
+
+#[test]
+fn a_screen_reader_hears_the_value_of_a_fact_with_its_name() {
+    let labels = labels(&choosing_the_hours());
+    assert!(labels.iter().any(|label| label == "Chance of rain, 90%"), "{labels:?}");
+}
+
+#[test]
 fn every_design_has_a_page_for_every_place_with_every_fact_on_it() {
     for_each_at_the_same_time(DESIGNS, |design| {
         for place in PlaceForFacts::ALL {
@@ -71,7 +101,7 @@ fn every_design_has_a_page_for_every_place_with_every_fact_on_it() {
             let labels = labels(&rt);
             for &fact in place.facts_from_the_most_usual_on() {
                 let name = name_of_a_fact(fact, place);
-                assert!(labels.iter().any(|label| label == name), "{} {place:?} {name}", design.id);
+                assert!(labels.iter().any(|label| label.starts_with(name)), "{} {place:?} {name}", design.id);
             }
         }
     });

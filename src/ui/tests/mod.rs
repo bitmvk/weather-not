@@ -73,7 +73,8 @@ pub fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
 
 pub fn tap_the_one_called(rt: &mut Runtime<State>, label: &str) {
     let all = rt.elements();
-    let one = all.iter().rfind(|e| e.label.as_deref().or(e.text.as_deref()) == Some(label));
+    let is_called = |name: &str| name == label || name.strip_prefix(label).is_some_and(|rest| rest.starts_with(", "));
+    let one = all.iter().rfind(|e| e.label.as_deref().or(e.text.as_deref()).is_some_and(is_called));
     let [x, y, wide, tall] = one.unwrap_or_else(|| panic!("nothing is called {label}")).rect;
     tap(rt, x + wide / 2.0, y + tall / 2.0);
     wait(rt, 60);

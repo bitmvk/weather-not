@@ -18,15 +18,16 @@ impl PlaceForFacts {
         }
     }
 
-    fn note(self) -> &'static str {
+    fn note(self) -> String {
+        let most = self.most();
         match self {
             PlaceForFacts::TheHours => {
-                "Up to four, in this order. The time, the temperature and its line are always there."
+                format!("Up to {most}, in this order. The time, the temperature and its line are always there.")
             }
             PlaceForFacts::AnOpenHour => {
-                "Up to six, in this order. The sky, the rain and the likely range are always there."
+                format!("Up to {most}, in this order. The sky, the rain and the likely range are always there.")
             }
-            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => "In this order. As many as you like.",
+            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => "In this order. As many as you like.".to_owned(),
         }
     }
 
@@ -100,7 +101,7 @@ pub fn page(s: &State, cx: &Cx<State>, place: PlaceForFacts) -> El {
         .child(
             t.section(if facts.shown.is_empty() { place.words_for_no_facts() } else { "Shown" })
                 .children(t.options(shown))
-                .child(t.note(place.note())),
+                .child(t.note(&place.note())),
         )
         .children((!facts.not_shown.is_empty()).then(|| t.section(heading_of_the_rest).children(t.options(not_shown))))
         .children(
@@ -137,12 +138,21 @@ fn handle(t: &Theme, place: PlaceForFacts, facts: &FactsToChooseFrom, i: usize) 
                 let to = (drag.data + rows).clamp(0.0, facts.shown.len() as f32 - 1.0) as usize;
                 let from = facts.shown.iter().position(|&shown| shown == fact);
                 if let Some(from) = from.filter(|&from| from != to) {
+                    s.shown_before_a_drag.get_or_insert_with(|| s.settings.shown.clone());
                     s.settings.shown.show(place, facts.moved(from, to));
                     tx.haptic(Haptic::Selection);
                     tx.animated();
                 }
             }
-            Phase::Up => s.settings.save(),
+            Phase::Up => {
+                let is_back_where_it_began = facts.shown.get(drag.data as usize) == Some(&fact);
+                if let Some(before) = s.shown_before_a_drag.take()
+                    && (drag.cancelled() || is_back_where_it_began)
+                {
+                    s.settings.shown = before;
+                }
+                s.settings.save();
+            }
         })
         .child(col().gap(4.0).child(line()).child(line()).child(line()))
 }
