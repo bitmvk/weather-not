@@ -34,13 +34,17 @@ pub struct Part {
 }
 
 impl Part {
+    pub fn has_a_fact(&self) -> bool {
+        !self.fact.in_full.is_empty()
+    }
+
     pub fn chance_worth_saying(&self) -> Option<String> {
         chance_worth_saying(self.chance)
     }
 }
 
 pub fn facts_as_wide_as(width_of_each: f32, parts: &[Part], width_of: impl Fn(&str) -> f32) -> Option<Vec<String>> {
-    let has_something_to_say = parts.iter().any(|part| !part.fact.in_full.is_empty());
+    let has_something_to_say = parts.iter().any(Part::has_a_fact);
     let fits_in_full = parts.iter().all(|part| width_of(&part.fact.in_full) + CLEAR_OF_THE_NEXT_FACT <= width_of_each);
     let form = |part: &Part| if fits_in_full { part.fact.in_full.clone() } else { part.fact.in_short.clone() };
     has_something_to_say.then(|| parts.iter().map(form).collect())
@@ -104,6 +108,17 @@ impl<'a> Face<'a> {
 
     pub fn chosen_fact_beside_the_temperature(&self) -> Option<FactBesideTheTemperature> {
         self.report.fact_beside_the_temperature(self.widget.choice.fact()?)
+    }
+
+    pub fn facts_or_the_room_for_the_usual_ones(
+        &self,
+        width_of_each: f32,
+        parts: &[Part],
+        width_of: impl Fn(&str) -> f32,
+    ) -> Option<Vec<String>> {
+        let shows_the_usual = self.widget.choice.fact().is_none();
+        let only_room = || shows_the_usual.then(|| vec![String::new(); parts.len()]);
+        facts_as_wide_as(width_of_each, parts, width_of).or_else(only_room)
     }
 
     pub fn width_of_an_hour_with_the_chosen_fact(&self, least: f32, width_of: impl Fn(&str) -> f32) -> f32 {
