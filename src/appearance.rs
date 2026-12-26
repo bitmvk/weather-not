@@ -1,8 +1,6 @@
 use crate::interpolation::neighbours_and_part_between;
-#[cfg(any(test, debug_assertions))]
 use crate::ui::palette::Lch;
 use crate::ui::palette::{Rgb, rgb};
-#[cfg(any(test, debug_assertions))]
 use std::f32::consts::PI;
 
 pub use platform::{of_the_phone, on_change};
@@ -65,7 +63,6 @@ pub const PALETTES_BEFORE_ANDROID_12: Palettes = Palettes {
     ]),
 };
 
-#[cfg(any(test, debug_assertions))]
 impl Palettes {
     pub fn sample(wallpaper: Rgb) -> Palettes {
         const HUE_OF_THE_TERTIARY: f32 = PI / 3.0;
