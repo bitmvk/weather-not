@@ -254,13 +254,16 @@ impl Patch {
             }
         };
         let steps = (long / STEP).ceil();
-        let [start, end] = [self.roundness_of_the_corner(first, side), long - self.roundness_of_the_corner(last, side)];
-        let between = (1..steps as usize).map(|i| long * i as f32 / steps).filter(|along| (start..end).contains(along));
-        [start].into_iter().chain(between).chain([end]).map(point).collect()
+        let round = [first, last].map(|other| self.roundness_of_the_corner(other, side));
+        let [start, end] = [round[0], long - round[1]];
+        let [bend_is_over, next_bend] = [2.0 * round[0], long - 2.0 * round[1]];
+        let between = (1..steps as usize).map(|i| long * i as f32 / steps);
+        let between = between.filter(|along| (bend_is_over..next_bend).contains(along));
+        [start, bend_is_over].into_iter().chain(between).chain([next_bend, end]).map(point).collect()
     }
 
     fn roundness_of_the_corner(&self, one: Side, other: Side) -> f32 {
-        const SHARPEST_AND_ROUNDEST: [f32; 2] = [0.2, 1.7];
+        const SHARPEST_AND_ROUNDEST: [f32; 2] = [0.2, 1.1];
         const MOST_OF_A_SIDE: ZeroToOne = 0.16;
         let [sharpest, roundest] = SHARPEST_AND_ROUNDEST;
         let corner = self.chance.another(30 + (1 << one as u32) + (1 << other as u32));
