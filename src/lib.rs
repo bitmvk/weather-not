@@ -9,6 +9,7 @@ pub mod net;
 mod packed;
 pub mod place;
 mod report;
+mod shown;
 mod store;
 mod ui;
 pub mod units;

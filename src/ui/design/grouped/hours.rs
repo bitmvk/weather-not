@@ -30,7 +30,7 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
     let columns = Columns::of(look, report, hours);
     let [tall, tall_for_the_sun] = heights_of_rows(&look, columns.words);
     let rows = Rows::new(report, hours, tall, tall_for_the_sun);
-    let card = card::Size::of_a_card(&look);
+    let card = card::Size::of_a_card(&look, report);
     let line = rows.curve(hours, |hour| hour.temp);
     let room = room_for_a_card(card.tall);
     let room = RoomForABubble { above: Some(room), below: room };
