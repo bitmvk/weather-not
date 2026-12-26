@@ -1,16 +1,18 @@
 use super::card;
 use super::{ARROW_OR_DROP, LEAST_FOR_A_FINGER, Look, Pair, Sizes};
-use crate::report::Report;
+use crate::report::{self, Report};
+use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::chart::{LEAST_DEGREES_IN_THE_HOURS, likely_range};
 use crate::ui::design::floating_card::{self, Line, room_for_a_card};
-use crate::ui::design::rows_of_hours::Rows;
+use crate::ui::design::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{sky_icon_in, sun_on_the_horizon_in};
 use crate::units::{Celsius, Extent};
 use crate::weather::{HOUR, Hour};
 use rune::{El, LineCap, Shape, canvas, col, el, row};
+use std::ops::Range;
 
 const ICON: f32 = 24.0;
 const GAP: f32 = 10.0;
@@ -28,7 +30,7 @@ pub struct HoursInABlock<'a> {
 pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInABlock) -> El {
     let HoursInABlock { title, hours, after_the_block, screen } = block;
     let columns = Columns::of(look, report, hours);
-    let [tall, tall_for_the_sun] = heights_of_rows(&look, columns.words);
+    let [tall, tall_for_the_sun] = columns.heights_of_rows();
     let rows = Rows::new(report, hours, tall, tall_for_the_sun);
     let card = card::Size::of_a_card(&look, report);
     let line = rows.curve(hours, |hour| hour.temp);
@@ -65,7 +67,7 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
     let layer_that_stays_when_empty_so_nothing_after_it_moves = |key: &str| el().key(key.to_owned()).absolute(0.0, 0.0);
     let words = hours.iter().enumerate().map(|(i, hour)| {
         columns
-            .words(report, hour, hours, grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i)))
+            .words(report, hour, i, grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i)))
             .absolute(0.0, rows.hours[i])
             .size(width, rows.tall)
             .child(grip.handle(i, "handle", columns.line))
@@ -107,24 +109,24 @@ fn highlighted_row(look: &Look, tall: f32, color: Rgb) -> El {
         .child(el().w_full().h_full().radius(look.hours.corner_of_a_row).fill(color.into()))
 }
 
-fn feels_like(report: &Report, hour: &Hour) -> String {
-    format!("Feels {}", report.units.temp(hour.feels))
-}
-
-fn heights_of_rows(look: &Look, words: Words) -> [f32; 2] {
-    let height = |size| look.letters.height(size);
-    let lines_of_small_words = match words {
-        Words::BesideTheLine => 1.0,
-        Words::StackedSoLargeLettersFit => 2.0,
-    };
-    let lines = height(look.sizes.body) + lines_of_small_words * height(look.sizes.small);
-    [(lines + SPACE_IN_A_ROW).max(LEAST_FOR_A_FINGER), height(look.sizes.small) + SPACE_IN_A_ROW]
-}
-
-#[derive(Clone, Copy, PartialEq)]
 enum Words {
-    BesideTheLine,
-    StackedSoLargeLettersFit,
+    BesideTheLine { under_the_time: Vec<report::Column>, at_the_end: Vec<report::Column> },
+    StackedSoLargeLettersFit { facts: Vec<report::Column>, lines: Vec<Range<usize>> },
+}
+
+const BETWEEN_FACTS: f32 = 8.0;
+
+fn width_of_a_fact(look: &Look, column: &report::Column) -> f32 {
+    let Look { letters, sizes, .. } = look;
+    let every_row = 0..column.values.len();
+    let words = every_row.map(|i| column.value_that_needs_no_head(i));
+    match column.fact {
+        Fact::ChanceOfRain => {
+            letters.widest(column.values.iter().cloned(), sizes.small.weighing(700.0)) + ARROW_OR_DROP
+        }
+        Fact::Wind => letters.widest(words, sizes.small) + ARROW_OR_DROP,
+        _ => letters.widest(words, sizes.small),
+    }
 }
 
 struct Columns {
@@ -140,24 +142,59 @@ impl Columns {
         let Look { letters, sizes: Sizes { weight_of_a_name, body, small, .. }, .. } = look;
         let units = report.units;
         let names = letters.widest(hours.iter().map(|hour| report.name_of(hour)), body.weighing(weight_of_a_name));
-        let feels = letters.widest(hours.iter().map(|hour| feels_like(report, hour)), small);
+        const FACTS_AT_THE_END: usize = 2;
+        let width_of = |facts: &report::Column| width_of_a_fact(&look, facts);
+        let (feels, mut at_the_end): (Vec<_>, Vec<_>) =
+            report.columns(hours).into_iter().partition(|column| column.fact == Fact::FeelsLike);
+        let left_over = at_the_end.split_off(at_the_end.len().min(FACTS_AT_THE_END));
+        let under_the_time: Vec<_> = feels.into_iter().chain(left_over).collect();
+        let gaps = BETWEEN_FACTS * under_the_time.len().saturating_sub(1) as f32;
+        let facts = under_the_time.iter().map(width_of).sum::<f32>() + gaps;
         let suns = hours.iter().flat_map(|hour| report.suns(hour.time, hour.time + HOUR));
         let suns = letters.widest(suns.map(|sun| report.words_of(&sun)), small.weighing(weight_of_a_name));
-        let time = names.max(feels).max(suns);
+        let time = names.max(facts).max(suns);
         let temperature = letters.widest(hours.iter().map(|hour| units.temp(hour.temp)), body.weighing(700.0));
-        let rain_and_wind = letters.widest(hours.iter().map(|hour| units.wind_with_unit(hour.wind)), small);
+        let room_at_the_end = at_the_end.iter().map(|column| width_of(column) + GAP).fold(0.0, f32::max);
         let icon = look.icon(ICON);
         let end = look.width_of_a_group() - look.padding;
         let line_starts = look.padding + icon + GAP + time + GAP;
-        let words_end = end - rain_and_wind - ARROW_OR_DROP - GAP;
+        let words_end = end - room_at_the_end;
         let line_ends = words_end - temperature - GAP;
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
         let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
         if line_ends - line_starts >= NARROWEST_LINE {
-            Columns { look, words: Words::BesideTheLine, words_end, line: [line_starts, line_ends], temps }
+            let words = Words::BesideTheLine { under_the_time, at_the_end };
+            Columns { look, words, words_end, line: [line_starts, line_ends], temps }
         } else {
             let line = [end - NARROWEST_LINE, end];
-            Columns { look, words: Words::StackedSoLargeLettersFit, words_end: line[0] - GAP, line, temps }
+            let words_end = line[0] - GAP;
+            let facts = report.columns(hours);
+            let widths: Vec<_> = facts
+                .iter()
+                .map(|fact| FactInALine { wide: width_of(fact), starts_with_a_drop: fact.fact == Fact::ChanceOfRain })
+                .collect();
+            let lines = two_in_a_line_where_they_fit(&widths, words_end - look.padding);
+            Columns { look, words: Words::StackedSoLargeLettersFit { facts, lines }, words_end, line, temps }
+        }
+    }
+
+    fn heights_of_rows(&self) -> [f32; 2] {
+        let Look { letters, sizes, .. } = self.look;
+        let lines_of_small_words = match &self.words {
+            Words::BesideTheLine { .. } => 1,
+            Words::StackedSoLargeLettersFit { lines, .. } => lines.len(),
+        };
+        let small = letters.height(sizes.small);
+        let lines = letters.height(sizes.body) + lines_of_small_words as f32 * small;
+        [(lines + SPACE_IN_A_ROW).max(LEAST_FOR_A_FINGER), small + SPACE_IN_A_ROW]
+    }
+
+    fn fact(&self, column: &report::Column, i: usize, hour: &Hour, inks: Pair) -> Option<El> {
+        let words = column.value_that_needs_no_head(i);
+        match column.fact {
+            Fact::ChanceOfRain => self.look.rain(column.values[i].clone(), inks.ink),
+            Fact::Wind => Some(self.look.wind(words, hour.wind_from, inks.quiet)),
+            _ => (!words.is_empty()).then(|| self.look.letters.say(words, self.look.sizes.small, inks.quiet)),
         }
     }
 
@@ -186,45 +223,44 @@ impl Columns {
         canvas(shape)
     }
 
-    fn words(&self, report: &Report, hour: &Hour, hours: &[Hour], row_of_the_hour: El) -> El {
+    fn words(&self, report: &Report, hour: &Hour, i: usize, row_of_the_hour: El) -> El {
         let Look { letters, sizes, .. } = self.look;
         let inks = match self.look.hours.now {
             Some(now) if report.is_now(hour) => Pair { ground: now.ground, ink: now.ink, quiet: now.ink },
             _ => self.look.inks,
         };
         let units = report.units;
-        let feels = letters.say(feels_like(report, hour), sizes.small, inks.quiet);
         let icon = sky_icon_in(self.look.sky, hour.sky, report.is_dark(hour), self.look.icon(ICON));
         let time = letters.say(report.name_of(hour), sizes.body.weighing(sizes.weight_of_a_name), inks.ink);
         let temperature = letters.say(units.temp(hour.temp), sizes.body.weighing(700.0), inks.ink);
-        let rain = self.look.rain(report.rain_of(hour, hours), inks.ink);
-        let wind = self.look.wind(units.wind_with_unit(hour.wind), hour.wind_from, inks.quiet);
+        let fact = |column: &report::Column| self.fact(column, i, hour, inks);
         let in_the_middle = |wide: f32| col().absolute(0.0, 0.0).w(wide.max(1.0)).h_full().justify_center();
-        match self.words {
-            Words::BesideTheLine => row_of_the_hour
+        match &self.words {
+            Words::BesideTheLine { under_the_time, at_the_end } => row_of_the_hour
                 .child(in_the_middle(self.look.padding + self.look.icon(ICON)).items_end().child(icon))
                 .child(
                     in_the_middle(self.line[0] - GAP)
                         .pl(self.look.padding + self.look.icon(ICON) + GAP)
                         .child(time)
-                        .child(feels),
+                        .child(row().gap(BETWEEN_FACTS).children(under_the_time.iter().filter_map(fact))),
                 )
                 .child(in_the_middle(self.words_end).items_end().child(temperature))
                 .child(
                     in_the_middle(self.look.width_of_a_group() - self.look.padding)
                         .items_end()
-                        .children(rain)
-                        .child(wind),
+                        .children(at_the_end.iter().filter_map(fact)),
                 ),
-            Words::StackedSoLargeLettersFit => {
+            Words::StackedSoLargeLettersFit { facts, lines } => {
                 let from_edge_to_edge = || row().w_full().items_center().justify_between();
+                let tall_of_a_line = letters.height(sizes.small);
                 let icon_and_time = row().gap(GAP).items_center().child(icon).child(time);
                 row_of_the_hour.child(
                     in_the_middle(self.words_end)
                         .pl(self.look.padding)
                         .child(from_edge_to_edge().child(icon_and_time).child(temperature))
-                        .child(from_edge_to_edge().child(feels).children(rain))
-                        .child(wind),
+                        .children(lines.iter().map(|line| {
+                            from_edge_to_edge().h(tall_of_a_line).children(facts[line.clone()].iter().filter_map(fact))
+                        })),
                 )
             }
         }

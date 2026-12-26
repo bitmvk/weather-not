@@ -412,8 +412,9 @@ fn tiles(look: Look, details: &[Detail]) -> El {
     let are_all_plain = look.grouped.has_letters_that_need_the_whole_width();
     let size = ((look.grouped.width_of_a_group() - GAP) / 2.0).max(1.0);
     let tile = |(i, detail): (usize, &Detail)| {
+        let is_alone_in_its_row = i % 2 == 0 && i + 1 == details.len();
         let (outline, on_it) = match i % 6 {
-            _ if are_all_plain => (None, roles.card()),
+            _ if are_all_plain || is_alone_in_its_row => (None, roles.card()),
             1 => (Some(Outline::COOKIE_OF_TWELVE), roles.sun_container),
             2 => (Some(Outline::CLOVER), roles.tertiary_container),
             5 => (Some(Outline::COOKIE_OF_NINE), roles.primary),

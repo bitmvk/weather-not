@@ -2,10 +2,11 @@ use super::chart::LEAST_DEGREES_IN_THE_HOURS;
 use super::details_read_aloud;
 use super::floating_card::{self, FROM_THE_ROW, Line, room_for_a_card};
 use super::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
-use super::rows_of_hours::Rows;
+use super::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
 use super::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen, height_that_cuts_no_number};
 use super::wrapping::starting_with_a_capital;
-use crate::report::Report;
+use crate::report::{self, Report};
+use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{Icon, sun_on_the_horizon_in};
@@ -13,6 +14,7 @@ use crate::ui::tide::Side;
 use crate::units::{Celsius, Extent};
 use crate::weather::Hour;
 use rune::{Curve, El, col, el, row};
+use std::ops::Range;
 
 #[derive(Clone, Copy)]
 pub struct Print {
@@ -102,9 +104,9 @@ pub fn view(
     behind_the_hours: impl FnOnce(Drawn) -> El,
 ) -> El {
     let columns = Columns::of(&look, report, hours);
-    let above_the_rows = look.above_the_rows - if columns.are_stacked { look.head.height() } else { 0.0 };
+    let above_the_rows = look.above_the_rows - if columns.are_stacked() { look.head.height() } else { 0.0 };
     let (small, large) = (look.small.height(), look.temperature.height());
-    let lines = if columns.are_stacked { vec![large, small, small] } else { vec![large] };
+    let lines: Vec<f32> = std::iter::once(large).chain(columns.lines_of_facts_below().map(|_| small)).collect();
     let rows = Rows::new(
         report,
         hours,
@@ -112,7 +114,9 @@ pub fn view(
         small + 14.0,
     );
     let line = rows.curve(hours, |hour| hour.temp);
-    let size = SizeOfACard::of(&look, report, hours, &columns, &rows);
+    let words_of_the_suns = look.small.widest(rows.suns.iter().map(|sun| sun.words.clone()));
+    let end_of_the_suns = look.left + SUN + BESIDE_THE_SUN + words_of_the_suns;
+    let size = SizeOfACard::of(&look, report, hours, &columns, end_of_the_suns);
     let numbers = rows.top_and_bottom_of_every_line(&lines);
     let tall_of_the_card_beside = |y: f32, side: Side| {
         let from = match side {
@@ -147,7 +151,7 @@ pub fn view(
     let words = hours.iter().enumerate().map(|(i, hour)| {
         let row = grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i));
         columns
-            .words(&look, report, hour, hours, row, open == Some(i))
+            .words(&look, report, hour, i, row, open == Some(i))
             .absolute(0.0, rows.hours[i])
             .size(look.width, rows.tall)
             .child(grip.handle(i, "handle", columns.line))
@@ -207,15 +211,26 @@ pub fn view(
     col().w_full().child(el().h(above_the_rows)).child(hours_and_what_their_card_may_reach_over)
 }
 
+pub struct AtTheRight {
+    pub column: report::Column,
+    pub ends_at: f32,
+    pub wide: f32,
+}
+
 pub struct Columns {
-    pub are_stacked: bool,
     pub line: [f32; 2],
-    pub ends_of_the_rain_and_the_wind: [f32; 2],
-    pub widths_of_the_rain_and_the_wind: [f32; 2],
+    pub feels: Option<report::Column>,
+    pub at_the_right: Vec<AtTheRight>,
+    below: FactsBelow,
     end_of_the_temperature: f32,
     end_of_the_feeling: f32,
     temps: Extent,
-    wind_unit: &'static str,
+}
+
+struct FactsBelow {
+    are_all: bool,
+    facts: Vec<report::Column>,
+    lines: Vec<Range<usize>>,
 }
 
 impl Columns {
@@ -229,29 +244,73 @@ impl Columns {
         let time = look.time_and_temperature_that_stand_out[0].widest(hours.iter().map(|hour| report.name_of(hour)));
         let temperature =
             look.time_and_temperature_that_stand_out[1].widest(hours.iter().map(|hour| units.temp(hour.temp)));
-        let feeling = look.small.widest(hours.iter().map(|hour| units.temp(hour.feels)));
-        let rain = look.rain.widest(hours.iter().map(|hour| report.rain_of(hour, hours)));
-        let wind = look.small.widest(hours.iter().map(|hour| units.wind(hour.wind)));
+        let print_of = |column: &report::Column| if column.fact == Fact::ChanceOfRain { look.rain } else { look.small };
+        let width_of = |column: &report::Column| print_of(column).widest(column.values.iter().cloned());
+        let all = report.columns(hours);
+        let (feels, mut others): (Vec<_>, Vec<_>) =
+            all.iter().cloned().partition(|column| column.fact == Fact::FeelsLike);
+        let mut feels = feels.into_iter().next();
         let end_of_the_temperature = look.left + time.max(head("Time")) + GAP + temperature.max(head("Temp"));
-        let end_of_the_feeling = end_of_the_temperature + GAP + feeling.max(head("Feels"));
-        let end_of_the_wind = look.width - look.right;
-        let end_of_the_rain = end_of_the_wind - wind.max(head(units.wind_unit())) - GAP;
-        let line = [end_of_the_feeling + BESIDE_THE_EDGE, end_of_the_rain - rain.max(head("Rain")) - BESIDE_THE_EDGE];
-        let are_stacked = line[1] - line[0] < NARROWEST_LINE;
+        let end_of_the_feeling = feels.as_ref().map_or(end_of_the_temperature, |feels| {
+            end_of_the_temperature + GAP + width_of(feels).max(head(feels.head))
+        });
+        let room = |column: &report::Column| width_of(column).max(head(column.head));
+        let line_starts = end_of_the_feeling + BESIDE_THE_EDGE;
+        let line_beside = |others: &[report::Column]| {
+            let gaps = GAP * others.len().saturating_sub(1) as f32;
+            let taken = others.iter().map(room).sum::<f32>() + gaps;
+            [line_starts, look.width - look.right - taken - BESIDE_THE_EDGE]
+        };
+        let fits = |others: &[report::Column]| {
+            let [from, to] = line_beside(others);
+            to - from >= NARROWEST_LINE
+        };
+        let are_stacked = !fits(&others[..others.len().min(LEAST_BESIDE_THE_LINE)]);
+        let mut below = Vec::new();
+        if are_stacked {
+            (feels, others, below) = (None, Vec::new(), all);
+        }
+        while !others.is_empty() && !fits(&others) {
+            below.insert(0, others.remove(others.len() - 1));
+        }
+        let line_ends = line_beside(&others)[1];
         let end = look.width - BESIDE_THE_EDGE;
-        let line = if are_stacked { [end - LINE_BESIDE_STACKED_WORDS, end] } else { line };
+        let line = if are_stacked { [end - LINE_BESIDE_STACKED_WORDS, end] } else { [line_starts, line_ends] };
+        let room_below = if are_stacked { line[0] - BESIDE_STACKED_WORDS - look.left } else { end - look.left };
+        let widths: Vec<_> = below
+            .iter()
+            .map(|column| FactInALine {
+                wide: width_with_its_name(look, column),
+                starts_with_a_drop: column.fact == Fact::ChanceOfRain,
+            })
+            .collect();
+        let lines = two_in_a_line_where_they_fit(&widths, room_below);
+        let mut start = line_ends + BESIDE_THE_EDGE;
+        let at_the_right = others.into_iter().map(|column| {
+            let (wide, ends_at) = (width_of(&column), start + room(&column));
+            start = ends_at + GAP;
+            AtTheRight { column, ends_at, wide }
+        });
+        let at_the_right = at_the_right.collect();
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
         let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
         Columns {
-            are_stacked,
             line,
-            ends_of_the_rain_and_the_wind: [end_of_the_rain, end_of_the_wind],
-            widths_of_the_rain_and_the_wind: [rain, wind],
+            feels,
+            at_the_right,
+            below: FactsBelow { are_all: are_stacked, facts: below, lines },
             end_of_the_temperature,
             end_of_the_feeling,
             temps,
-            wind_unit: units.wind_unit(),
         }
+    }
+
+    fn are_stacked(&self) -> bool {
+        self.below.are_all
+    }
+
+    fn lines_of_facts_below(&self) -> impl Iterator<Item = &[report::Column]> {
+        self.below.lines.iter().map(|line| &self.below.facts[line.clone()])
     }
 
     fn x(&self, temp: Celsius) -> f32 {
@@ -263,28 +322,20 @@ impl Columns {
 
     fn heads(&self, look: &Look) -> El {
         let place = el().size(look.width, look.head.height());
-        if self.are_stacked {
+        if self.are_stacked() {
             return place;
         }
         let inks = look.inks_of_the_heads;
-        let [rain, wind] = self.ends_of_the_rain_and_the_wind;
+        let feels = self.feels.iter().map(|feels| (self.end_of_the_feeling, feels.head, inks.quiet));
+        let others = self.at_the_right.iter().map(|other| (other.ends_at, other.column.head, inks.wind));
+        let heads = feels.chain(others).map(|(end, head, ink)| ending_at(end, look.head.say(head, ink)));
         place
             .child(look.head.say("Time", inks.quiet).absolute(look.left, 0.0))
             .child(ending_at(self.end_of_the_temperature, look.head.say("Temp", inks.quiet)))
-            .child(ending_at(self.end_of_the_feeling, look.head.say("Feels", inks.quiet)))
-            .child(ending_at(rain, look.head.say("Rain", inks.wind)))
-            .child(ending_at(wind, look.head.say(self.wind_unit, inks.wind)))
+            .children(heads)
     }
 
-    fn words(
-        &self,
-        look: &Look,
-        report: &Report,
-        hour: &Hour,
-        hours: &[Hour],
-        row_of_the_hour: El,
-        is_open: bool,
-    ) -> El {
+    fn words(&self, look: &Look, report: &Report, hour: &Hour, i: usize, row_of_the_hour: El, is_open: bool) -> El {
         let (units, inks) = (report.units, (look.inks)(hour));
         let [time, temperature] = if is_open || report.is_now(hour) {
             look.time_and_temperature_that_stand_out
@@ -293,35 +344,75 @@ impl Columns {
         };
         let time = time.say(report.name_of(hour), inks.ink);
         let temperature = temperature.say(units.temp(hour.temp), inks.ink);
-        let rain = report.rain_of(hour, hours);
-        if self.are_stacked {
-            let small = look.small;
-            let feels = small.say(format!("Feels {}", units.temp(hour.feels)), inks.ink);
-            let wind = small.say(units.wind_with_unit(hour.wind), inks.quiet);
-            let is_wet = !rain.is_empty();
-            let drop = is_wet.then(|| Icon::Drop.draw(small.size.letters * small.letters.times * 0.7, inks.quiet));
-            let rain = row().gap(6.0).items_center().children(drop).child(small.say(rain, inks.quiet));
-            let across = |left: El, right: El| row().w_full().items_center().justify_between().child(left).child(right);
+        let lines_below = self.lines_of_facts_below().map(|facts| {
+            let facts = facts.iter().map(|column| {
+                let ink = if column.fact == Fact::FeelsLike { inks.ink } else { inks.quiet };
+                fact_with_its_name(look, column, i, ink)
+            });
+            row().w_full().items_center().justify_between().children(facts)
+        });
+        if self.are_stacked() {
             let words = col()
                 .absolute(0.0, 0.0)
-                .w(self.line[0] - 10.0)
+                .w(self.line[0] - BESIDE_STACKED_WORDS)
                 .h_full()
                 .pl(look.left)
                 .justify_center()
-                .child(across(time, temperature))
-                .child(across(feels, rain))
-                .child(wind);
+                .child(row().w_full().items_center().justify_between().child(time).child(temperature))
+                .children(lines_below);
             return row_of_the_hour.child(words);
         }
-        let [end_of_the_rain, end_of_the_wind] = self.ends_of_the_rain_and_the_wind;
-        row_of_the_hour
+        let feels = self
+            .feels
+            .iter()
+            .map(|feels| ending_at(self.end_of_the_feeling, look.small.say(&feels.values[i], inks.ink)));
+        let others = self.at_the_right.iter().map(|AtTheRight { column, ends_at, .. }| {
+            let value = &column.values[i];
+            let is_rain = column.fact == Fact::ChanceOfRain;
+            let value = if is_rain { look.rain.say(value, inks.rain) } else { look.small.say(value, inks.wind) };
+            ending_at(*ends_at, value)
+        });
+        let numbers = el()
+            .w_full()
+            .h(look.temperature.height())
             .child(row().absolute(look.left, 0.0).h_full().items_center().child(time))
             .child(ending_at(self.end_of_the_temperature, temperature))
-            .child(ending_at(self.end_of_the_feeling, look.small.say(units.temp(hour.feels), inks.ink)))
-            .child(ending_at(end_of_the_rain, look.rain.say(rain, inks.rain)))
-            .child(ending_at(end_of_the_wind, look.small.say(units.wind(hour.wind), inks.wind)))
+            .children(feels)
+            .children(others);
+        let lines_below = lines_below.map(|line| line.px(look.left));
+        row_of_the_hour
+            .child(col().absolute(0.0, 0.0).w_full().h_full().justify_center().child(numbers).children(lines_below))
     }
 }
+
+fn width_with_its_name(look: &Look, column: &report::Column) -> f32 {
+    let words = (0..column.values.len()).map(|i| words_with_their_name(column, i));
+    look.small.widest(words) + width_of_a_drop(look, column.fact)
+}
+
+fn words_with_their_name(column: &report::Column, i: usize) -> String {
+    let has_a_drop_for_a_name = column.fact == Fact::ChanceOfRain;
+    if has_a_drop_for_a_name { column.values[i].clone() } else { column.value_that_needs_no_head(i) }
+}
+
+fn width_of_a_drop(look: &Look, fact: Fact) -> f32 {
+    if fact == Fact::ChanceOfRain { size_of_a_drop(look) + BESIDE_A_DROP } else { 0.0 }
+}
+
+fn size_of_a_drop(look: &Look) -> f32 {
+    look.small.size.letters * look.small.letters.times * 0.7
+}
+
+fn fact_with_its_name(look: &Look, column: &report::Column, i: usize, ink: Rgb) -> El {
+    let words = words_with_their_name(column, i);
+    let has_a_drop = column.fact == Fact::ChanceOfRain && !words.is_empty();
+    let drop = has_a_drop.then(|| Icon::Drop.draw(size_of_a_drop(look), ink));
+    row().gap(BESIDE_A_DROP).items_center().children(drop).child(look.small.say(words, ink))
+}
+
+const LEAST_BESIDE_THE_LINE: usize = 2;
+const BESIDE_STACKED_WORDS: f32 = 10.0;
+const BESIDE_A_DROP: f32 = 6.0;
 
 fn ending_at(x: f32, words: El) -> El {
     row().absolute(0.0, 0.0).w(x.max(1.0)).h_full().justify_end().items_center().child(words)
@@ -340,16 +431,14 @@ struct SizeOfACard {
 }
 
 impl SizeOfACard {
-    fn of(look: &Look, report: &Report, hours: &[Hour], columns: &Columns, rows: &Rows) -> SizeOfACard {
+    fn of(look: &Look, report: &Report, hours: &[Hour], columns: &Columns, end_of_the_suns: f32) -> SizeOfACard {
         const FROM_THE_EDGE: f32 = 12.0;
         const BESIDE_THE_NUMBERS: f32 = 8.0;
         const WIDEST: f32 = 250.0;
         let words = look.card.words;
-        let suns = look.small.widest(rows.suns.iter().map(|sun| sun.words.clone()));
-        let end_of_the_suns = look.left + SUN + BESIDE_THE_SUN + suns;
         let end = look.width - FROM_THE_EDGE;
         let beside_the_numbers = end - columns.end_of_the_feeling.max(end_of_the_suns) - BESIDE_THE_NUMBERS;
-        let has_room = !columns.are_stacked && hours.iter().all(|hour| words.fit(report, hour, beside_the_numbers));
+        let has_room = !columns.are_stacked() && hours.iter().all(|hour| words.fit(report, hour, beside_the_numbers));
         let wide = if has_room { beside_the_numbers.min(WIDEST) } else { end - FROM_THE_EDGE };
         let facts = hours.iter().map(|hour| words.of(report, hour, wide).facts.len()).max().unwrap_or(0) as f32;
         let tall = 2.0 * PADDING + words.title.height() + BELOW_THE_TITLE + facts * words.value.height();

@@ -78,13 +78,19 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
     const AROUND_THE_WORDS: f32 = 3.0;
     const AROUND_THE_RAIN: f32 = 6.0;
     let Drawn { columns, rows, line, likely, .. } = drawn;
-    let ends = columns.ends_of_the_rain_and_the_wind;
-    let [chance, wind] = [0, 1].map(|i| {
-        let wide = columns.widths_of_the_rain_and_the_wind[i];
-        [ends[i] - wide - AROUND_THE_WORDS, ends[i] + AROUND_THE_WORDS]
-    });
+    let words: Vec<[f32; 2]> = columns
+        .at_the_right
+        .iter()
+        .map(|column| [column.ends_at - column.wide - AROUND_THE_WORDS, column.ends_at + AROUND_THE_WORDS])
+        .collect();
+    let from_the_first_to_the_last = |words: &[[f32; 2]]| match words {
+        [] => [0.0; 2],
+        [first, ..] => [first[0], words[words.len() - 1][1]],
+    };
+    let (nearest_the_line, others) = words.split_at(words.len().min(1));
+    let [chance, wind] = [nearest_the_line, others].map(from_the_first_to_the_last);
     let panel = [MARGIN, look.width - MARGIN];
-    let where_it_rains = if columns.are_stacked { [0.0; 2] } else { [chance[0] - AROUND_THE_RAIN, panel[1] - 4.0] };
+    let where_it_rains = if words.is_empty() { [0.0; 2] } else { [chance[0] - AROUND_THE_RAIN, panel[1] - 4.0] };
     let rows_with_the_suns_below_them = hours.iter().enumerate().flat_map(|(i, hour)| {
         let is_dark = starts_in_the_dark(report, hour);
         let foot = rows.hours[i] + rows.tall;
