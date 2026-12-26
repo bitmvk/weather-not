@@ -46,10 +46,10 @@ The app is written in Rust with [Rune](https://github.com/anomalyco/rune), a GPU
 ```sh
 rustup target add aarch64-linux-android
 cargo install --git https://github.com/anomalyco/rune --rev 0fcaae165aa0fbbc12f1259894cecd0ba3f49250 rune-cli
-rune android build --release --compact --abi arm64-v8a -o dist
+python3 tools/release.py dist
 ```
 
-Without a signing key the APK gets a debug signature, which is fine for your own phone.
+`tools/release.py` runs `rune android build` with the folders of your computer taken out of the paths that Rust writes into the app, and fails if the APK still holds your user name or one of those folders. Without a signing key the APK gets a debug signature, which is fine for your own phone.
 
 The release settings in `Cargo.toml` make the app small. Linking is `thin`, because `fat` needs over 5 GB of memory. Dependencies are built for size (`z`), except what runs in every frame: Rune at `s`, as a frame of the map takes twice as long at `z`, and what paints the map at `3`.
 
