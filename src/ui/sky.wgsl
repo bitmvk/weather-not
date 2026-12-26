@@ -93,15 +93,17 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let right_of_the_reading = smoothstep(0.56, 0.72, in.uv.x) * (1.0 - smoothstep(FOOT_OF_THE_READING - 70.0, FOOT_OF_THE_READING, p.y - from_the_top));
     let falling = in_sight * mix(1.0, right_of_the_reading, softness);
     let slant = rune_param(SLANT);
+    let is_a_light_sky = smoothstep(0.4, 0.55, dot(base, vec3<f32>(0.2126, 0.7152, 0.0722)));
     var c = base;
 
     let sun = rune_param(SUN) * in_sight;
     if (sun > 0.0) {
         let centre = mix(vec2<f32>(size.x * 0.86, 70.0), beside_the_reading, softness) + vec2<f32>(0.0, 4.0 * sin(t * 0.4));
-        let glow = pow(clamp(1.0 - distance(p, centre) / 340.0, 0.0, 1.0), 1.6);
+        let reach_of_the_glow = mix(340.0, mix(130.0, 340.0, is_a_light_sky), softness);
+        let glow = pow(clamp(1.0 - distance(p, centre) / reach_of_the_glow, 0.0, 1.0), 1.6);
         c = mix(c, vec3<f32>(1.0, 0.94, 0.76), glow * 0.72 * sun);
         let soft_disc = 1.0 - smoothstep(24.0, 40.0, distance(p, centre));
-        c = mix(c, vec3<f32>(1.0, 0.97, 0.84), soft_disc * sun * softness);
+        c = mix(c, vec3<f32>(1.0, 0.97, 0.84), soft_disc * smoothstep(0.3, 0.8, sun) * softness);
         let heat = rune_param(HEAT);
         let low = pow(clamp(1.0 - distance(p, vec2<f32>(size.x * 0.1, size.y * 0.75)) / 320.0, 0.0, 1.0), 1.5);
         c = mix(c, vec3<f32>(0.84, 0.41, 0.27), low * 0.3 * heat);
@@ -133,14 +135,14 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         let n = soft_noise(vec2<f32>(p.x * 0.006 + t * 0.018, p.y * 0.012));
         c = mix(c, c + (n - 0.5) * 0.34, cloud * (1.0 - softness));
         let bank = soft_noise(vec2<f32>(p.x * 0.0045 + t * 0.012, p.y * 0.0085));
-        let lit = c + (vec3<f32>(1.0) - c) * 0.32;
+        let lit = c + (vec3<f32>(1.0) - c) * mix(0.18, 0.32, is_a_light_sky);
         c = mix(c, lit, smoothstep(0.42, 0.72, bank) * (1.0 - 0.8 * in.uv.y) * cloud * softness);
     }
 
     let fog = rune_param(FOG) * in_sight;
     if (fog > 0.0) {
         let n = soft_noise(vec2<f32>(p.x * 0.004 + t * 0.03, p.y * 0.016 - t * 0.008));
-        c = mix(c, vec3<f32>(0.86, 0.89, 0.91), smoothstep(0.3, 0.8, n) * 0.22 * fog);
+        c = mix(c, vec3<f32>(0.86, 0.89, 0.91), smoothstep(0.3, 0.8, n) * mix(0.22, mix(0.1, 0.22, is_a_light_sky), softness) * fog);
     }
 
     let wind = rune_param(WIND) * in_sight;

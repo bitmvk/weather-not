@@ -403,6 +403,7 @@ fn days(look: Look, report: &Report, title: Option<&str>, shown: Option<usize>) 
 }
 
 fn tiles(look: Look, details: &[Detail]) -> El {
+    const GAP_AFTER_THE_ICON: f32 = 5.0;
     let roles = look.roles;
     let are_all_plain = look.grouped.has_letters_that_need_the_whole_width();
     let size = ((look.grouped.width_of_a_group() - GAP) / 2.0).max(1.0);
@@ -415,18 +416,21 @@ fn tiles(look: Look, details: &[Detail]) -> El {
             _ => (None, roles.card()),
         };
         let room = size * if outline.is_some() { 0.72 } else { 0.84 };
-        let words = |words: &str, size: Size| {
+        let words_in = |room: f32, words: &str, size: Size| {
             let letters = look.grouped.letters;
             letters
                 .say(words, letters.so_that_words_fit(words, size, room), on_it.ink)
                 .wrap()
                 .align(rune::Align::Center)
         };
+        let words = |words: &str, size: Size| words_in(room, words, size);
+        let icon = look.grouped.icon(18.0);
         let name = row()
-            .gap(5.0)
+            .max_w(room)
+            .gap(GAP_AFTER_THE_ICON)
             .items_center()
-            .child(icon_of(detail.subject).draw(look.grouped.icon(18.0), on_it.ink))
-            .child(words(detail.subject.name(), LABEL_LARGE).shrink());
+            .child(icon_of(detail.subject).draw(icon, on_it.ink))
+            .child(words_in(room - icon - GAP_AFTER_THE_ICON, detail.subject.name(), LABEL_LARGE).shrink().min_w(0.0));
         let content = col()
             .w_full()
             .min_h(size)

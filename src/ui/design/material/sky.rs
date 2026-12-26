@@ -124,7 +124,7 @@ pub struct RoomAroundTheReading {
 pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, top_of_the_reading: f32) -> El {
     const HEIGHT_OF_THE_READING: f32 = 220.0;
     const FROM_THE_READING: f32 = 12.0;
-    const RINGS_AROUND_THE_SUN: [f32; 2] = [430.0, 300.0];
+    const RINGS_AROUND_THE_SUN: [f32; 2] = [330.0, 240.0];
     const NARROWEST_SIDE: f32 = 18.0;
     const FALLING: [[f32; 2]; 6] = [[0.62, 0.38], [0.2, 0.46], [0.88, 0.56], [0.42, 0.66], [0.74, 0.8], [0.14, 0.86]];
     const STARS: [[f32; 3]; 5] =
@@ -146,14 +146,15 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
             Vec::new()
         }
     };
-    let corner = [width - 26.0, top_of_the_reading - 52.0];
+    let middle_of_the_sun = [width - 6.0, top_of_the_reading + 48.0];
     let mut shape = Shape::new();
     if effects.sun > 0.0 {
-        let sun = if side > 60.0 { 172.0 } else { 132.0 };
-        shape = RINGS_AROUND_THE_SUN
-            .iter()
-            .fold(shape, |shape, &across| shape.fill(Outline::COOKIE_OF_TWELVE.around(corner, across), colours.ring));
-        shape = cookie(shape, corner, sun, bright);
+        shape = RINGS_AROUND_THE_SUN.iter().fold(shape, |shape, &across| {
+            shape.fill(Outline::COOKIE_OF_TWELVE.around(middle_of_the_sun, across), colours.ring)
+        });
+        if is_there_room_at_the_sides {
+            shape = cookie(shape, middle_of_the_sun, (side * 1.7).min(150.0), bright);
+        }
     }
     if effects.stars > 0.0 {
         shape = STARS.iter().fold(shape, |shape, &[along, down, across]| {
@@ -165,12 +166,6 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
     }
     if look.mood == Mood::Fog {
         const BANDS: [[f32; 2]; 5] = [[0.9, 0.05], [0.55, 0.22], [1.0, 0.42], [0.6, 0.62], [0.85, 0.82]];
-        shape =
-            [[0.5, -88.0], [0.62, -56.0], [0.44, -24.0]].iter().enumerate().fold(shape, |shape, (i, &[from, y])| {
-                let color = if i.is_multiple_of(2) { pale } else { bright };
-                let y = top_of_the_reading + y;
-                shape.line([from * width, y], [width + 40.0, y], 22.0, LineCap::Round, color.into())
-            });
         return BANDS
             .iter()
             .enumerate()
