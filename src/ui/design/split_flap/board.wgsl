@@ -192,7 +192,9 @@ fn turning(faces: Pair, turn: Turn, at: vec2<f32>) -> vec4<f32> {
     let gleam = select(0.055, 0.012, is_front) * out * (0.4 + 0.6 * along);
     let edge = smoothstep(half - 1.5 * u_rune.scale, half - 0.5 * u_rune.scale, along * half) * out;
     let lit = leaf.rgb * mix(1.0, light, strength) + gleam + edge * vec3<f32>(0.10, 0.10, 0.105);
-    return vec4<f32>(mix(still.rgb, lit, leaf.a), max(still.a, leaf.a));
+    let still_covers = inside_the_flap(at);
+    let still_in_sight = still_covers * (1.0 - inside_the_flap(on_the_leaf));
+    return vec4<f32>(mix(lit, still.rgb, still_in_sight), max(still_covers, leaf.a));
 }
 
 @fragment
