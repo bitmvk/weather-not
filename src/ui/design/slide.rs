@@ -12,14 +12,15 @@ use std::time::Duration;
 pub struct Bubble {
     pub side_of_the_row: Side,
     pub is_held: bool,
+    has_no_side_yet: bool,
     pub details: RetainedRegion,
     pub marks: floating_card::Marks,
     y_of_the_hours_on_screen: HashMap<&'static str, f32>,
 }
 
 impl Bubble {
-    pub fn appear_above_the_row(&mut self) {
-        (self.side_of_the_row, self.is_held) = (Side::Above, false);
+    pub fn appear_beside_the_row(&mut self) {
+        (self.has_no_side_yet, self.is_held) = (true, false);
     }
 }
 
@@ -28,6 +29,9 @@ pub trait Marks: Clone + 'static {
     fn settle(&self, s: &State, y: f32);
     fn grab(&self, s: &mut State, y: f32, were_shown: bool);
     fn follow(&self, s: &State, y: f32);
+    fn side_that_comes_first(&self) -> Side {
+        Side::Above
+    }
     fn also_shows_which_hour_it_is(&self, _: &State) -> Option<RegionToken> {
         None
     }
@@ -109,7 +113,9 @@ impl<M: Marks> Grip<M> {
         hours.on_layout_tx(move |s: &mut State, [_, y, _, _], tx| {
             s.bubble.y_of_the_hours_on_screen.insert(grip.screen.key, y);
             let Some(row) = grip.open_row(s) else { return tx.live_only() };
-            match grip.side_of_the_bubble(s, row, s.bubble.side_of_the_row) {
+            let is_new = std::mem::take(&mut s.bubble.has_no_side_yet);
+            let last = if is_new { grip.marks.side_that_comes_first() } else { s.bubble.side_of_the_row };
+            match grip.side_of_the_bubble(s, row, last) {
                 Some(side) if side == s.bubble.side_of_the_row => tx.live_only(),
                 Some(side) => {
                     s.bubble.side_of_the_row = side;
@@ -184,7 +190,7 @@ impl<M: Marks> Grip<M> {
     }
 
     fn open(&self, s: &mut State, row: usize, tx: &mut Tx) {
-        if let Some(side) = self.side_of_the_bubble(s, row, Side::Above) {
+        if let Some(side) = self.side_of_the_bubble(s, row, self.marks.side_that_comes_first()) {
             s.hour = Some(self.hours[row].time);
             s.bubble.side_of_the_row = side;
             start_moving_the_marks(tx);
@@ -210,7 +216,7 @@ impl<M: Marks> Grip<M> {
         let (y, row) = self.y_and_row_under_the_finger(row, y);
         let time = self.hours[row].time;
         let is_another_hour = s.hour.is_some_and(|open| open != time);
-        if is_another_hour && let Some(side) = self.side_of_the_bubble(s, row, Side::Above) {
+        if is_another_hour && let Some(side) = self.side_of_the_bubble(s, row, self.marks.side_that_comes_first()) {
             (s.hour, s.bubble.side_of_the_row) = (Some(time), side);
             start_moving_the_marks(tx);
             tx.haptic(Haptic::Selection);
