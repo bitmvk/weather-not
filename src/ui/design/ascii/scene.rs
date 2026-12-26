@@ -1,4 +1,4 @@
-use super::paper::Inks;
+use super::paper::{Ink, Inks};
 use super::signs::{ACROSS, DOWN, Sheet, Sign, signs_that_look_like};
 use crate::interpolation::{lerp, smoothstep};
 use crate::ui::design::letterpress::{Typeface, ink_of};
@@ -10,33 +10,6 @@ use std::f32::consts::TAU;
 
 const WIDTH_THAT_ALL_PLACES_ARE_FOR: f32 = 360.0;
 const HEIGHT_THAT_ALL_SIZES_ARE_FOR: f32 = 368.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Ink {
-    Black,
-    Quiet,
-    Red,
-    Blue,
-    Orange,
-    Violet,
-    Sun,
-    Rays,
-}
-
-impl Ink {
-    fn on(self, inks: &Inks) -> Rgb {
-        match self {
-            Ink::Black => inks.black,
-            Ink::Quiet => inks.quiet,
-            Ink::Red => inks.red,
-            Ink::Blue => inks.blue,
-            Ink::Orange => inks.orange,
-            Ink::Violet => inks.violet,
-            Ink::Sun => inks.sun,
-            Ink::Rays => inks.rays,
-        }
-    }
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
@@ -280,7 +253,7 @@ impl Drawing<'_> {
             if i == 0 { path.move_to(x, y) } else { path.line_to(x, y) }
         }
         path.close();
-        let ink = if self.scene.inks.is_dark { Ink::Orange } else { Ink::Red };
+        let ink = self.scene.inks.ink_of_a_bolt();
         self.stamp(&ink_of(path.finish().as_ref(), [self.wide, self.tall]), PAPER_AROUND_IT, 1.0, ink);
     }
 
@@ -544,7 +517,7 @@ impl Scene {
         let mut sheet = Sheet::blank(columns, rows);
         for (i, sign) in signs.into_iter().enumerate().filter(|(_, sign)| *sign != Sign::BLANK) {
             let (column, row) = (i % columns, i / columns);
-            sheet.put(column, row, sign, drawing.ink_near(column, row).on(&self.inks));
+            sheet.put(column, row, sign, self.inks.rgb(drawing.ink_near(column, row)));
         }
         sheet
     }

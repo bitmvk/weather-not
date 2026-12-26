@@ -93,7 +93,10 @@ pub fn week(look: &Look, report: &Report) -> El {
     col().w_full().children(days)
 }
 
-pub fn details(look: &Look, details: &[Detail]) -> El {
+pub fn details(look: &Look, title: El, details: &[Detail]) -> El {
+    if details.is_empty() {
+        return el();
+    }
     let inks = look.colours.on_the_front;
     let rows = details.iter().map(|Detail { subject, value, note, .. }| {
         let value = look.news.say(value, VALUE, inks.ink).wrap();
@@ -111,5 +114,5 @@ pub fn details(look: &Look, details: &[Detail]) -> El {
             .child(el().pin(Some(0.0), Some(0.0), Some(0.0), None).h(1.0).fill(inks.ink.alpha(0.2)))
             .child(words)
     });
-    col().w_full().px(MARGIN).children(rows)
+    col().w_full().child(title).child(col().w_full().px(MARGIN).children(rows))
 }

@@ -1,11 +1,12 @@
 mod board;
-mod card;
+mod face;
+mod grid;
 mod hours;
 mod pace;
 mod pages;
 mod picture;
-mod plate;
-mod stack;
+mod signs;
+mod table;
 mod tables;
 mod wall;
 mod widget;
@@ -17,7 +18,10 @@ use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use board::Board;
+use face::{BLACK, SIGNAL, WHITE};
+use hours::BoardOfHours;
 use rune::Tx;
+use signs::Signs;
 use std::cell::RefCell;
 use wall::Wall;
 
@@ -29,9 +33,13 @@ pub const DESIGN: Design = Design {
     home: pages::home,
     bar: pages::bar,
     day: pages::day,
+    example_of_the_hours: pages::example_of_the_hours,
     line: pages::line,
     widget: widget::view,
-    step: |s, clock, tx| s.split_flap.step(clock, tx),
+    step: |s, clock, tx| {
+        s.split_flap.step(clock, tx);
+        false
+    },
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),
     is_handwritten: false,
 };
@@ -41,23 +49,34 @@ const BEHIND_THE_FLAPS: Rgb = rgb(0x0A0A0B);
 #[derive(Default)]
 pub struct Own {
     is_wall_out_of_sight: bool,
+    signs: RefCell<Signs>,
     home: RefCell<Board>,
     wall: RefCell<Wall>,
+    hours: RefCell<BoardOfHours>,
     day: RefCell<Board>,
     wall_of_the_day: RefCell<Wall>,
-    picked: RefCell<Board>,
+    hours_of_the_day: RefCell<BoardOfHours>,
     header: RefCell<Board>,
     tabs: RefCell<Board>,
     bar: RefCell<Board>,
+    example: RefCell<Board>,
 }
 
 impl Own {
-    fn step(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
-        let boards = [&mut self.home, &mut self.day, &mut self.picked, &mut self.header, &mut self.tabs, &mut self.bar];
-        let has_a_board_stopped =
-            boards.into_iter().fold(false, |stopped, board| board.get_mut().step(clock, tx) | stopped);
-        let walls = [&mut self.wall, &mut self.wall_of_the_day];
-        walls.into_iter().fold(has_a_board_stopped, |stopped, wall| wall.get_mut().step(clock, tx) | stopped)
+    fn boards_without_hours(&self) -> [&RefCell<Board>; 6] {
+        [&self.home, &self.day, &self.header, &self.tabs, &self.bar, &self.example]
+    }
+
+    fn step(&mut self, clock: Seconds, tx: &mut Tx) {
+        for wall in [&self.wall, &self.wall_of_the_day] {
+            wall.borrow_mut().step(&self.signs, clock, tx);
+        }
+        for hours in [&self.hours, &self.hours_of_the_day] {
+            hours.borrow_mut().board.step(&self.signs, clock, tx);
+        }
+        for board in self.boards_without_hours() {
+            board.borrow_mut().step(&self.signs, clock, tx);
+        }
     }
 
     #[cfg(test)]
@@ -67,20 +86,30 @@ impl Own {
 
     #[cfg(test)]
     pub fn is_turning(&self) -> bool {
-        [&self.home, &self.bar].into_iter().any(|board| board.borrow().is_turning())
+        let hours = [&self.hours, &self.hours_of_the_day];
+        self.boards_without_hours().into_iter().any(|board| board.borrow().is_turning())
+            || hours.into_iter().any(|hours| hours.borrow().board.is_turning())
+    }
+
+    #[cfg(test)]
+    pub fn sizes_of_the_flaps(&self) -> Vec<board::FlapSize> {
+        let boards = self.boards_without_hours().map(|board| board.borrow().size());
+        let walls = [&self.wall, &self.wall_of_the_day].map(|wall| wall.borrow().board.size());
+        let hours = [&self.hours, &self.hours_of_the_day].map(|hours| hours.borrow().board.size());
+        [&boards[..], &walls, &hours].concat().into_iter().flatten().collect()
     }
 }
 
 fn theme(_: &State) -> Theme {
     const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (24.0, 600.0);
-    let (ink, quiet, plate) = (rgb(0xF4F4F2), rgb(0xC9C9C6), rgb(0x1D1D1F));
+    let (ink, quiet, plate) = (WHITE, rgb(0xC9C9C6), rgb(0x1D1D1F));
     Theme {
         page: BEHIND_THE_FLAPS,
         bar_and_cities: BEHIND_THE_FLAPS,
         panel_over_the_map: BEHIND_THE_FLAPS,
         ink,
         picked: ink,
-        ink_on_picked: rgb(0x101011),
+        ink_on_picked: BLACK,
         font: family::ONE_UI,
         titles: Titles {
             font: family::ONE_UI,
@@ -107,7 +136,7 @@ fn theme(_: &State) -> Theme {
             edge: rgb(0x3A3A3D),
             layer_that_is_on: plate,
             ink_on_a_layer: ink,
-            control_that_is_on: rgb(0xFF6A3D),
+            control_that_is_on: SIGNAL,
             track: rgb(0x2C2C2F),
         }),
     }

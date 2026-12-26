@@ -1,4 +1,4 @@
-use serde::de::IgnoredAny;
+use crate::saved;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,29 @@ pub enum Fact {
     LikelyRange,
     AirQuality,
     Daylight,
+    Moon,
+}
+
+impl Fact {
+    pub fn name(self) -> &'static str {
+        match self {
+            Fact::FeelsLike => "Feels like",
+            Fact::ChanceOfRain => "Chance of rain",
+            Fact::AmountOfRain => "Amount of rain",
+            Fact::Wind => "Wind",
+            Fact::Gusts => "Gusts",
+            Fact::Humidity => "Humidity",
+            Fact::DewPoint => "Dew point",
+            Fact::Uv => "UV",
+            Fact::Cloud => "Cloud",
+            Fact::Pressure => "Pressure",
+            Fact::Visibility => "Visibility",
+            Fact::LikelyRange => "Likely range",
+            Fact::AirQuality => "Air quality",
+            Fact::Daylight => "Daylight",
+            Fact::Moon => "Moon",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +51,6 @@ pub enum PlaceForFacts {
 }
 
 impl PlaceForFacts {
-    #[cfg(test)]
     pub const ALL: [PlaceForFacts; 4] =
         [PlaceForFacts::TheHours, PlaceForFacts::AnOpenHour, PlaceForFacts::BelowTheWeek, PlaceForFacts::ADaysPage];
 
@@ -51,10 +73,10 @@ impl PlaceForFacts {
             ],
             PlaceForFacts::AnOpenHour => &[Gusts, Humidity, Uv, Cloud, DewPoint, Pressure, Visibility, Wind, FeelsLike],
             PlaceForFacts::BelowTheWeek => {
-                &[Humidity, DewPoint, Uv, AirQuality, Pressure, Visibility, Gusts, Cloud, Daylight, Wind]
+                &[Humidity, DewPoint, Uv, AirQuality, Pressure, Visibility, Gusts, Cloud, Daylight, Wind, Moon]
             }
             PlaceForFacts::ADaysPage => {
-                &[Humidity, Uv, Gusts, Daylight, Cloud, LikelyRange, Pressure, DewPoint, Wind, AmountOfRain]
+                &[Humidity, Uv, Gusts, Daylight, Cloud, LikelyRange, Pressure, DewPoint, Wind, AmountOfRain, Moon]
             }
         }
     }
@@ -67,7 +89,10 @@ impl PlaceForFacts {
                 let wind_and_feels_like_are_in_its_row = 2;
                 &all[..all.len() - wind_and_feels_like_are_in_its_row]
             }
-            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => all,
+            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => {
+                let the_moon_comes_only_when_chosen = 1;
+                &all[..all.len() - the_moon_comes_only_when_chosen]
+            }
         }
     }
 
@@ -107,32 +132,9 @@ impl Serialize for FactsToShow {
 
 impl<'de> Deserialize<'de> for FactsToShow {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<FactsToShow, D::Error> {
-        let saved: Option<Vec<SavedFact>> = Deserialize::deserialize(deserializer)?;
-        Ok(saved.map_or(FactsToShow::TheUsual, |facts| {
-            FactsToShow::Chosen(facts.into_iter().filter_map(SavedFact::known).collect())
-        }))
+        let chosen = saved::only_what_this_version_knows(deserializer)?;
+        Ok(chosen.map_or(FactsToShow::TheUsual, FactsToShow::Chosen))
     }
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum SavedFact {
-    Known(Fact),
-    OfALaterVersion(IgnoredAny),
-}
-
-impl SavedFact {
-    fn known(self) -> Option<Fact> {
-        match self {
-            SavedFact::Known(fact) => Some(fact),
-            SavedFact::OfALaterVersion(IgnoredAny) => None,
-        }
-    }
-}
-
-pub fn fact_if_this_version_knows_it<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Fact>, D::Error> {
-    let saved: Option<SavedFact> = Deserialize::deserialize(deserializer)?;
-    Ok(saved.and_then(SavedFact::known))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -142,6 +144,30 @@ pub struct Shown {
     pub in_an_open_hour: FactsToShow,
     pub below_the_week: FactsToShow,
     pub on_a_days_page: FactsToShow,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FactsToChooseFrom {
+    pub shown: Vec<Fact>,
+    pub not_shown: Vec<Fact>,
+    pub has_room: bool,
+}
+
+impl FactsToChooseFrom {
+    pub fn with(&self, fact: Fact) -> FactsToShow {
+        FactsToShow::Chosen(self.shown.iter().copied().chain([fact]).collect())
+    }
+
+    pub fn without(&self, fact: Fact) -> FactsToShow {
+        FactsToShow::Chosen(self.shown.iter().copied().filter(|&shown| shown != fact).collect())
+    }
+
+    pub fn moved(&self, from: usize, to: usize) -> FactsToShow {
+        let mut facts = self.shown.clone();
+        let fact = facts.remove(from);
+        facts.insert(to, fact);
+        FactsToShow::Chosen(facts)
+    }
 }
 
 impl Shown {
@@ -161,6 +187,28 @@ impl Shown {
         }
     }
 
+    pub fn show(&mut self, place: PlaceForFacts, facts: FactsToShow) {
+        let shown = match place {
+            PlaceForFacts::TheHours => &mut self.in_the_hours,
+            PlaceForFacts::AnOpenHour => &mut self.in_an_open_hour,
+            PlaceForFacts::BelowTheWeek => &mut self.below_the_week,
+            PlaceForFacts::ADaysPage => &mut self.on_a_days_page,
+        };
+        *shown = facts;
+    }
+
+    pub fn facts_to_choose_from(&self, place: PlaceForFacts, is_known: impl Fn(Fact) -> bool) -> FactsToChooseFrom {
+        let possible = place.facts_from_the_most_usual_on();
+        let shown = match self.at(place) {
+            FactsToShow::TheUsual => self.known_facts(place, |fact| is_known(fact).then_some(fact)),
+            FactsToShow::Chosen(facts) => {
+                facts.iter().copied().filter(|fact| possible.contains(fact)).take(place.most()).collect()
+            }
+        };
+        let not_shown = possible.iter().copied().filter(|fact| !shown.contains(fact)).collect();
+        FactsToChooseFrom { has_room: shown.len() < place.most(), shown, not_shown }
+    }
+
     pub fn known_facts<T>(&self, place: PlaceForFacts, if_known: impl Fn(Fact) -> Option<T>) -> Vec<T> {
         match self.at(place) {
             FactsToShow::TheUsual => {
@@ -172,13 +220,6 @@ impl Shown {
                 let chosen = facts.iter().filter(|fact| possible.contains(fact)).take(place.most());
                 chosen.filter_map(|&fact| if_known(fact)).collect()
             }
-        }
-    }
-
-    pub fn most_facts(&self, place: PlaceForFacts) -> usize {
-        match self.at(place) {
-            FactsToShow::TheUsual => place.usual_number(),
-            FactsToShow::Chosen(facts) => facts.len().min(place.most()),
         }
     }
 }
@@ -244,5 +285,29 @@ mod tests {
             assert!(facts.iter().enumerate().all(is_first), "{place:?}");
             assert!(place.usual_number() <= place.most() && place.most() <= facts.len(), "{place:?}");
         }
+    }
+
+    #[test]
+    fn choosing_starts_from_what_is_on_the_screen() {
+        let is_known = |fact| fact != Fact::Gusts;
+        let usual = Shown::THE_USUAL.facts_to_choose_from(PlaceForFacts::BelowTheWeek, is_known);
+        let on_the_screen =
+            [Fact::Humidity, Fact::DewPoint, Fact::Uv, Fact::AirQuality, Fact::Pressure, Fact::Visibility];
+        assert_eq!(usual.shown, on_the_screen);
+        assert_eq!(usual.not_shown, [Fact::Gusts, Fact::Cloud, Fact::Daylight, Fact::Wind, Fact::Moon]);
+        assert_eq!(usual.without(Fact::Uv), FactsToShow::Chosen([&on_the_screen[..2], &on_the_screen[3..]].concat()));
+        assert_eq!(usual.with(Fact::Wind), FactsToShow::Chosen([&on_the_screen[..], &[Fact::Wind]].concat()));
+        let FactsToShow::Chosen(moved) = usual.moved(5, 0) else { panic!("not chosen") };
+        assert_eq!(moved[..3], [Fact::Visibility, Fact::Humidity, Fact::DewPoint]);
+    }
+
+    #[test]
+    fn a_chosen_fact_the_source_lacks_stays_in_the_list_and_a_full_place_has_no_room() {
+        let mut shown = Shown::default();
+        let four = vec![Fact::Gusts, Fact::Wind, Fact::Uv, Fact::Cloud];
+        shown.show(PlaceForFacts::TheHours, FactsToShow::Chosen(four.clone()));
+        let hours = shown.facts_to_choose_from(PlaceForFacts::TheHours, |fact| fact != Fact::Gusts);
+        assert_eq!((hours.shown, hours.has_room), (four, false));
+        assert!(shown.facts_to_choose_from(PlaceForFacts::AnOpenHour, |_| true).has_room);
     }
 }

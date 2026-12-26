@@ -1,4 +1,4 @@
-use super::block::{Block, count};
+use super::block::{Block, SignAt, count};
 use super::paper::{Column, Paper, Row};
 use crate::report::Report;
 use crate::ui::design::album::Album;
@@ -11,6 +11,7 @@ use rune::{El, el};
 const BESIDE_THE_WORDS: usize = 2;
 const BORDERS: usize = 2;
 pub const SHADOW: usize = 1;
+const SIGNS_OF_THE_POINTER: usize = 2;
 
 type Fact = (String, String);
 
@@ -18,7 +19,7 @@ pub struct Card {
     pub across: [Column; 2],
     pub top: Row,
     pub rows: usize,
-    pub line: Column,
+    pub sign_of_the_line: usize,
     pub side: Side,
 }
 
@@ -32,12 +33,20 @@ fn facts(report: &Report, hour: &Hour, wide: usize) -> Vec<Fact> {
     let falls = if fits(&named) {
         vec![named]
     } else {
-        let amount = amount.map(|amount| (starting_with_a_capital(report.fall_in(hour).name()), amount));
+        let amount = amount.map(|amount| {
+            let whole = (starting_with_a_capital(report.fall_in(hour).name()), amount);
+            if fits(&whole) { whole } else { (String::new(), whole.1) }
+        });
         std::iter::once((sky.to_owned(), String::new())).chain(amount).collect()
     };
-    let facts = report.facts_of(hour).into_iter().map(|fact| {
+    let facts = report.facts_of(hour).into_iter().flat_map(|fact| {
         let whole = (fact.name.to_owned(), fact.value_with_unit());
-        if fits(&whole) { whole } else { (starting_with_a_capital(fact.name_in_short), fact.value) }
+        let in_short = (starting_with_a_capital(fact.name_in_short), fact.value);
+        match (fits(&whole), fits(&in_short)) {
+            (true, _) => vec![whole],
+            (false, true) => vec![in_short],
+            (false, false) => vec![(whole.0, String::new()), (String::new(), whole.1)],
+        }
     });
     let likely = report.likely_from_and_to(hour).map(|[least, most]| {
         let whole = ("Likely".to_owned(), format!("{least} to {most}"));
@@ -61,11 +70,15 @@ impl Card {
         let (ink, shade) = (inverted.inks.black, paper.inks);
         let [from, to] = self.across;
         let mut block = Block::new(inverted, self.rows + SHADOW);
-        block.boxed([from, to], [0, self.rows - 1], ink);
-        let line = self.line.clamp(from + 1, to - 2);
+        block.boxed([from, to], [0, self.rows], ink);
+        let [left, right] = [from, to].map(|column| block.sign_at([column, 0]).column);
+        let column = self.sign_of_the_line.clamp(left + 1, right - 1 - SIGNS_OF_THE_POINTER);
         match self.side {
-            Side::Below => block.draw([line, 0], "^", ink),
-            Side::Above => block.draw([line, self.rows - 1], "v", ink),
+            Side::Below => block.draw(SignAt { column, row: 0 }, r"/\", ink),
+            Side::Above => {
+                let on_the_lower_border = block.sign_at([0, self.rows]).row - 1;
+                block.draw(SignAt { column, row: on_the_lower_border }, r"\/", ink);
+            }
         }
         let within = between_the_borders(self.across);
         let facts = facts(report, hour, within[1] - within[0]);
@@ -73,25 +86,31 @@ impl Card {
         for (i, (name, value)) in facts.iter().enumerate() {
             let below_the_rule = usize::from(has_a_rule && i > 0);
             let row = 1 + i + below_the_rule;
-            if value.is_empty() {
-                block.say([within[0], row], name, ink);
-            } else {
-                block.fact(row, within, name, value);
+            match (name.as_str(), value.as_str()) {
+                (name, "") => block.say([within[0], row], name, ink),
+                ("", value) => block.say_up_to([within[1], row], value, ink),
+                (name, value) => block.fact(row, within, name, value),
             }
         }
         if has_a_rule {
-            block.rule_without_a_title(2, within, ink);
+            block.rule(2, within, ink);
         }
-        for row in SHADOW..self.rows {
-            block.draw([to, row], ":", shade.quiet);
+        let [beside, under] = [[to, SHADOW], [from + SHADOW, self.rows]].map(|at| block.sign_at(at));
+        let [wide, tall] = [to - from, self.rows - SHADOW].map(|letters| letters * paper.finer());
+        for row in 0..tall {
+            block.draw(beside.down(row), &":".repeat(paper.finer()), shade.quiet);
         }
-        block.draw([from + SHADOW, self.rows], &":".repeat(to - from), shade.quiet);
-        let ground = |[from, to]: [Column; 2], [top, foot]: [Row; 2]| {
-            el().absolute(paper.x(from), paper.tall(top)).size(paper.wide(to - from), paper.tall(foot - top))
+        for row in 0..paper.finer() {
+            block.draw(under.down(row), &":".repeat(wide), shade.quiet);
+        }
+        let ground = |[from, to]: [Column; 2], foot: Row| {
+            let under_the_words_above = paper.words_hang_below_their_row_by();
+            el().absolute(paper.x(from), under_the_words_above)
+                .size(paper.wide(to - from), paper.tall(foot) - under_the_words_above)
         };
         let in_the_shade = if shade.is_dark { shade.hole } else { shade.stripe };
-        let shadow = ground([from, to + SHADOW], [0, self.rows + SHADOW]).fill(in_the_shade.into());
-        let window = ground(self.across, [0, self.rows]);
+        let shadow = ground([from, to + SHADOW], self.rows + SHADOW).fill(in_the_shade.into());
+        let window = ground(self.across, self.rows);
         let button = button_that_closes_the_details()
             .key("bubble")
             .absolute(paper.x(from), 0.0)

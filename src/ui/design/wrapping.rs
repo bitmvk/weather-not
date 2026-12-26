@@ -27,7 +27,8 @@ pub fn after_a_comma(note: &str) -> String {
 }
 
 pub fn starting_with_a_capital(name: &str) -> String {
-    if name == "hPa" { name.to_owned() } else { name[..1].to_uppercase() + &name[1..] }
+    let is_a_unit_with_letters_of_its_own = name.chars().any(char::is_uppercase);
+    if is_a_unit_with_letters_of_its_own { name.to_owned() } else { name[..1].to_uppercase() + &name[1..] }
 }
 
 #[cfg(test)]

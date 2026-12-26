@@ -7,7 +7,7 @@ use crate::map::{Kind, Layers, Lines, Style};
 use crate::place::Place;
 use crate::shown::{Fact, FactsToShow, PlaceForFacts, Shown};
 use crate::ui::palette::rgb;
-use crate::units::Units;
+use crate::units::{Clock, SetOfUnits, UnitOfPressure, UnitOfWind, UnitsChosenOneByOne};
 use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
 use std::f32::consts::PI;
 use std::sync::LazyLock;
@@ -117,6 +117,22 @@ macro_rules! few_and_many_facts {
                 rain_with(s, many_facts());
                 s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
             },
+            "-widest" => |s| widest_facts(s),
+            "-widest-hour" => |s| {
+                widest_facts(s);
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-bare" => |s| many_facts_of_a_source_that_gives_little(s),
+            "-bare-hour" => |s| {
+                many_facts_of_a_source_that_gives_little(s);
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-many-hour-at-night" => |s| {
+                one_sky_all_day(s, (Sky::Clear, 23), 18.0);
+                s.settings.shown = many_facts();
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-last-hour" => |s| last_hour_of_today_from_a_source_without_earlier_ones(s),
             "-few-day" => |s| {
                 rain_with(s, few_facts());
                 open_day(s, 2);
@@ -125,6 +141,25 @@ macro_rules! few_and_many_facts {
                 rain_with(s, many_facts());
                 open_day(s, 2);
             },
+            "-own-units" => |s| rain_with_units_of_no_set(s),
+            "-own-units-hour" => |s| {
+                rain_with_units_of_no_set(s);
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-bare-choose-hours" => |s| {
+                many_facts_of_a_source_that_gives_little(s);
+                s.settings.shown = Shown::default();
+                s.open(Page::Settings);
+                s.open(Page::WhatIsShown(PlaceForFacts::TheHours));
+            },
+            "-choose-units" => |s| {
+                rain_with_units_of_no_set(s);
+                s.open(Page::Settings);
+                s.open(Page::Units);
+            },
+            "-choose-hours" => |s| choose(s, PlaceForFacts::TheHours, Shown::default()),
+            "-choose-hours-when-full" => |s| choose(s, PlaceForFacts::TheHours, many_facts()),
+            "-choose-cards" => |s| choose(s, PlaceForFacts::BelowTheWeek, few_facts()),
         }
     };
 }
@@ -171,7 +206,7 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         rain(s, 0);
     }),
     ("american", |s| {
-        s.settings.units = Units::American;
+        s.settings.use_the_set(SetOfUnits::American);
         hot(s, 1);
     }),
     ("warning", |s| {
@@ -373,6 +408,22 @@ fn rain_with(s: &mut State, shown: Shown) {
     rain(s, 2);
 }
 
+fn rain_with_units_of_no_set(s: &mut State) {
+    s.settings.units_chosen_one_by_one = UnitsChosenOneByOne {
+        wind: Some(UnitOfWind::Knots),
+        pressure: Some(UnitOfPressure::InchesOfMercury),
+        clock: Some(Clock::OfTwelveHours),
+        ..UnitsChosenOneByOne::default()
+    };
+    rain_with(s, many_facts());
+}
+
+fn choose(s: &mut State, place: PlaceForFacts, shown: Shown) {
+    rain_with(s, shown);
+    s.open(Page::Settings);
+    s.open(Page::WhatIsShown(place));
+}
+
 fn few_facts() -> Shown {
     let only = |fact| FactsToShow::Chosen(vec![fact]);
     Shown {
@@ -392,6 +443,36 @@ fn many_facts() -> Shown {
         below_the_week: every_fact(PlaceForFacts::BelowTheWeek),
         on_a_days_page: every_fact(PlaceForFacts::ADaysPage),
     }
+}
+
+fn widest_facts(s: &mut State) {
+    use Fact::*;
+    s.settings.use_the_set(SetOfUnits::American);
+    s.settings.units_chosen_one_by_one.pressure = Some(UnitOfPressure::InchesOfMercury);
+    s.settings.shown =
+        Shown { in_the_hours: FactsToShow::Chosen(vec![FeelsLike, AmountOfRain, Wind, Gusts]), ..many_facts() };
+    let (arctic_cold, faster_than_a_hundred_miles_an_hour) = (-45.0, 180.0);
+    one_sky_and_wind_all_day(s, (Sky::Rain, 13), arctic_cold, faster_than_a_hundred_miles_an_hour);
+}
+
+fn many_facts_of_a_source_that_gives_little(s: &mut State) {
+    rain_with(s, many_facts());
+    change_the_forecast(s, 2, |forecast| {
+        forecast.air = None;
+        for hour in &mut forecast.hours {
+            *hour = Hour {
+                margin: None,
+                chance: None,
+                gust: None,
+                dew: None,
+                uv: None,
+                cloud: None,
+                pressure: None,
+                visibility: None,
+                ..hour.clone()
+            };
+        }
+    });
 }
 
 fn follow_two_more_cities(s: &mut State) {
@@ -442,6 +523,18 @@ fn forecast_of_one_sky_and_wind((sky, hour): (Sky, i64), temp: f32, wind: f32) -
         ..Hour::default()
     });
     (now, forecast)
+}
+
+fn last_hour_of_today_from_a_source_without_earlier_ones(s: &mut State) {
+    rain(s, 2);
+    let mut forecast = Forecast::clone(s.forecast().expect("a sample forecast"));
+    let place = s.settings.places.pop().expect("a sample place");
+    let last_hour = place.zone().midnight(s.now + DAY) - HOUR;
+    forecast.hours.retain(|hour| hour.time >= last_hour);
+    s.now = last_hour + HOUR / 2;
+    s.add_sample(place, forecast);
+    open_day(s, 0);
+    s.hour = Some(last_hour);
 }
 
 fn open_day(s: &mut State, days_ahead: i64) {
@@ -648,15 +741,20 @@ fn snow(s: &mut State, hand: usize) {
     s.show_sample(place("Tromsø", 69.65, 18.96, "NO", "Europe/Oslo"), forecast, now, hand);
 }
 
-pub fn warn(s: &mut State, severe: bool) {
+fn change_the_forecast(s: &mut State, hand: usize, change: impl FnOnce(&mut Forecast)) {
     let place = s.place().expect("a sample place").clone();
     let mut forecast = (**s.forecast().expect("a sample forecast")).clone();
-    forecast.alerts = vec![Alert {
+    change(&mut forecast);
+    s.show_sample(place, forecast, s.now, hand);
+}
+
+pub fn warn(s: &mut State, severe: bool) {
+    let alert = Alert {
         title: if severe { "Winter Storm Warning" } else { "Winter Weather Advisory" }.into(),
         text: "Heavy snow expected.".into(),
         advice: "Travel only in an emergency.".into(),
         sender: "National Weather Service".into(),
         severe,
-    }];
-    s.show_sample(place, forecast, s.now, 4);
+    };
+    change_the_forecast(s, 4, |forecast| forecast.alerts = vec![alert]);
 }

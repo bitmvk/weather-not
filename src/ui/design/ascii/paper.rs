@@ -6,6 +6,18 @@ use crate::ui::widget::Widget;
 use rune::tok::TextStyle;
 use rune::{El, Shape, canvas, el, text};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    Black,
+    Quiet,
+    Red,
+    Blue,
+    Orange,
+    Violet,
+    Sun,
+    Rays,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Inks {
     pub paper: Rgb,
@@ -56,6 +68,23 @@ const ON_CARBON_PAPER: Inks = Inks {
 };
 
 impl Inks {
+    pub fn rgb(&self, ink: Ink) -> Rgb {
+        match ink {
+            Ink::Black => self.black,
+            Ink::Quiet => self.quiet,
+            Ink::Red => self.red,
+            Ink::Blue => self.blue,
+            Ink::Orange => self.orange,
+            Ink::Violet => self.violet,
+            Ink::Sun => self.sun,
+            Ink::Rays => self.rays,
+        }
+    }
+
+    pub fn ink_of_a_bolt(&self) -> Ink {
+        if self.is_dark { Ink::Orange } else { Ink::Red }
+    }
+
     pub fn of_a_widget(widget: &Widget, sight: &Sight) -> Inks {
         match widget.choice.see_through {
             true if widget.stands_on_a_light_wallpaper() => ON_LIGHT_PAPER,
@@ -76,8 +105,10 @@ impl Inks {
             blue: ink,
             orange: ink,
             violet: ink,
+            sun: ink,
+            rays: ink,
             on_black: self.black,
-            ..self
+            hole: self.hole,
         }
     }
 
@@ -99,7 +130,24 @@ impl Inks {
 pub type Column = usize;
 pub type Row = usize;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SizeOfWords {
+    Reading,
+    TitleOfASevereWarning,
+}
+
+impl SizeOfWords {
+    pub fn times_the_reading_size(self) -> usize {
+        match self {
+            SizeOfWords::Reading => 1,
+            SizeOfWords::TitleOfASevereWarning => 2,
+        }
+    }
+}
+
 const COLUMNS_OF_A_PHONE: f32 = 45.0;
+const BASELINE_OF_TEXT: f32 = 0.722;
+pub const BASELINE_OF_WORDS: f32 = (1.0 + BASELINE) / 2.0;
 const LEAST_COLUMNS: usize = 20;
 const LEAST_BESIDE_THE_WORDS: f32 = 15.6;
 
@@ -138,8 +186,8 @@ impl Paper {
     }
 
     fn with_letters(inks: Inks, width: f32, times: f32, letter: f32, least: usize, pixels_per_point: f32) -> Paper {
-        let halves = 2 * Paper::letters_of_a_picture_per_letter(times) / 2;
-        let wide = ((letter * pixels_per_point / halves as f32).round() as usize).max(1) * halves;
+        let signs = Paper::signs_per_letter(times);
+        let wide = ((letter * pixels_per_point / signs as f32).round() as usize).max(1) * signs;
         let letter = Letter { pixels: [wide, wide * TALL_PER_WIDE], pixels_per_point };
         let [wide, _] = letter.points();
         let columns = ((width / wide) as usize).max(least);
@@ -149,13 +197,17 @@ impl Paper {
         Paper { inks, width, columns, first, end: columns - first, letter, times, left }
     }
 
-    fn letters_of_a_picture_per_letter(times: f32) -> usize {
+    fn signs_per_letter(times: f32) -> usize {
         const LARGE: f32 = 1.5;
         if times < LARGE { 2 } else { 4 }
     }
 
     pub fn finer(&self) -> usize {
-        Paper::letters_of_a_picture_per_letter(self.times)
+        Paper::signs_per_letter(self.times)
+    }
+
+    pub fn letter_of_a_sign(&self) -> Letter {
+        self.letter.smaller(self.finer())
     }
 
     pub fn inside(&self) -> usize {
@@ -188,15 +240,16 @@ impl Paper {
     }
 
     pub fn say(&self, words: impl Into<String>, ink: Rgb) -> El {
-        self.say_in_letters_of(words, 1, ink)
+        self.say_in(SizeOfWords::Reading, words, ink)
     }
 
-    pub fn say_in_letters_of(&self, words: impl Into<String>, times: usize, ink: Rgb) -> El {
-        const BASELINE_OF_TEXT: f32 = 0.722;
-        let times = times as f32;
-        let from_the_baseline_of_text_to_that_of_the_signs = (BASELINE - BASELINE_OF_TEXT) * self.tall(1) * times;
-        el().pt(from_the_baseline_of_text_to_that_of_the_signs)
-            .child(text(words.into()).font(self.font(times)).color(ink.into()))
+    pub fn say_in(&self, size: SizeOfWords, words: impl Into<String>, ink: Rgb) -> El {
+        let times = size.times_the_reading_size() as f32;
+        el().pt(self.words_hang_below_their_row_by()).child(text(words.into()).font(self.font(times)).color(ink.into()))
+    }
+
+    pub fn words_hang_below_their_row_by(&self) -> f32 {
+        (BASELINE_OF_WORDS - BASELINE_OF_TEXT) * self.tall(1)
     }
 
     pub fn stripes_and_holes(&self, rows: usize, first_row: usize) -> El {
@@ -243,6 +296,8 @@ pub mod tests {
                     let least = ink.contrast(i.paper).min(ink.contrast(i.stripe));
                     assert!(least >= 4.5, "{weather:?} {is_night} {is_dark}: {ink:?} {least}");
                 }
+                let marks = [i.rays, i.rgb(i.ink_of_a_bolt())];
+                assert!(marks.iter().all(|ink| ink.contrast(i.paper).min(ink.contrast(i.stripe)) >= 3.0));
                 assert!([i.black, i.red].into_iter().all(|ground| i.on_black.contrast(ground) >= 4.5));
             }
         }

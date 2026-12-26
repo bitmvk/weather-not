@@ -140,6 +140,14 @@ impl From<El> for Choice {
     }
 }
 
+pub struct Tick<'a> {
+    pub title: &'a str,
+    pub value: &'a str,
+    pub is_on: bool,
+    pub has_room: bool,
+}
+
+const GAP_IN_A_SECTION: f32 = 8.0;
 const PADDING_OF_HALF_A_ROW: f32 = 8.0;
 
 fn half_of_a_row() -> El {
@@ -398,6 +406,64 @@ impl Theme {
         Choice { view, is_picked: picked }
     }
 
+    fn mark_of_a_tick(&self, title: &str, is_on: bool, has_room: bool) -> El {
+        const LARGEST_TIMES_THE_LETTERS: f32 = 1.4;
+        let on = self.control_that_is_on();
+        let unseen = rgb(0).alpha(0.0);
+        let (ground, ring) = match (is_on, has_room) {
+            (true, _) => (on.into(), on.into()),
+            (false, true) => (unseen, self.soft_ink(0.45)),
+            (false, false) => (unseen, unseen),
+        };
+        let size = 24.0 * self.times_the_letters.clamp(AS_DESIGNED, LARGEST_TIMES_THE_LETTERS);
+        let mark = el().size(size, size).radius(self.corner(7.0)).center();
+        self.painted(mark, title, Surface::filled(ground).with_an_edge(2.0, ring))
+            .children(is_on.then(|| Icon::Check.draw(size * 0.72, self.page)))
+    }
+
+    pub fn row_to_tick(
+        &self,
+        Tick { title, value, is_on, has_room }: Tick,
+        handle: Option<El>,
+        press: impl Fn(&mut State, &mut Tx) + 'static,
+    ) -> El {
+        let ink_of_the_title = if has_room { self.ink.into() } else { self.soft_ink(0.78) };
+        let label = if value.is_empty() { title.to_owned() } else { format!("{title}, {value}") };
+        let value = (!value.is_empty()).then(|| self.print(value, 15.0, 400.0, self.soft_ink(0.78)));
+        let title_and_value = row()
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .flex_wrap()
+            .gaps(14.0, 1.0)
+            .items_center()
+            .justify_between()
+            .child(self.print(title, 17.0, 600.0, ink_of_the_title).wrap().shrink())
+            .children(value);
+        let tick = row()
+            .grow(1.0)
+            .min_w(0.0)
+            .min_h(54.0)
+            .py(6.0)
+            .pl(self.padding_of_an_option())
+            .pr(if handle.is_some() { 4.0 } else { self.padding_of_an_option() })
+            .gap(14.0)
+            .items_center()
+            .role("checkbox")
+            .label(label)
+            .checked(is_on)
+            .disabled(!has_room)
+            .pick(press)
+            .child(self.mark_of_a_tick(title, is_on, has_room))
+            .child(title_and_value);
+        let row_of_a_tick = row().w_full().items_stretch().radius(self.corner(18.0));
+        self.painted(row_of_a_tick, title, Surface::filled(self.ground_of_a_choice(false))).child(tick).children(handle)
+    }
+
+    pub fn between_options(&self) -> f32 {
+        self.group.map_or(GAP_IN_A_SECTION, |group| group.gap)
+    }
+
     pub fn chip(&self, words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         let (fill, ink) = if picked { (self.picked.into(), self.ink_on_picked) } else { (self.tint(0.12), self.ink) };
         let height = self.tall_enough(self.with_room_for(15.0, 44.0));
@@ -418,7 +484,7 @@ impl Theme {
     }
 
     pub fn section(&self, title: &str) -> El {
-        col().w_full().gap(8.0).child(self.heading(title))
+        col().w_full().gap(GAP_IN_A_SECTION).child(self.heading(title))
     }
 
     pub fn note(&self, words: &str) -> El {
@@ -426,19 +492,28 @@ impl Theme {
     }
 
     pub fn link(&self, words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+        self.link_around(words, self.print(words, 17.0, 600.0, self.ink).wrap().shrink(), press)
+    }
+
+    pub fn link_and_about(&self, title: &str, about: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+        self.link_around(title, self.title_and_about(title, about), press)
+    }
+
+    fn link_around(&self, name: &str, words: El, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         let link = row()
             .w_full()
             .min_h(54.0)
             .py(8.0)
             .px(self.padding_of_an_option())
+            .gap(10.0)
             .items_center()
             .justify_between()
             .radius(self.corner(18.0));
-        self.painted(link, words, Surface::filled(self.tint(0.07)))
+        self.painted(link, name, Surface::filled(self.tint(0.07)))
             .role("button")
             .press_scale(0.98)
             .tap(press)
-            .child(self.print(words, 17.0, 600.0, self.ink).wrap().shrink())
+            .child(words)
             .child(Icon::Right.draw(18.0, self.ink))
     }
 

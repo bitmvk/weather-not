@@ -80,7 +80,13 @@ fn felt(el: El, haptic: Haptic, press: impl Fn(&mut State, &mut Tx) + 'static) -
 
 const GRID: f32 = 24.0;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LinesOfAnIcon {
+    pub path: rune::Path,
+    pub thickness: f32,
+    pub side: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
     Sliders,
     Globe,
@@ -197,6 +203,10 @@ impl Icon {
             Icon::More => 4.0,
             _ => 1.9,
         }
+    }
+
+    pub fn lines(self) -> LinesOfAnIcon {
+        LinesOfAnIcon { path: rune::Path::from_svg(self.path()), thickness: self.thickness(), side: GRID }
     }
 
     pub fn draw(self, size: f32, color: impl Into<Color>) -> El {

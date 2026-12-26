@@ -19,6 +19,7 @@ use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{FeltPress, Icon, always_in_its_place, sky_icon_in};
 use crate::ui::sky::{self, SoftSky};
 use crate::units::ZeroToOne;
+use crate::weather::Hour;
 use rune::{Color, Cx, El, ScrollSpec, Transition, Tx, col, el, row};
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -559,4 +560,11 @@ fn dot_for_each_city(s: &State, look: Look) -> El {
     });
     let is_worth_showing = cities.len() > 1;
     row().grow(1.0).justify_center().items_center().children(dots.filter(|_| is_worth_showing))
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let look = Look::new(s, cx, &sky::Look::of_report(report));
+    let title = look.title_of_a_block("For example");
+    let hours = HoursInABlock { title, hours, after_the_block: el(), screen: Screen::OF_AN_EXAMPLE };
+    hours_in_a_block(s, look.grouped, report, hours)
 }

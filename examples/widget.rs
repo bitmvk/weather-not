@@ -7,7 +7,8 @@ const USAGE: &str = "cargo run --example widget -- <folder> [kind] [scene] [widt
     [name of a chosen place|here] [design] [dark] [fact], each of which can be all, or: -- previews <folder>";
 const ALL: &str = "all";
 const PIXELS_PER_POINT: f32 = 2.0;
-const SCENES: [&str; 9] = ["rain", "rain-fired", "hot", "mild", "snow", "week", "print", "warning", "loading"];
+const SCENES: [&str; 10] =
+    ["rain", "rain-fired", "hot", "mild", "snow", "week", "print", "warning", "loading", "material-bare"];
 
 struct Wish {
     folder: String,

@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn every_kind_opens_what_it_shows() {
         const LEAST_FOR_A_FINGER: i32 = 48;
-        const WITH_EIGHT_HOURS_NARROWER_THAN_A_FINGER: [&str; 4] = ["classic", "teletext", "pixel", "split-flap"];
+        const WITH_EIGHT_HOURS_NARROWER_THAN_A_FINGER: [&str; 3] = ["classic", "teletext", "pixel"];
         for design in DESIGNS {
             let count = |kind, size, link: &str| {
                 let zones = zones_of(design, "rain", of(kind), size);
@@ -255,10 +255,10 @@ mod tests {
 
     #[test]
     fn a_chosen_fact_is_there_and_never_touches_the_next_one() {
-        const DESIGNS_THAT_DO_NOT_SHOW_IT_YET: [&str; 2] = ["ascii", "split-flap"];
+        const DESIGNS_WHOSE_WORDS_ARE_PICTURES: [&str; 1] = ["split-flap"];
         const SCENES_WITH_WIDE_VALUES: [&str; 3] = ["rain", "american", "material-windy"];
         const SMALLEST_THAT_SHOW_FACTS: [[u32; 2]; 4] = [[250, 180], [320, 180], [360, 180], [411, 300]];
-        let designs = DESIGNS.iter().filter(|design| !DESIGNS_THAT_DO_NOT_SHOW_IT_YET.contains(&design.id));
+        let designs = DESIGNS.iter().filter(|design| !DESIGNS_WHOSE_WORDS_ARE_PICTURES.contains(&design.id));
         for (design, scene) in designs.flat_map(|design| SCENES_WITH_WIDE_VALUES.map(|scene| (design, scene))) {
             for (kind, size) in Kind::ALL.iter().flat_map(|kind| SMALLEST_THAT_SHOW_FACTS.map(|size| (*kind, size))) {
                 for &fact in kind.facts_to_choose_from() {

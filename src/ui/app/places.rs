@@ -2,7 +2,7 @@ use super::{Locating, State, Step};
 use crate::location;
 use crate::place::{self, Place};
 use crate::store;
-use crate::units::Units;
+use crate::units::SetOfUnits;
 use rune::{Haptic, HapticOutcome, Tx};
 
 const KILOMETRES_THAT_CHANGE_THE_WEATHER: f64 = 5.0;
@@ -27,7 +27,7 @@ impl State {
 
     pub fn add_place(&mut self, place: Place) {
         if self.settings.places.is_empty() {
-            self.settings.units = Units::expected_in(&place.country_code);
+            self.settings.use_the_set(SetOfUnits::expected_in(&place.country_code));
         }
         let is_the_same = |known: &Place| {
             known.follows_the_phone == place.follows_the_phone

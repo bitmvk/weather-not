@@ -125,7 +125,7 @@ impl State {
         self.hour_to_open = None;
         if is_ahead {
             self.hour = Some(time);
-            self.bubble.appear_above_the_row();
+            self.bubble.appear_beside_the_row();
             tx.scroll_center_in_instant("forecast", format!("hour{time}"));
         }
         true

@@ -188,7 +188,8 @@ impl Sheet {
     }
 
     pub fn write(&mut self, column: usize, row: usize, letters: &str, ink: Rgb) {
-        letters.chars().enumerate().for_each(|(i, letter)| self.put(column + i, row, Sign::of(letter), ink));
+        let signs = letters.chars().map(Sign::of).enumerate().filter(|(_, sign)| *sign != Sign::BLANK);
+        signs.for_each(|(i, sign)| self.put(column + i, row, sign, ink));
     }
 
     pub fn sign(&self, column: usize, row: usize) -> Sign {
