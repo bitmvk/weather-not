@@ -18,6 +18,7 @@ use crate::ui::widget::{Kind, Tap, Widget};
 use rune::{El, el};
 
 const LEAST_ROWS_OF_A_PICTURE: usize = 5;
+const LEAST_ROWS_WHERE_ITS_NUMBER_CAN_BE_READ: usize = 12;
 
 pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -> El {
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
@@ -281,7 +282,8 @@ impl Slip {
 
     fn picture_above(&mut self, rows_of_the_words: usize, area: Area, sight: &Sight, number: String) -> Option<Area> {
         let end = area.rows[1].saturating_sub(rows_of_the_words);
-        let has_room = end >= area.rows[0] + LEAST_ROWS_OF_A_PICTURE && !self.is_on_the_wallpaper;
+        let least = if number.is_empty() { LEAST_ROWS_OF_A_PICTURE } else { LEAST_ROWS_WHERE_ITS_NUMBER_CAN_BE_READ };
+        let has_room = end >= area.rows[0] + least && !self.is_on_the_wallpaper;
         has_room.then(|| {
             self.picture(sight, number, [area.rows[0], end]);
             area.below(end)
@@ -307,9 +309,13 @@ impl Slip {
             }
             let wide = tall * 2 * count(&temperature) * 9 / 20 + 1;
             let ends = area.columns[0] + wide.min(area.wide() * 2 / 5);
-            let rows = [area.rows[0], area.rows[0] + tall];
-            self.number(temperature, Area { columns: [area.columns[0], ends], rows });
-            return self.headline(face, area, area.after(ends + 1));
+            let rows = Slip::rows_of_the_headline(face, area.after(ends + 1)).max(tall);
+            let no_number = String::new();
+            let sight = Sight::of_report(&face.report);
+            let below = self.picture_above(rows, area, &sight, no_number).unwrap_or(area);
+            let of_the_number = Area { columns: [below.columns[0], ends], ..below.above(below.rows[0] + tall) };
+            self.number(temperature, of_the_number);
+            return self.headline(face, area, below.after(ends + 1));
         }
         let left_by_the_words = area.tall().saturating_sub(Slip::rows_of_the_headline(face, area));
         let tall = left_by_the_words.max(area.tall() / 2).min(TALLEST_NUMBER);
