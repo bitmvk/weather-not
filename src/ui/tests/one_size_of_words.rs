@@ -7,7 +7,8 @@ fn heights_of_the_words(rt: &Runtime<State>) -> Vec<(String, f32)> {
 
 #[test]
 fn ascii_says_everything_in_one_size_but_the_title_of_a_severe_warning() {
-    const NO_WARNING: [&str; 7] = ["rain", "rain-day", "snow-day", "american", "week", "advisory", "break"];
+    const NO_WARNING: [&str; 9] =
+        ["rain", "rain-day", "snow-day", "american", "week", "advisory", "break", "ascii-many-hour", "ascii-many-day"];
     let reading_size = |rt: &Runtime<State>| {
         let words = heights_of_the_words(rt);
         words.iter().find(|(text, _)| text == "Settings" || text == "The day").expect("words that are always there").1

@@ -95,12 +95,14 @@ impl Card {
         for row in 0..paper.finer() {
             block.draw(under.down(row), &":".repeat(wide), shade.quiet);
         }
-        let ground = |[from, to]: [Column; 2], [top, foot]: [Row; 2]| {
-            el().absolute(paper.x(from), paper.tall(top)).size(paper.wide(to - from), paper.tall(foot - top))
+        let ground = |[from, to]: [Column; 2], foot: Row| {
+            let under_the_words_above = paper.words_hang_below_their_row_by();
+            el().absolute(paper.x(from), under_the_words_above)
+                .size(paper.wide(to - from), paper.tall(foot) - under_the_words_above)
         };
         let in_the_shade = if shade.is_dark { shade.hole } else { shade.stripe };
-        let shadow = ground([from, to + SHADOW], [0, self.rows + SHADOW]).fill(in_the_shade.into());
-        let window = ground(self.across, [0, self.rows]);
+        let shadow = ground([from, to + SHADOW], self.rows + SHADOW).fill(in_the_shade.into());
+        let window = ground(self.across, self.rows);
         let button = button_that_closes_the_details()
             .key("bubble")
             .absolute(paper.x(from), 0.0)

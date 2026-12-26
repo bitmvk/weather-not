@@ -186,8 +186,8 @@ impl Paper {
     }
 
     fn with_letters(inks: Inks, width: f32, times: f32, letter: f32, least: usize, pixels_per_point: f32) -> Paper {
-        let halves = 2 * Paper::signs_per_letter(times) / 2;
-        let wide = ((letter * pixels_per_point / halves as f32).round() as usize).max(1) * halves;
+        let signs = Paper::signs_per_letter(times);
+        let wide = ((letter * pixels_per_point / signs as f32).round() as usize).max(1) * signs;
         let letter = Letter { pixels: [wide, wide * TALL_PER_WIDE], pixels_per_point };
         let [wide, _] = letter.points();
         let columns = ((width / wide) as usize).max(least);

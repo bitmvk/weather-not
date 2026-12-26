@@ -1,4 +1,4 @@
-use super::block::{Block, SignAt, count};
+use super::block::{Block, COLUMNS_OF_THE_RULE_AROUND_A_TITLE, COLUMNS_OF_THE_STROKES, SignAt, count};
 use super::paper::{Column, Inks, Paper, Row};
 use super::roll::Roll;
 use super::vignettes::{COLUMNS_OF_A_SKY, Vignette};
@@ -13,8 +13,7 @@ pub const BARRY: &str = "BARRY>";
 const ROWS_OF_A_DAY: usize = 3;
 
 pub fn title(roll: &mut Roll, paper: Paper, words: &str) {
-    const RULE_AROUND_IT: usize = 5;
-    let rows = wrap(words, paper.inside().saturating_sub(RULE_AROUND_IT).max(1));
+    let rows = wrap(words, paper.inside().saturating_sub(COLUMNS_OF_THE_RULE_AROUND_A_TITLE).max(1));
     let mut block = Block::new(paper, 1 + rows.len());
     block.title_in_a_rule(1, &rows);
     roll.print(block);
@@ -43,12 +42,10 @@ struct ColumnsOfAWeek {
 }
 
 impl ColumnsOfAWeek {
-    const RAIN: usize = 4;
-
     fn new(paper: &Paper, [name, low, high]: [usize; 3]) -> ColumnsOfAWeek {
         const NARROWEST_BAR: usize = 5;
         let sky = paper.first + name + 1;
-        let rain_ends = sky + COLUMNS_OF_A_SKY + 1 + Self::RAIN;
+        let rain_ends = sky + COLUMNS_OF_A_SKY + 1 + COLUMNS_OF_THE_STROKES;
         let low_ends = rain_ends + 1 + low;
         let end_of_the_bar = paper.end.saturating_sub(high + 1);
         let is_stacked = end_of_the_bar < low_ends + 1 + NARROWEST_BAR;
@@ -85,9 +82,9 @@ pub fn week(roll: &mut Roll, paper: Paper, report: &Report) {
             block.say([paper.first, 2], format!("Low {low}"), black);
             block.say_up_to([c.end, 2], rain, blue);
         } else {
-            let strokes = [c.rain_ends - ColumnsOfAWeek::RAIN, 1];
+            let strokes = [c.rain_ends - COLUMNS_OF_THE_STROKES, 1];
             block.say_up_to([c.rain_ends, 0], rain, blue);
-            block.draw_strokes_of_rain(strokes, ColumnsOfAWeek::RAIN, day.chance.unwrap_or(0.0));
+            block.draw_strokes_of_rain(strokes, day.chance.unwrap_or(0.0));
             block.say_up_to([c.low_ends, 0], low, black);
             bar_from_to(&mut block, 0, c.bar, [day.low, day.high], temps);
         }

@@ -1,4 +1,4 @@
-use super::block::count;
+use super::block::{COLUMNS_OF_THE_STROKES, count};
 use super::paper::{Column, Ink, Paper, Row};
 use super::vignettes::{COLUMNS_OF_A_SKY, ROWS_OF_A_SKY};
 use crate::report::{self, Report};
@@ -7,7 +7,6 @@ use crate::units::{ZeroToOne, initials_of_the_compass};
 use crate::weather::Hour;
 
 const SPACE: usize = 1;
-pub const COLUMNS_OF_THE_STROKES: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stands {
@@ -43,8 +42,7 @@ impl FactOfTheHours {
             let (value, named) = (says.values[i].clone(), says.value_that_needs_no_head(i));
             match says.fact {
                 Fact::ChanceOfRain => {
-                    let below = Below::StrokesOfRain(hour.wetness());
-                    ValueOfAnHour { without_a_head: value.clone(), value, below }
+                    ValueOfAnHour { value, without_a_head: named, below: Below::StrokesOfRain(hour.wetness()) }
                 }
                 Fact::Wind => {
                     let from = initials_of_the_compass(hour.wind_from);
@@ -140,17 +138,11 @@ fn side_by_side(columns: &[(Shows, Width)], [first, end]: [Column; 2]) -> Option
     Some(columns.iter().map(place).collect())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum At {
-    ColumnsFromTheStart(usize),
-    TheEnd,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UnderTheHour {
     pub fact: usize,
     pub row: Row,
-    pub stands: At,
+    pub is_at_the_end: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -172,7 +164,6 @@ impl Columns {
 
     fn with_heads(paper: &Paper, name: usize, temperature: usize, facts: &[FactOfTheHours]) -> Option<Columns> {
         const NARROWEST_RANGE: usize = 5;
-        const SO_IT_BELONGS_TO_THE_TIME_ABOVE: usize = 2;
         const FEWEST_BESIDE_THE_RANGE_WHILE_OTHERS_ARE_NOT: usize = 2;
         let first_beside = facts.iter().take_while(|fact| fact.stands == Stands::UnderTheTime).count();
         let name = facts[..first_beside].iter().map(FactOfTheHours::columns_with_its_head).fold(name, usize::max);
@@ -200,11 +191,7 @@ impl Columns {
         let those_left = (end..facts.len()).filter(|&fact| !facts[fact].head.is_empty());
         let under_the_hour = those_left
             .enumerate()
-            .map(|(k, fact)| UnderTheHour {
-                fact,
-                row: ROWS_OF_A_SKY + k,
-                stands: At::ColumnsFromTheStart(SO_IT_BELONGS_TO_THE_TIME_ABOVE),
-            })
+            .map(|(k, fact)| UnderTheHour { fact, row: ROWS_OF_A_SKY + k, is_at_the_end: false })
             .collect();
         Some(Columns { placed, under_the_hour, have_heads: true })
     }
@@ -214,7 +201,7 @@ impl Columns {
             (Shows::Time, Width::Columns(name)),
             (Shows::Sky, Width::Columns(COLUMNS_OF_A_SKY)),
             (Shows::Range, Width::WhatIsLeft { at_least: 1 }),
-            (Shows::Temperature, Width::Columns(temperature.max(count(TEMPERATURE)))),
+            (Shows::Temperature, Width::Columns(temperature)),
         ];
         let past_the_edge_of_a_tiny_window = [paper.first, paper.end.max(paper.first + least_columns(&columns))];
         let placed = side_by_side(&columns, past_the_edge_of_a_tiny_window).expect("room for the least");
@@ -266,11 +253,11 @@ fn in_pairs_where_they_fit(facts: &[FactOfTheHours], columns: usize) -> Vec<Unde
     for fact in (0..facts.len()).filter(|&fact| !facts[fact].head.is_empty()) {
         let wide = |fact: usize| facts[fact].columns_without_a_head();
         let fits_beside =
-            |last: &&UnderTheHour| last.stands != At::TheEnd && wide(last.fact) + LEAST_BETWEEN + wide(fact) <= columns;
+            |last: &&UnderTheHour| !last.is_at_the_end && wide(last.fact) + LEAST_BETWEEN + wide(fact) <= columns;
         let next_row = under.last().map_or(ROWS_OF_A_SKY, |last| last.row + 1);
         under.push(match under.last().filter(fits_beside) {
-            Some(last) => UnderTheHour { fact, row: last.row, stands: At::TheEnd },
-            None => UnderTheHour { fact, row: next_row, stands: At::ColumnsFromTheStart(0) },
+            Some(last) => UnderTheHour { fact, row: last.row, is_at_the_end: true },
+            None => UnderTheHour { fact, row: next_row, is_at_the_end: false },
         });
     }
     under
@@ -304,9 +291,11 @@ mod tests {
             assert!(row != row_of_the_next || from + count(head) < *next, "{what}: {head}");
         }
         for under in &columns.under_the_hour {
-            let At::ColumnsFromTheStart(from) = under.stands else { continue };
-            let ends = paper.first + from + facts[under.fact].columns_without_a_head();
-            let is_beside = |other: &&UnderTheHour| other.row == under.row && other.stands == At::TheEnd;
+            if under.is_at_the_end {
+                continue;
+            }
+            let ends = paper.first + facts[under.fact].columns_without_a_head();
+            let is_beside = |other: &&UnderTheHour| other.row == under.row && other.is_at_the_end;
             let the_next_starts = match columns.under_the_hour.iter().find(is_beside) {
                 _ if columns.have_heads => columns.across(Shows::Range)[0],
                 Some(other) => paper.end - facts[other.fact].columns_without_a_head(),

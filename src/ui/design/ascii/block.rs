@@ -29,6 +29,9 @@ impl SignAt {
 }
 
 pub const SPACE_AND_MARK_AFTER_THE_WORDS: usize = 2;
+pub const COLUMNS_OF_THE_STROKES: usize = 4;
+const BEFORE_A_TITLE: usize = 3;
+pub const COLUMNS_OF_THE_RULE_AROUND_A_TITLE: usize = BEFORE_A_TITLE + 2;
 
 pub fn count(words: &str) -> usize {
     words.chars().count()
@@ -107,16 +110,15 @@ impl Block {
         }
     }
 
-    pub fn draw_strokes_of_rain(&mut self, at: [usize; 2], columns: usize, wetness: ZeroToOne) {
+    pub fn draw_strokes_of_rain(&mut self, at: [usize; 2], wetness: ZeroToOne) {
         let finer = self.paper.finer();
-        let strokes = "/".repeat((wetness * (columns * finer) as f32).round() as usize);
+        let strokes = "/".repeat((wetness * (COLUMNS_OF_THE_STROKES * finer) as f32).round() as usize);
         for row in 0..finer {
             self.draw(self.sign_at(at).right(finer - 1 - row).down(row), &strokes, self.paper.inks.blue);
         }
     }
 
     pub fn title_in_a_rule(&mut self, first_row: Row, title: &[String]) {
-        const BEFORE_THE_TITLE: usize = 3;
         const HALF_OF_A_CAPITAL: f32 = 0.275;
         const DASH_OVER_ITS_BASELINE: f32 = 0.23;
         let Paper { inks, first, end, .. } = self.paper;
@@ -125,11 +127,11 @@ impl Block {
         let above_the_row = BASELINE_OF_WORDS - HALF_OF_A_CAPITAL - middle_of_the_rule;
         for (i, words) in title.iter().enumerate() {
             let row = (first_row + i) as f32 - above_the_row;
-            self.say_between_the_rows(first + BEFORE_THE_TITLE, row, words, inks.black);
+            self.say_between_the_rows(first + BEFORE_A_TITLE, row, words, inks.black);
         }
         let last_row = first_row + title.len() - 1;
-        let title_ends = first + BEFORE_THE_TITLE + title.last().map_or(0, |words| count(words)) + 1;
-        self.rule(last_row, [first, first + BEFORE_THE_TITLE - 1], inks.quiet);
+        let title_ends = first + BEFORE_A_TITLE + title.last().map_or(0, |words| count(words)) + 1;
+        self.rule(last_row, [first, first + BEFORE_A_TITLE - 1], inks.quiet);
         self.rule(last_row, [title_ends, end], inks.quiet);
     }
 

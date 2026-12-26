@@ -1,8 +1,7 @@
-use super::block::{Block, count};
+use super::block::{Block, COLUMNS_OF_THE_STROKES, SignAt, count};
 use super::card::{self, Card};
 use super::columns::{
-    At, Below, COLUMNS_OF_THE_STROKES, Columns, FactOfTheHours, Placed, Shows, Stands, UnderTheHour,
-    facts_from_under_the_time_on,
+    Below, Columns, FactOfTheHours, Placed, Shows, Stands, UnderTheHour, facts_from_under_the_time_on,
 };
 use super::paper::{Column, Paper, Row};
 use super::range::{Mark, Range};
@@ -121,6 +120,12 @@ impl Hours {
     fn block_of_an_hour(&self, i: usize, paper: Paper, mark: Mark) -> Block {
         let row = &self.rows[i];
         let mut block = Block::new(paper, self.columns.rows_of_an_hour());
+        let another_hour_comes_right_after = i + 1 < self.rows.len() && row.suns.is_empty();
+        if another_hour_comes_right_after && !self.columns.under_the_hour.is_empty() {
+            let under_the_facts = block.sign_at([paper.first, block.rows()]);
+            let under_the_facts = SignAt { row: under_the_facts.row - 1, ..under_the_facts };
+            block.draw(under_the_facts, &"_".repeat(paper.inside() * paper.finer()), paper.inks.quiet);
+        }
         for Placed { shows, across: [from, to] } in self.columns.placed.iter().copied() {
             match shows {
                 Shows::Time => block.say([from, 0], &row.name, paper.inks.black),
@@ -159,11 +164,10 @@ impl Hours {
         let Paper { inks, first, end, .. } = block.paper;
         let fact = &self.facts[under.fact];
         let (hour, ink) = (&fact.of_every_hour[i], inks.rgb(fact.ink));
-        match under.stands {
-            At::ColumnsFromTheStart(columns) => {
-                block.say([first + columns, under.row], &hour.without_a_head, ink);
-            }
-            At::TheEnd => block.say_up_to([end, under.row], &hour.without_a_head, ink),
+        if under.is_at_the_end {
+            block.say_up_to([end, under.row], &hour.without_a_head, ink);
+        } else {
+            block.say([first, under.row], &hour.without_a_head, ink);
         }
         if let (false, Below::StrokesOfRain(wetness)) = (self.columns.have_heads, &hour.below) {
             strokes_under_a_value(block, end, *wetness);
@@ -205,7 +209,8 @@ impl Hours {
         let card = self.card_of(&report, row, s.bubble.side_of_the_row);
         let ground: Rgb = inverted.inks.paper;
         let [x, wide] = [self.paper.x(self.paper.first), self.paper.wide(self.paper.inside())];
-        let highlight = el().absolute(x, 0.0).size(wide, self.paper.tall(tall)).fill(ground.into());
+        let to_the_feet_of_its_words = self.paper.tall(tall) + self.paper.words_hang_below_their_row_by();
+        let highlight = el().absolute(x, 0.0).size(wide, to_the_feet_of_its_words).fill(ground.into());
         el().child(
             el().absolute(0.0, self.paper.tall(row.top))
                 .size(self.paper.width, self.paper.tall(tall))
@@ -232,7 +237,7 @@ impl slide::Marks for Rc<Hours> {
 }
 
 fn strokes_under_a_value(block: &mut Block, end: Column, wetness: ZeroToOne) {
-    block.draw_strokes_of_rain([end - COLUMNS_OF_THE_STROKES, 1], COLUMNS_OF_THE_STROKES, wetness);
+    block.draw_strokes_of_rain([end - COLUMNS_OF_THE_STROKES, 1], wetness);
 }
 
 pub struct List {
