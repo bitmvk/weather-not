@@ -4,10 +4,10 @@ use crate::ui::palette::Rgb;
 use crate::units::ZeroToOne;
 use rune::{El, el, row};
 
-pub fn bars_by_quarter(soon: &NextTwoHours, tallest: f32, bar: impl Fn(ZeroToOne) -> El) -> El {
+pub fn bars_by_quarter(soon: &NextTwoHours, tallest: f32, bar: impl Fn(usize, ZeroToOne) -> El) -> El {
     let most = soon.rate_that_fills_the_height();
-    let bars = soon.millimetres_per_hour_by_quarter.iter();
-    let bars = bars.map(|&amount| row().grow(1.0).flex_basis(0.0).child(bar(amount / most)));
+    let bars = soon.millimetres_per_hour_by_quarter.iter().enumerate();
+    let bars = bars.map(|(quarter, &amount)| row().grow(1.0).flex_basis(0.0).child(bar(quarter, amount / most)));
     row().w_full().h(tallest).items_end().children(bars)
 }
 

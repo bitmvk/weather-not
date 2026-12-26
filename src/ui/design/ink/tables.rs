@@ -1,4 +1,4 @@
-use super::look::{CAPTION, INK, Look, PAPER, QUIET_ON_INK};
+use super::look::{BRUSH, CALM_BRUSH, CAPTION, INK, Look, PAPER, QUIET_ON_INK};
 use super::pages::{GAP, Scenery};
 use super::street::{self, Window};
 use crate::report::{Detail, NextTwoHours, Report};
@@ -8,17 +8,17 @@ use crate::ui::design::row_that_opens_a_day;
 use crate::ui::design::sight::Sight;
 use crate::ui::design::two_hours::{bars_by_quarter, names_of_the_half_hours};
 use crate::ui::palette::{Rgb, rgb};
+use crate::ui::theme::Surface;
 use crate::units::ZeroToOne;
 use rune::{El, Pixels, col, el, row};
 
-const LINE_OVER_A_FACT: f32 = 1.5;
 const NAME: Size = Size::new(15.0, 18.0, 500.0);
 
 fn under_a_line(look: &Look, name: &str) -> El {
     col()
         .grow(1.0)
         .flex_basis(0.0)
-        .child(el().w_full().h(LINE_OVER_A_FACT).fill(PAPER.into()))
+        .child(BRUSH.rule(name, PAPER.into()))
         .child(look.caption.tell(name, NAME, QUIET_ON_INK).pt(9.0))
 }
 
@@ -34,12 +34,14 @@ fn in_columns(cells: Vec<El>, count: usize, gap: f32) -> El {
     col().w_full().gap(gap).children(rows)
 }
 
-pub fn facts(look: &Look, facts: [(String, String); 4]) -> El {
+pub fn facts(look: &Look, facts: &[(String, String)]) -> El {
+    const MOST_IN_A_ROW: usize = 4;
     const VALUE: Size = Size::new(44.0, 48.0, 400.0);
     let widest = |print: Print, words: fn(&(String, String)) -> &String| print.widest(facts.iter().map(words).cloned());
     let widest = widest(Print::new(look.poster, VALUE), |fact| &fact.1)
         .max(widest(Print::new(look.caption, NAME), |fact| &fact.0));
-    let in_a_row = if 4.0 * (widest + GAP) <= look.inner() + GAP { 4 } else { 2 };
+    let fits = MOST_IN_A_ROW as f32 * (widest + GAP) <= look.inner() + GAP;
+    let in_a_row = if fits { MOST_IN_A_ROW } else { MOST_IN_A_ROW / 2 };
     let facts = facts.iter().map(|(name, value)| under_a_line(look, name).child(look.poster.say(value, VALUE, PAPER)));
     in_columns(facts.collect(), in_a_row, 10.0)
 }
@@ -60,15 +62,17 @@ pub fn rain_soon(look: &Look, soon: &NextTwoHours) -> El {
     const TALLEST: f32 = 46.0;
     const LEAST: f32 = 7.0;
     const WIDE: f32 = 13.0;
-    let bar = |share: ZeroToOne| {
+    let bar = |quarter: usize, share: ZeroToOne| {
+        let name = format!("quarter {quarter}");
         if share > 0.0 {
-            el().size(WIDE, (share * TALLEST).max(LEAST)).fill(INK.into())
+            let bar = el().size(WIDE, (share * TALLEST).max(LEAST));
+            BRUSH.paint(bar, &name, Surface::filled(INK))
         } else {
-            el().size(WIDE, LINE_OVER_A_FACT).fill(INK.into())
+            el().w(WIDE).child(BRUSH.rule(&name, INK.into()))
         }
     };
     let within = look.within_a_card();
-    look.card()
+    look.card(&soon.sentence, PAPER)
         .child(look.poster.tell_within(within, &soon.sentence, Size::new(28.0, 31.0, 400.0), INK))
         .child(bars_by_quarter(soon, TALLEST, bar).mt(6.0))
         .child(names_of_the_half_hours(soon, within, Print::new(look.caption, CAPTION), INK))
@@ -104,7 +108,8 @@ fn slice_of_the_roofs(report: &Report, index: usize, roofs: &Pixels, slice: Slic
         temperature: None,
         is_moving: false,
     };
-    street::view(&sight, window)
+    let around = CALM_BRUSH.page_around_a_picture(report.short_name(index), INK.into());
+    el().size(wide, tall).child(street::view(&sight, window)).child(around)
 }
 
 pub fn week(look: &Look, report: &Report, scenery: &Scenery) -> El {

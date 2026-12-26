@@ -3,6 +3,7 @@ use crate::interpolation::{lerp, smoothstep};
 use crate::units::ZeroToOne;
 use rune::shape::{DiagramPathSpec, PathBudget, PathCommand};
 use rune::{Color, El, Shape, el};
+use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Brush {
@@ -11,7 +12,12 @@ pub struct Brush {
 }
 
 impl Brush {
+    pub const FULL_OF_INK: Brush = Brush { deepest_swell: 3.2, most_dry_hairs: 3 };
     pub const CALM: Brush = Brush { deepest_swell: 2.2, most_dry_hairs: 1 };
+
+    pub const fn without_dry_hairs(self) -> Brush {
+        Brush { most_dry_hairs: 0, ..self }
+    }
 
     pub fn most_it_reaches_in(self, surface: Surface) -> f32 {
         let [_, thickest] = THINNEST_AND_THICKEST_EDGE;
@@ -40,6 +46,39 @@ impl Brush {
         el().absolute(0.0, 0.0).w_full().h_full().inert().shape_with(move |size, _| {
             let strips = Patch::new(self, chance, size).strips_around_it();
             strips.into_iter().fold(Shape::new(), |shape, strip| filled(shape, &[strip], page))
+        })
+    }
+
+    pub fn rule(self, name: &str, color: Color) -> El {
+        const ROOM: f32 = 1.5;
+        const WIDE: f32 = 3.4;
+        const TILT: f32 = 1.2;
+        const SHORTEST: ZeroToOne = 0.94;
+        let chance = Chance::of(name);
+        el().w_full().h(ROOM).shape_with(move |[long, tall], _| {
+            let tilt = TILT * (chance.share(0) - 0.5);
+            let stroke = Stroke {
+                from: [0.0, tall / 2.0 - tilt],
+                to: [long * lerp(SHORTEST, 1.0, chance.share(1)), tall / 2.0 + tilt],
+                wide: WIDE,
+                chance: chance.another(1),
+            };
+            let outlines = stroke.with_its_dry_end().into_iter();
+            outlines.fold(Shape::new(), |shape, outline| filled(shape, &[outline], color))
+        })
+    }
+
+    pub fn ring(self, el: El, ground: Color, color: Color) -> El {
+        el.shape_with(move |[wide, _], _| {
+            const STEPS: usize = 24;
+            let radius = |turn: f32| wide / 2.0 - 0.6 + 0.5 * (2.0 * turn + 0.6).sin();
+            let thickness = |turn: f32| 2.7 + 1.5 * (turn - 2.2).sin() + 0.3 * (3.0 * turn).sin();
+            let round = |radius: &dyn Fn(f32) -> f32| -> Outline {
+                let turns = (0..STEPS).map(|i| i as f32 / STEPS as f32 * TAU);
+                turns.map(|turn| [turn.cos(), turn.sin()].map(|way| wide / 2.0 + radius(turn) * way)).collect()
+            };
+            let shape = filled(Shape::new(), &[round(&radius)], color);
+            filled(shape, &[round(&|turn| radius(turn) - thickness(turn))], ground)
         })
     }
 
@@ -327,4 +366,144 @@ fn dry_hairs(chance: Chance, wide: f32, most: usize) -> Vec<DryHair> {
         })
     };
     at_a_side(Side::Top).chain(at_a_side(Side::Foot)).collect()
+}
+
+struct Stroke {
+    from: [f32; 2],
+    to: [f32; 2],
+    wide: f32,
+    chance: Chance,
+}
+
+impl Stroke {
+    fn long(&self) -> f32 {
+        (self.to[0] - self.from[0]).hypot(self.to[1] - self.from[1]).max(1.0)
+    }
+
+    fn beside(&self, along: f32, aside: f32) -> [f32; 2] {
+        let long = self.long();
+        let way = [0, 1].map(|axis| (self.to[axis] - self.from[axis]) / long);
+        [self.from[0] + way[0] * along - way[1] * aside, self.from[1] + way[1] * along + way[0] * aside]
+    }
+
+    fn outline(&self, half_wide: impl Fn(f32) -> f32) -> Outline {
+        const STEP: f32 = 7.0;
+        const START: f32 = 1.2;
+        const SWAY: f32 = 1.6;
+        const LONG_SWAY: f32 = 80.0;
+        let long = self.long();
+        let steps = (long / STEP).ceil();
+        let alongs = [0.0, START].into_iter().chain((1..=steps as usize).map(|i| long * i as f32 / steps));
+        let side = |sign: f32| {
+            let point = |along: f32| {
+                let sway = SWAY * (self.chance.another(2).wave(along / LONG_SWAY) - 0.5);
+                self.beside(along, sway + sign * half_wide(along))
+            };
+            alongs.clone().map(point).collect::<Outline>()
+        };
+        side(-1.0).into_iter().chain(side(1.0).into_iter().rev()).collect()
+    }
+
+    fn body(&self) -> Outline {
+        const LONG_SWELL: f32 = 58.0;
+        const THINNEST_AND_THICKEST: [f32; 2] = [0.27, 0.74];
+        let [thinnest, thickest] = THINNEST_AND_THICKEST;
+        self.outline(|along| {
+            let start = (along / (0.9 * self.wide)).clamp(0.0, 1.0);
+            let start = (1.0 - (1.0 - start).powi(2)).sqrt().max(0.16);
+            let end = ((self.long() - along) / (0.3 * self.long()).min(70.0)).clamp(0.02, 1.0).powf(0.6);
+            self.wide * lerp(thinnest, thickest, self.chance.wave(along / LONG_SWELL)) * start * end
+        })
+    }
+
+    fn with_its_dry_end(&self) -> Vec<Outline> {
+        const SHORTEST_THAT_RUNS_DRY: f32 = 60.0;
+        const ABOVE_AND_BELOW: [f32; 2] = [-0.4, 0.42];
+        let long = self.long();
+        let hairs = ABOVE_AND_BELOW.into_iter().zip(5..).filter(|_| long > SHORTEST_THAT_RUNS_DRY);
+        let hairs = hairs.map(|(aside, number)| {
+            let own = self.chance.another(number);
+            let hair = Stroke {
+                from: self.beside(long * lerp(0.60, 0.76, own.share(0)), aside * self.wide),
+                to: self.beside(long * lerp(0.90, 1.0, own.share(1)), 1.15 * aside * self.wide),
+                wide: 0.2 * self.wide,
+                chance: own,
+            };
+            hair.outline(|along| hair.wide * (along.min(hair.long() - along) / 6.0).clamp(0.1, 0.6))
+        });
+        std::iter::once(self.body()).chain(hairs).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NAMES: [&str; 8] = ["Rain", "Temp", "Wind", "Humidity", "street", "hours", "The week", "Rain easing slowly"];
+    const SIZES: [[f32; 2]; 6] =
+        [[3.0, 8.0], [22.0, 22.0], [64.0, 28.0], [120.0, 52.0], [344.0, 130.0], [344.0, 4000.0]];
+
+    fn patches(brush: Brush) -> impl Iterator<Item = Patch> {
+        NAMES.into_iter().flat_map(move |name| SIZES.map(|size| Patch::new(brush, Chance::of(name), size)))
+    }
+
+    fn outline(name: &str) -> Outline {
+        Patch::new(Brush::FULL_OF_INK, Chance::of(name), [344.0, 130.0]).outline()
+    }
+
+    #[test]
+    fn a_name_has_the_same_shape_every_time_and_the_day_after_has_another() {
+        const DAYS: [&str; 8] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"];
+        for pair in DAYS.windows(2) {
+            assert!(outline(pair[0]) == outline(pair[0]), "{pair:?}");
+            assert!(outline(pair[0]) != outline(pair[1]), "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn a_long_list_has_only_so_many_shapes() {
+        let mut shapes: Vec<Outline> = Vec::new();
+        for shape in (0..500).map(|number| outline(&number.to_string())) {
+            if !shapes.contains(&shape) {
+                shapes.push(shape);
+            }
+        }
+        assert_eq!(shapes.len(), SHAPES_OF_ONE_SIZE_AS_THE_SCREEN_KEEPS_EVERY_OUTLINE as usize);
+    }
+
+    #[test]
+    fn a_shape_stays_in_its_box_and_reaches_in_no_further_than_the_brush_says() {
+        for brush in [Brush::FULL_OF_INK, Brush::CALM] {
+            let edge = Surface::default().with_an_edge(1.5, Color::srgb(0));
+            for patch in patches(brush.without_dry_hairs()) {
+                let [wide, tall] = patch.size;
+                let outlines = [patch.outline()].into_iter().chain(patch.outlines_of_an_edge(1.5));
+                for [x, y] in outlines.flatten() {
+                    let from_the_nearest_side = x.min(wide - x).min(y).min(tall - y);
+                    assert!(from_the_nearest_side >= 0.0, "{x} {y} is outside {wide} by {tall}");
+                    assert!(from_the_nearest_side <= brush.most_it_reaches_in(edge), "{x} {y} in {wide} by {tall}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dry_hairs_stay_out_of_the_words() {
+        const LEAST_ABOVE_AND_BELOW_WORDS: f32 = 10.0;
+        let names = (0..200).map(|number| number.to_string());
+        let patches = names.map(|name| Patch::new(Brush::FULL_OF_INK, Chance::of(&name), [344.0, 130.0]));
+        let gaps =
+            patches.flat_map(|patch| patch.dry_hairs.iter().map(|hair| patch.gap_left_by(hair)).collect::<Vec<_>>());
+        let gaps: Outline = gaps.flatten().collect();
+        assert!(!gaps.is_empty());
+        for [x, y] in gaps {
+            assert!(y.min(130.0 - y) < LEAST_ABOVE_AND_BELOW_WORDS, "a dry hair at {x} {y} runs through the words");
+        }
+    }
+
+    #[test]
+    fn small_things_have_no_dry_hairs() {
+        let small = NAMES.map(|name| Patch::new(Brush::FULL_OF_INK, Chance::of(name), [344.0, 48.0]));
+        assert!(small.iter().all(|patch| patch.dry_hairs.is_empty()));
+    }
 }

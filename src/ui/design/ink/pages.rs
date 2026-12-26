@@ -1,12 +1,13 @@
 use super::chart::Chart;
 use super::hours;
-use super::look::{BODY, CAPTION, HEADLINE, INK, Look, MARGIN, NUMBER, PADDING, PAPER, REMARK, TITLE, WARNING};
+use super::look::{BODY, BRUSH, CAPTION, HEADLINE, INK, Look, MARGIN, NUMBER, PADDING, PAPER, REMARK, TITLE, WARNING};
 use super::street::{self, Drawing, Window, ink_on_the_sky};
 use super::tables::{details, facts, rain_soon, week};
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
+use crate::ui::brush::Brush;
 use crate::ui::design::bars::{Days, SettingsCityAndMap};
 use crate::ui::design::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
 use crate::ui::design::hours_on_a_page::Hours;
@@ -19,6 +20,7 @@ use crate::ui::design::{
     severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
 };
 use crate::ui::parts::{Icon, always_in_its_place};
+use crate::ui::theme::Surface;
 use crate::units::initials_of_the_compass;
 use rune::{Cx, El, Pixels, ScrollSpec, col, el, row};
 use std::rc::Rc;
@@ -49,6 +51,7 @@ pub struct WindowOnTheStreet<'a> {
     pub zoom: f32,
     pub drawing: &'a Pixels,
     pub is_moving: bool,
+    pub brush: Brush,
 }
 
 pub fn street_with_the_temperature(poster: Letters, sight: &Sight, on: WindowOnTheStreet, temperature: &str) -> El {
@@ -56,7 +59,7 @@ pub fn street_with_the_temperature(poster: Letters, sight: &Sight, on: WindowOnT
     const TOP_OF_THE_NUMBER: f32 = 18.0;
     const X_OF_THE_NUMBER: f32 = 184.0;
     const TOP_AND_FOOT_OF_THE_DIGITS: [f32; 2] = [26.0, 109.0];
-    let WindowOnTheStreet { size: [wide, tall], zoom, drawing, is_moving } = on;
+    let WindowOnTheStreet { size: [wide, tall], zoom, drawing, is_moving, brush } = on;
     const ROOM_FOR_THE_NUMBER: f32 = 140.0;
     let left_out = (street::WIDE - wide / zoom) / 2.0;
     let times = zoom.min(tall / ROOM_FOR_THE_NUMBER);
@@ -82,16 +85,17 @@ pub fn street_with_the_temperature(poster: Letters, sight: &Sight, on: WindowOnT
         is_moving,
     };
     let number = letters.say(temperature, size, ink_on_the_sky(sight)).absolute(left, TOP_OF_THE_NUMBER * times);
-    el().size(wide, tall).child(street::view(sight, window).absolute(0.0, 0.0)).child(number)
+    el().size(wide, tall)
+        .child(street::view(sight, window).absolute(0.0, 0.0))
+        .child(brush.page_around_a_picture("street", INK.into()))
+        .child(number)
 }
 
 fn tag(look: &Look, words: &str, size: Size) -> El {
     let within = look.inner() - 2.0 * (GAP + 11.0);
-    el().px(11.0)
-        .pt(4.0)
-        .pb(5.0)
-        .fill(PAPER.into())
-        .border(1.5, INK.into())
+    let surface = Surface::filled(PAPER).with_an_edge(1.5, INK);
+    BRUSH
+        .paint(el().px(11.0).pt(4.0).pb(5.0), words, surface)
         .child(look.caption.tell_in_even_lines(within, words, size, INK))
 }
 
@@ -109,6 +113,7 @@ fn panel(look: &Look, panel: Panel, temperature: &str, caption: &str) -> El {
         zoom: look.inner() / street::WIDE,
         drawing: &scenery.street(&sight),
         is_moving,
+        brush: BRUSH,
     };
     let caption = (!caption.is_empty()).then(|| tag(look, caption, CAPTION).pin(Some(6.0), None, None, Some(12.0)));
     street_with_the_temperature(look.poster, &sight, on, temperature).children(caption)
@@ -134,19 +139,16 @@ fn strip_of_the_street(look: &Look, scenery: &Scenery, sight: &Sight, words: &st
     let picture = street::view(sight, window).absolute(0.0, 0.0);
     let words =
         col().w_full().min_h(tall).pt(26.0).px(GAP).pb(6.0).justify_end().child(row().child(tag(look, words, REMARK)));
-    el().w_full().fill(INK.into()).child(picture).child(words)
+    let around = BRUSH.page_around_a_picture("foot of the street", INK.into());
+    el().w_full().fill(INK.into()).child(picture).child(around).child(words)
 }
 
 fn barry(look: &Look, head: &str, tail: &str) -> El {
     let within = look.within_a_card();
     let tail = (!tail.is_empty()).then(|| look.book.tell_in_even_lines(within, tail, BODY, INK));
-    col()
-        .w_full()
-        .px(PADDING)
-        .pt(16.0)
-        .pb(18.0)
-        .gap(9.0)
-        .fill(PAPER.into())
+    let card = col().w_full().px(PADDING).pt(16.0).pb(18.0).gap(9.0);
+    BRUSH
+        .paint(card, head, Surface::filled(PAPER))
         .child(look.poster.tell_within(within, head, HEADLINE, INK))
         .children(tail)
 }
@@ -245,8 +247,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
     let headline = match report.headline() {
         Headline::Warning { title, remark } => {
             let within = look.within_a_card();
-            severe_sign_that_opens_the_warnings(look.card(), title, remark)
-                .fill(WARNING.into())
+            severe_sign_that_opens_the_warnings(look.card(title, WARNING), title, remark)
                 .child(look.poster.tell_within(within, title, HEADLINE, PAPER))
                 .child(look.book.tell_in_even_lines(within, remark, BODY, PAPER))
         }
@@ -266,8 +267,9 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
             .px(14.0)
             .py(10.0)
             .gap(10.0)
-            .items_center()
-            .fill(PAPER.into())
+            .items_center();
+        let sign = BRUSH
+            .paint(sign, &alert.title, Surface::filled(PAPER))
             .child(Icon::Warning.draw(22.0, INK))
             .child(look.book.say(&alert.title, BODY.weighing(600.0), INK).wrap().grow(1.0).shrink())
             .child(Icon::Right.draw(16.0, INK));
@@ -303,7 +305,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
         .w_full()
         .gap(GAP)
         .child(in_the_margins(headline))
-        .child(in_the_margins(facts(look, of_now)))
+        .child(in_the_margins(facts(look, &of_now)))
         .child(always_in_its_place(advisory))
         .child(always_in_its_place(soon))
         .child(in_the_margins(strip_of_the_street(look, scenery, sight, about_the_hours)))
@@ -336,9 +338,10 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let date = format!("{}, {}", report.date_of(index), report.away(index));
     let facts = [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)];
     let within = look.within_a_card();
-    let about_the_day = look.card().child(look.poster.tell_within(within, date, TITLE, INK)).child(
-        col().w_full().gap(4.0).children(facts.map(|fact| look.book.tell_in_even_lines(within, &fact, BODY, INK))),
-    );
+    let about_the_day =
+        look.card(&date, PAPER).child(look.poster.tell_within(within, date.as_str(), TITLE, INK)).child(
+            col().w_full().gap(4.0).children(facts.map(|fact| look.book.tell_in_even_lines(within, &fact, BODY, INK))),
+        );
     let after_the_hours = in_the_margins(
         col()
             .w_full()
@@ -397,7 +400,11 @@ fn days(look: &Look) -> Days {
         date: (look.poster, DAY),
         ink: PAPER,
         ink_when_shown: INK,
-        dressed: Box::new(|tab, is_shown| if is_shown { tab.fill(PAPER.into()) } else { tab }),
+        dressed: Box::new(
+            |tab, is_shown| {
+                if is_shown { BRUSH.paint(tab, "day that is shown", Surface::filled(PAPER)) } else { tab }
+            },
+        ),
     }
 }
 

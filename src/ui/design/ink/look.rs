@@ -1,14 +1,18 @@
 use crate::ui::app::State;
+use crate::ui::brush::Brush;
 use crate::ui::design::grouped::{Letters, Size};
 use crate::ui::design::times_the_letters;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::family;
+use crate::ui::theme::Surface;
 use rune::{Cx, El, col};
 
 pub const INK: Rgb = rgb(0x101114);
 pub const PAPER: Rgb = rgb(0xD8D7D3);
 pub const QUIET_ON_INK: Rgb = rgb(0xC0BFBB);
 pub const WARNING: Rgb = rgb(0x9C3118);
+pub const BRUSH: Brush = Brush::FULL_OF_INK;
+pub const CALM_BRUSH: Brush = Brush::CALM.without_dry_hairs();
 pub const MARGIN: f32 = 8.0;
 pub const PADDING: f32 = 14.0;
 
@@ -55,8 +59,9 @@ impl Look {
         self.book.times > 1.25
     }
 
-    pub fn card(&self) -> El {
-        col().w_full().px(PADDING).pt(14.0).pb(16.0).gap(6.0).fill(PAPER.into())
+    pub fn card(&self, name: &str, ground: Rgb) -> El {
+        let card = col().w_full().px(PADDING).pt(14.0).pb(16.0).gap(6.0);
+        BRUSH.paint(card, name, Surface::filled(ground))
     }
 
     pub fn within_a_card(&self) -> f32 {
@@ -65,7 +70,7 @@ impl Look {
 
     pub fn title_and_remark(&self, title: &str, remark: Option<&str>) -> El {
         let within = self.within_a_card();
-        self.card()
+        self.card(title, PAPER)
             .child(self.poster.tell_within(within, title, TITLE, INK))
             .children(remark.map(|words| self.caption.tell_in_even_lines(within, words, REMARK, INK)))
     }

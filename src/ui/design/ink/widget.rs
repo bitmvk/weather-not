@@ -1,4 +1,4 @@
-use super::look::{BODY, INK, PAPER, QUIET_ON_INK, WARNING};
+use super::look::{BODY, BRUSH, CALM_BRUSH, INK, PAPER, QUIET_ON_INK, WARNING};
 use super::pages::{WindowOnTheStreet, street_with_the_temperature};
 use super::street::{self, Drawing};
 use crate::ui::design::PixelsPerPoint;
@@ -42,7 +42,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         weight_of_a_name: 600.0,
         thickness_of_a_line: 3.0,
         roundness: 0.0,
-        brush: None,
+        brush: Some(CALM_BRUSH),
         emblem: &|look, reading, room| emblem(look, &sight, reading, room),
     };
     widget::view(widget, size, look)
@@ -60,6 +60,7 @@ fn emblem(look: &widget::Look, sight: &Sight, reading: Reading, [wide, tall]: [f
         zoom,
         drawing: &Drawing::under(sight).pixels(),
         is_moving: false,
+        brush: BRUSH.without_dry_hairs(),
     };
     street_with_the_temperature(look.letters_of_a_headline, sight, window, &reading.temperature)
 }

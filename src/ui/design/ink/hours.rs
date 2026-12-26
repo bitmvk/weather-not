@@ -1,11 +1,12 @@
 use super::chart::{Chart, Row};
-use super::look::{BODY, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
+use super::look::{BODY, BRUSH, CALM_BRUSH, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
 use crate::ui::design::hours_on_a_page::{self, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard};
 use crate::ui::design::kept::Kept;
 use crate::ui::palette::Rgb;
+use crate::ui::theme::Surface;
 use crate::weather::Hour;
 use rune::{Curve, El, Pixels, Spring, el};
 
@@ -13,24 +14,22 @@ const TEMPERATURE: Size = Size::new(30.0, 32.0, 400.0);
 const HEAD: Size = Size::new(14.0, 18.0, 500.0);
 const TITLE_OF_A_CARD: Size = Size::new(28.0, 32.0, 400.0);
 const LINE_OF_A_FRAME: f32 = 2.5;
+const BESIDE_THE_WORDS: f32 = 20.0;
 
 pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
     const DOT: f32 = 22.0;
-    const BESIDE_THE_WORDS: f32 = 20.0;
     let ground_and_ink = |hour: &Hour| if starts_in_the_dark(report, hour) { [INK, PAPER] } else { [PAPER, INK] };
     let one_ink = |ink: Rgb| InksOfARow { ink, quiet: ink, rain: ink, wind: ink };
-    let framed = |ground: Rgb, ink: Rgb| el().fill(ground.into()).border(LINE_OF_A_FRAME, ink.into());
-    let book = |weight: f32| Print::new(look.book, BODY.weighing(weight));
     let temperature = Print::new(look.poster, TEMPERATURE);
     let look_of_the_hours = hours_on_a_page::Look {
         width: look.width,
         left: BESIDE_THE_WORDS,
         right: BESIDE_THE_WORDS,
-        time: book(500.0),
+        time: book(look, 500.0),
         temperature,
-        time_and_temperature_that_stand_out: [book(600.0), temperature],
-        small: book(500.0),
-        rain: book(600.0),
+        time_and_temperature_that_stand_out: [book(look, 600.0), temperature],
+        small: book(look, 500.0),
+        rain: book(look, 600.0),
         head: Print::new(look.caption, HEAD),
         inks_of_the_heads: one_ink(QUIET_ON_INK),
         inks: &|hour| one_ink(ground_and_ink(hour)[1]),
@@ -38,21 +37,22 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         below_the_rows: 10.0,
         glide: Curve::Spring(Spring::new(0.24, 0.0)),
         picked: &|[wide, tall], hour| {
-            let frame = el().w_full().h_full().border(LINE_OF_A_FRAME, ground_and_ink(hour)[1].into());
+            let line = Surface::default().with_an_edge(LINE_OF_A_FRAME, ground_and_ink(hour)[1]);
+            let frame = CALM_BRUSH.paint(el().w_full().h_full(), "picked hour", line);
             el().size(wide, tall).px(MARGIN).child(frame)
         },
         dot: &|hour| {
             let [ground, ink] = ground_and_ink(hour);
-            framed(ground, ink)
+            CALM_BRUSH.ring(el(), ground.into(), ink.into())
         },
         size_of_the_dot: DOT,
         card: CardOfAnHour {
-            look: framed(PAPER, INK),
+            look: CALM_BRUSH.paint(el(), "card of an hour", Surface::filled(PAPER).with_an_edge(LINE_OF_A_FRAME, INK)),
             inks: [INK, INK],
             words: WordsOfACard {
                 title: Print::new(look.poster, TITLE_OF_A_CARD),
-                name: book(500.0),
-                value: book(600.0),
+                name: book(look, 500.0),
+                value: book(look, 600.0),
             },
         },
     };
@@ -61,8 +61,14 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         let above = drawn.above_the_rows;
         let chart = chart(look, report, of_the_rows, drawn);
         let pixels = kept.get(&chart, Chart::pixels);
-        el().pt(above).child(chart.view(&pixels))
+        let around = BRUSH.without_dry_hairs().page_around_a_picture("hours", INK.into());
+        let around = el().absolute(MARGIN, above).size(look.inner(), chart.tall).child(around);
+        el().child(el().pt(above).child(chart.view(&pixels))).child(around)
     })
+}
+
+fn book(look: &Look, weight: f32) -> Print {
+    Print::new(look.book, BODY.weighing(weight))
 }
 
 fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {

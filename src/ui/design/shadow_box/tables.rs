@@ -30,7 +30,7 @@ fn slit(look: &Look, size: [f32; 2]) -> El {
 pub fn rain_soon(look: &Look, soon: &NextTwoHours) -> El {
     const TALLEST: f32 = 52.0;
     let quiet = look.colours.on_the_front.quiet;
-    let hole = |share: ZeroToOne| {
+    let hole = |_, share: ZeroToOne| {
         if share > 0.0 {
             slit(look, [SLIT, (share * TALLEST).max(SLIT)])
         } else {
