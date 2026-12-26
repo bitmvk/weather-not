@@ -18,7 +18,10 @@ const BESIDE_THE_WORDS: f32 = 20.0;
 
 pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
     const DOT: f32 = 22.0;
-    let ground_and_ink = |hour: &Hour| if starts_in_the_dark(report, hour) { [INK, PAPER] } else { [PAPER, INK] };
+    let is_dark = |hour: &&Hour| report.is_between_sunset_and_sunrise(hour.time);
+    let starts_of_dark_hours: Vec<_> = hours.hours.iter().filter(is_dark).map(|hour| hour.time).collect();
+    let starts_in_the_dark = |hour: &Hour| starts_of_dark_hours.contains(&hour.time);
+    let ground_and_ink = |hour: &Hour| if starts_in_the_dark(hour) { [INK, PAPER] } else { [PAPER, INK] };
     let one_ink = |ink: Rgb| InksOfARow { ink, quiet: ink, rain: ink, wind: ink };
     let temperature = Print::new(look.poster, TEMPERATURE);
     let look_of_the_hours = hours_on_a_page::Look {
@@ -59,7 +62,7 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
     let of_the_rows = hours.hours;
     hours_on_a_page::view(s, look_of_the_hours, report, hours, |drawn| {
         let above = drawn.above_the_rows;
-        let chart = chart(look, report, of_the_rows, drawn);
+        let chart = chart(look, &starts_in_the_dark, of_the_rows, drawn);
         let pixels = kept.get(&chart, Chart::pixels);
         let around = BRUSH.without_dry_hairs().page_around_a_picture("hours", INK.into());
         let around = el().absolute(MARGIN, above).size(look.inner(), chart.tall).child(around);
@@ -71,7 +74,7 @@ fn book(look: &Look, weight: f32) -> Print {
     Print::new(look.book, BODY.weighing(weight))
 }
 
-fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
+fn chart(look: &Look, starts_in_the_dark: &dyn Fn(&Hour) -> bool, hours: &[Hour], drawn: Drawn) -> Chart {
     const AROUND_THE_RAIN: f32 = 9.0;
     let Drawn { columns, rows, line, likely, end_of_the_suns, .. } = drawn;
     let panel = [MARGIN, look.width - MARGIN];
@@ -80,7 +83,7 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
         .first()
         .map_or([0.0; 2], |nearest| [nearest.ends_at - nearest.wide - AROUND_THE_RAIN, panel[1] - 4.0]);
     let rows_with_the_suns_below_them = hours.iter().enumerate().flat_map(|(i, hour)| {
-        let is_dark = starts_in_the_dark(report, hour);
+        let is_dark = starts_in_the_dark(hour);
         let foot = rows.hours[i] + rows.tall;
         let next = rows.hours.get(i + 1).copied().unwrap_or(rows.height);
         let rain = if hour.wetness() > 0.0 { hour.chance.unwrap_or(1.0) } else { 0.0 };
@@ -88,7 +91,7 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
         [Some(Row { until: foot, is_dark, rain }), sun].into_iter().flatten()
     });
     let turns = hours.windows(2).enumerate().filter_map(|(i, pair)| {
-        let [is_dark, will_be_dark] = [&pair[0], &pair[1]].map(|hour| starts_in_the_dark(report, hour));
+        let [is_dark, will_be_dark] = [&pair[0], &pair[1]].map(starts_in_the_dark);
         let (from, until) = (rows.hours[i] + rows.tall, rows.hours[i + 1]);
         (is_dark != will_be_dark).then_some(Turn { from, until, is_into_the_dark: will_be_dark })
     });
@@ -105,8 +108,4 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
         where_it_rains,
         words_in_the_rain: drawn.words_of_the_facts_in_a_row,
     }
-}
-
-fn starts_in_the_dark(report: &Report, hour: &Hour) -> bool {
-    report.is_between_sunset_and_sunrise(hour.time)
 }
