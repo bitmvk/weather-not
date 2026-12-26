@@ -206,7 +206,8 @@ impl State {
     }
 
     pub fn report(&self) -> Option<Report<'_>> {
-        Some(Report::new(self.place()?, self.forecast()?, &self.desk.script, self.units(), self.now))
+        let (place, forecast, settings) = (self.place()?, self.forecast()?, &self.settings);
+        Some(Report::new(place, forecast, &self.desk.script, self.units(), &settings.shown, self.now))
     }
 
     pub fn home(&self) -> Home<'_> {

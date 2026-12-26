@@ -1,6 +1,7 @@
 use super::sky::Look;
 use super::widget::{Tap, Widget};
 use crate::report::{Headline, Report};
+use crate::shown::Shown;
 use crate::units::{Celsius, Extent, ZeroToOne, chance_worth_saying};
 use crate::weather::{Day, Hour, Sky};
 use rune::{El, el};
@@ -43,7 +44,7 @@ pub fn temperatures_of(parts: &[Part]) -> Extent {
 impl<'a> Face<'a> {
     pub fn once_there_is_a_forecast(widget: &'a Widget, size: [f32; 2]) -> Option<Face<'a>> {
         let (place, forecast) = (widget.place.as_ref()?, widget.forecast.as_deref()?);
-        let report = Report::new(place, forecast, &widget.desk.script, widget.units, widget.now);
+        let report = Report::new(place, forecast, &widget.desk.script, widget.units, Shown::THE_USUAL, widget.now);
         let look = Look::of_report(&report);
         Some(Face { widget, report, look, size })
     }
