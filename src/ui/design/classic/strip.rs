@@ -296,17 +296,12 @@ impl Hours<'_> {
             self.columns.feels.iter().map(|feels| {
                 ending_at(124.0, 3.0, print(&feels.values[i], SIZE_OF_A_NUMBER, 400.0, WHITE.alpha(0.72)))
             });
-        let at_the_right = self.columns.at_the_right.iter().map(|AtTheRight { column, ends_at }| {
+        let at_the_right = self.columns.at_the_right.iter().flat_map(|AtTheRight { column, ends_at }| {
             let end = from_the_edge_of_the_row(*ends_at);
-            let value = &column.values[i];
-            match column.fact {
-                Fact::ChanceOfRain => ending_at(end, 3.0, number(value, 600.0)),
-                Fact::Wind => el()
-                    .absolute(0.0, 0.0)
-                    .child(wind_arrow(hour.wind_from, WHITE).absolute(end - 37.0, 6.0))
-                    .child(ending_at(end, 3.0, number(value, 400.0))),
-                _ => ending_at(end, 3.0, number(value, 400.0)),
-            }
+            let weight = if column.fact == Fact::ChanceOfRain { 600.0 } else { 400.0 };
+            let arrow = || wind_arrow(hour.wind_from, WHITE).absolute(end - 37.0, 6.0);
+            let arrow = (column.fact == Fact::Wind).then(arrow);
+            arrow.into_iter().chain([ending_at(end, 3.0, number(&column.values[i], weight))])
         });
         let below = (!self.columns.below.is_empty()).then(|| {
             print(self.columns.facts_below(i), SIZE_OF_A_HEAD, 400.0, WHITE.alpha(0.8)).absolute(12.0, ROW - 4.0)

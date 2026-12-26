@@ -2,7 +2,9 @@ use super::picture::{bar_from_to, weather};
 use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::report::{self, Detail, FactOfAnHour, Report};
 use crate::shown::Fact;
-use crate::ui::design::{button_that_closes_the_details, row_that_opens_a_day, row_that_opens_an_hour};
+use crate::ui::design::{
+    button_that_closes_the_details, details_read_aloud, row_that_opens_a_day, row_that_opens_an_hour,
+};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::wind_arrow;
 use crate::units::UnixSeconds;
@@ -129,10 +131,7 @@ fn row_of_an_hour(g: Grid, report: &Report, hour: &Hour, columns: &ColumnsOfTheH
         let words = g.say(column.says.value_that_needs_no_head(i), ink(column.colour()));
         el().w_full().h(LINE_BELOW).child(g.from(HOUR_SKY, words))
     });
-    row_that_opens_an_hour(report, hour, is_open)
-        .w_full()
-        .fill(ground.into())
-        .child(col().w_full().child(row).children(below))
+    row_that_opens_an_hour(report, hour, is_open).w_full().flex_wrap().fill(ground.into()).child(row).children(below)
 }
 
 fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
@@ -150,6 +149,7 @@ fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
         .child(g.say(sky, YELLOW))
         .child(g.say(fall, WHITE))
         .child(row().w_full().flex_wrap().gaps(g.letter, 4.0).children(report.facts_of(hour).into_iter().map(fact)))
+        .child(details_read_aloud(report, hour))
 }
 
 pub fn week(g: Grid, report: &Report) -> El {

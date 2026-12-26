@@ -1,7 +1,7 @@
 use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
 use crate::report::{FactOfAnHour, Fall, Report};
 use crate::ui::app::State;
-use crate::ui::design::button_that_closes_the_details;
+use crate::ui::design::{button_that_closes_the_details, details_read_aloud};
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::print;
 use crate::ui::tide::{Card, RADIUS, Tide};
@@ -63,7 +63,7 @@ fn details(s: &State, report: &Report, hour: &Hour, is_moving: bool) -> El {
         .gap(12.0)
         .child(fall_and_sky(report, hour, fall))
         .child(facts(report, hour));
-    el().size(SIZE[0], SIZE[1]).child(card.absolute(0.0, 0.0)).child(content)
+    el().size(SIZE[0], SIZE[1]).child(card.absolute(0.0, 0.0)).child(content).child(details_read_aloud(report, hour))
 }
 
 fn quiet(words: impl Into<String>, size: f32) -> El {

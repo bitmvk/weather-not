@@ -1,4 +1,3 @@
-use super::DAY;
 use super::sun::centuries_since_2000;
 use crate::units::{UnixSeconds, ZeroToOne};
 
@@ -11,9 +10,9 @@ pub enum Phase {
 }
 
 impl Phase {
-    pub fn on_the_day_from(local_midnight: UnixSeconds) -> Phase {
+    pub fn on_the_day_between(midnights: [UnixSeconds; 2]) -> Phase {
         let is_waxing_at = |time| degrees_past_the_new_moon_by_meeus(time) < 180.0;
-        match [local_midnight, local_midnight + DAY].map(is_waxing_at) {
+        match midnights.map(is_waxing_at) {
             [true, true] => Phase::Waxing,
             [true, false] => Phase::Full,
             [false, false] => Phase::Waning,
@@ -52,7 +51,11 @@ fn degrees_past_the_new_moon_by_meeus(time: UnixSeconds) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::weather::HOUR;
+    use crate::weather::{DAY, HOUR};
+
+    fn phase_from(midnight: UnixSeconds) -> Phase {
+        Phase::on_the_day_between([midnight, midnight + DAY])
+    }
 
     fn time(text: &str) -> UnixSeconds {
         text.parse::<jiff::Timestamp>().unwrap().as_second()
@@ -77,7 +80,7 @@ mod tests {
 
     #[test]
     fn a_full_moon_is_named_on_its_own_day_alone() {
-        let day = |midnight: &str| Phase::on_the_day_from(time(midnight));
+        let day = |midnight: &str| phase_from(time(midnight));
         assert_eq!(day("2025-03-13T00:00:00Z"), Phase::Waxing);
         assert_eq!(day("2025-03-14T00:00:00Z"), Phase::Full);
         assert_eq!(day("2025-03-15T00:00:00Z"), Phase::Waning);
@@ -86,7 +89,7 @@ mod tests {
     #[test]
     fn every_month_goes_through_every_phase_in_order() {
         let first = time("2026-01-01T00:00:00Z");
-        let mut phases: Vec<Phase> = (0..365).map(|day| Phase::on_the_day_from(first + day * DAY)).collect();
+        let mut phases: Vec<Phase> = (0..365).map(|day| phase_from(first + day * DAY)).collect();
         phases.dedup();
         for pair in phases.windows(2) {
             assert_eq!(pair[1] as usize, (pair[0] as usize + 1) % 4, "{pair:?}");

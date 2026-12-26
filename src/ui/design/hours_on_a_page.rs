@@ -1,5 +1,4 @@
 use super::chart::LEAST_DEGREES_IN_THE_HOURS;
-use super::details_read_aloud;
 use super::floating_card::{self, FROM_THE_ROW, Line, room_for_a_card};
 use super::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
 use super::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
@@ -328,10 +327,10 @@ impl Columns {
         let inks = look.inks_of_the_heads;
         let feels = self.feels.iter().map(|feels| (self.end_of_the_feeling, feels.head, inks.quiet));
         let others = self.at_the_right.iter().map(|other| (other.ends_at, other.column.head, inks.wind));
-        let heads = feels.chain(others).map(|(end, head, ink)| ending_at(end, look.head.say(head, ink)));
+        let heads = feels.chain(others).map(|(end, head, ink)| ending_at(end, 0.0, look.head.say(head, ink)));
         place
             .child(look.head.say("Time", inks.quiet).absolute(look.left, 0.0))
-            .child(ending_at(self.end_of_the_temperature, look.head.say("Temp", inks.quiet)))
+            .child(ending_at(self.end_of_the_temperature, 0.0, look.head.say("Temp", inks.quiet)))
             .children(heads)
     }
 
@@ -362,26 +361,31 @@ impl Columns {
                 .children(lines_below);
             return row_of_the_hour.child(words);
         }
+        let tall_of_the_lines_below = self.below.lines.len() as f32 * look.small.height();
+        let number_ending_at = |x: f32, number: El| ending_at(x, tall_of_the_lines_below, number);
         let feels = self
             .feels
             .iter()
-            .map(|feels| ending_at(self.end_of_the_feeling, look.small.say(&feels.values[i], inks.ink)));
+            .map(|feels| number_ending_at(self.end_of_the_feeling, look.small.say(&feels.values[i], inks.ink)));
         let others = self.at_the_right.iter().map(|AtTheRight { column, ends_at, .. }| {
             let value = &column.values[i];
             let is_rain = column.fact == Fact::ChanceOfRain;
             let value = if is_rain { look.rain.say(value, inks.rain) } else { look.small.say(value, inks.wind) };
-            ending_at(*ends_at, value)
+            number_ending_at(*ends_at, value)
         });
-        let numbers = el()
-            .w_full()
-            .h(look.temperature.height())
-            .child(row().absolute(look.left, 0.0).h_full().items_center().child(time))
-            .child(ending_at(self.end_of_the_temperature, temperature))
-            .children(feels)
-            .children(others);
-        let lines_below = lines_below.map(|line| line.px(look.left));
+        let from_edge_to_edge_below_the_numbers = || {
+            let tall_of_the_numbers = look.temperature.height();
+            col().pin(Some(0.0), Some(tall_of_the_numbers), Some(0.0), Some(0.0)).px(look.left).justify_center()
+        };
+        let has_lines_below = !self.below.lines.is_empty();
         row_of_the_hour
-            .child(col().absolute(0.0, 0.0).w_full().h_full().justify_center().child(numbers).children(lines_below))
+            .child(
+                row().pin(Some(look.left), Some(0.0), None, Some(tall_of_the_lines_below)).items_center().child(time),
+            )
+            .child(number_ending_at(self.end_of_the_temperature, temperature))
+            .children(feels)
+            .children(others)
+            .children(has_lines_below.then(|| from_edge_to_edge_below_the_numbers().children(lines_below)))
     }
 }
 
@@ -414,8 +418,8 @@ const LEAST_BESIDE_THE_LINE: usize = 2;
 const BESIDE_STACKED_WORDS: f32 = 10.0;
 const BESIDE_A_DROP: f32 = 6.0;
 
-fn ending_at(x: f32, words: El) -> El {
-    row().absolute(0.0, 0.0).w(x.max(1.0)).h_full().justify_end().items_center().child(words)
+fn ending_at(x: f32, room_left_below: f32, words: El) -> El {
+    row().pin(Some(0.0), Some(0.0), None, Some(room_left_below)).w(x.max(1.0)).justify_end().items_center().child(words)
 }
 
 const SUN: f32 = 18.0;
@@ -503,7 +507,6 @@ impl WordsOfACard {
             .w_full()
             .px(PADDING)
             .py(PADDING)
-            .child(details_read_aloud(report, hour))
             .child(self.title.say(title, ink).truncate())
             .child(el().h(BELOW_THE_TITLE))
             .children(facts)

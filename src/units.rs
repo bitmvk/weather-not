@@ -345,12 +345,16 @@ impl Units {
         }
     }
 
-    pub fn snow(self, depth: Centimetres) -> String {
+    pub fn snow_number(self, depth: Centimetres) -> String {
         let depth = match self.rain {
             UnitOfRain::Millimetres => depth,
             UnitOfRain::Inches => depth / CENTIMETRES_PER_INCH,
         };
-        format!("{depth:.1} {}", self.snow_unit())
+        format!("{depth:.1}")
+    }
+
+    pub fn snow(self, depth: Centimetres) -> String {
+        format!("{} {}", self.snow_number(depth), self.snow_unit())
     }
 
     pub fn pressure_unit(self) -> &'static str {

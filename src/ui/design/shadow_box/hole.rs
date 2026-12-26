@@ -43,7 +43,7 @@ impl Hole {
 
     fn runs_out(&self, edge: &[[f32; 2]], further: f32) -> f32 {
         const UNTIL_IT_FALLS_STRAIGHT: f32 = 44.0;
-        let ([y0, x0], [y1, x1]) = (edge[edge.len() - 2], edge[edge.len() - 1]);
+        let ([y0, x0], [y1, x1]) = (edge[edge.len().saturating_sub(2)], edge[edge.len() - 1]);
         let rest = 1.0 - (further / UNTIL_IT_FALLS_STRAIGHT).min(1.0);
         (x1 - x0) / (y1 - y0).max(0.001) * UNTIL_IT_FALLS_STRAIGHT / 2.0 * (1.0 - rest * rest)
     }

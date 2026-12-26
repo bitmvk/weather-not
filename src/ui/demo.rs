@@ -132,6 +132,7 @@ macro_rules! few_and_many_facts {
                 s.settings.shown = many_facts();
                 s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
             },
+            "-last-hour" => |s| last_hour_of_today_from_a_source_without_earlier_ones(s),
             "-few-day" => |s| {
                 rain_with(s, few_facts());
                 open_day(s, 2);
@@ -522,6 +523,18 @@ fn forecast_of_one_sky_and_wind((sky, hour): (Sky, i64), temp: f32, wind: f32) -
         ..Hour::default()
     });
     (now, forecast)
+}
+
+fn last_hour_of_today_from_a_source_without_earlier_ones(s: &mut State) {
+    rain(s, 2);
+    let mut forecast = Forecast::clone(s.forecast().expect("a sample forecast"));
+    let place = s.settings.places.pop().expect("a sample place");
+    let last_hour = place.zone().midnight(s.now + DAY) - HOUR;
+    forecast.hours.retain(|hour| hour.time >= last_hour);
+    s.now = last_hour + HOUR / 2;
+    s.add_sample(place, forecast);
+    open_day(s, 0);
+    s.hour = Some(last_hour);
 }
 
 fn open_day(s: &mut State, days_ahead: i64) {

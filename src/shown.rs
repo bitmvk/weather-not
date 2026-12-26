@@ -222,13 +222,6 @@ impl Shown {
             }
         }
     }
-
-    pub fn most_facts(&self, place: PlaceForFacts) -> usize {
-        match self.at(place) {
-            FactsToShow::TheUsual => place.usual_number(),
-            FactsToShow::Chosen(facts) => facts.len().min(place.most()),
-        }
-    }
 }
 
 #[cfg(test)]

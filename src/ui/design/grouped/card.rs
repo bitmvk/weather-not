@@ -21,11 +21,11 @@ pub struct Size {
 }
 
 impl Size {
-    pub fn of_a_card(look: &Look, report: &Report) -> Size {
+    pub fn of_a_card(look: &Look, report: &Report, hours: &[Hour]) -> Size {
         let height = |size| look.letters.height(size);
         let wide = (look.width_of_a_group() - 2.0 * look.margin).clamp(1.0, WIDEST.max(1.0));
         let facts_that_fit = ((wide - 2.0 * PADDING) / (NARROWEST_FACT * look.letters.times)) as usize;
-        let most_facts = report.most_facts_of_an_hour().max(1);
+        let most_facts = report.most_facts_in_any_of(hours).max(1);
         let rows = most_facts.div_ceil(facts_that_fit.max(1));
         let facts_in_a_row = most_facts.div_ceil(rows);
         let rows = rows as f32;

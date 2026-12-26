@@ -128,3 +128,15 @@ fn a_heading_goes_with_the_facts_below_it() {
         assert!(headings_when(design, FactsToShow::Chosen(Vec::new())).is_empty(), "{design}");
     }
 }
+
+#[test]
+fn an_open_hour_says_every_known_fact_aloud_whatever_it_shows() {
+    for design in DESIGNS {
+        let rt = open_in_a_window(design.id, &format!("{}-few-hour", design.id), TALL_ENOUGH_FOR_EVERY_ROW);
+        let report = rt.state.report().unwrap();
+        let hour = report.forecast.hours.iter().find(|hour| Some(hour.time) == rt.state.hour).unwrap();
+        let aloud = report.details_read_aloud(hour);
+        assert!(aloud.contains("Humidity") && !report.facts_of(hour).iter().any(|fact| fact.name == "Humidity"));
+        assert_eq!(labels(&rt).iter().filter(|&label| *label == aloud).count(), 1, "{}", design.id);
+    }
+}

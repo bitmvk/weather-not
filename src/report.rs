@@ -521,8 +521,8 @@ impl<'a> Report<'a> {
         self.shown.known_facts(PlaceForFacts::AnOpenHour, |fact| self.fact_of_an_hour(fact, hour))
     }
 
-    pub fn most_facts_of_an_hour(&self) -> usize {
-        self.shown.most_facts(PlaceForFacts::AnOpenHour)
+    pub fn most_facts_in_any_of(&self, hours: &[Hour]) -> usize {
+        hours.iter().map(|hour| self.facts_of(hour).len()).max().unwrap_or(0)
     }
 
     fn fact_of_an_hour(&self, fact: Fact, hour: &Hour) -> Option<FactOfAnHour> {
@@ -591,10 +591,14 @@ impl<'a> Report<'a> {
         let units = self.units;
         match fact {
             Fact::AmountOfRain => {
-                let number = units.rain_number_where_room_is_short(hour.water);
                 let fall = self.fall_in(hour);
+                let (number, unit) = if fall.is_snow {
+                    (units.snow_number(hour.snow), units.snow_unit())
+                } else {
+                    (units.rain_number_where_room_is_short(hour.water), units.rain_unit())
+                };
                 let read_aloud = format!("{} of {}", fall.amount_with_unit, fall.name());
-                amount_on_a_widget(format!("{number} {}", units.rain_unit()), number, read_aloud)
+                amount_on_a_widget(format!("{number} {unit}"), number, read_aloud)
             }
             Fact::Wind => self.wind_on_a_widget(hour.wind, hour.wind_from),
             Fact::Uv => uv_on_a_widget(hour.uv),
@@ -605,8 +609,8 @@ impl<'a> Report<'a> {
     pub fn fact_under_a_day(&self, fact: Fact, day: &Day) -> FactOnAWidget {
         match fact {
             Fact::AmountOfRain => {
-                let amount = self.units.rain_in_short(day.water);
                 let (name, amount_in_full) = self.what_falls_on(day);
+                let amount = if day.is_snowy() { amount_in_full.clone() } else { self.units.rain_in_short(day.water) };
                 amount_on_a_widget(amount.clone(), amount, format!("{amount_in_full} of {}", name.to_lowercase()))
             }
             Fact::Wind => self.wind_on_a_widget(day.wind, day.wind_from),
@@ -658,8 +662,11 @@ impl<'a> Report<'a> {
 
     fn moon(&self, subject: Subject, time: UnixSeconds) -> Detail {
         let midnight = self.zone.midnight(time);
-        let lit = share_of_the_moon_that_is_lit(midnight + DAY / 2);
-        detail(format!("{} lit", percent(lit)), subject, Phase::on_the_day_from(midnight).name()).reaching(lit)
+        let noon = midnight + DAY / 2;
+        let next_midnight_even_when_the_clocks_change = self.zone.midnight(noon + DAY);
+        let phase = Phase::on_the_day_between([midnight, next_midnight_even_when_the_clocks_change]);
+        let lit = share_of_the_moon_that_is_lit(noon);
+        detail(format!("{} lit", percent(lit)), subject, phase.name()).reaching(lit)
     }
 
     pub fn updated(&self) -> String {
@@ -992,6 +999,7 @@ mod tests {
         with_a_report(snowy, Shown::THE_USUAL, |report| {
             let under_an_hour = report.fact_under_an_hour(Fact::AmountOfRain, &report.ahead[0]);
             assert_eq!(under_an_hour.read_aloud, "0.8 cm of snow");
+            assert_eq!([under_an_hour.in_full, under_an_hour.in_short], ["0.8 cm", "0.8"]);
             assert!(report.fact_under_a_day(Fact::AmountOfRain, &report.days[1]).read_aloud.ends_with("cm of snow"));
             assert_eq!(report.fact_beside_the_temperature(Fact::AmountOfRain).unwrap().name, "Snow");
         });

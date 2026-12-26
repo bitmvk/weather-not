@@ -165,6 +165,16 @@ fn every_design_opens_an_hour_and_a_day() {
 }
 
 #[test]
+fn the_last_hour_of_today_opens_when_the_source_gives_no_earlier_one() {
+    for_each_at_the_same_time(DESIGNS, |design| {
+        let rt = open_in(design.id, &format!("{}-last-hour", design.id));
+        assert_eq!(rt.state.report().unwrap().days[0].hours.len(), 1);
+        let row = tops(&rt, &format!("hour{}", rt.state.hour.unwrap()));
+        assert!(row.iter().all(|top| top.is_finite()) && !row.is_empty(), "{}: {row:?}", design.id);
+    });
+}
+
+#[test]
 fn a_design_is_picked_and_an_unknown_one_costs_nothing() {
     let mut rt = open("rain");
     rt.update(|s, _| s.settings.design_id = "teletext".into());
