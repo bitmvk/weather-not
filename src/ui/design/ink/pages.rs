@@ -20,6 +20,7 @@ use crate::ui::design::{
 };
 use crate::ui::parts::{Icon, always_in_its_place};
 use crate::units::initials_of_the_compass;
+use crate::weather::Hour;
 use rune::{Cx, El, Pixels, ScrollSpec, col, el, row};
 use std::rc::Rc;
 
@@ -419,4 +420,9 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .h(tall)
         .fill(INK.into())
         .child(bar.view().pb(cx.safe_area()[2]).h(tall))
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let hours = Hours { hours, after_the_hours: el(), screen: Screen::OF_AN_EXAMPLE };
+    hours::view(s, &Look::new(cx), report, hours, &s.ink.day.chart)
 }

@@ -158,7 +158,7 @@ impl HomeScreen {
         let widget = Widget {
             design: design::find_or_first(&settings.design_id),
             always_print: settings.always_print,
-            units: settings.units,
+            units: settings.units(),
             choice,
             now: self.now,
             place: showing.place,
@@ -196,7 +196,7 @@ impl HomeScreen {
 
     fn update(&self, notes: &mut Notes, showing: &Showing, level: Level, spot: &Spot) -> bool {
         let known = showing.place.as_ref().zip(showing.forecast.as_deref());
-        let briefing = known.map(|(place, f)| Briefing::new(f, place, self.settings.units, self.now));
+        let briefing = known.map(|(place, f)| Briefing::new(f, place, self.settings.units(), self.now));
         let has_no_story_to_stick_to = briefing.is_none();
         let is_news = has_no_story_to_stick_to || briefing != notes.desk.briefing || notes.wrote_at != Some(level);
         if is_news {

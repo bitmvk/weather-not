@@ -20,6 +20,7 @@ use crate::ui::design::{
 };
 use crate::ui::parts::Icon;
 use crate::units::{Celsius, initials_of_the_compass};
+use crate::weather::Hour;
 use rune::{Cx, El, ScrollSpec, col, el, row};
 use std::cell::RefCell;
 
@@ -440,4 +441,12 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .pb(cx.safe_area()[2])
         .fill(BEHIND_THE_FLAPS.into())
         .child(looks)
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let mut stack = Stack::new(Sizes::new(cx, LARGEST_TIMES_THE_LETTERS), 2.0);
+    hours::list(s, &mut stack, report, hours, Screen::OF_AN_EXAMPLE, None);
+    stack.skip(2.0);
+    let hours = stack.print(&mut s.split_flap.day.borrow_mut(), None);
+    el().w_full().fill(BEHIND_THE_FLAPS.into()).child(hours)
 }

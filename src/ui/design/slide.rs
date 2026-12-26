@@ -40,6 +40,11 @@ pub struct Screen {
     pub is_covered: bool,
 }
 
+impl Screen {
+    pub const OF_AN_EXAMPLE: Screen =
+        Screen { key: "example", visible_from_top_to_bottom: [0.0, 0.0], is_covered: true };
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct RoomForABubble {
     pub above: Option<f32>,

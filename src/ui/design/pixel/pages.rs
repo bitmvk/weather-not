@@ -18,6 +18,7 @@ use crate::ui::design::{
 };
 use crate::ui::parts::{FeltPress, always_in_its_place};
 use crate::units::ZeroToOne;
+use crate::weather::Hour;
 use rune::{Cx, El, ScrollSpec, col, el, row};
 
 const BUTTONS: f32 = 54.0;
@@ -94,8 +95,7 @@ fn forecast(
         .w_full()
         .child(look.heading(report.about_week().unwrap_or("The week")))
         .child(week(s, look, report))
-        .child(look.heading("Right now"))
-        .child(details(look, &report.details()))
+        .child(details(look, "Right now", &report.details()))
         .children(trouble)
         .child(button.child(print(words, 14.0, 400.0, look.colors.quiet())));
     col()
@@ -283,7 +283,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         is_covered: false,
     };
     let hours = hours::list(s, cx, look, report, report.forecast.hours_of(day), screen);
-    let after_the_hours = col().w_full().child(look.heading("The day")).child(details(look, &report.details_of(day)));
+    let after_the_hours = details(look, "The day", &report.details_of(day));
     let content = col()
         .key(format!("day{}", day.start))
         .w_full()
@@ -356,4 +356,10 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .h(bottom + BUTTONS)
         .pb(bottom)
         .fill(look.colors.ground().into())
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let look = Look::new(cx, Colors::under(&Sight::of_report(report)));
+    let hours = hours::list(s, cx, look, report, hours, Screen::OF_AN_EXAMPLE);
+    el().w_full().fill(look.colors.ground().into()).child(hours.view)
 }

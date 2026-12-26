@@ -21,8 +21,9 @@ use crate::appearance::{self, Appearance};
 use crate::barry::{Briefing, Level, Scene};
 use crate::net::Error;
 use crate::place::Place;
+use crate::shown::{FactsToShow, PlaceForFacts, Shown};
 use crate::store::Settings;
-use crate::units::{Units, UnixSeconds};
+use crate::units::{SetOfUnits, Units, UnitsChosenOneByOne, UnixSeconds};
 use crate::weather::{Forecast, HOUR, MINUTE};
 use rune::{AppHandle, TextEdit, Tx};
 use std::collections::{HashMap, HashSet};
@@ -35,6 +36,8 @@ pub enum Page {
     Day(UnixSeconds),
     Settings,
     Designs,
+    WhatIsShown(PlaceForFacts),
+    Units,
     Lines,
     Preview(Scene, usize),
     Alerts,
@@ -97,6 +100,7 @@ pub struct State {
     pub level_of_all_lines: Option<Level>,
     pub scene_of_all_lines: Option<Scene>,
     pub widgets: Vec<Placed>,
+    pub shown_before_a_drag: Option<Shown>,
 }
 
 impl State {
@@ -133,6 +137,7 @@ impl State {
             server: TextEdit::new(settings.open_meteo_server.clone()),
             level_of_all_lines: None,
             scene_of_all_lines: None,
+            shown_before_a_drag: None,
             widgets: widget::placed(),
             settings,
         };
@@ -169,7 +174,7 @@ impl State {
     }
 
     pub fn units(&self) -> Units {
-        self.settings.units
+        self.settings.units()
     }
 
     pub fn level(&self) -> Level {
@@ -260,10 +265,21 @@ impl State {
         self.shadow_box = shadow_box::Own::default();
     }
 
-    pub fn set_units(&mut self, units: Units) {
-        self.settings.units = units;
+    pub fn use_the_set_of_units(&mut self, set: SetOfUnits) {
+        self.settings.use_the_set(set);
         self.settings.save();
         self.brief();
+    }
+
+    pub fn set_units(&mut self, units: Units) {
+        self.settings.units_chosen_one_by_one = UnitsChosenOneByOne::that_turn(self.settings.set_of_units, units);
+        self.settings.save();
+        self.brief();
+    }
+
+    pub fn show_facts(&mut self, place: PlaceForFacts, facts: FactsToShow) {
+        self.settings.shown.show(place, facts);
+        self.settings.save();
     }
 
     pub fn appearance_on_screen(&self) -> Appearance {

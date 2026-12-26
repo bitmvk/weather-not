@@ -1,6 +1,6 @@
 use super::card::{self, Card, Face};
 use super::dots::{Dots, show};
-use super::hours::{Hours, ROW, SUN, WORDS_IN_A_ROW};
+use super::hours::{Hours, LINE_BELOW, ROW, WORDS_IN_A_ROW};
 use super::light::{self, light_around, top_of_the_light};
 use super::look::Look;
 use crate::ui::app::State;
@@ -62,25 +62,26 @@ impl Default for Marks {
 pub struct OpacityOfARow {
     pub time_and_temperature: Live<f32>,
     pub feels: Live<f32>,
-    pub rain_and_wind: Live<f32>,
+    pub numbers_at_the_right: Live<f32>,
 }
 
 impl OpacityOfARow {
     fn shown() -> OpacityOfARow {
-        let [time_and_temperature, feels, rain_and_wind] = std::array::from_fn(|_| Live::new(1.0));
-        OpacityOfARow { time_and_temperature, feels, rain_and_wind }
+        let [time_and_temperature, feels, numbers_at_the_right] = std::array::from_fn(|_| Live::new(1.0));
+        OpacityOfARow { time_and_temperature, feels, numbers_at_the_right }
     }
 
     fn hide_under_the_picked_row(&self) {
-        for words in [&self.time_and_temperature, &self.feels, &self.rain_and_wind] {
+        for words in [&self.time_and_temperature, &self.feels, &self.numbers_at_the_right] {
             words.snap(0.0);
         }
     }
 
-    fn show_unless_covered(&self, is_feels_covered: bool, is_rain_covered: bool) {
+    fn show_unless_covered(&self, is_feels_covered: bool, are_numbers_covered: bool) {
         let was_picked = self.time_and_temperature.get() == 0.0;
         self.time_and_temperature.snap(1.0);
-        for (words, is_covered) in [(&self.feels, is_feels_covered), (&self.rain_and_wind, is_rain_covered)] {
+        for (words, is_covered) in [(&self.feels, is_feels_covered), (&self.numbers_at_the_right, are_numbers_covered)]
+        {
             let opacity = if is_covered { 0.0 } else { 1.0 };
             if was_picked {
                 words.snap(opacity);
@@ -255,7 +256,8 @@ impl Marks {
         let dot = hours.look.raster.dot;
         let left = left_of_the_card(hours.look, hours.middle_of_the_line(shown.y));
         let reaches = |[from, to]: [f32; 2]| to > left as f32 * dot && from < (left + card::WIDE) as f32 * dot;
-        let [reaches_feels, reaches_rain] = [hours.feels_from_to(), hours.rain_and_wind_from_to()].map(reaches);
+        let [reaches_feels, reaches_numbers] =
+            [hours.feels_from_to(), hours.numbers_at_the_right_from_to()].map(reaches);
         let top_of_the_row = shown.y - ROW as f32 / 2.0;
         let top = top_of_the_row + shown.body_from_the_top_of_the_row() as f32;
         let bottom = top + shown.body() as f32;
@@ -267,7 +269,7 @@ impl Marks {
             }
             let [from, to] = WORDS_IN_A_ROW.map(|dots| (row.top + dots) as f32);
             let is_beside_the_card = to > top && from < bottom;
-            words.show_unless_covered(is_beside_the_card && reaches_feels, is_beside_the_card && reaches_rain);
+            words.show_unless_covered(is_beside_the_card && reaches_feels, is_beside_the_card && reaches_numbers);
         }
     }
 
@@ -319,12 +321,12 @@ impl Marks {
     }
 
     pub fn light_and_picked_row(&self, look: Look) -> [El; 3] {
-        const MOST_SUNS_IN_AN_HOUR: i32 = 2;
+        const MOST_LINES_BELOW: i32 = 3;
         let words = self.words_of_the_picked_row.view("picked words", |s: &State, _: &mut Cx<State>| {
             let shown = s.pixel.marks.shown.borrow();
             shown.as_ref().map_or_else(el, |shown| shown.hours.picked_row(shown.row))
         });
-        let tall = ROW + MOST_SUNS_IN_AN_HOUR * SUN;
+        let tall = ROW + MOST_LINES_BELOW * LINE_BELOW;
         let words = words
             .absolute(0.0, 0.0)
             .size(look.width, look.raster.points(tall))

@@ -11,7 +11,7 @@ use crate::ui::design::{
 };
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, always_in_its_place, wind_arrow};
-use crate::weather::Alert;
+use crate::weather::{Alert, Hour};
 use rune::{Cx, El, ScrollSpec, col, el, row};
 
 const BUTTONS: f32 = 50.0;
@@ -73,14 +73,13 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
         .child(always_in_its_place(report.soon.as_ref().map(|soon| rain_soon(g, soon))))
         .child(g.band("Next 24 hours", 101, BLUE, WHITE))
         .children(report.about_hours().map(comment))
-        .child(hours(s, g, report, &report.ahead))
+        .child(hours(s.hour, g, report, &report.ahead))
         .child(gap())
         .child(g.band("The week", 102, BLUE, WHITE))
         .children(report.about_week().map(comment))
         .child(week(g, report))
         .child(gap())
-        .child(g.band("Right now", 103, BLUE, WHITE))
-        .child(details(g, &report.details()))
+        .child(details(g, g.band("Right now", 103, BLUE, WHITE), &report.details()))
         .children(trouble)
         .child(button)
 }
@@ -233,10 +232,9 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(reading)
         .child(facts)
         .child(g.band("Hour by hour", 211 + index, BLUE, WHITE))
-        .child(hours(s, g, report, report.forecast.hours_of(day)))
+        .child(hours(s.hour, g, report, report.forecast.hours_of(day)))
         .child(el().h(20.0))
-        .child(g.band("The day", 221 + index, BLUE, WHITE))
-        .child(details(g, &report.details_of(day)));
+        .child(details(g, g.band("The day", 221 + index, BLUE, WHITE), &report.details_of(day)));
     let clock = Clock { date: report.date_of(index), time: units.clock(report.zone.hour(report.time)) };
     col()
         .key("day page")
@@ -285,4 +283,9 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
     .pb(bottom)
     .gap(2.0)
     .fill(BLACK.into())
+}
+
+pub fn example_of_the_hours(_: &State, cx: &Cx<State>, report: &Report, of_the_example: &[Hour]) -> El {
+    let g = Grid::of_a_page(cx.window_size().0);
+    el().w_full().fill(BLACK.into()).child(hours(None, g, report, of_the_example))
 }

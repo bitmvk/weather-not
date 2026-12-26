@@ -287,8 +287,8 @@ impl Page<'_> {
         Some(words.child(letters.say(value, small.weighing(700.0), inks.ink)).pt(SPACE_ABOVE_A_FACT))
     }
 
-    fn has_a_chosen_fact(&self) -> bool {
-        self.face.widget.choice.fact().is_some()
+    fn has_a_chosen_fact_in(&self, parts: &[Part]) -> bool {
+        self.face.widget.choice.fact().is_some() && parts.iter().any(Part::has_a_fact)
     }
 
     fn height_of_an_hour_and_its_fact(&self) -> f32 {
@@ -308,7 +308,8 @@ impl Page<'_> {
         let least_width = self.least_width_of_an_hour();
         let hours = self.face.every_third_hour_that_fits(room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS, least_width);
         let tall = (height * 0.45).clamp(LEAST_FOR_A_FINGER + BELOW_THE_COLUMNS, 112.0);
-        let tall = tall.max(if self.has_a_chosen_fact() { self.height_of_an_hour_and_its_fact() } else { 0.0 });
+        let tall =
+            tall.max(if self.has_a_chosen_fact_in(&hours) { self.height_of_an_hour_and_its_fact() } else { 0.0 });
         let (name, above) = self.name();
         let top = (height - tall - SIDE).max(1.0);
         let emblem = (top - 4.0).clamp(1.0, 112.0);
@@ -374,7 +375,7 @@ impl Page<'_> {
         let (tall, in_a_row) = (tall / rows as f32, parts.len().div_ceil(rows).max(1));
         let has_lows = parts.iter().any(|part| part.low.is_some());
         let widest_name = look.letters.widest(parts.iter().map(|part| part.name.clone()), look.small).max(1.0);
-        let is_chosen = self.has_a_chosen_fact();
+        let is_chosen = self.has_a_chosen_fact_in(&parts);
         let widest_fact =
             |look: &Look| look.letters.widest(parts.iter().map(|part| part.fact.in_full.clone()), look.small);
         let widest = if is_chosen { widest_name.max(widest_fact(look) + 3.0) } else { widest_name };
@@ -391,7 +392,7 @@ impl Page<'_> {
             fits
         };
         let facts = facts_as_wide_as(wide / in_a_row as f32, &parts, |fact| look.letters.width(fact, look.small));
-        let comes_before_the_sky = is_chosen && facts.is_some() && has_room_for(small);
+        let comes_before_the_sky = is_chosen && has_room_for(small);
         let has_icons = has_room_for(icon + 2.0);
         let has_facts = comes_before_the_sky || (!is_chosen && facts.is_some() && has_room_for(small));
         let facts = facts.filter(|_| has_facts);

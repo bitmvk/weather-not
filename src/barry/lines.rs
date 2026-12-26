@@ -103,7 +103,7 @@ pub struct Spoken {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::units::Units;
+    use crate::units::SetOfUnits;
 
     const HOUSE_RULES: &str = "House rules, whoever is writing: every joke is about the weather or the reader, and \
         Barry has no backstory beyond being sacked: no colleagues, family, illness or self-pity. Race, ethnicity, \
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn lines_fit_and_use_real_facts() {
-        let facts = Facts::made_up_to_show_every_line(Units::American);
+        let facts = Facts::made_up_to_show_every_line(SetOfUnits::American.units());
         let fill = |line: &str| {
             let filled = facts.fill(line).unwrap_or_else(|| panic!("unknown fact in {line}"));
             assert!(!filled.contains(['{', '}', '—']), "{line}");

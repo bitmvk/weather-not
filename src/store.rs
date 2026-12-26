@@ -3,7 +3,7 @@ use crate::map::{Layers, Style};
 use crate::net::Error;
 use crate::place::Place;
 use crate::shown::Shown;
-use crate::units::{Units, UnixSeconds};
+use crate::units::{SetOfUnits, Units, UnitsChosenOneByOne, UnixSeconds};
 use crate::weather::{DAY, Forecast, HOURS_IN_A_DAY, Source, open_meteo};
 use crate::widget_choice::{Choice, Placed, Spot};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -28,7 +28,9 @@ pub struct Settings {
     #[serde(rename = "design")]
     pub design_id: String,
     pub always_print: bool,
-    pub units: Units,
+    #[serde(rename = "units")]
+    pub set_of_units: SetOfUnits,
+    pub units_chosen_one_by_one: UnitsChosenOneByOne,
     pub shown: Shown,
     pub source: Source,
     pub open_meteo_server: String,
@@ -47,7 +49,8 @@ impl Default for Settings {
             widgets: BTreeMap::new(),
             design_id: String::new(),
             always_print: false,
-            units: Units::default(),
+            set_of_units: SetOfUnits::default(),
+            units_chosen_one_by_one: UnitsChosenOneByOne::default(),
             shown: Shown::default(),
             source: Source::default(),
             open_meteo_server: open_meteo::PUBLIC_SERVER.into(),
@@ -81,6 +84,14 @@ impl Settings {
 
     pub fn save(&self) {
         write(SETTINGS_FILE, self);
+    }
+
+    pub fn units(&self) -> Units {
+        self.units_chosen_one_by_one.over(self.set_of_units)
+    }
+
+    pub fn use_the_set(&mut self, set: SetOfUnits) {
+        (self.set_of_units, self.units_chosen_one_by_one) = (set, UnitsChosenOneByOne::default());
     }
 
     pub fn place(&self) -> Option<&Place> {
@@ -198,6 +209,7 @@ mod tests {
     use super::*;
     use crate::place;
     use crate::shown::{Fact, FactsToShow};
+    use crate::units::{Clock, UnitOfWind};
     use crate::weather::RainByQuarterHour;
     use crate::widget_choice::Kind;
 
@@ -278,6 +290,27 @@ mod tests {
         assert_eq!(settings.places, [glasgow()]);
         assert_eq!(settings.shown.in_the_hours, FactsToShow::Chosen(vec![Fact::Wind]));
         assert_eq!(settings.chosen(7), Choice { fact: None, ..choice });
+    }
+
+    #[test]
+    fn a_set_of_units_takes_back_what_was_chosen_one_by_one() {
+        let mut settings = Settings::default();
+        settings.use_the_set(SetOfUnits::British);
+        let of_a_sailor = Units { wind: UnitOfWind::Knots, clock: Clock::OfTwelveHours, ..settings.units() };
+        settings.units_chosen_one_by_one = UnitsChosenOneByOne::that_turn(settings.set_of_units, of_a_sailor);
+        let reopened: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(reopened.units(), of_a_sailor);
+        settings.use_the_set(SetOfUnits::British);
+        assert_eq!(settings.units(), SetOfUnits::British.units());
+    }
+
+    #[test]
+    fn an_older_version_finds_its_set_of_units_where_it_left_it() {
+        let mut settings = Settings::default();
+        settings.use_the_set(SetOfUnits::American);
+        let of_a_sailor = Units { wind: UnitOfWind::Knots, ..settings.units() };
+        settings.units_chosen_one_by_one = UnitsChosenOneByOne::that_turn(settings.set_of_units, of_a_sailor);
+        assert_eq!(serde_json::to_value(&settings).unwrap()["units"], "American");
     }
 
     #[test]
