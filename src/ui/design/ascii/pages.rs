@@ -133,8 +133,7 @@ fn forecast<'a>(
     }
     roll.skip(1);
     week(&mut roll, paper, report);
-    title(&mut roll, paper, "Right now");
-    details(&mut roll, paper, &report.details());
+    details(&mut roll, paper, "Right now", &report.details());
     if let Some(error) = s.error() {
         roll.skip(1);
         paragraph(&mut roll, paper, &problem(error, report.forecast.source));
@@ -402,8 +401,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         is_covered: false,
     };
     let picked = hours_and_their_card(&mut roll, s, paper, report, report.forecast.hours_of(day), screen);
-    title(&mut roll, paper, "The day");
-    details(&mut roll, paper, &report.details_of(day));
+    details(&mut roll, paper, "The day", &report.details_of(day));
     roll.add_over_what_came_before(picked);
     roll.skip(2);
 

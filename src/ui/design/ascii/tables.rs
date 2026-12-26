@@ -131,8 +131,12 @@ fn sign_of(celsius: Celsius, all: Extent, last: usize) -> usize {
     ((part * last as f32).round() as usize).min(last)
 }
 
-pub fn details(roll: &mut Roll, paper: Paper, details: &[Detail]) {
+pub fn details(roll: &mut Roll, paper: Paper, name: &str, details: &[Detail]) {
     const LEAST_DOTS: usize = 4;
+    if details.is_empty() {
+        return;
+    }
+    title(roll, paper, name);
     for Detail { subject, value, note, .. } in details {
         let name = subject.name();
         let with_the_note = format!("{name}, {}", after_a_comma(note));

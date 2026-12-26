@@ -1,6 +1,9 @@
 use super::block::{Block, count};
 use super::card::{self, Card};
-use super::columns::{Below, COLUMNS_OF_THE_STROKES, Columns, Fact, Placed, Shows, Stands, facts_shown};
+use super::columns::{
+    At, Below, COLUMNS_OF_THE_STROKES, Columns, FactOfTheHours, Placed, Shows, Stands, UnderTheHour,
+    facts_from_under_the_time_on,
+};
 use super::paper::{Column, Paper, Row};
 use super::range::{Mark, Range};
 use super::vignettes::{ROWS_OF_A_SKY, Vignette};
@@ -9,7 +12,7 @@ use crate::ui::app::State;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen, height_that_cuts_no_number};
 use crate::ui::palette::Rgb;
 use crate::ui::tide::Side;
-use crate::units::UnixSeconds;
+use crate::units::{UnixSeconds, ZeroToOne};
 use crate::weather::{HOUR, Hour};
 use rune::{Cx, El, el};
 use std::rc::Rc;
@@ -17,7 +20,9 @@ use std::rc::Rc;
 pub struct Hours {
     paper: Paper,
     columns: Columns,
-    facts: Vec<Fact>,
+    facts: Vec<FactOfTheHours>,
+    heads: Vec<([usize; 2], &'static str)>,
+    rows_of_the_heads: usize,
     rows: Vec<RowOfAnHour>,
     range: Range,
     rows_on_the_page: usize,
@@ -49,16 +54,28 @@ impl Hours {
         };
         let mut rows: Vec<_> = hours.iter().map(row).collect();
         let widest = |words: fn(&RowOfAnHour) -> &str| rows.iter().map(|row| count(words(row))).max().unwrap_or(0);
-        let facts = facts_shown(report, hours);
+        let facts = facts_from_under_the_time_on(report, hours);
         let columns = Columns::new(&paper, widest(|row| &row.name), widest(|row| &row.temperature), &facts);
-        let mut rows_on_the_page = columns.rows_of_the_heads();
+        let heads = columns.heads(&facts);
+        let rows_of_the_heads = heads.iter().map(|([_, row], _)| row + 1).max().unwrap_or(0);
+        let mut rows_on_the_page = rows_of_the_heads;
         for row in &mut rows {
             row.top = rows_on_the_page;
             rows_on_the_page += columns.rows_of_an_hour() + row.suns.len();
         }
         let tops: Vec<_> = rows.iter().map(|row| (row.top, &row.hour)).collect();
         let range = Range::new(&tops, columns.rows_of_an_hour(), columns.across(Shows::Range), paper.finer());
-        let mut hours = Hours { paper, columns, facts, rows, range, rows_on_the_page, rows_of_the_tallest_card: 0 };
+        let mut hours = Hours {
+            paper,
+            columns,
+            facts,
+            heads,
+            rows_of_the_heads,
+            rows,
+            range,
+            rows_on_the_page,
+            rows_of_the_tallest_card: 0,
+        };
         let across = hours.across_a_card(0);
         let rows_of_a_card = hours.rows.iter().map(|row| card::rows(report, &row.hour, across));
         hours.rows_of_the_tallest_card = rows_of_a_card.max().unwrap_or(0);
@@ -69,7 +86,7 @@ impl Hours {
         const WIDEST: usize = 30;
         const BESIDE_THE_RANGE: usize = 1;
         let end = self.paper.end - card::SHADOW;
-        if self.columns.are_facts_on_rows_of_their_own {
+        if !self.columns.have_heads {
             return [self.paper.first, end];
         }
         let from = self.columns.across(Shows::Range)[0] - BESIDE_THE_RANGE;
@@ -79,7 +96,7 @@ impl Hours {
     }
 
     fn rows_of_the_card_beside(&self, row: &RowOfAnHour, side: Side, least: usize) -> usize {
-        if !self.columns.are_facts_on_rows_of_their_own {
+        if self.columns.have_heads {
             return least;
         }
         let from = if side == Side::Above { row.top } else { row.top + self.columns.rows_of_an_hour() };
@@ -112,13 +129,14 @@ impl Hours {
                     block.draw_vignette(block.sign_at([from, 0]), &sky);
                 }
                 Shows::Temperature => block.say_up_to([to, 0], &row.temperature, paper.inks.black),
-                Shows::Range => self.range.draw(&mut block, row.top, ROWS_OF_A_SKY, mark),
+                Shows::Range => self.range.draw(&mut block, row.top, self.columns.rows_of_the_range(), mark),
                 Shows::Fact(fact) => self.say_beside_the_range(&mut block, &self.facts[fact], i, to),
             }
         }
-        if self.columns.are_facts_on_rows_of_their_own {
-            self.say_on_rows_of_their_own(&mut block, i);
-        } else {
+        for under in &self.columns.under_the_hour {
+            self.say_under_the_hour(&mut block, under, i);
+        }
+        if self.columns.have_heads {
             let under_the_time = self.facts.iter().filter(|fact| fact.stands == Stands::UnderTheTime);
             for (k, fact) in under_the_time.enumerate() {
                 block.say([paper.first, 1 + k], &fact.of_every_hour[i].value, paper.inks.rgb(fact.ink));
@@ -127,32 +145,28 @@ impl Hours {
         block
     }
 
-    fn say_beside_the_range(&self, block: &mut Block, fact: &Fact, i: usize, end: Column) {
+    fn say_beside_the_range(&self, block: &mut Block, fact: &FactOfTheHours, i: usize, end: Column) {
         let (hour, inks) = (&fact.of_every_hour[i], block.paper.inks);
         block.say_up_to([end, 0], &hour.value, inks.rgb(fact.ink));
         match &hour.below {
             Below::Nothing => {}
             Below::Words(words) => block.say_up_to([end, 1], words, inks.quiet),
-            Below::StrokesOfRain(wetness) => {
-                block.draw_strokes_of_rain([end - COLUMNS_OF_THE_STROKES, 1], COLUMNS_OF_THE_STROKES, *wetness);
-            }
+            Below::StrokesOfRain(wetness) => strokes_under_a_value(block, end, *wetness),
         }
     }
 
-    fn say_on_rows_of_their_own(&self, block: &mut Block, i: usize) {
+    fn say_under_the_hour(&self, block: &mut Block, under: &UnderTheHour, i: usize) {
         let Paper { inks, first, end, .. } = block.paper;
-        for (k, fact) in self.facts.iter().enumerate() {
-            let (row, is_at_the_end) = (ROWS_OF_A_SKY + k / 2, k % 2 == 1);
-            let (hour, ink) = (&fact.of_every_hour[i], inks.rgb(fact.ink));
-            if is_at_the_end {
-                block.say_up_to([end, row], &hour.on_a_row_of_its_own, ink);
-            } else {
-                block.say([first, row], &hour.on_a_row_of_its_own, ink);
+        let fact = &self.facts[under.fact];
+        let (hour, ink) = (&fact.of_every_hour[i], inks.rgb(fact.ink));
+        match under.stands {
+            At::ColumnsFromTheStart(columns) => {
+                block.say([first + columns, under.row], &hour.without_a_head, ink);
             }
-            if let Below::StrokesOfRain(wetness) = hour.below {
-                let under_the_temperature = [end - COLUMNS_OF_THE_STROKES, 1];
-                block.draw_strokes_of_rain(under_the_temperature, COLUMNS_OF_THE_STROKES, wetness);
-            }
+            At::TheEnd => block.say_up_to([end, under.row], &hour.without_a_head, ink),
+        }
+        if let (false, Below::StrokesOfRain(wetness)) = (self.columns.have_heads, &hour.below) {
+            strokes_under_a_value(block, end, *wetness);
         }
     }
 
@@ -217,6 +231,10 @@ impl slide::Marks for Rc<Hours> {
     fn follow(&self, _: &State, _: f32) {}
 }
 
+fn strokes_under_a_value(block: &mut Block, end: Column, wetness: ZeroToOne) {
+    block.draw_strokes_of_rain([end - COLUMNS_OF_THE_STROKES, 1], COLUMNS_OF_THE_STROKES, wetness);
+}
+
 pub struct List {
     pub view: El,
     pub rows: usize,
@@ -232,14 +250,14 @@ pub fn list(s: &State, paper: Paper, report: &Report, hours: &[Hour], screen: Sc
             let rows = hours.rows_of_the_card_beside(row, side, hours.rows_of_the_tallest_card);
             paper.tall(rows + card::SHADOW)
         });
-        let covers_no_title = y - paper.tall(hours.columns.rows_of_the_heads()) >= above;
+        let covers_no_title = y - paper.tall(hours.rows_of_the_heads) >= above;
         PlaceOfAnHour { time: row.time, y, room: RoomForABubble { above: covers_no_title.then_some(above), below } }
     };
     let grip =
         Grip { hours: hours.rows.iter().map(place).collect(), row: paper.tall(tall), marks: hours.clone(), screen };
     let open = grip.open_row(s);
     let mut all = Block::new(paper, hours.rows_on_the_page);
-    for (at, head) in hours.columns.heads(&hours.facts) {
+    for &(at, head) in &hours.heads {
         all.say(at, head, paper.inks.quiet);
     }
     let mut rows = Vec::with_capacity(hours.rows.len());
