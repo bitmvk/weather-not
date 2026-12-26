@@ -156,6 +156,11 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         snow(s, 2);
         warn(s, false);
     }),
+    ("alerts", |s| {
+        snow(s, 4);
+        warn(s, true);
+        s.open(Page::Alerts);
+    }),
     ("cities", |s| {
         rain(s, 2);
         s.open_cities();

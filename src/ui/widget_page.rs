@@ -2,6 +2,7 @@ use super::app::State;
 use super::bar;
 use super::desk::Desk;
 use super::palette::{Rgb, rgb};
+use super::theme::Theme;
 use super::widget::{Choice, Kind, Phone, Spot, Widget};
 use crate::barry::{Briefing, Level, SplitMix64};
 use rune::{Cx, El, col, el, row};
@@ -10,7 +11,7 @@ use std::f32::consts::PI;
 const COLOURS_THAT_STAND_IN_FOR_THE_WALLPAPER: [Rgb; 2] = [rgb(0x2F6C73), rgb(0x6B3F63)];
 
 pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
-    let t = s.theme();
+    let t = s.theme(cx);
     let chosen = s.settings.widget(&s.placed(id));
     let kinds = Kind::ALL.map(|kind| {
         t.choice(kind.name(), kind.about(), chosen.kind() == kind, move |s, _| {
@@ -31,7 +32,7 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
         .gap(30.0)
         .child(preview(s, cx, id, chosen.clone()))
         .child(t.section("What it shows").children(t.options(kinds)))
-        .child(cities(s, id, &chosen.spot))
+        .child(cities(s, &t, id, &chosen.spot))
         .child(
             t.section("How rude is Barry?")
                 .child(t.note("Other people can see your home screen."))
@@ -41,14 +42,13 @@ pub fn view(s: &State, cx: &Cx<State>, id: i32) -> El {
     t.page(cx, "Widget", "widget", content)
 }
 
-fn cities(s: &State, id: i32, chosen: &Spot) -> El {
-    let t = s.theme();
+fn cities(s: &State, t: &Theme, id: i32, chosen: &Spot) -> El {
     let part = t
         .section("Which city")
         .child(t.note("A city you pick stays on this widget, whatever you do in the app."))
-        .child(bar::search_field(s));
+        .child(bar::search_field(s, t));
     if s.search.is_typing() {
-        return part.child(bar::found(s, move |s, place| s.set_widget_spot(id, Spot::of(&place))).key("found"));
+        return part.child(bar::found(s, t, move |s, place| s.set_widget_spot(id, Spot::of(&place))).key("found"));
     }
     let app = t.choice("As in the app", "Changes with the city you pick there.", *chosen == Spot::App, move |s, _| {
         s.set_widget_spot(id, Spot::App);
@@ -64,7 +64,7 @@ fn cities(s: &State, id: i32, chosen: &Spot) -> El {
 }
 
 fn preview(s: &State, cx: &Cx<State>, id: i32, choice: Choice) -> El {
-    let room = cx.window_size().0 - 2.0 * s.theme().margin;
+    let room = cx.window_size().0 - 2.0 * s.theme(cx).margin;
     let [width, height] = s.placed(id).size_in_points;
     let size = [width.min(room), height];
     let mut stand = el().w_full().center().py(18.0).radius(24.0);
@@ -102,8 +102,7 @@ fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {
     }
 }
 
-pub fn list(s: &State) -> El {
-    let t = s.theme();
+pub fn list(s: &State, t: &Theme) -> El {
     let part = t.section("Widgets");
     if s.widgets.is_empty() {
         return part

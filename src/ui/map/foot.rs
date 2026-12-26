@@ -5,24 +5,68 @@ use crate::net::Error;
 use crate::ui::app::State;
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{FeltPress, Icon, Slides, print};
-use crate::ui::theme::{ChoicesInARow, Theme};
+use crate::ui::theme::{AS_DESIGNED, ChoicesInARow, SizeAndWeight, Theme};
 use rune::{Edge, El, col, el, row};
 
 const PADDING: f32 = 6.0;
 const HEIGHT_OF_A_TILE: f32 = 44.0;
 const HEIGHT_OF_A_WORD: f32 = 30.0;
 const PADDING_OF_A_BAR: f32 = 3.0;
+const BETWEEN_TILES: f32 = 4.0;
+const STILL_WIND: &str = "Still wind";
+const MOVING_WIND: &str = "Moving wind";
+const NAME_OF_A_TOPIC: SizeAndWeight = (15.0, 750.0);
+const NAME_OF_A_TYPE: SizeAndWeight = (13.5, 550.0);
+const FROM_THE_SIDES_OF_THE_BUTTON: f32 = 14.0;
+const GAP_IN_THE_BUTTON: f32 = 7.0;
+const ICON_OF_THE_TOPIC: f32 = 18.0;
+const ARROW: f32 = 14.0;
 
-pub fn view(s: &State, width: f32) -> El {
-    let t = &s.theme();
+pub fn with_letters_that_fit(t: Theme, width: f32) -> Theme {
+    let t = t.where_letters_cannot_wrap();
+    if t.times_the_letters <= AS_DESIGNED {
+        return t;
+    }
+    let as_designed = t.with_letters_up_to(AS_DESIGNED);
+    let widest = |names: Vec<f32>| names.into_iter().fold(1.0, f32::max);
+    let name_in_a_tile = |name| as_designed.width_of(name, size_of_a_name_in_a_tile(&t), 700.0);
+    let widest_in_a_tile =
+        widest(Layer::WEATHER.map(Layer::name).into_iter().chain([MOVING_WIND]).map(name_in_a_tile).collect());
+    let width_of = |words, (size, weight): SizeAndWeight| as_designed.width_of(words, size, weight);
+    let name_on_the_button = |topic: Topic| {
+        let types = topic.types().iter().filter_map(|kind| kind.type_name());
+        width_of(topic.name(), NAME_OF_A_TOPIC) + widest(types.map(|name| width_of(name, NAME_OF_A_TYPE)).collect())
+    };
+    let widest_on_the_button = widest(Topic::ALL.map(name_on_the_button).into());
+    let icons = ARROW + 3.0 * GAP_IN_THE_BUTTON + if has_room_for_the_icon(width) { ICON_OF_THE_TOPIC } else { 0.0 };
+    let beside_the_button = height_for_a_thumb(&t) + tape::WIDTH + 2.0 * GAP;
+    let room_on_the_button = width - beside_the_button - 2.0 * FROM_THE_SIDES_OF_THE_BUTTON - icons;
+    let times_that_fit = (width_of_a_tile(width - 2.0 * PADDING, Layer::WEATHER.len()) / widest_in_a_tile)
+        .min(room_on_the_button / widest_on_the_button);
+    t.with_letters_up_to(times_that_fit.max(AS_DESIGNED))
+}
+
+fn has_room_for_the_icon(width: f32) -> bool {
+    width > 330.0
+}
+
+fn size_of_a_name_in_a_tile(t: &Theme) -> f32 {
+    t.least_letters.max(10.5)
+}
+
+fn width_of_a_tile(width: f32, count: usize) -> f32 {
+    (width - BETWEEN_TILES * (count as f32 - 1.0)) / count as f32
+}
+
+pub fn view(s: &State, t: &Theme, width: f32) -> El {
     let is_open = s.map.open == Some(Panel::Sheet);
     let beside_the_tape = width - tape::WIDTH - GAP;
     let card = match &s.map.open {
         Some(Panel::Storm { is_card_on_top: false, .. }) => {
-            storms::card(s, beside_the_tape - tape::WIDTH_OF_STORM_WINDS)
+            storms::card(s, t, beside_the_tape - tape::WIDTH_OF_STORM_WINDS)
         }
-        Some(Panel::AllStorms) => Some(storms::list(s, None, beside_the_tape)),
-        Some(Panel::StormsUnderAFinger(only)) => Some(storms::list(s, Some(only), beside_the_tape)),
+        Some(Panel::AllStorms) => Some(storms::list(s, t, None, beside_the_tape)),
+        Some(Panel::StormsUnderAFinger(only)) => Some(storms::list(s, t, Some(only), beside_the_tape)),
         _ => None,
     };
     let sheet = || t.panel().key("sheet").w(width).slides(Edge::Bottom).child(sheet(s, t, width - 2.0 * PADDING));
@@ -46,7 +90,7 @@ fn failed(t: &Theme, error: &Error) -> El {
     };
     t.panel()
         .key("failed")
-        .max_w(230.0)
+        .max_w(230.0 * t.times_the_letters.max(1.0))
         .px(13.0)
         .py(10.0)
         .gap(2.0)
@@ -65,17 +109,17 @@ fn credit(style: Style, words: &str) -> El {
 
 fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
     let kind = s.map.kind;
-    let icon = (width > 330.0).then(|| topic_icon(kind.topic()).draw(18.0, t.ink));
-    let what_is_on = pill(t, row().px(14.0).gap(7.0), height_for_a_thumb(t))
+    let icon = has_room_for_the_icon(width).then(|| topic_icon(kind.topic()).draw(ICON_OF_THE_TOPIC, t.ink));
+    let what_is_on = pill(t, row().px(FROM_THE_SIDES_OF_THE_BUTTON).gap(GAP_IN_THE_BUTTON), height_for_a_thumb(t))
         .key("Maps and layers")
         .label("Maps and layers")
         .expanded(is_open)
         .press_scale(0.95)
         .tap(|s, _| s.toggle_panel(Panel::Sheet))
         .children(icon)
-        .child(t.print(kind.topic().name(), 15.0, 750.0, t.ink))
-        .children(kind.type_name().map(|name| t.print(name, 13.5, 550.0, t.soft_ink(0.8))))
-        .child(if is_open { Icon::Down } else { Icon::Up }.draw(14.0, t.soft_ink(0.8)));
+        .child(t.print(kind.topic().name(), NAME_OF_A_TOPIC.0, NAME_OF_A_TOPIC.1, t.ink))
+        .children(kind.type_name().map(|name| t.print(name, NAME_OF_A_TYPE.0, NAME_OF_A_TYPE.1, t.soft_ink(0.8))))
+        .child(if is_open { Icon::Down } else { Icon::Up }.draw(ARROW, t.soft_ink(0.8)));
     let back = t.navigation_bar_on_every_main_page.is_none().then(|| {
         round_button(t, Icon::Back, "Back", |s, _| {
             s.back();
@@ -85,11 +129,9 @@ fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
 }
 
 fn sheet(s: &State, t: &Theme, width: f32) -> El {
-    const BETWEEN_TILES: f32 = 4.0;
     let kind = s.map.kind;
     let tiles = |layers: &[Layer]| {
-        let count = layers.len() as f32;
-        let width = (width - BETWEEN_TILES * (count - 1.0)) / count;
+        let width = width_of_a_tile(width, layers.len());
         row().gap(BETWEEN_TILES).children(layers.iter().map(|&layer| switch(s, t, layer, width)))
     };
     let grounds = Style::ALL.into_iter().enumerate().map(|(i, style)| {
@@ -121,11 +163,15 @@ fn sheet(s: &State, t: &Theme, width: f32) -> El {
         .child(col().gap(BETWEEN_TILES).child(tiles(&Layer::WEATHER)).child(tiles(&Layer::MARKS)))
         .child(bar_of_words("Ground", grounds.collect()))
         .children((!kind.topic().types().is_empty()).then_some(bar_of_types))
-        .child(bar(t, "Map", t.tall_enough(HEIGHT_OF_A_TILE), t.corner(15.0), topics.collect()))
+        .child(bar(t, "Map", height_of_a_tile(t), t.corner(15.0), topics.collect()))
+}
+
+fn height_of_a_tile(t: &Theme) -> f32 {
+    t.tall_enough(t.with_room_for(12.5, HEIGHT_OF_A_TILE))
 }
 
 fn height_of_a_word(t: &Theme) -> f32 {
-    t.tall_enough(HEIGHT_OF_A_WORD)
+    t.tall_enough(t.with_room_for(12.5, HEIGHT_OF_A_WORD))
 }
 
 fn bar(t: &Theme, name: &str, height_of_a_word: f32, radius: f32, words: Vec<El>) -> El {
@@ -154,7 +200,7 @@ impl Word<'_> {
     }
 
     fn under_its_icon(self, t: &Theme) -> El {
-        let height = t.tall_enough(HEIGHT_OF_A_TILE);
+        let height = height_of_a_tile(t);
         self.fill(t, col().h(height).gap(1.0).radius(t.corner(12.0)), height, 19.0)
     }
 
@@ -191,8 +237,8 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
     let is_on = layers.has(layer, topic);
     let waits_for_a_closer_look = is_on && layer == Layer::CityTemps && !s.map.has_room_for_city_temps();
     let name = match (layer, lines) {
-        (Layer::Wind, Lines::Still) => "Still wind",
-        (Layer::Wind, Lines::Moving) => "Moving wind",
+        (Layer::Wind, Lines::Still) => STILL_WIND,
+        (Layer::Wind, Lines::Moving) => MOVING_WIND,
         _ if waits_for_a_closer_look => "Zoom in",
         _ => layer.name(),
     };
@@ -208,7 +254,7 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
     };
     col()
         .key(format!("switch {}", layer.name()))
-        .size(width, t.tall_enough(HEIGHT_OF_A_TILE))
+        .size(width, height_of_a_tile(t))
         .items_center()
         .justify_center()
         .gap(2.0)
@@ -220,7 +266,7 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
         .press_scale(0.94)
         .pick(move |s, _| s.switch_layer(layer))
         .child(layer_icon(layer).draw(18.0, ink))
-        .child(t.print(name, t.least_letters.max(10.5), if is_on { 700.0 } else { 550.0 }, ink))
+        .child(t.print(name, size_of_a_name_in_a_tile(t), if is_on { 700.0 } else { 550.0 }, ink))
         .children(mark.map(|mark| mark.pin(None, Some(5.0), Some(6.0), None)))
 }
 

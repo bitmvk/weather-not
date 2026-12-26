@@ -20,7 +20,7 @@ use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
-use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use paper::{Inks, Paper};
 use rune::{Cx, Tx};
 use stage::Stage;
@@ -112,6 +112,7 @@ fn theme(s: &State) -> Theme {
         corner_of_a_panel: 0.0,
         least_for_a_finger: 48.0,
         least_letters: 0.0,
+        times_the_letters: AS_DESIGNED,
         margin: 20.0,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,

@@ -1,6 +1,8 @@
 use super::app::State;
+use super::design::LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH;
 use super::palette::{Rgb, rgb};
 use super::parts::{FeltPress, Icon, style};
+use rune::text::measure;
 use rune::{Color, Cx, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,6 +22,7 @@ pub struct Theme {
     pub corner_of_a_panel: f32,
     pub least_for_a_finger: f32,
     pub least_letters: f32,
+    pub times_the_letters: f32,
     pub margin: f32,
     pub arrow_back: Icon,
     pub navigation_bar_on_every_main_page: Option<f32>,
@@ -36,6 +39,10 @@ pub struct Titles {
 }
 
 pub type SizeAndWeight = (f32, f32);
+
+pub const AS_DESIGNED: f32 = 1.0;
+const LARGEST_TIMES_THE_LETTERS_WHERE_THEY_CANNOT_WRAP: f32 = 1.25;
+const HEIGHT_OF_A_LINE: f32 = 1.3;
 
 pub const LARGE_AND_HEAVY: SizeAndWeight = (22.0, 800.0);
 
@@ -108,6 +115,30 @@ impl From<El> for Choice {
 }
 
 impl Theme {
+    pub fn with_letters_up_to(self, times: f32) -> Theme {
+        Theme { times_the_letters: self.times_the_letters.min(times), ..self }
+    }
+
+    pub fn where_letters_cannot_wrap(self) -> Theme {
+        self.with_letters_up_to(LARGEST_TIMES_THE_LETTERS_WHERE_THEY_CANNOT_WRAP)
+    }
+
+    pub fn with_room_for(&self, letters: f32, height: f32) -> f32 {
+        height + (letters * HEIGHT_OF_A_LINE * (self.times_the_letters - AS_DESIGNED)).max(0.0)
+    }
+
+    pub fn height_of_a_button(&self) -> f32 {
+        self.where_letters_cannot_wrap().with_room_for(self.button.letters, self.button.height)
+    }
+
+    pub fn has_letters_that_need_the_whole_width(&self) -> bool {
+        self.times_the_letters >= LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH
+    }
+
+    pub fn on_one_line_if_letters_are_small(&self, words: El) -> El {
+        if self.has_letters_that_need_the_whole_width() { words.wrap() } else { words.truncate() }
+    }
+
     fn padding_of_an_option(&self) -> f32 {
         const WITHOUT_A_GROUP: f32 = 16.0;
         self.group.map_or(WITHOUT_A_GROUP, |group| group.padding)
@@ -188,12 +219,16 @@ impl Theme {
     }
 
     pub fn print(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
-        text(words.into()).font(style(self.font, size, weight)).color(color.into())
+        text(words.into()).font(style(self.font, size * self.times_the_letters, weight)).color(color.into())
+    }
+
+    pub fn width_of(&self, words: &str, size: f32, weight: f32) -> f32 {
+        measure(words, &[], style(self.font, size * self.times_the_letters, weight), None).0
     }
 
     pub fn title(&self, words: impl Into<String>, size: f32, weight: f32, color: impl Into<Color>) -> El {
         let Titles { font, times_the_size, .. } = self.titles;
-        text(words.into()).font(style(font, size * times_the_size, weight)).color(color.into())
+        text(words.into()).font(style(font, size * times_the_size * self.times_the_letters, weight)).color(color.into())
     }
 
     pub fn icon_button(&self, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
@@ -203,14 +238,20 @@ impl Theme {
 
     pub fn button(&self, words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         el().w_full()
-            .h(self.button.height)
+            .h(self.height_of_a_button())
+            .px(8.0)
             .center()
             .radius(self.button.corner)
             .fill(self.picked.into())
             .role("button")
             .press_scale(0.97)
             .tap(press)
-            .child(self.print(words, self.button.letters, self.button.weight, self.ink_on_picked))
+            .child(self.where_letters_cannot_wrap().print(
+                words,
+                self.button.letters,
+                self.button.weight,
+                self.ink_on_picked,
+            ))
     }
 
     pub fn choice(
@@ -253,7 +294,7 @@ impl Theme {
 
     pub fn chip(&self, words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         let (fill, ink) = if picked { (self.picked.into(), self.ink_on_picked) } else { (self.tint(0.12), self.ink) };
-        let height = self.tall_enough(44.0);
+        let height = self.tall_enough(self.with_room_for(15.0, 44.0));
         el().h(height)
             .px(15.0)
             .center()
@@ -270,7 +311,7 @@ impl Theme {
         let (size, weight) = self.titles.of_a_section;
         let words = |ink: Color| self.title(words, size, weight, ink);
         let quiet = self.titles.are_quiet_over_a_section;
-        self.beside_a_group(words(if quiet { self.soft_ink(0.78) } else { self.ink.into() }))
+        self.beside_a_group(words(if quiet { self.soft_ink(0.78) } else { self.ink.into() }).wrap().w_full())
     }
 
     pub fn section(&self, title: &str) -> El {
@@ -285,6 +326,7 @@ impl Theme {
         row()
             .w_full()
             .min_h(54.0)
+            .py(8.0)
             .px(self.padding_of_an_option())
             .items_center()
             .justify_between()
@@ -293,18 +335,18 @@ impl Theme {
             .role("button")
             .press_scale(0.98)
             .tap(press)
-            .child(self.print(words, 17.0, 600.0, self.ink).shrink())
+            .child(self.print(words, 17.0, 600.0, self.ink).wrap().shrink())
             .child(Icon::Right.draw(18.0, self.ink))
     }
 
     pub fn field(&self, edit: &TextEdit, hint: &str, lens: impl Fn(&mut State) -> &mut TextEdit + 'static) -> El {
-        text_input(edit, style(self.font, 16.0, 400.0))
+        text_input(edit, style(self.font, 16.0 * self.times_the_letters, 400.0))
             .key("field")
             .label(hint)
             .placeholder(hint, self.soft_ink(0.7))
             .color(self.ink.into())
             .w_full()
-            .h(50.0)
+            .h(self.with_room_for(16.0, 50.0))
             .px(16.0)
             .py(14.0)
             .radius(self.corner(16.0))
@@ -321,10 +363,11 @@ impl Theme {
         let bar = row()
             .w_full()
             .pt(top + 4.0)
-            .px(6.0)
+            .pl(6.0)
+            .pr(self.margin)
             .items_center()
             .child(back)
-            .child(self.title(title, size, weight, self.ink));
+            .child(self.title(title, size, weight, self.ink).wrap().shrink());
         let body = content.w_full().px(self.margin).pt(10.0).pb(bottom.max(cx.keyboard_inset()) + 32.0);
         col()
             .key(key)

@@ -8,11 +8,11 @@ use std::ops::Range;
 pub const GAP: f32 = 6.0;
 pub const FROM_THE_SIDES: f32 = 10.0;
 pub fn height_for_a_thumb(t: &Theme) -> f32 {
-    t.tall_enough(46.0)
+    t.tall_enough(t.with_room_for(15.0, 46.0))
 }
 
 fn height_of_a_small_button(t: &Theme) -> f32 {
-    t.tall_enough(38.0)
+    t.tall_enough(t.with_room_for(13.0, 38.0))
 }
 
 pub struct Layout {
@@ -71,13 +71,14 @@ pub fn view(s: &State) -> El {
 
 fn page(s: &State, cx: &Cx<State>) -> El {
     s.map.has_reduced_motion.set(cx.is_reduced_motion());
-    let layout = Layout::new(&s.theme(), cx.window_size(), cx.safe_area());
+    let t = &foot::with_letters_that_fit(s.theme(cx), cx.window_size().0 - 2.0 * FROM_THE_SIDES);
+    let layout = Layout::new(t, cx.window_size(), cx.safe_area());
     let (side, bottom) = (Some(FROM_THE_SIDES), Some(layout.bottom_inset));
-    let times = (s.map.open != Some(Panel::Sheet)).then(|| times(s, &layout).pin(None, None, Some(0.0), bottom));
-    let bottom_of_the_storm_button = Some(layout.bottom_inset + height_for_a_thumb(&s.theme()) + GAP);
-    let storm_button = storms::button(s).map(|button| button.pin(side, None, None, bottom_of_the_storm_button));
+    let times = (s.map.open != Some(Panel::Sheet)).then(|| times(s, t, &layout).pin(None, None, Some(0.0), bottom));
+    let bottom_of_the_storm_button = Some(layout.bottom_inset + height_for_a_thumb(t) + GAP);
+    let storm_button = storms::button(s, t).map(|button| button.pin(side, None, None, bottom_of_the_storm_button));
     let card_on_top = match &s.map.open {
-        Some(Panel::Storm { is_card_on_top: true, .. }) => storms::card(s, layout.width_of_the_foot()),
+        Some(Panel::Storm { is_card_on_top: true, .. }) => storms::card(s, t, layout.width_of_the_foot()),
         _ => None,
     };
     let card_on_top =
@@ -85,12 +86,12 @@ fn page(s: &State, cx: &Cx<State>) -> El {
     over_everything(el().key("map"))
         .fill(s.settings.map_style.space_past_the_poles().into())
         .child(surface().child(ground::view(s, &layout)))
-        .children(tracks::tags(s, &layout))
+        .children(tracks::tags(s, t, &layout))
         .children(times)
         .children(storm_button)
-        .child(foot::view(s, layout.width_of_the_foot()).pin(side, None, None, bottom))
+        .child(foot::view(s, t, layout.width_of_the_foot()).pin(side, None, None, bottom))
         .children(card_on_top)
-        .child(key::view(s).pin(None, Some(layout.top), side, None))
+        .child(key::view(s, t).pin(None, Some(layout.top), side, None))
 }
 
 fn surface() -> El {
@@ -113,8 +114,7 @@ fn surface() -> El {
         })
 }
 
-fn times(s: &State, layout: &Layout) -> El {
-    let t = s.theme();
+fn times(s: &State, t: &Theme, layout: &Layout) -> El {
     let Map { camera, picture, .. } = &s.map;
     let is_city_out_of_the_middle = s.city_on_map().filter(|_| picture.painted.is_some()).is_some_and(|city| {
         let at = camera.place_on_page(city);
@@ -127,15 +127,15 @@ fn times(s: &State, layout: &Layout) -> El {
         .gap(GAP)
         .slides(Edge::Trailing)
         .children(is_city_out_of_the_middle.then(|| {
-            round_button(&t, Icon::Pin, "Back to your city", |s, tx| {
+            round_button(t, Icon::Pin, "Back to your city", |s, tx| {
                 if let Some(city) = s.city_on_map() {
                     s.map.camera.go_to(city, s.map.camera.view.zoom, tx.clock());
                     tx.wake_at(tx.clock());
                 }
             })
         }))
-        .children(back_to_now(s, &t))
-        .child(tape::view(s, layout.length_of_the_tape()))
+        .children(back_to_now(s, t))
+        .child(tape::view(s, t, layout.length_of_the_tape()))
 }
 
 fn back_to_now(s: &State, t: &Theme) -> Option<El> {

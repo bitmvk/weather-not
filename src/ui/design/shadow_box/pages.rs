@@ -221,10 +221,10 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         }
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
-            ("forecast", nothing, el(), quiet_night(s, &look, [&script.head.join(" "), &script.tail], *error))
+            ("forecast", nothing, el(), quiet_night(s, cx, &look, [&script.head.join(" "), &script.tail], *error))
         }
         Home::AdBreak(ad) => {
-            ("break", nothing, el(), quiet_night(s, &look, [&ad.said.head.join(" "), &ad.said.tail], None))
+            ("break", nothing, el(), quiet_night(s, cx, &look, [&ad.said.head.join(" "), &ad.said.tail], None))
         }
     };
     page(
@@ -244,7 +244,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     )
 }
 
-fn quiet_night(s: &State, look: &Look, [head, tail]: [&str; 2], error: Option<&Error>) -> El {
+fn quiet_night(s: &State, cx: &Cx<State>, look: &Look, [head, tail]: [&str; 2], error: Option<&Error>) -> El {
     let help = error.map(|error| {
         col()
             .w_full()
@@ -252,7 +252,7 @@ fn quiet_night(s: &State, look: &Look, [head, tail]: [&str; 2], error: Option<&E
             .pt(16.0)
             .gap(18.0)
             .child(look.news.tell(problem(error, s.settings.source), BODY, look.colours.on_the_front.ink))
-            .child(button_that_may_help(s, error))
+            .child(button_that_may_help(&s.theme(cx), error))
     });
     col().w_full().child(barry(look, head, tail).label(format!("{head} {tail}"))).children(help)
 }

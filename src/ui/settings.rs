@@ -13,7 +13,7 @@ use rune::{Cx, El, col, el, row};
 const CODE: &str = "https://github.com/bitmvk/weather-not";
 
 pub fn view(s: &State, cx: &Cx<State>) -> El {
-    let t = s.theme();
+    let t = s.theme(cx);
     let designs = DESIGNS.iter().map(|design| {
         let is_picked = std::ptr::eq(design, s.design());
         t.choice(design.name, design.about, is_picked, |s, _| s.set_design(design.id))
@@ -48,9 +48,9 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
         .gap(30.0)
         .child(t.section("Design").children(t.options(designs)))
         .child(t.section("How rude is Barry?").children(t.options(levels)))
-        .child(widget_page::list(s))
+        .child(widget_page::list(s, &t))
         .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))
-        .child(t.section("Units").child(units(s)))
+        .child(t.section("Units").child(units(s, &t)))
         .child(source)
         .child(
             t.section("Developer options")
@@ -64,7 +64,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
 }
 
 pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
-    let t = &s.theme();
+    let t = &s.theme(cx);
     let page =
         LinesPage { theme: t, level: s.level_of_all_lines(), facts: Facts::made_up_to_show_every_line(s.units()) };
     let levels = Level::ALL
@@ -185,13 +185,13 @@ pub fn preview(s: &State, cx: &Cx<State>, scene: Scene, index: usize) -> El {
 }
 
 pub fn alerts(s: &State, cx: &Cx<State>) -> El {
-    let t = s.theme();
+    let t = s.theme(cx);
     let alerts = s.forecast().map(|f| f.alerts.clone()).unwrap_or_default();
     let body = |words: &str| {
         t.print(rejoin_lines_broken_for_a_teleprinter(words), 15.5, 400.0, t.soft_ink(0.92)).wrap().w_full()
     };
     let items = alerts.iter().map(|alert| {
-        let title_in_print_as_it_is_serious = t.print(&alert.title, 22.0, 800.0, t.ink);
+        let title_in_print_as_it_is_serious = t.print(&alert.title, 22.0, 800.0, t.ink).wrap().w_full();
         let mut item = col().w_full().gap(8.0).child(title_in_print_as_it_is_serious).child(t.note(&alert.sender));
         if !alert.advice.is_empty() {
             item = item.child(t.print("What to do", 16.0, 700.0, t.ink)).child(body(&alert.advice));
@@ -206,7 +206,7 @@ fn rejoin_lines_broken_for_a_teleprinter(text: &str) -> String {
 }
 
 pub fn about(s: &State, cx: &Cx<State>) -> El {
-    let t = s.theme();
+    let t = s.theme(cx);
     let web = |words: &str, url: &'static str| {
         t.link(words, move |_, tx| {
             let _ = tx.open_url(url);

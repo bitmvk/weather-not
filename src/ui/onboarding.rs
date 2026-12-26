@@ -3,6 +3,7 @@ use super::bar;
 use super::hand::INTRODUCTION;
 use super::parts::Icon;
 use super::sky::Look;
+use super::theme::Theme;
 use crate::barry::{Level, Scene};
 use crate::place::Place;
 use crate::units::Units;
@@ -10,19 +11,19 @@ use crate::weather::Source;
 use rune::{Cx, El, ScrollSpec, col, el, row};
 
 pub fn view(s: &State, cx: &Cx<State>, step: Step) -> El {
-    let t = s.theme();
+    let t = &s.theme(cx);
     let [top, _, bottom, _] = cx.safe_area();
     let width = cx.window_size().0;
     let room = width - 48.0;
     let look = Look::sample(Scene::Night);
     let (number, content, next) = match step {
-        Step::Level => (0, level(s, room), Some(t.button("Next", |s, _| s.step = Some(Step::Place)))),
+        Step::Level => (0, level(s, t, room), Some(t.button("Next", |s, _| s.step = Some(Step::Place)))),
         Step::Place => {
             let keep = |place: &Place| t.button(&format!("Keep {}", place.name), |s, _| s.step = Some(Step::Source));
             let next_if_picked_before = s.place().map(keep);
-            (1, place(s, room), next_if_picked_before)
+            (1, place(s, t, room), next_if_picked_before)
         }
-        Step::Source => (2, source(s), Some(t.button("Show me the weather", |s, _| s.finish_onboarding()))),
+        Step::Source => (2, source(s, t), Some(t.button("Show me the weather", |s, _| s.finish_onboarding()))),
     };
     let dots = row().gap(8.0).items_center().children((0..3).map(|i| {
         el().size(if i == number { 22.0 } else { 8.0 }, 8.0).radius(4.0).fill(if i == number {
@@ -68,8 +69,7 @@ pub fn view(s: &State, cx: &Cx<State>, step: Step) -> El {
     )
 }
 
-fn level(s: &State, room: f32) -> El {
-    let t = s.theme();
+fn level(s: &State, t: &Theme, room: f32) -> El {
     let hello =
         INTRODUCTION.remark("I'm Barry. I used to do the weather on television.", [room, 130.0], 1.55, t.ink.into());
     let choices = Level::ALL.map(|level| {
@@ -90,8 +90,7 @@ fn level(s: &State, room: f32) -> El {
         )))
 }
 
-fn place(s: &State, room: f32) -> El {
-    let t = s.theme();
+fn place(s: &State, t: &Theme, room: f32) -> El {
     let ask = match s.level() {
         Level::OnAir => "Now, where in the world are you?",
         Level::OffAir => "Right. Where the hell are you?",
@@ -99,9 +98,9 @@ fn place(s: &State, room: f32) -> El {
         Level::Fired => "Where do you live? I'm not allowed to write it down.",
     };
     let below = if s.search.is_typing() {
-        bar::found(s, State::add_place)
+        bar::found(s, t, State::add_place)
     } else {
-        col().w_full().gap(6.0).child(bar::locate_button(s)).child(t.note(
+        col().w_full().gap(6.0).child(bar::locate_button(s, t)).child(t.note(
             "Your rough location stays on this phone. Only the forecast source you pick next is asked about it, \
              to the nearest kilometre.",
         ))
@@ -109,12 +108,11 @@ fn place(s: &State, room: f32) -> El {
     col()
         .gap(14.0)
         .child(INTRODUCTION.remark(ask, [room, 130.0], 1.55, t.ink.into()))
-        .child(bar::search_field(s))
+        .child(bar::search_field(s, t))
         .child(below)
 }
 
-fn source(s: &State) -> El {
-    let t = s.theme();
+fn source(s: &State, t: &Theme) -> El {
     let country = s.place().map_or("", |p| p.country_code.as_str());
     let works_there = |source: &Source| *source != Source::Nws || country == "US";
     let sources = Source::ALL.into_iter().filter(works_there).map(|source| {
@@ -127,18 +125,17 @@ fn source(s: &State) -> El {
         .children(t.options(sources))
         .child(el().h(6.0))
         .child(t.heading("Units"))
-        .child(units(s))
+        .child(units(s, t))
         .child(el().h(6.0))
-        .child(t.print("All of this can be changed in settings.", 14.5, 400.0, t.soft_ink(0.78)))
+        .child(t.print("All of this can be changed in settings.", 14.5, 400.0, t.soft_ink(0.78)).wrap().w_full())
 }
 
-pub fn units(s: &State) -> El {
-    let t = s.theme();
+pub fn units(s: &State, t: &Theme) -> El {
     col()
         .w_full()
         .gap(8.0)
         .child(
-            row().gap(8.0).children(
+            row().w_full().flex_wrap().gaps(8.0, 8.0).children(
                 Units::ALL.map(|units| t.chip(units.name(), s.units() == units, move |s, _| s.set_units(units))),
             ),
         )

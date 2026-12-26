@@ -233,7 +233,10 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             let help = error.map(|error| {
                 let trouble = look.tell(problem(error, s.settings.source), BODY_LARGE, look.roles.on_surface);
                 beside_the_edges(
-                    look.card(look.roles.card()).gap(16.0).child(trouble).child(button_that_may_help(s, error)),
+                    look.card(look.roles.card())
+                        .gap(16.0)
+                        .child(trouble)
+                        .child(button_that_may_help(&s.theme(cx), error)),
                 )
             });
             let cards = col().w_full().child(barrys_line(look, &script.head, &script.tail)).children(help);

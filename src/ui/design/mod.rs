@@ -51,6 +51,14 @@ pub struct Design {
     pub is_handwritten: bool,
 }
 
+pub const LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH: f32 = 1.3;
+
+pub fn times_the_letters<S>(cx: &Cx<S>) -> f32 {
+    const SMALLEST: f32 = 0.85;
+    const LARGEST: f32 = 2.0;
+    cx.system_text_scale().clamp(SMALLEST, LARGEST)
+}
+
 pub type PixelsPerPoint = f32;
 pub type Seconds = f64;
 
@@ -77,10 +85,10 @@ pub fn find_or_first(id: &str) -> &'static Design {
     DESIGNS.iter().find(|design| design.id == id).unwrap_or(DESIGN_EVERYONE_STARTS_WITH)
 }
 
-pub fn button_that_may_help(s: &State, error: &Error) -> El {
+pub fn button_that_may_help(t: &Theme, error: &Error) -> El {
     match error {
-        Error::NotCovered => s.theme().button("Use Open-Meteo instead", |s, _| s.set_source(Source::OpenMeteo)),
-        _ => s.theme().button("Try again", |s, _| s.refresh(true)),
+        Error::NotCovered => t.button("Use Open-Meteo instead", |s, _| s.set_source(Source::OpenMeteo)),
+        _ => t.button("Try again", |s, _| s.refresh(true)),
     }
 }
 
@@ -185,8 +193,8 @@ impl State {
         find_or_first(&self.settings.design_id)
     }
 
-    pub fn theme(&self) -> Theme {
-        (self.design().theme)(self)
+    pub fn theme(&self, cx: &Cx<State>) -> Theme {
+        Theme { times_the_letters: times_the_letters(cx), ..(self.design().theme)(self) }
     }
 
     pub fn report(&self) -> Option<Report<'_>> {

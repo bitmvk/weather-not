@@ -39,7 +39,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         Home::WaitingForAForecast(error) => {
             let help = error.map(|error| {
                 let trouble = print(problem(error, s.settings.source), 15.0, 400.0, NIGHT.ink()).wrap().w_full();
-                col().w_full().pt(18.0).gap(16.0).child(trouble).child(button_that_may_help(s, error))
+                col().w_full().pt(18.0).gap(16.0).child(trouble).child(button_that_may_help(&s.theme(cx), error))
             });
             let script = &s.desk.script;
             let page = barry_in_a_quiet_night(s, cx, &script.head, &script.tail, is_moving);

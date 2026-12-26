@@ -6,6 +6,7 @@ use crate::map::world::Point;
 use crate::map::{Fix, Layer, Storm};
 use crate::ui::app::State;
 use crate::ui::parts::{FeltPress, print, storm_mark};
+use crate::ui::theme::Theme;
 use rune::{Color, El, Shape, StrokeStyle, canvas, row};
 use std::ops::Range;
 
@@ -131,7 +132,7 @@ fn screens_away([x, y]: [f32; 2], layout: &Layout) -> f32 {
     past_an_edge(x, layout.width).max(past_an_edge(y, layout.height))
 }
 
-pub fn tags(s: &State, layout: &Layout) -> Option<El> {
+pub fn tags(s: &State, t: &Theme, layout: &Layout) -> Option<El> {
     let map = &s.map;
     let is_covered = map.picture.painted.is_none() || map.open.is_some();
     if is_covered || !s.settings.map_layers.has(Layer::Tropical, map.kind.topic()) {
@@ -146,11 +147,11 @@ pub fn tags(s: &State, layout: &Layout) -> Option<El> {
     tags.sort_by(|a, b| a.screens_away.total_cmp(&b.screens_away));
     tags.truncate(2);
     let sheet = layout.sheet().key("tags").live_opacity(&map.opacity_of_what_is_laid_out_for_a_view);
-    (!tags.is_empty()).then(|| sheet.children(tags.iter().enumerate().map(|(i, tag)| tag.draw(s, layout, i))))
+    (!tags.is_empty()).then(|| sheet.children(tags.iter().enumerate().map(|(i, tag)| tag.draw(t, layout, i))))
 }
 
 impl Tag<'_> {
-    fn draw(&self, s: &State, layout: &Layout, index: usize) -> El {
+    fn draw(&self, t: &Theme, layout: &Layout, index: usize) -> El {
         let Range { start: top_of_the_tape, end: bottom } = layout.height_of_the_tape();
         let [x, y] = self.at;
         let (highest, lowest) = (layout.under_the_key() + 8.0, bottom - ROOM_FOR_THE_FOOT);
@@ -162,7 +163,7 @@ impl Tag<'_> {
             _ if y_below_the_other < layout.height / 2.0 => Way::Up,
             _ => Way::Down,
         };
-        let button = self.button(s, way);
+        let button = self.button(t, way);
         match way {
             Way::Left => button.pin(Some(FROM_THE_SIDES), Some(y), None, None),
             Way::Right => {
@@ -177,13 +178,12 @@ impl Tag<'_> {
         }
     }
 
-    fn button(&self, s: &State, way: Way) -> El {
-        let t = s.theme();
+    fn button(&self, t: &Theme, way: Way) -> El {
         let id = self.storm.id.clone();
         let words = |words: &str| print(words, 12.0, 700.0, t.ink);
         let (name, arrow) = (words(&self.storm.name), words(way.arrow()));
         let [first, last] = if let Way::Right = way { [name, arrow] } else { [arrow, name] };
-        pill(&t, row().px(9.0).gap(5.0), HEIGHT_OF_A_TAG)
+        pill(t, row().px(9.0).gap(5.0), HEIGHT_OF_A_TAG)
             .key(format!("tag {id}"))
             .label(format!("Go to {}", self.storm.name))
             .press_scale(0.94)

@@ -5,7 +5,7 @@ use crate::ui::app::State;
 use crate::ui::map::day_in_short;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{FeltPress, Icon};
-use crate::ui::theme::Theme;
+use crate::ui::theme::{AS_DESIGNED, Theme};
 use crate::units::UnixSeconds;
 use crate::weather::{HOUR, MINUTE};
 use rune::{Drag, El, LineCap, Shape, Tx, canvas, el, row};
@@ -28,7 +28,7 @@ struct Face<'a> {
     latest: UnixSeconds,
 }
 
-pub fn view(s: &State, height: f32) -> El {
+pub fn view(s: &State, t: &Theme, height: f32) -> El {
     let map = &s.map;
     map.roll_tape_to_its_time(s.now);
     let times = map.times();
@@ -38,7 +38,7 @@ pub fn view(s: &State, height: f32) -> El {
     let hours = (height * 0.5 / POINTS_FOR_AN_HOUR) as i64 + hours_that_may_roll_in_before_the_page_is_built_again;
     let face = Face {
         s,
-        t: s.theme(),
+        t: t.with_letters_up_to(AS_DESIGNED),
         zone: s.place().map(|place| place.zone()),
         height,
         first,

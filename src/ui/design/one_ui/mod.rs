@@ -6,7 +6,7 @@ use super::Design;
 use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
-use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Colours, MARGIN, SUB_HEADER, TITLE_IN_THE_BAR};
 
 pub const DESIGN: Design = Design {
@@ -55,6 +55,7 @@ fn theme(s: &State) -> Theme {
         corner_of_a_panel: 26.0,
         least_for_a_finger: LEAST_FOR_A_FINGER,
         least_letters: 11.0,
+        times_the_letters: AS_DESIGNED,
         margin: MARGIN,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,

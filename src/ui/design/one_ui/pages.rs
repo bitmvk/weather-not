@@ -184,7 +184,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             let script = &s.desk.script;
             let help = error.map(|error| {
                 let trouble = look.tell(problem(error, s.settings.source), BODY, look.colours.ink);
-                beside_the_edges(look.block().gap(16.0).child(trouble).child(button_that_may_help(s, error)))
+                beside_the_edges(look.block().gap(16.0).child(trouble).child(button_that_may_help(&s.theme(cx), error)))
             });
             ("forecast", empty_sky(cx), barrys_line(look, &script.head, &script.tail).children(help))
         }

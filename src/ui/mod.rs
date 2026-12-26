@@ -106,7 +106,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     }
     let cities = bar::cities(s, cx);
     let bar = || (s.design().bar)(s, cx);
-    if s.theme().navigation_bar_on_every_main_page.is_some() {
+    if s.theme(cx).navigation_bar_on_every_main_page.is_some() {
         let is_a_main_page = matches!(s.pages.last(), None | Some(Page::Map));
         root.children(cities).children(is_a_main_page.then(bar))
     } else {

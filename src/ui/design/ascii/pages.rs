@@ -302,7 +302,10 @@ fn barry_in_a_quiet_night<'a>(
         paragraph(&mut roll, paper, &problem(error, s.settings.source));
         roll.skip(1);
         let side = paper.x(paper.first);
-        roll.add_as_tall_as(el().px(side).child(button_that_may_help(s, error)), s.theme().button.height);
+        roll.add_as_tall_as(
+            el().px(side).child(button_that_may_help(&s.theme(cx), error)),
+            s.theme(cx).height_of_a_button(),
+        );
     }
     roll.skip(1 + paper.rows_to_cover(height_of_the_bar(s, cx)));
     (roll, first_stripe)

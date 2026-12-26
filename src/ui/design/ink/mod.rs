@@ -9,7 +9,7 @@ mod widget;
 use super::Design;
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
-use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{INK, PAPER, QUIET_ON_INK};
 use pages::Scenery;
 
@@ -59,6 +59,7 @@ fn theme(_: &State) -> Theme {
         corner_of_a_panel: 0.0,
         least_for_a_finger: 48.0,
         least_letters: 0.0,
+        times_the_letters: AS_DESIGNED,
         margin: 16.0,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,

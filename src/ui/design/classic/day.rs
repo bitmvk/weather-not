@@ -49,13 +49,13 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
             col()
                 .w_full()
                 .h_full()
-                .child(calendar(s, report, index, look.mood.foot(), top))
+                .child(calendar(s, cx, report, index, look.mood.foot(), top))
                 .child(el().w_full().grow(1.0).min_h(0.0).child(below)),
         )
 }
 
-fn calendar(s: &State, report: &Report, shown: usize, foot: Rgb, top: f32) -> El {
-    let back = s.theme().icon_button(Icon::Back, "Back to now", |s, _| {
+fn calendar(s: &State, cx: &Cx<State>, report: &Report, shown: usize, foot: Rgb, top: f32) -> El {
+    let back = s.theme(cx).icon_button(Icon::Back, "Back to now", |s, _| {
         s.leave_the_day();
     });
     row()

@@ -14,7 +14,7 @@ const ZOOM_TO_SEE_A_STORM: RangeInclusive<f64> = 3000.0..=Camera::HOME_ZOOM;
 const ROOM_FOR_THE_CARD: f32 = 240.0;
 
 fn height_of_a_row(t: &Theme) -> f32 {
-    t.tall_enough(46.0)
+    t.tall_enough(t.with_room_for(14.0 + 11.0, 46.0))
 }
 
 impl Map {
@@ -58,11 +58,10 @@ pub fn has_button(s: &State) -> bool {
     has_layer && map.open.is_none() && map.picture.painted.is_some()
 }
 
-pub fn button(s: &State) -> Option<El> {
+pub fn button(s: &State, t: &Theme) -> Option<El> {
     if !has_button(s) {
         return None;
     }
-    let t = s.theme();
     let count = s.map.storms(s.now).len();
     let has_two_digits = count > 9;
     let badge = el()
@@ -73,12 +72,12 @@ pub fn button(s: &State) -> Option<El> {
         .radius(t.corner(9.0))
         .fill(t.picked.into())
         .child(t.title(count.to_string(), 11.0, 800.0, t.ink_on_picked_over_the_map()));
-    let button = round_button(&t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::AllStorms));
+    let button = round_button(t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::AllStorms));
     Some(button.child(badge).slides(Edge::Leading))
 }
 
 fn head(t: &Theme, title: El) -> El {
-    let height = t.tall_enough(36.0);
+    let height = t.tall_enough(t.with_room_for(16.0, 36.0));
     let close = el()
         .key("Close")
         .size(height, height)
@@ -103,8 +102,8 @@ fn about_how_far_from_the_city(s: &State, fix: &Fix) -> Option<String> {
     Some(s.units().distance((km / to_the_nearest).round() * to_the_nearest))
 }
 
-pub fn card(s: &State, width: f32) -> Option<El> {
-    let (t, storm) = (s.theme(), s.map.storm_on_card()?);
+pub fn card(s: &State, t: &Theme, width: f32) -> Option<El> {
+    let storm = s.map.storm_on_card()?;
     let time = s.map.time_shown(s.now);
     let here = storm.at(time);
     let title = here.map_or("Tropical system", |fix| storm.title(fix.metres_per_second));
@@ -131,8 +130,8 @@ pub fn card(s: &State, width: f32) -> Option<El> {
     let solid = [[0.0, 21.0]];
     let dashed = [[0.0, 5.0], [8.0, 13.0], [16.0, 21.0]];
     let lines = lines
-        .child(sample_of_a_line(&t, &solid, "past, NOAA"))
-        .children((!storm.expected.is_empty()).then(|| sample_of_a_line(&t, &dashed, "expected, ECMWF")));
+        .child(sample_of_a_line(t, &solid, "past, NOAA"))
+        .children((!storm.expected.is_empty()).then(|| sample_of_a_line(t, &dashed, "expected, ECMWF")));
     let body = col()
         .px(12.0)
         .pb(10.0)
@@ -141,7 +140,9 @@ pub fn card(s: &State, width: f32) -> Option<El> {
         .children(away.map(|(far, city)| t.smallest_print(format!("{far} from {city}"))))
         .children(strongest)
         .child(lines);
-    Some(t.panel().key("storm card").w(width.min(250.0)).child(head(&t, name)).child(body))
+    Some(
+        t.panel().key("storm card").w(width.min(250.0 * t.times_the_letters.max(1.0))).child(head(t, name)).child(body),
+    )
 }
 
 fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {
@@ -151,9 +152,8 @@ fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {
     row().gap(5.0).items_center().child(line).child(t.smallest_print(words))
 }
 
-pub fn list(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
+pub fn list(s: &State, t: &Theme, only: Option<&[Arc<str>]>, width: f32) -> El {
     const MOST_ROWS: usize = 4;
-    let t = s.theme();
     let mut storms = s.map.storms(s.now);
     storms.retain(|(storm, _)| only.is_none_or(|only| only.contains(&storm.id)));
     let far = |fix: &Fix| kilometres_from_the_city(s, fix).unwrap_or_default();
@@ -166,16 +166,16 @@ pub fn list(s: &State, only: Option<&[Arc<str>]>, width: f32) -> El {
     };
     let nothing = || el().px(12.0).pb(12.0).child(t.smallest_print("None at this hour. The layer stays on."));
     let rows = || {
-        let half_a_row_shows_that_more_follow = if storms.len() > MOST_ROWS { height_of_a_row(&t) / 2.0 } else { 0.0 };
-        let height = storms.len().min(MOST_ROWS) as f32 * height_of_a_row(&t) - half_a_row_shows_that_more_follow;
+        let half_a_row_shows_that_more_follow = if storms.len() > MOST_ROWS { height_of_a_row(t) / 2.0 } else { 0.0 };
+        let height = storms.len().min(MOST_ROWS) as f32 * height_of_a_row(t) - half_a_row_shows_that_more_follow;
         let has_to_go_there = only.is_none();
-        let rows = storms.iter().map(|(storm, fix)| line(s, &t, storm, fix, has_to_go_there));
+        let rows = storms.iter().map(|(storm, fix)| line(s, t, storm, fix, has_to_go_there));
         el().key("storms").w_full().h(height).scroll(ScrollSpec::default()).child(col().w_full().children(rows))
     };
     t.panel()
         .key("storm list")
         .w(width)
-        .child(head(&t, t.title(title, 14.5, 800.0, t.ink)))
+        .child(head(t, t.title(title, 14.5, 800.0, t.ink)))
         .child(if storms.is_empty() { nothing() } else { rows() })
 }
 

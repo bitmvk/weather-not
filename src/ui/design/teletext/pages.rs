@@ -22,7 +22,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, _: bool) -> El {
     let g = Grid::of_a_page(cx.window_size().0);
     let (key, content) = match home {
         Home::Weather(report) => ("forecast", forecast(s, g, report)),
-        Home::WaitingForAForecast(error) => ("forecast", waiting(s, g, *error)),
+        Home::WaitingForAForecast(error) => ("forecast", waiting(s, cx, g, *error)),
         Home::AdBreak(ad) => ("break", page_nobody_has_bought(g, &ad.said.head, &ad.said.tail)),
     };
     let clock = s.place().map(|place| {
@@ -165,13 +165,13 @@ fn block_of_a_large_picture(g: Grid) -> f32 {
     g.letter * 0.5
 }
 
-fn waiting(s: &State, g: Grid, error: Option<&Error>) -> El {
+fn waiting(s: &State, cx: &Cx<State>, g: Grid, error: Option<&Error>) -> El {
     let help = error.map(|error| {
         col()
             .w_full()
             .gap(16.0)
             .child(g.tell_across_the_page(problem(error, s.settings.source), WHITE))
-            .child(el().w_full().px(g.letter).child(button_that_may_help(s, error)))
+            .child(el().w_full().px(g.letter).child(button_that_may_help(&s.theme(cx), error)))
     });
     let script = &s.desk.script;
     col().w_full().child(banner(g, "Please stand by")).child(words(g, &script.head, &script.tail)).children(help)

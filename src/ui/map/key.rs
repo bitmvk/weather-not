@@ -12,21 +12,20 @@ use std::ops::Range;
 const WIDTH: f32 = 176.0;
 
 pub fn height(t: &Theme) -> f32 {
-    t.tall_enough(40.0)
+    t.tall_enough(t.with_room_for(11.0, 40.0))
 }
 
-pub fn view(s: &State) -> El {
+pub fn view(s: &State, t: &Theme) -> El {
     const LEFT: f32 = 12.0;
     const RIGHT: f32 = 9.0;
     const GAP: f32 = 9.0;
     const ICON: f32 = 18.0;
-    let t = s.theme();
     let is_open = s.map.open == Some(Panel::Key);
-    let width = if is_open { 252.0 } else { WIDTH };
+    let width = if is_open { 252.0 } else { WIDTH } * t.times_the_letters.max(1.0);
     let head = row()
         .key("Key and sources")
         .w_full()
-        .h(height(&t))
+        .h(height(t))
         .pl(LEFT)
         .pr(RIGHT)
         .gap(GAP)
@@ -35,9 +34,9 @@ pub fn view(s: &State) -> El {
         .label("Key and sources")
         .expanded(is_open)
         .tap(|s, _| s.toggle_panel(Panel::Key))
-        .child(scale(s, &t, width - LEFT - GAP - RIGHT - ICON))
+        .child(scale(s, t, width - LEFT - GAP - RIGHT - ICON))
         .child(if is_open { Icon::Close } else { Icon::Info }.draw(ICON, t.soft_ink(0.85)));
-    let more = is_open.then(|| more(s, &t).slides(Edge::Top));
+    let more = is_open.then(|| more(s, t).slides(Edge::Top));
     t.panel().key("key").w(width).child(head).children(more)
 }
 

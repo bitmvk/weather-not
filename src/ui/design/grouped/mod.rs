@@ -12,20 +12,14 @@ pub use hours::{HoursInABlock, hours_in_a_block};
 pub use letters::{Letters, Size};
 
 use crate::report::{NextTwoHours, Subject};
+use crate::ui::design::LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH;
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{Icon, SkyInks, wind_arrow};
 use crate::units::DegreesFromNorth;
-use rune::{Color, Curve, Cx, El, col, el, row};
+use rune::{Color, Curve, El, col, el, row};
 
 pub const LEAST_FOR_A_FINGER: f32 = 48.0;
 const ARROW_OR_DROP: f32 = 16.0;
-const LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH: f32 = 1.3;
-const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;
-const LARGEST_TIMES_THE_LETTERS: f32 = 2.0;
-
-pub fn times_the_letters<S>(cx: &Cx<S>) -> f32 {
-    cx.system_text_scale().clamp(SMALLEST_TIMES_THE_LETTERS, LARGEST_TIMES_THE_LETTERS)
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {

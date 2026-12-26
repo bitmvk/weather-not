@@ -1,9 +1,8 @@
 use super::sky::Colours;
 use crate::appearance::{Appearance, TonalPalette, Tone};
 use crate::ui::app::State;
-use crate::ui::design::grouped::{
-    self, Card, Letters, LookOfTheHours, OnIts, Pair, Shadow, Size, Sizes, times_the_letters,
-};
+use crate::ui::design::grouped::{self, Card, Letters, LookOfTheHours, OnIts, Pair, Shadow, Size, Sizes};
+use crate::ui::design::times_the_letters;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{SkyInks, family};
 use crate::ui::sky;

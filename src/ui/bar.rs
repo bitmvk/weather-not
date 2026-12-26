@@ -2,6 +2,7 @@ use super::app::{Found, Locating, State};
 use super::design::bar_across_the_bottom;
 use super::palette::rgb;
 use super::parts::{FeltPress, Icon};
+use super::theme::Theme;
 use crate::barry::{Briefing, SplitMix64};
 use crate::place::Place;
 use crate::weather::HOUR;
@@ -15,7 +16,7 @@ pub fn reach(safe_area_at_the_bottom: f32) -> f32 {
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let t = s.theme();
+    let t = s.theme(cx).where_letters_cannot_wrap();
     let bottom = cx.safe_area()[2];
     let name = s.place().map_or("Choose a city", |p| p.name.as_str());
     let picture = |icon: Icon| el().w(56.0).press_scale(0.9).child(icon.draw(24.0, t.ink));
@@ -46,7 +47,7 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
     if !s.cities_open {
         return Vec::new();
     }
-    let t = s.theme();
+    let t = &s.theme(cx);
     let [top, _, bottom, _] = cx.safe_area();
     let veil = el()
         .key("veil")
@@ -54,7 +55,7 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
         .fill(rgb(0x060A18).alpha(0.5))
         .label("Close the city list")
         .tap(|s, _| s.close_cities());
-    let list = if s.search.is_typing() { found(s, State::add_place) } else { saved(s) };
+    let list = if s.search.is_typing() { found(s, t, State::add_place) } else { saved(s, t) };
     let sheet = col()
         .key("cities")
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
@@ -67,13 +68,12 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
         .gap(10.0)
         .transition(Transition::move_edge(Edge::Bottom))
         .on_press(keep_taps_from_the_veil)
-        .child(search_field(s))
+        .child(search_field(s, t))
         .child(col().key("list").w_full().shrink().min_h(0.0).scroll(ScrollSpec::default()).child(list));
     vec![veil, sheet]
 }
 
-pub fn locate_button(s: &State) -> El {
-    let t = s.theme();
+pub fn locate_button(s: &State, t: &Theme) -> El {
     let words = match s.locating {
         Locating::Idle => "Use my location",
         Locating::Busy => "Finding you",
@@ -94,16 +94,21 @@ pub fn locate_button(s: &State) -> El {
 
 fn keep_taps_from_the_veil(_: &mut State) {}
 
-fn saved(s: &State) -> El {
-    let t = s.theme();
+fn saved(s: &State, t: &Theme) -> El {
     let rows = s.settings.places.iter().enumerate().map(|(i, place)| {
         let line = glance(s, place).unwrap_or_else(|| place.area.clone());
         let temp = s.forecast_for(place).map_or(String::new(), |forecast| s.units().temp(forecast.at(s.now).temp));
         let name = row()
             .gap(6.0)
             .items_center()
-            .child(t.title(&place.name, 18.0, 800.0, t.ink).shrink().truncate())
+            .child(t.on_one_line_if_letters_are_small(t.title(&place.name, 18.0, 800.0, t.ink).shrink()))
             .children(place.follows_the_phone.then(|| Icon::Pin.draw(16.0, t.ink)));
+        let temperature = t.print(temp, 30.0, 600.0, t.ink);
+        let (under_the_name, at_the_side) = if t.has_letters_that_need_the_whole_width() {
+            (Some(temperature), None)
+        } else {
+            (None, Some(temperature))
+        };
         let mut item = row()
             .key(format!("place{i}"))
             .w_full()
@@ -119,9 +124,10 @@ fn saved(s: &State) -> El {
                     .shrink()
                     .min_w(0.0)
                     .child(name)
+                    .children(under_the_name)
                     .child(t.print(line, 14.5, 400.0, t.soft_ink(0.8)).wrap().w_full()),
             )
-            .child(t.print(temp, 30.0, 600.0, t.ink));
+            .children(at_the_side);
         if s.settings.places.len() > 1 {
             item = item.child(
                 el().size(44.0, 44.0)
@@ -135,7 +141,7 @@ fn saved(s: &State) -> El {
         item
     });
     let follows = s.settings.places.iter().any(|p| p.follows_the_phone);
-    col().w_full().gap(4.0).children(rows).children((!follows).then(|| locate_button(s)))
+    col().w_full().gap(4.0).children(rows).children((!follows).then(|| locate_button(s, t)))
 }
 
 fn glance(s: &State, place: &Place) -> Option<String> {
@@ -151,15 +157,13 @@ fn glance(s: &State, place: &Place) -> Option<String> {
     Some(briefing.headline(s.level(), &[], &mut random).head.join(" "))
 }
 
-pub fn search_field(s: &State) -> El {
-    s.theme()
-        .field(&s.search.text, "Find a city", |s| &mut s.search.text)
-        .on_submit(|s: &mut State, _: &mut Tx| s.search_now())
+pub fn search_field(s: &State, t: &Theme) -> El {
+    t.field(&s.search.text, "Find a city", |s| &mut s.search.text).on_submit(|s: &mut State, _: &mut Tx| s.search_now())
 }
 
-pub fn found(s: &State, on_pick: impl Fn(&mut State, Place) + Copy + 'static) -> El {
-    let t = s.theme();
-    let note = |words: &str| el().h(52.0).items_center().child(t.print(words, 16.0, 400.0, t.soft_ink(0.8)));
+pub fn found(s: &State, t: &Theme, on_pick: impl Fn(&mut State, Place) + Copy + 'static) -> El {
+    let note =
+        |words: &str| col().min_h(52.0).justify_center().child(t.print(words, 16.0, 400.0, t.soft_ink(0.8)).wrap());
     let places = match s.search.found() {
         Found::TooFewLetters => return note("Keep typing"),
         Found::Searching => return note("Searching"),
@@ -179,8 +183,8 @@ pub fn found(s: &State, on_pick: impl Fn(&mut State, Place) + Copy + 'static) ->
                     on_pick(s, place);
                 }
             })
-            .child(t.print(&place.name, 17.0, 700.0, t.ink).w_full().truncate())
-            .child(t.print(&place.area, 14.0, 400.0, t.soft_ink(0.75)).w_full().truncate())
+            .child(t.on_one_line_if_letters_are_small(t.print(&place.name, 17.0, 700.0, t.ink).w_full()))
+            .child(t.on_one_line_if_letters_are_small(t.print(&place.area, 14.0, 400.0, t.soft_ink(0.75)).w_full()))
     });
     col().w_full().children(rows)
 }

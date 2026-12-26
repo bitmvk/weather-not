@@ -284,8 +284,9 @@ fn quiet_night(
     stack.skip(8.0);
     paragraph(stack, "problem", &problem(error, s.settings.source));
     stack.skip(12.0);
-    let height = s.theme().button.height;
-    let button = el().absolute(whole[0], stack.y).size(whole[1], height).child(button_that_may_help(s, error));
+    let height = s.theme(cx).height_of_a_button();
+    let button =
+        el().absolute(whole[0], stack.y).size(whole[1], height).child(button_that_may_help(&s.theme(cx), error));
     stack.over(button);
     stack.skip(height);
     None

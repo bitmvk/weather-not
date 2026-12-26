@@ -14,7 +14,7 @@ use crate::ui::app::State;
 use crate::ui::bar;
 use crate::ui::palette::{Mood, WHITE, rgb};
 use crate::ui::parts::{Icon, family};
-use crate::ui::theme::{Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
+use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
 use marks::Marks;
 use rune::Tx;
 use std::time::Duration;
@@ -63,6 +63,7 @@ fn theme(s: &State) -> Theme {
         corner_of_a_panel: 14.0,
         least_for_a_finger: 0.0,
         least_letters: 0.0,
+        times_the_letters: AS_DESIGNED,
         margin: 20.0,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,

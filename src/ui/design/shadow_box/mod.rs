@@ -13,7 +13,7 @@ use super::Design;
 use super::sight::Sight;
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
-use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Inks, MARGIN};
 use pages::Scenery;
 
@@ -65,6 +65,7 @@ fn theme(s: &State) -> Theme {
         corner_of_a_panel: 2.0,
         least_for_a_finger: 48.0,
         least_letters: 0.0,
+        times_the_letters: AS_DESIGNED,
         margin: MARGIN,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,

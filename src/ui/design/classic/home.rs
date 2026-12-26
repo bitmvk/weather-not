@@ -67,7 +67,7 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
         }
         Home::WaitingForAForecast(error) => {
-            let content = waiting(s, *error, &night, [width, top]);
+            let content = waiting(s, cx, *error, &night, [width, top]);
             sheet::view(s, sheet("forecast", HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, content)
         }
         Home::AdBreak(ad) => {
@@ -78,14 +78,14 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     }
 }
 
-fn waiting(s: &State, error: Option<&Error>, look: &Look, [width, top]: [f32; 2]) -> El {
+fn waiting(s: &State, cx: &Cx<State>, error: Option<&Error>, look: &Look, [width, top]: [f32; 2]) -> El {
     let script = &s.desk.script;
     let help = error.map(|error| {
         col()
             .w(width - 2.0 * SIDE)
             .gap(12.0)
             .child(trouble(error, s.settings.source))
-            .child(button_that_may_help(s, error))
+            .child(button_that_may_help(&s.theme(cx), error))
             .absolute(SIDE, top + HEADLINE_AND_REMARK + 10.0)
     });
     el().size(width, HEIGHT_WITHOUT_A_FORECAST)

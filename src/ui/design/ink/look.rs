@@ -1,5 +1,6 @@
 use crate::ui::app::State;
-use crate::ui::design::grouped::{Letters, Size, times_the_letters};
+use crate::ui::design::grouped::{Letters, Size};
+use crate::ui::design::times_the_letters;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::family;
 use rune::{Cx, El, col};
