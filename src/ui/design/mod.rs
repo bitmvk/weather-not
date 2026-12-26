@@ -1,11 +1,17 @@
+mod album;
 mod chart;
 pub mod classic;
 pub mod grouped;
 mod material;
+mod noise;
 pub mod one_ui;
 pub mod pixel;
+mod rhythm;
+mod sight;
 pub mod slide;
 mod teletext;
+mod typist;
+mod wrapping;
 
 use super::app::{AdBreak, Page, State};
 use super::parts::FeltPress;

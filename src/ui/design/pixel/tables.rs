@@ -1,11 +1,12 @@
+use super::colors::Colors;
 use super::dots::{Dots, Fill};
 use super::lettering::print;
 use super::look::{Look, SIDE};
-use super::sight::Colors;
 use super::sprite::Sprite;
 use crate::report::{Detail, Report};
 use crate::ui::app::State;
 use crate::ui::design::row_that_opens_a_day;
+use crate::ui::design::wrapping::after_a_comma;
 use crate::units::{Celsius, Extent};
 use crate::weather::forecast::temperatures_of_days;
 use rune::{El, col, el, row};
@@ -34,7 +35,7 @@ pub fn week(s: &State, look: Look, report: &Report) -> El {
             .child(Sprite::of(day.sky, false).draw(raster, ink))
             .child(ending(RAIN, print(report.rain_on(day), 14.0, 400.0, quiet)))
             .child(ending(LOW, print(units.temp(day.low), 16.0, 400.0, quiet)))
-            .child(s.pixel.album.draw(&format!("day {i} of the week"), bar, raster).ml(GAP))
+            .child(bar.keep_in(&s.pixel.album, &format!("day {i} of the week"), raster).ml(GAP))
             .child(el().grow(1.0))
             .child(ending(HIGH, print(units.temp(day.high), 16.0, 700.0, ink)))
     });
@@ -72,21 +73,4 @@ pub fn details(look: Look, details: &[Detail]) -> El {
             .child(print(about, 13.5, 400.0, look.colors.quiet()).wrap().w_full())
     });
     row().w_full().px(SIDE).flex_wrap().gaps(16.0, GAP).children(cells)
-}
-
-fn after_a_comma(note: &str) -> String {
-    match note.split_at_checked(1) {
-        Some((first, rest)) if rest.chars().all(|c| c.is_lowercase() || c == ' ') => first.to_lowercase() + rest,
-        _ => note.to_owned(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_note_begins_small_after_a_comma_and_a_unit_keeps_its_letters() {
-        assert_eq!(["Very high", "km/h", "GMT"].map(after_a_comma), ["very high", "km/h", "GMT"]);
-    }
 }

@@ -1,6 +1,7 @@
 mod bubble;
 mod from_the_home_screen;
 mod grouped;
+mod moving_pictures;
 mod pages;
 mod pixel;
 mod teletext;
@@ -78,10 +79,29 @@ pub fn what_a_stray_press_on_the_forecast_changes(rt: &Runtime<State>) -> (Optio
 }
 
 #[test]
-fn every_design_draws_every_scene() {
+fn every_design_has_an_id_of_its_own() {
     for design in DESIGNS {
         assert!(DESIGNS.iter().filter(|other| other.id == design.id).count() == 1);
-        for (scene, _) in demo::SCENES.iter().filter(|(name, _)| !name.starts_with("map-")) {
+    }
+}
+
+fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) {
+    std::thread::scope(|scope| {
+        for one in all {
+            scope.spawn(|| check(one));
+        }
+    });
+}
+
+#[test]
+fn every_design_draws_every_scene() {
+    for_each_at_the_same_time(&DESIGNS, |design| {
+        let is_of_this_one = |scene: &&(&str, _)| scene.0.starts_with(design.id);
+        let scenes_of_this_one = demo::SCENES_OF_ONE_DESIGN.concat().iter().filter(is_of_this_one).copied().collect();
+        for (scene, _) in [demo::SCENES_OF_EVERY_DESIGN.to_vec(), scenes_of_this_one].concat() {
+            if scene.starts_with("map-") {
+                continue;
+            }
             let mut rt = open_in(design.id, scene);
             let words = rt.state.desk.script.head.join(" ");
             let s = &rt.state;
@@ -94,7 +114,7 @@ fn every_design_draws_every_scene() {
             wait(&mut rt, 30);
             assert!(rt.elements().len() > 10, "{} {scene}", design.id);
         }
-    }
+    });
 }
 
 #[test]

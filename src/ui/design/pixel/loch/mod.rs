@@ -1,11 +1,10 @@
 mod land;
-mod noise;
 mod sky;
 mod water;
 
 use super::dots::{DARKEST, Tone};
-use super::sight::{Sight, Weather};
-use noise::{grain, noise_with_smaller_waves};
+use crate::ui::design::noise::{grain, noise_with_smaller_waves};
+use crate::ui::design::sight::{Sight, Weather};
 use std::f32::consts::PI;
 use std::rc::Rc;
 

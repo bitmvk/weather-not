@@ -9,10 +9,82 @@ use crate::ui::palette::rgb;
 use crate::units::Units;
 use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
 use std::f32::consts::PI;
+use std::sync::LazyLock;
 
 type NameAndSetup = (&'static str, fn(&mut State));
 
-pub const SCENES: &[NameAndSetup] = &[
+macro_rules! in_light_and_dark {
+    ($design:literal: $($scene:literal => $set:expr,)+) => {
+        &[$(
+            (concat!($design, $scene), |s| in_a_design_that_follows_the_phone(s, $design, false, $set)),
+            (concat!($design, $scene, "-dark"), |s| in_a_design_that_follows_the_phone(s, $design, true, $set)),
+        )+]
+    };
+}
+
+macro_rules! scenes_of_a_design_that_follows_the_phone {
+    ($design:literal) => {
+        in_light_and_dark! { $design:
+            "" => |s| {
+                rain(s, 2);
+                follow_two_more_cities(s);
+            },
+            "-clear" => |s| one_sky_all_day(s, (Sky::Clear, 13), 18.0),
+            "-partly" => |s| one_sky_all_day(s, (Sky::Partly, 13), 18.0),
+            "-cloudy" => |s| one_sky_all_day(s, (Sky::Cloudy, 13), 18.0),
+            "-drizzle" => |s| one_sky_all_day(s, (Sky::Drizzle, 13), 12.0),
+            "-rainy" => |s| one_sky_all_day(s, (Sky::Rain, 13), 12.0),
+            "-storm" => |s| one_sky_all_day(s, (Sky::Thunder, 13), 18.0),
+            "-snow" => |s| one_sky_all_day(s, (Sky::Snow, 13), -2.0),
+            "-ice" => |s| one_sky_all_day(s, (Sky::Ice, 13), 0.0),
+            "-fog" => |s| one_sky_all_day(s, (Sky::Fog, 13), 9.0),
+            "-windy" => |s| one_sky_and_wind_all_day(s, (Sky::Cloudy, 13), 12.0, 62.0),
+            "-hot" => |s| one_sky_all_day(s, (Sky::Clear, 14), 32.0),
+            "-cold" => |s| one_sky_all_day(s, (Sky::Clear, 13), -12.0),
+            "-dusk" => |s| one_sky_all_day(s, (Sky::Clear, 20), 18.0),
+            "-night" => |s| one_sky_all_day(s, (Sky::Clear, 23), 18.0),
+            "-partly-night" => |s| one_sky_all_day(s, (Sky::Partly, 23), 18.0),
+            "-cloudy-night" => |s| one_sky_all_day(s, (Sky::Cloudy, 23), 18.0),
+            "-rainy-night" => |s| one_sky_all_day(s, (Sky::Rain, 23), 18.0),
+            "-stormy-night" => |s| one_sky_all_day(s, (Sky::Thunder, 23), 18.0),
+            "-snowy-night" => |s| one_sky_all_day(s, (Sky::Snow, 23), -2.0),
+            "-foggy-night" => |s| one_sky_all_day(s, (Sky::Fog, 23), 9.0),
+            "-warning" => |s| {
+                snow(s, 4);
+                warn(s, true);
+            },
+            "-advisory" => |s| {
+                snow(s, 2);
+                warn(s, false);
+            },
+            "-hour" => |s| {
+                rain(s, 2);
+                s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+            },
+            "-day" => |s| {
+                spring_week_with_some_of_everything(s, 3);
+                open_day(s, 3);
+            },
+            "-settings" => |s| {
+                rain(s, 2);
+                s.open(Page::Settings);
+            },
+            "-week" => |s| spring_week_with_some_of_everything(s, 2),
+            "-break" => |s| {
+                rain(s, 2);
+                s.forget();
+                s.hide_a_stale_forecast_behind_an_ad_break();
+            },
+            "-map" => |s| {
+                rain(s, 2);
+                s.show_map(Kind::FeelsLike);
+                s.map.open = Some(Panel::Sheet);
+            },
+        }
+    };
+}
+
+pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
     ("welcome", |s| s.step = Some(Step::Level)),
     ("where", |s| s.step = Some(Step::Place)),
     ("source", |s| {
@@ -130,387 +202,6 @@ pub const SCENES: &[NameAndSetup] = &[
         rain(s, 2);
         s.forget();
     }),
-    ("teletext", |s| teletext(s, |s| rain(s, 2))),
-    ("teletext-hour", |s| {
-        teletext(s, |s| rain(s, 2));
-        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-    }),
-    ("teletext-week", |s| teletext(s, |s| spring_week_with_some_of_everything(s, 2))),
-    ("teletext-warning", |s| {
-        teletext(s, |s| snow(s, 4));
-        warn(s, true);
-    }),
-    ("teletext-day", |s| {
-        teletext(s, |s| spring_week_with_some_of_everything(s, 3));
-        open_day(s, 3);
-    }),
-    ("teletext-settings", |s| {
-        teletext(s, |s| rain(s, 2));
-        s.open(Page::Settings);
-    }),
-    ("pixel", |s| pixel(s, |s| spring_week_with_some_of_everything(s, 2))),
-    ("pixel-rain", |s| pixel(s, |s| rain(s, 2))),
-    ("pixel-hour", |s| {
-        pixel(s, |s| rain(s, 2));
-        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-    }),
-    ("pixel-warning", |s| {
-        pixel(s, |s| snow(s, 4));
-        warn(s, true);
-    }),
-    ("pixel-advisory", |s| {
-        pixel(s, |s| rain(s, 2));
-        warn(s, false);
-    }),
-    ("pixel-alerts", |s| {
-        pixel(s, |s| snow(s, 4));
-        warn(s, true);
-        s.open(Page::Alerts);
-    }),
-    ("pixel-day", |s| {
-        pixel(s, |s| spring_week_with_some_of_everything(s, 3));
-        open_day(s, 3);
-    }),
-    ("pixel-settings", |s| {
-        pixel(s, |s| rain(s, 2));
-        s.open(Page::Settings);
-    }),
-    ("material", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        rain(s, 2);
-    }),
-    ("material-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        rain(s, 2);
-    }),
-    ("material-warning", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        snow(s, 4);
-        warn(s, true);
-    }),
-    ("material-warning-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        snow(s, 4);
-        warn(s, true);
-    }),
-    ("material-clear", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-night", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Clear, 23), 18.0);
-    }),
-    ("material-dusk", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Clear, 20), 18.0);
-    }),
-    ("material-cloudy", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Cloudy, 13), 18.0);
-    }),
-    ("material-rainy-night", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Rain, 23), 18.0);
-    }),
-    ("material-snow", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Snow, 13), -2.0);
-    }),
-    ("material-fog", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Fog, 13), 18.0);
-    }),
-    ("material-storm", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Thunder, 13), 18.0);
-    }),
-    ("material-hot", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        one_sky_all_day(s, (Sky::Clear, 14), 32.0);
-    }),
-    ("material-clear-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-night-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Clear, 23), 18.0);
-    }),
-    ("material-dusk-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Clear, 20), 18.0);
-    }),
-    ("material-cloudy-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Cloudy, 13), 18.0);
-    }),
-    ("material-rainy-night-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Rain, 23), 18.0);
-    }),
-    ("material-snow-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Snow, 13), -2.0);
-    }),
-    ("material-fog-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Fog, 13), 18.0);
-    }),
-    ("material-storm-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Thunder, 13), 18.0);
-    }),
-    ("material-hot-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        one_sky_all_day(s, (Sky::Clear, 14), 32.0);
-    }),
-    ("one-ui-clear", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("one-ui-night", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Clear, 23), 18.0);
-    }),
-    ("one-ui-dusk", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Clear, 20), 18.0);
-    }),
-    ("one-ui-cloudy", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Cloudy, 13), 18.0);
-    }),
-    ("one-ui-rainy-night", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Rain, 23), 18.0);
-    }),
-    ("one-ui-snow", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Snow, 13), -2.0);
-    }),
-    ("one-ui-fog", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Fog, 13), 18.0);
-    }),
-    ("one-ui-storm", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Thunder, 13), 18.0);
-    }),
-    ("one-ui-hot", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        one_sky_all_day(s, (Sky::Clear, 14), 32.0);
-    }),
-    ("one-ui-clear-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("one-ui-night-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Clear, 23), 18.0);
-    }),
-    ("one-ui-dusk-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Clear, 20), 18.0);
-    }),
-    ("one-ui-cloudy-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Cloudy, 13), 18.0);
-    }),
-    ("one-ui-rainy-night-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Rain, 23), 18.0);
-    }),
-    ("one-ui-snow-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Snow, 13), -2.0);
-    }),
-    ("one-ui-fog-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Fog, 13), 18.0);
-    }),
-    ("one-ui-storm-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Thunder, 13), 18.0);
-    }),
-    ("one-ui-hot-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        one_sky_all_day(s, (Sky::Clear, 14), 32.0);
-    }),
-    ("material-green", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        s.appearance.palettes = Palettes::sample(rgb(0x3E7D32));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-green-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        s.appearance.palettes = Palettes::sample(rgb(0x3E7D32));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-orange", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        s.appearance.palettes = Palettes::sample(rgb(0xB85C00));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-orange-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        s.appearance.palettes = Palettes::sample(rgb(0xB85C00));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-red", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        s.appearance.palettes = Palettes::sample(rgb(0xB3261E));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-red-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        s.appearance.palettes = Palettes::sample(rgb(0xB3261E));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-grey", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        s.appearance.palettes = Palettes::sample(rgb(0x757575));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-grey-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        s.appearance.palettes = Palettes::sample(rgb(0x757575));
-        one_sky_all_day(s, (Sky::Clear, 13), 18.0);
-    }),
-    ("material-advisory", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        snow(s, 2);
-        warn(s, false);
-    }),
-    ("material-hour", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        rain(s, 2);
-        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-    }),
-    ("material-hour-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        rain(s, 2);
-        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-    }),
-    ("material-day", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        spring_week_with_some_of_everything(s, 3);
-        open_day(s, 3);
-    }),
-    ("material-day-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        spring_week_with_some_of_everything(s, 3);
-        open_day(s, 3);
-    }),
-    ("material-settings", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        rain(s, 2);
-        s.open(Page::Settings);
-    }),
-    ("material-settings-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        rain(s, 2);
-        s.open(Page::Settings);
-    }),
-    ("material-week", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        spring_week_with_some_of_everything(s, 2);
-    }),
-    ("material-break", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        rain(s, 2);
-        s.forget();
-        s.hide_a_stale_forecast_behind_an_ad_break();
-    }),
-    ("material-map", |s| {
-        in_a_design_that_follows_the_phone(s, "material", false);
-        rain(s, 2);
-        s.show_map(Kind::FeelsLike);
-        s.map.open = Some(Panel::Sheet);
-    }),
-    ("material-map-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "material", true);
-        rain(s, 2);
-        s.show_map(Kind::FeelsLike);
-        s.map.open = Some(Panel::Sheet);
-    }),
-    ("one-ui", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        rain(s, 2);
-        follow_two_more_cities(s);
-    }),
-    ("one-ui-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        rain(s, 2);
-        follow_two_more_cities(s);
-    }),
-    ("one-ui-warning", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        snow(s, 4);
-        warn(s, true);
-    }),
-    ("one-ui-warning-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        snow(s, 4);
-        warn(s, true);
-    }),
-    ("one-ui-advisory", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        snow(s, 2);
-        warn(s, false);
-    }),
-    ("one-ui-hour", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        rain(s, 2);
-        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-    }),
-    ("one-ui-hour-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        rain(s, 2);
-        s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-    }),
-    ("one-ui-day", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        spring_week_with_some_of_everything(s, 3);
-        open_day(s, 3);
-    }),
-    ("one-ui-day-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        spring_week_with_some_of_everything(s, 3);
-        open_day(s, 3);
-    }),
-    ("one-ui-settings", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        rain(s, 2);
-        s.open(Page::Settings);
-    }),
-    ("one-ui-settings-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        rain(s, 2);
-        s.open(Page::Settings);
-    }),
-    ("one-ui-week", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        spring_week_with_some_of_everything(s, 2);
-    }),
-    ("one-ui-break", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        rain(s, 2);
-        s.forget();
-        s.hide_a_stale_forecast_behind_an_ad_break();
-    }),
-    ("one-ui-map", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", false);
-        rain(s, 2);
-        s.show_map(Kind::FeelsLike);
-        s.map.open = Some(Panel::Sheet);
-    }),
-    ("one-ui-map-dark", |s| {
-        in_a_design_that_follows_the_phone(s, "one-ui", true);
-        rain(s, 2);
-        s.show_map(Kind::FeelsLike);
-        s.map.open = Some(Panel::Sheet);
-    }),
     ("break", |s| {
         rain(s, 2);
         s.forget();
@@ -518,14 +209,81 @@ pub const SCENES: &[NameAndSetup] = &[
     }),
 ];
 
+pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
+    scenes_of_a_design_that_follows_the_phone!("material"),
+    in_light_and_dark! { "material":
+        "-green" => |s| clear_with_colors_from(s, 0x3E7D32),
+        "-orange" => |s| clear_with_colors_from(s, 0xB85C00),
+        "-red" => |s| clear_with_colors_from(s, 0xB3261E),
+        "-grey" => |s| clear_with_colors_from(s, 0x757575),
+    },
+    scenes_of_a_design_that_follows_the_phone!("one-ui"),
+    &[
+        ("teletext", |s| teletext(s, |s| rain(s, 2))),
+        ("teletext-hour", |s| {
+            teletext(s, |s| rain(s, 2));
+            s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+        }),
+        ("teletext-week", |s| teletext(s, |s| spring_week_with_some_of_everything(s, 2))),
+        ("teletext-warning", |s| {
+            teletext(s, |s| snow(s, 4));
+            warn(s, true);
+        }),
+        ("teletext-day", |s| {
+            teletext(s, |s| spring_week_with_some_of_everything(s, 3));
+            open_day(s, 3);
+        }),
+        ("teletext-settings", |s| {
+            teletext(s, |s| rain(s, 2));
+            s.open(Page::Settings);
+        }),
+        ("pixel", |s| pixel(s, |s| spring_week_with_some_of_everything(s, 2))),
+        ("pixel-rain", |s| pixel(s, |s| rain(s, 2))),
+        ("pixel-hour", |s| {
+            pixel(s, |s| rain(s, 2));
+            s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
+        }),
+        ("pixel-warning", |s| {
+            pixel(s, |s| snow(s, 4));
+            warn(s, true);
+        }),
+        ("pixel-advisory", |s| {
+            pixel(s, |s| rain(s, 2));
+            warn(s, false);
+        }),
+        ("pixel-alerts", |s| {
+            pixel(s, |s| snow(s, 4));
+            warn(s, true);
+            s.open(Page::Alerts);
+        }),
+        ("pixel-day", |s| {
+            pixel(s, |s| spring_week_with_some_of_everything(s, 3));
+            open_day(s, 3);
+        }),
+        ("pixel-settings", |s| {
+            pixel(s, |s| rain(s, 2));
+            s.open(Page::Settings);
+        }),
+    ],
+];
+
+pub static SCENES: LazyLock<Vec<NameAndSetup>> =
+    LazyLock::new(|| [&[SCENES_OF_EVERY_DESIGN], SCENES_OF_ONE_DESIGN].concat().concat());
+
 fn teletext(s: &mut State, weather: fn(&mut State)) {
     s.settings.design_id = "teletext".into();
     weather(s);
 }
 
-fn in_a_design_that_follows_the_phone(s: &mut State, design_id: &str, is_dark: bool) {
+fn in_a_design_that_follows_the_phone(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State)) {
     s.settings.design_id = design_id.into();
     s.appearance.is_dark = is_dark;
+    set(s);
+}
+
+fn clear_with_colors_from(s: &mut State, wallpaper: u32) {
+    s.appearance.palettes = Palettes::sample(rgb(wallpaper));
+    one_sky_all_day(s, (Sky::Clear, 13), 18.0);
 }
 
 fn follow_two_more_cities(s: &mut State) {
@@ -539,7 +297,12 @@ fn pixel(s: &mut State, weather: fn(&mut State)) {
     weather(s);
 }
 
-fn one_sky_all_day(s: &mut State, (sky, hour): (Sky, i64), temp: f32) {
+fn one_sky_all_day(s: &mut State, sky_and_hour: (Sky, i64), temp: f32) {
+    const A_BREEZE: f32 = 12.0;
+    one_sky_and_wind_all_day(s, sky_and_hour, temp, A_BREEZE);
+}
+
+fn one_sky_and_wind_all_day(s: &mut State, (sky, hour): (Sky, i64), temp: f32, wind: f32) {
     let start = time("2026-04-14T00:00:00+01:00");
     let now = start + hour * HOUR + 600;
     let water = if sky.is_wet() { 2.0 } else { 0.0 };
@@ -549,8 +312,8 @@ fn one_sky_all_day(s: &mut State, (sky, hour): (Sky, i64), temp: f32) {
         sky,
         chance: Some(if sky.is_wet() { 0.9 } else { 0.0 }),
         water,
-        wind: 12.0,
-        gust: Some(20.0),
+        wind,
+        gust: Some(wind + 8.0),
         wind_from: 250.0,
         humidity: 60.0,
         cloud: Some(if sky == Sky::Clear { 0.1 } else { 0.95 }),

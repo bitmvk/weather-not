@@ -1,8 +1,7 @@
-use super::sight::Colors;
+use super::colors::Colors;
+use crate::ui::design::album::Album;
 use crate::ui::palette::Rgb;
 use rune::{El, ImageFilter, Pixels, el};
-use std::cell::RefCell;
-use std::collections::HashMap;
 
 #[derive(Clone, Copy)]
 pub struct Raster {
@@ -129,6 +128,11 @@ impl Dots {
         show(&Pixels::from_rgba(self.wide as u32, self.tall as u32, self.rgba), size, raster)
     }
 
+    pub fn keep_in(self, album: &Album, name: &str, raster: Raster) -> El {
+        let size = [self.wide, self.tall];
+        show(&album.upload_if_changed(name, size.map(|dots| dots as usize), self.rgba), size, raster)
+    }
+
     pub fn put_on(self, pixels: &Pixels) {
         pixels.set(self.wide as u32, self.tall as u32, self.rgba);
     }
@@ -141,32 +145,6 @@ fn opaque(color: Rgb) -> [u8; 4] {
 
 pub fn show(pixels: &Pixels, [wide, tall]: [i32; 2], raster: Raster) -> El {
     el().size(raster.points(wide), raster.points(tall)).pixels(pixels).image_filter(ImageFilter::Nearest)
-}
-
-struct Shown {
-    rgba: Vec<u8>,
-    pixels: Pixels,
-}
-
-#[derive(Default)]
-pub struct Album(RefCell<HashMap<String, Shown>>);
-
-impl Album {
-    pub fn upload_if_changed(&self, name: &str, dots: Dots) -> Pixels {
-        let mut album = self.0.borrow_mut();
-        let nothing_yet = || Shown { rgba: Vec::new(), pixels: Pixels::new() };
-        let shown = album.entry(name.to_owned()).or_insert_with(nothing_yet);
-        if shown.rgba != dots.rgba {
-            shown.rgba.clone_from(&dots.rgba);
-            dots.put_on(&shown.pixels);
-        }
-        shown.pixels.clone()
-    }
-
-    pub fn draw(&self, name: &str, dots: Dots, raster: Raster) -> El {
-        let size = [dots.wide, dots.tall];
-        show(&self.upload_if_changed(name, dots), size, raster)
-    }
 }
 
 #[cfg(test)]
@@ -183,7 +161,7 @@ mod tests {
 
     #[test]
     fn the_lightest_and_the_darkest_tone_have_no_shades() {
-        let colors = super::super::sight::NIGHT;
+        let colors = super::super::colors::NIGHT;
         for (x, y) in (0..64).map(|i| (i % 8, i / 8)) {
             assert_eq!(color_of_a_tone(DARKEST, x, y, colors), colors.ground());
             assert_eq!(color_of_a_tone(LIGHTEST, x, y, colors), colors.ink());

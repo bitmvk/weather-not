@@ -1,6 +1,6 @@
-use super::noise::{grain, noise, noise_with_smaller_waves};
 use super::{Picture, WIDTH_THAT_ALL_COUNTS_ARE_FOR};
 use crate::interpolation::lerp;
+use crate::ui::design::noise::{grain, noise, noise_with_smaller_waves};
 use crate::ui::design::pixel::dots::{LIGHTEST, Tone};
 use std::f32::consts::TAU;
 

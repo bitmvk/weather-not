@@ -1,7 +1,7 @@
+use super::colors::Colors;
 use super::dots::Raster;
 use super::lettering::Letters;
 use super::number::Number;
-use super::sight::Colors;
 use crate::ui::app::State;
 use crate::ui::palette::Rgb;
 use rune::{Cx, El, el};

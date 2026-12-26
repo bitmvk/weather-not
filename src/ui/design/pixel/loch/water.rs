@@ -1,6 +1,6 @@
 use super::Picture;
-use super::noise::noise;
 use crate::interpolation::lerp;
+use crate::ui::design::noise::noise;
 use crate::ui::design::pixel::dots::{DARKEST, LIGHTEST, Tone};
 
 impl Picture<'_> {

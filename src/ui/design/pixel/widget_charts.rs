@@ -1,11 +1,12 @@
+use super::colors::Colors;
 use super::dots::{DARKEST, Dots, Fill, color_of_a_tone, threshold};
 use super::lettering::print;
 use super::loch::{Loch, Moment};
-use super::sight::{Colors, Sight};
 use super::sprite::Sprite;
 use super::tables::bar_from_to;
 use super::widget::{ALARM, Brush, alarm, height_of_the_name};
 use crate::report::{greatest_chance_in, name_of_what_falls};
+use crate::ui::design::sight::Sight;
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, on_tap, temperatures_of};
 use crate::units::{Celsius, Extent, ZeroToOne};
 use crate::weather::Hour;
@@ -199,7 +200,7 @@ pub fn hours(face: &Face, brush: Brush) -> El {
         let (ink, quiet) = if brush.is_on_the_wallpaper {
             (brush.ink, brush.quiet)
         } else {
-            (sight.colors().ink(), sight.colors().quiet())
+            (Colors::under(sight).ink(), Colors::under(sight).quiet())
         };
         let picture = || el().h(icon).center().child(Sprite::of(part.sky, part.is_dark).draw(brush.raster, ink));
         let column = col()
@@ -232,7 +233,7 @@ fn landscape_in_the_light_of_each(
     let tall_landscape = (foot * 3 / 2).max(LEAST_HEIGHT_OF_THE_LANDSCAPE);
     let left_out_at_the_top = (tall_landscape - foot) / 3;
     let mut loch = Loch::small([wide, tall_landscape], None);
-    let lights: Vec<_> = sights.iter().map(|sight| (loch.paint(sight, Moment::STILL), sight.colors())).collect();
+    let lights: Vec<_> = sights.iter().map(|sight| (loch.paint(sight, Moment::STILL), Colors::under(sight))).collect();
     let column = width_of_a_column / raster.dot;
     let paint = |x: i32, y: i32| {
         let threshold = threshold(x, y);

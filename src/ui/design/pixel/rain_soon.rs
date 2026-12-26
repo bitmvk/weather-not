@@ -25,6 +25,6 @@ pub fn rain_soon(s: &State, look: Look, soon: &NextTwoHours) -> El {
         .w_full()
         .px(SIDE)
         .gap(4.0)
-        .child(s.pixel.album.draw("rain soon", dots, look.raster))
+        .child(dots.keep_in(&s.pixel.album, "rain soon", look.raster))
         .child(row().w_full().children(times))
 }

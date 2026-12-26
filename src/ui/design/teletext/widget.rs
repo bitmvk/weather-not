@@ -1,10 +1,11 @@
 use super::picture::{block_for_a_height, size_of_the_weather, weather};
-use super::setting::{Setting, wrap};
+use super::setting::Setting;
 use super::widget_graph::graph;
 use super::widget_table::table;
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::barry::read_aloud;
 use crate::report::Headline;
+use crate::ui::design::wrapping::wrap;
 use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};

@@ -1,12 +1,12 @@
+use super::colors::Colors;
 use super::dots::{DARKEST, Dots, Raster, Tone, color_of_a_tone, show, threshold};
 use super::loch::{Loch, Moment};
 use super::number::{Number, Turn};
-use super::sight::{Colors, Sight};
-use crate::ui::app::State;
 use crate::ui::design::Seconds;
+use crate::ui::design::rhythm::Rhythm;
+use crate::ui::design::sight::Sight;
 use crate::units::ZeroToOne;
 use rune::{El, Pixels, Tx, el};
-use std::time::Duration;
 
 const BEAT: Seconds = 1.0 / 12.0;
 const CHANGE_IN_A_BEAT: ZeroToOne = 0.13;
@@ -28,9 +28,7 @@ pub struct Frame {
 #[derive(Default)]
 pub struct Stage {
     set: Option<Set>,
-    is_moving: bool,
-    next_picture_is_due: Seconds,
-    pub beats: u32,
+    pub rhythm: Rhythm,
 }
 
 struct Set {
@@ -48,8 +46,8 @@ struct Change {
 
 impl Stage {
     pub fn show(&mut self, frame: Frame, view: View, is_moving: bool, raster: Raster) -> El {
-        self.is_moving = is_moving;
-        let moment = Moment::after(self.beats, !is_moving);
+        self.rhythm.is_moving = is_moving;
+        let moment = Moment::after(self.rhythm.beats, !is_moving);
         let is_other_frame = self.set.as_ref().is_none_or(|set| set.frame != frame);
         if is_other_frame {
             self.set = None;
@@ -59,28 +57,18 @@ impl Stage {
             set.paint(moment);
         }
         let size = [frame.wide as i32, frame.tall_with_the_bare_ground as i32];
-        el().absolute(0.0, 0.0).child(show(&set.pixels, size, raster)).children(is_moving.then(first_wake_up))
+        el().absolute(0.0, 0.0).child(show(&set.pixels, size, raster)).children(self.rhythm.first_wake_up())
     }
 
     pub fn has_a_new_picture(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
-        let Some(set) = self.set.as_mut().filter(|_| self.is_moving) else { return false };
-        let is_due = clock >= self.next_picture_is_due;
+        let Some(set) = &mut self.set else { return false };
+        let is_due = self.rhythm.has_a_new_beat(BEAT, clock, tx);
         if is_due {
-            self.next_picture_is_due = clock + BEAT;
-            self.beats = self.beats.wrapping_add(1);
             set.go_on_changing();
-            set.paint(Moment::after(self.beats, false));
+            set.paint(Moment::after(self.rhythm.beats, false));
         }
-        tx.wake_after(Duration::from_secs_f64(self.next_picture_is_due - clock));
         is_due
     }
-}
-
-fn first_wake_up() -> El {
-    el().key("moving").size(0.0, 0.0).on_mount(|_: &mut State, tx: &mut Tx| {
-        tx.live_only();
-        tx.wake_after(Duration::ZERO);
-    })
 }
 
 impl Set {
@@ -141,7 +129,7 @@ struct Layer {
 
 impl Layer {
     fn new(loch: &mut Loch, view: &View, moment: Moment) -> Layer {
-        Layer { tones: loch.paint(&view.sight, moment), colors: view.sight.colors() }
+        Layer { tones: loch.paint(&view.sight, moment), colors: Colors::under(&view.sight) }
     }
 }
 
@@ -185,9 +173,9 @@ impl Cutout {
 
 #[cfg(test)]
 mod tests {
-    use super::super::sight::Weather;
     use super::*;
-    use std::time::Instant;
+    use crate::ui::design::sight::Weather;
+    use std::time::{Duration, Instant};
 
     #[test]
     #[ignore = "prints how long things take: cargo test --release time_loch -- --ignored --nocapture"]

@@ -1,10 +1,10 @@
 use super::picture::heat;
-use super::setting::wrap;
 use super::widget::{
     ALARM, HEAD, HEIGHT_OF_A_PLAIN_ROW, PLAIN, alarm, banner_with_the_temperature, ground, ink, plain_rows,
 };
 use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
 use crate::report::{greatest_chance_in, name_of_what_falls};
+use crate::ui::design::wrapping::wrap;
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, on_tap};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::Tap;

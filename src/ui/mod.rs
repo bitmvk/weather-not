@@ -25,8 +25,12 @@ use crate::units::UnixSeconds;
 use app::{Page, State};
 use rune::{App, AppSpec, Cx, El, el};
 
+mod fonts {
+    pub const ARCHIVO: &[u8] = include_bytes!("../../assets/fonts/Archivo.ttf");
+}
+
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../../assets/fonts/Archivo.ttf"),
+    fonts::ARCHIVO,
     include_bytes!("../../assets/fonts/Yellowtail.ttf"),
     include_bytes!("../../assets/fonts/NothingYouCouldDo.ttf"),
     include_bytes!("../../assets/fonts/JustMeAgainDownHere.ttf"),
@@ -51,7 +55,7 @@ pub fn start() {
     spec.on_key = Some(State::on_key);
     #[cfg(debug_assertions)]
     {
-        spec.scenes = demo::SCENES;
+        spec.scenes = &demo::SCENES;
     }
     let app = App::new(spec);
     let handle = app.handle();

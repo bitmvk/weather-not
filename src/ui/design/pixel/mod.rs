@@ -1,4 +1,5 @@
 mod card;
+mod colors;
 mod dots;
 mod hours;
 mod lettering;
@@ -9,24 +10,24 @@ mod marks;
 mod number;
 mod pages;
 mod rain_soon;
-mod sight;
 mod sprite;
 mod stage;
 mod tables;
 mod widget;
 mod widget_charts;
 
+use super::album::Album;
+use super::sight::Sight;
+use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::barry::Conditions;
 use crate::ui::app::State;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
-use dots::Album;
-use lettering::Typist;
+use colors::{Colors, NIGHT};
 use marks::Marks;
 use rune::Tx;
-use sight::{Colors, NIGHT, Sight};
 use stage::Stage;
 use std::cell::RefCell;
 
@@ -63,13 +64,13 @@ impl Own {
 
     #[cfg(test)]
     pub fn beats(&self) -> u32 {
-        self.home.borrow().beats
+        self.home.borrow().rhythm.beats
     }
 }
 
 fn colors_on_screen(s: &State) -> Colors {
     let (Some(place), Some(forecast), None) = (s.place(), s.forecast(), &s.ad) else { return NIGHT };
-    Sight::under(&Conditions::over(place, forecast, s.now), place).colors()
+    Colors::under(&Sight::under(&Conditions::over(place, forecast, s.now), place))
 }
 
 fn theme(s: &State) -> Theme {

@@ -147,31 +147,6 @@ fn wrap(words: &[Word], space: f32, size: f32, width: f32) -> Wrapped {
     wrapped
 }
 
-#[derive(Default)]
-pub struct Typist {
-    words: String,
-    typed: usize,
-}
-
-impl Typist {
-    pub fn types_on(&mut self) -> bool {
-        const LETTERS_IN_A_BEAT: usize = 2;
-        let is_typing = self.typed < self.words.chars().count();
-        self.typed = self.typed.saturating_add(LETTERS_IN_A_BEAT);
-        is_typing
-    }
-
-    pub fn letters_typed_of(&mut self, words: String, is_typing: bool) -> usize {
-        if words != self.words {
-            (self.words, self.typed) = (words, 0);
-        }
-        if !is_typing {
-            self.typed = usize::MAX;
-        }
-        self.typed
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,14 +168,5 @@ mod tests {
         let word = |letters: &'static str| Word { letters, width_per_size: letters.len() as f32 };
         let Wrapped { rows, has_a_word_too_long } = wrap(&["a", "thunderstorm", "by", "tea"].map(word), 1.0, 1.0, 8.0);
         assert_eq!((rows.join("|").as_str(), has_a_word_too_long), ("a|thunderstorm|by tea", true));
-    }
-
-    #[test]
-    fn words_that_stand_still_are_all_there() {
-        let mut typist = Typist::default();
-        assert_eq!(typist.letters_typed_of("Rain".into(), true), 0);
-        assert!(typist.types_on() && typist.types_on() && !typist.types_on());
-        assert_eq!(typist.letters_typed_of("Rain".into(), false), usize::MAX);
-        assert!(!typist.types_on());
     }
 }

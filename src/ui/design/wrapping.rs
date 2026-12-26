@@ -1,0 +1,35 @@
+pub fn wrap(words: &str, columns: usize) -> Vec<String> {
+    let mut rows: Vec<String> = Vec::new();
+    for word in words.split_whitespace() {
+        match rows.last_mut() {
+            Some(row) if row.chars().count() + 1 + word.chars().count() <= columns => {
+                row.push(' ');
+                row.push_str(word);
+            }
+            _ => rows.push(word.to_owned()),
+        }
+    }
+    rows
+}
+
+pub fn after_a_comma(note: &str) -> String {
+    match note.split_at_checked(1) {
+        Some((first, rest)) if rest.chars().all(|c| c.is_lowercase() || c == ' ') => first.to_lowercase() + rest,
+        _ => note.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_word_longer_than_a_row_gets_one_to_itself() {
+        assert_eq!(wrap("a thunderstorm by  tea", 8), ["a", "thunderstorm", "by tea"]);
+    }
+
+    #[test]
+    fn a_note_begins_small_after_a_comma_and_a_unit_keeps_its_letters() {
+        assert_eq!(["Very high", "km/h", "GMT"].map(after_a_comma), ["very high", "km/h", "GMT"]);
+    }
+}

@@ -1,8 +1,8 @@
+use super::colors::Colors;
 use super::dots::{Dots, is_on_the_chequerboard, threshold};
 use super::hours::{Hours, ROW, WORDS_IN_A_ROW};
 use super::lettering::print;
 use super::look::Look;
-use super::sight::Colors;
 use super::sprite::Sprite;
 use crate::report::Report;
 use crate::ui::design::button_that_closes_the_details;

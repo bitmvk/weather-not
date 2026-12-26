@@ -1,12 +1,13 @@
+use super::colors::{Colors, NIGHT};
 use super::dots::{Dots, Raster};
 use super::lettering::{Letters, Setting, print};
 use super::number::{Number, Turn};
-use super::sight::{Colors, NIGHT, Sight};
 use super::stage::{Cutout, View};
 use super::widget_charts::{graph, hours, table, week};
 use crate::barry::{Scene, read_aloud};
 use crate::report::Headline;
 use crate::ui::design::PixelsPerPoint;
+use crate::ui::design::sight::Sight;
 use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};
@@ -20,7 +21,7 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
         return without_a_forecast(widget, size, raster);
     };
-    let brush = Brush::new(widget, Sight::of_report(&face.report).colors(), raster);
+    let brush = Brush::new(widget, Colors::under(&Sight::of_report(&face.report)), raster);
     let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face, brush),

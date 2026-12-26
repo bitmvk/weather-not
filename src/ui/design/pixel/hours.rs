@@ -1,12 +1,13 @@
 use super::card::{self, Face};
-use super::dots::{Dots, is_on_the_chequerboard, show, threshold};
+use super::colors::Colors;
+use super::dots::{Dots, is_on_the_chequerboard, threshold};
 use super::lettering::print;
 use super::look::{Look, SIDE};
 use super::marks::FADE_OF_THE_NUMBERS;
-use super::sight::Sight;
 use crate::interpolation::{curve_past_hours, lerp, value_on_a_curve};
 use crate::report::Report;
 use crate::ui::app::State;
+use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::wind_arrow;
@@ -64,7 +65,7 @@ impl Row {
             time: hour.time,
             top,
             tall: ROW + SUN * suns.len() as i32,
-            face: Face { colors: Sight::of_hour(report, hour).colors(), wetness: hour.wetness() },
+            face: Face { colors: Colors::under(&Sight::of_hour(report, hour)), wetness: hour.wetness() },
             margin: hour.margin.unwrap_or(0.0),
             label: report.label_of(hour),
             words: Words {
@@ -115,8 +116,7 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
 
     let light_and_rain = hours.painted();
     let height = hours.y_on_the_page(light_and_rain.tall as f32);
-    let size = [light_and_rain.wide, light_and_rain.tall];
-    let picture = show(&s.pixel.album.upload_if_changed(screen.key, light_and_rain), size, raster);
+    let picture = light_and_rain.keep_in(&s.pixel.album, screen.key, raster);
     let open = grip.open_row(s);
     let (is_open, ink) = (open.is_some(), look.colors.ink());
     let layer_that_stays_when_empty_so_nothing_after_it_moves = || el().key("marks").absolute(0.0, 0.0);

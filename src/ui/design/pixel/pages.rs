@@ -1,14 +1,16 @@
+use super::colors::{Colors, NIGHT};
 use super::hours::{self, List};
 use super::lettering::{Letters, Setting, print};
 use super::look::{Look, SIDE};
 use super::rain_soon::rain_soon;
-use super::sight::{NIGHT, Sight};
 use super::sprite::Sprite;
 use super::stage::{Frame, View};
 use super::tables::{details, week};
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
+use crate::ui::design::rhythm::tell_when_the_top_is_out_of_sight;
+use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
@@ -16,7 +18,7 @@ use crate::ui::design::{
 };
 use crate::ui::parts::{FeltPress, always_in_its_place};
 use crate::units::ZeroToOne;
-use rune::{Cx, El, ScrollPos, ScrollSpec, Tx, col, el, row};
+use rune::{Cx, El, ScrollSpec, col, el, row};
 
 const BUTTONS: f32 = 54.0;
 const HEIGHT_OF_THE_DAYS: f32 = 52.0;
@@ -31,7 +33,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let (key, ground, content) = match home {
         Home::Weather(report) => {
             let sight = Sight::of_report(report);
-            let look = Look::new(cx, sight.colors());
+            let look = Look::new(cx, Colors::under(&sight));
             ("forecast", look.colors.ground(), forecast(s, cx, look, report, sight, is_moving, is_covered))
         }
         Home::WaitingForAForecast(error) => {
@@ -49,14 +51,9 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         }
     };
     let end_of_the_first_screen = cx.window_size().1 - bottom;
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default()).on_scroll_offset_state(
-        move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
-            let is_out_of_sight = at.offset[1] > end_of_the_first_screen;
-            if std::mem::replace(&mut s.pixel.is_landscape_out_of_sight, is_out_of_sight) == is_out_of_sight {
-                tx.live_only();
-            }
-        },
-    );
+    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
+    let scroll =
+        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.pixel.is_landscape_out_of_sight);
     el().w_full().h_full().fill(ground.into()).child(scroll.child(content.w_full().pb(bottom + 24.0)))
 }
 
@@ -241,7 +238,7 @@ fn line_and_remark(look: Look, head: &[String], tail: &str) -> El {
 
 pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
     let sight = Sight::sample(scene);
-    let look = Look::new(cx, sight.colors());
+    let look = Look::new(cx, Colors::under(&sight));
     let (width, height) = cx.window_size();
     let tall = height * LANDSCAPE_OVER_WORDS_ALONE;
     let frame = Frame {
@@ -260,7 +257,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let day = &report.days[index];
     let sight = Sight::of_day(report, day);
-    let look = Look::new(cx, sight.colors());
+    let look = Look::new(cx, Colors::under(&sight));
     let (quiet, ink) = (look.colors.quiet(), look.colors.ink());
     let fact = |words: String| print(words, 15.0, 400.0, ink).wrap().w_full();
     let title = row()

@@ -236,13 +236,16 @@ mod tests {
 
     #[test]
     fn rounding_to_whole_pixels_takes_no_hour_away() {
-        let size = PictureSize { pixels: [837, 977], pixels_per_point: 2.326 };
+        let rounded_down = PictureSize { pixels: [837, 977], pixels_per_point: 2.326 };
+        let a_hair_larger = PictureSize { pixels: [839, 979], ..rounded_down };
         for design in DESIGNS.iter().filter(|design| design.follows_the_phone) {
             for kind in [Kind::Forecast, Kind::Hours, Kind::Week] {
                 let widget = Rc::new(sample("rain", design.id, of(kind)).unwrap());
-                let zones = zones(&widget.lay_out(&size, |_| ()), &size);
-                let parts = zones.iter().filter(|zone| !zone.link.starts_with(&Tap::Open.link())).count();
-                assert!(parts > 0 && parts.is_multiple_of(7), "{} {kind:?}: {parts}", design.id);
+                let [parts, of_a_larger_one] = [&rounded_down, &a_hair_larger].map(|size| {
+                    let zones = zones(&widget.lay_out(size, |_| ()), size);
+                    zones.iter().filter(|zone| !zone.link.starts_with(&Tap::Open.link())).count()
+                });
+                assert!(parts >= 7 && parts == of_a_larger_one, "{} {kind:?}: {parts}", design.id);
             }
         }
     }

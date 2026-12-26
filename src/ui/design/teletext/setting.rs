@@ -1,4 +1,5 @@
 use super::Grid;
+use crate::ui::design::wrapping::wrap;
 use crate::ui::palette::Rgb;
 use rune::{El, col};
 
@@ -45,29 +46,5 @@ impl Setting {
         let g = Grid { letter: self.letter };
         let row = |(i, row)| if self.is_tall { g.tall(row, ink_of_row(i)) } else { g.big(row, 1.0, ink_of_row(i)) };
         col().children(self.rows.into_iter().enumerate().map(row))
-    }
-}
-
-pub fn wrap(words: &str, columns: usize) -> Vec<String> {
-    let mut rows: Vec<String> = Vec::new();
-    for word in words.split_whitespace() {
-        match rows.last_mut() {
-            Some(row) if row.chars().count() + 1 + word.chars().count() <= columns => {
-                row.push(' ');
-                row.push_str(word);
-            }
-            _ => rows.push(word.to_owned()),
-        }
-    }
-    rows
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_word_longer_than_a_row_gets_one_to_itself() {
-        assert_eq!(wrap("a thunderstorm by  tea", 8), ["a", "thunderstorm", "by tea"]);
     }
 }

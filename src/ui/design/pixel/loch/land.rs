@@ -1,6 +1,6 @@
 use super::Picture;
-use super::noise::{grain, noise_with_smaller_waves};
 use crate::interpolation::lerp;
+use crate::ui::design::noise::{grain, noise_with_smaller_waves};
 use crate::ui::design::pixel::dots::{DARKEST, LIGHTEST, Tone};
 
 const SNOW_IN_THE_LIGHT: Tone = 3.2;
