@@ -16,19 +16,26 @@ type NameAndSetup = (&'static str, fn(&mut State));
 macro_rules! in_light_and_dark {
     ($design:literal: $($scene:literal => $set:expr,)+) => {
         &[$(
-            (concat!($design, $scene), |s| in_a_design_that_follows_the_phone(s, $design, false, $set)),
-            (concat!($design, $scene, "-dark"), |s| in_a_design_that_follows_the_phone(s, $design, true, $set)),
+            (concat!($design, $scene), |s| in_a_design(s, $design, false, $set)),
+            (concat!($design, $scene, "-dark"), |s| in_a_design(s, $design, true, $set)),
         )+]
     };
 }
 
-macro_rules! scenes_of_a_design_that_follows_the_phone {
-    ($design:literal) => {
-        in_light_and_dark! { $design:
+macro_rules! always_dark {
+    ($design:literal: $($scene:literal => $set:expr,)+) => {
+        &[$((concat!($design, $scene), |s| in_a_design(s, $design, true, $set)),)+]
+    };
+}
+
+macro_rules! scenes_of_a_design {
+    ($design:literal $looks:ident) => {
+        $looks! { $design:
             "" => |s| {
                 rain(s, 2);
                 follow_two_more_cities(s);
             },
+            "-opening" => |s| open_on_a_clear_day_with_rain_in_the_next_city(s),
             "-clear" => |s| one_sky_all_day(s, (Sky::Clear, 13), 18.0),
             "-partly" => |s| one_sky_all_day(s, (Sky::Partly, 13), 18.0),
             "-cloudy" => |s| one_sky_all_day(s, (Sky::Cloudy, 13), 18.0),
@@ -69,6 +76,13 @@ macro_rules! scenes_of_a_design_that_follows_the_phone {
                 rain(s, 2);
                 s.open(Page::Settings);
             },
+            "-cities" => |s| {
+                rain(s, 2);
+                follow_two_more_cities(s);
+                s.open_cities();
+            },
+            "-welcome" => |s| s.step = Some(Step::Level),
+            "-where" => |s| s.step = Some(Step::Place),
             "-week" => |s| spring_week_with_some_of_everything(s, 2),
             "-break" => |s| {
                 rain(s, 2);
@@ -210,15 +224,16 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
 ];
 
 pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
-    scenes_of_a_design_that_follows_the_phone!("material"),
+    scenes_of_a_design!("material" in_light_and_dark),
     in_light_and_dark! { "material":
         "-green" => |s| clear_with_colors_from(s, 0x3E7D32),
         "-orange" => |s| clear_with_colors_from(s, 0xB85C00),
         "-red" => |s| clear_with_colors_from(s, 0xB3261E),
         "-grey" => |s| clear_with_colors_from(s, 0x757575),
     },
-    scenes_of_a_design_that_follows_the_phone!("one-ui"),
-    scenes_of_a_design_that_follows_the_phone!("ascii"),
+    scenes_of_a_design!("one-ui" in_light_and_dark),
+    scenes_of_a_design!("ascii" in_light_and_dark),
+    scenes_of_a_design!("split-flap" always_dark),
     &[
         ("teletext", |s| teletext(s, |s| rain(s, 2))),
         ("teletext-hour", |s| {
@@ -276,7 +291,7 @@ fn teletext(s: &mut State, weather: fn(&mut State)) {
     weather(s);
 }
 
-fn in_a_design_that_follows_the_phone(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State)) {
+fn in_a_design(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State)) {
     s.settings.design_id = design_id.into();
     s.appearance.is_dark = is_dark;
     set(s);
@@ -304,6 +319,18 @@ fn one_sky_all_day(s: &mut State, sky_and_hour: (Sky, i64), temp: f32) {
 }
 
 fn one_sky_and_wind_all_day(s: &mut State, (sky, hour): (Sky, i64), temp: f32, wind: f32) {
+    let (now, forecast) = forecast_of_one_sky_and_wind((sky, hour), temp, wind);
+    s.show_sample(place("Bristol", 51.45, -2.59, "GB", "Europe/London"), forecast, now, 2);
+}
+
+fn open_on_a_clear_day_with_rain_in_the_next_city(s: &mut State) {
+    one_sky_all_day(s, (Sky::Clear, 13), 18.0);
+    let (_, rain) = forecast_of_one_sky_and_wind((Sky::Rain, 13), 7.0, 28.0);
+    s.add_sample(place("Glasgow", 55.86, -4.25, "GB", "Europe/London"), rain);
+    s.plays_the_opening = true;
+}
+
+fn forecast_of_one_sky_and_wind((sky, hour): (Sky, i64), temp: f32, wind: f32) -> (i64, Forecast) {
     let start = time("2026-04-14T00:00:00+01:00");
     let now = start + hour * HOUR + 600;
     let water = if sky.is_wet() { 2.0 } else { 0.0 };
@@ -322,7 +349,7 @@ fn one_sky_and_wind_all_day(s: &mut State, (sky, hour): (Sky, i64), temp: f32, w
         visibility: Some(20.0),
         ..Hour::default()
     });
-    s.show_sample(place("Bristol", 51.45, -2.59, "GB", "Europe/London"), forecast, now, 2);
+    (now, forecast)
 }
 
 fn open_day(s: &mut State, days_ahead: i64) {

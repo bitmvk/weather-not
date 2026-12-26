@@ -169,6 +169,10 @@ pub fn compass(direction: DegreesFromNorth) -> &'static str {
     NAMES[(direction.rem_euclid(360.0) / DEGREES_EACH).round() as usize % NAMES.len()]
 }
 
+pub fn initials_of_the_compass(direction: DegreesFromNorth) -> String {
+    compass(direction).split('-').filter_map(|part| part.chars().next()).flat_map(char::to_uppercase).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

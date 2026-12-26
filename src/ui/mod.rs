@@ -28,6 +28,7 @@ use rune::{App, AppSpec, Cx, El, el};
 mod fonts {
     pub const ARCHIVO: &[u8] = include_bytes!("../../assets/fonts/Archivo.ttf");
     pub const COUSINE: &[u8] = include_bytes!("../../assets/fonts/Cousine-Bold.ttf");
+    pub const INTER: &[u8] = include_bytes!("../../assets/fonts/Inter.ttf");
 }
 
 const FONTS: &[&[u8]] = &[
@@ -42,7 +43,7 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/BedsteadUltraCondensed.otf"),
     include_bytes!("../../assets/fonts/Jersey10.ttf"),
     include_bytes!("../../assets/fonts/GoogleSansFlex.ttf"),
-    include_bytes!("../../assets/fonts/Inter.ttf"),
+    fonts::INTER,
     fonts::COUSINE,
 ];
 

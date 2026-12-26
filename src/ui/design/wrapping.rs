@@ -26,6 +26,10 @@ pub fn after_a_comma(note: &str) -> String {
     }
 }
 
+pub fn starting_with_a_capital(name: &str) -> String {
+    if name == "hPa" { name.to_owned() } else { name[..1].to_uppercase() + &name[1..] }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

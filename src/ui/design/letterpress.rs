@@ -18,6 +18,10 @@ impl Typeface {
         Typeface::read(fonts::ARCHIVO, &[(Tag::new(*b"wght"), 900.0)])
     }
 
+    pub fn inter(weight: f32) -> Typeface {
+        Typeface::read(fonts::INTER, &[(Tag::new(*b"wght"), weight)])
+    }
+
     fn read(data: &'static [u8], settings: &[(Tag, f32)]) -> Typeface {
         const FAULTLESS: &str = "a font that the app brings along";
         let font = FontRef::from_data(data).expect(FAULTLESS);

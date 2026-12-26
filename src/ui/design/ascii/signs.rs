@@ -1,5 +1,5 @@
-use super::letterpress::{Typeface, ink_of};
 use crate::ui::design::album::Album;
+use crate::ui::design::letterpress::{Typeface, ink_of};
 use crate::ui::palette::Rgb;
 use crate::ui::shader::{Parameters, Source};
 use rune::{El, ImageFilter, Live, Pixels, el};

@@ -1,7 +1,7 @@
-use super::letterpress::{Typeface, ink_of};
 use super::paper::Inks;
 use super::signs::{ACROSS, DOWN, Sheet, Sign, signs_that_look_like};
 use crate::interpolation::{lerp, smoothstep};
+use crate::ui::design::letterpress::{Typeface, ink_of};
 use crate::ui::design::noise::{grain, noise_with_smaller_waves};
 use crate::ui::design::sight::Weather;
 use crate::ui::palette::Rgb;

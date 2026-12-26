@@ -3,7 +3,7 @@ use super::paper::{Column, Paper};
 use crate::report::{MOST_FACTS_OF_AN_HOUR, Report};
 use crate::ui::design::album::Album;
 use crate::ui::design::button_that_closes_the_details;
-use crate::ui::design::wrapping::wrap;
+use crate::ui::design::wrapping::{starting_with_a_capital, wrap};
 use crate::ui::tide::Side;
 use crate::weather::Hour;
 use rune::{El, el};
@@ -78,10 +78,6 @@ pub fn card(paper: &Paper, report: &Report, hour: &Hour, line: Column, side: Sid
         block.fact(rule + 1 + i / in_a_row, [left, left + wide], &starting_with_a_capital(name), &value);
     }
     Card { block }
-}
-
-fn starting_with_a_capital(name: &str) -> String {
-    if name == "hPa" { name.to_owned() } else { name[..1].to_uppercase() + &name[1..] }
 }
 
 impl Card {

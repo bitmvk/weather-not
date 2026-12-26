@@ -9,7 +9,7 @@ pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
 use super::design::slide::Bubble;
-use super::design::{ascii, classic, grouped, one_ui, pixel};
+use super::design::{ascii, classic, grouped, one_ui, pixel, split_flap};
 use super::desk::{self, Desk};
 use super::failures::Failures;
 use super::hand::Hand;
@@ -62,6 +62,7 @@ pub struct State {
     pub appearance: Appearance,
     pub now: UnixSeconds,
     pub frozen: bool,
+    pub plays_the_opening: bool,
 
     pub step: Option<Step>,
     pub pages: Vec<Page>,
@@ -80,6 +81,7 @@ pub struct State {
     pub classic: classic::Own,
     pub pixel: pixel::Own,
     pub ascii: ascii::Own,
+    pub split_flap: split_flap::Own,
     pub grouped: grouped::Marks,
     pub one_ui: one_ui::Own,
     pub map: Map,
@@ -99,6 +101,7 @@ impl State {
             appearance: appearance::of_the_phone(),
             now: jiff::Timestamp::now().as_second(),
             frozen: false,
+            plays_the_opening: true,
             step: (!settings.onboarded).then_some(Step::Level),
             pages: Vec::new(),
             cities_open: false,
@@ -113,6 +116,7 @@ impl State {
             classic: classic::Own::new(),
             pixel: pixel::Own::default(),
             ascii: ascii::Own::default(),
+            split_flap: split_flap::Own::default(),
             grouped: grouped::Marks::default(),
             one_ui: one_ui::Own::default(),
             map: Map::new(settings.map_style),
@@ -243,6 +247,7 @@ impl State {
         self.settings.save();
         (self.hour, self.classic, self.pixel) = (None, classic::Own::new(), pixel::Own::default());
         self.ascii = ascii::Own::default();
+        self.split_flap = split_flap::Own::default();
     }
 
     pub fn set_units(&mut self, units: Units) {
@@ -303,14 +308,20 @@ impl State {
     pub fn show_sample(&mut self, place: Place, forecast: Forecast, now: UnixSeconds, hand: usize) {
         self.now = now;
         self.frozen = true;
+        self.plays_the_opening = false;
         self.desk.random = crate::barry::SplitMix64(3);
         self.step = None;
         self.settings.source = forecast.source;
-        self.forecasts.insert(place.key(), Rc::new(forecast));
-        self.settings.places = vec![place];
+        self.settings.places.clear();
+        self.add_sample(place, forecast);
         self.settings.current = 0;
         self.brief();
         self.desk.hand = hand;
+    }
+
+    pub fn add_sample(&mut self, place: Place, forecast: Forecast) {
+        self.forecasts.insert(place.key(), Rc::new(forecast));
+        self.settings.places.push(place);
     }
 
     pub fn forget(&mut self) {

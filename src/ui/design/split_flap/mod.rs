@@ -1,0 +1,111 @@
+mod board;
+mod card;
+mod hours;
+mod pace;
+mod pages;
+mod picture;
+mod plate;
+mod stack;
+mod tables;
+mod wall;
+mod widget;
+
+use super::{Design, Seconds};
+use crate::ui::app::State;
+use crate::ui::palette::{Rgb, rgb};
+use crate::ui::parts::{Icon, family};
+use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
+use board::Board;
+use rune::Tx;
+use std::cell::RefCell;
+use wall::Wall;
+
+pub const DESIGN: Design = Design {
+    id: "split-flap",
+    name: "Split-flap",
+    about: "The departures board. All services rained off.",
+    theme,
+    home: pages::home,
+    bar: pages::bar,
+    day: pages::day,
+    line: pages::line,
+    widget: widget::view,
+    step: |s, clock, tx| s.split_flap.step(clock, tx),
+    follows_the_phone: false,
+    is_handwritten: false,
+};
+
+const BEHIND_THE_FLAPS: Rgb = rgb(0x0A0A0B);
+
+#[derive(Default)]
+pub struct Own {
+    is_wall_out_of_sight: bool,
+    home: RefCell<Board>,
+    wall: RefCell<Wall>,
+    day: RefCell<Board>,
+    wall_of_the_day: RefCell<Wall>,
+    picked: RefCell<Board>,
+    header: RefCell<Board>,
+    tabs: RefCell<Board>,
+    bar: RefCell<Board>,
+}
+
+impl Own {
+    fn step(&mut self, clock: Seconds, tx: &mut Tx) -> bool {
+        let boards = [&mut self.home, &mut self.day, &mut self.picked, &mut self.header, &mut self.tabs, &mut self.bar];
+        let has_a_board_stopped =
+            boards.into_iter().fold(false, |stopped, board| board.get_mut().step(clock, tx) | stopped);
+        let walls = [&mut self.wall, &mut self.wall_of_the_day];
+        walls.into_iter().fold(has_a_board_stopped, |stopped, wall| wall.get_mut().step(clock, tx) | stopped)
+    }
+
+    #[cfg(test)]
+    pub fn beats(&self) -> u32 {
+        self.wall.borrow().beats
+    }
+
+    #[cfg(test)]
+    pub fn is_turning(&self) -> bool {
+        [&self.home, &self.bar].into_iter().any(|board| board.borrow().is_turning())
+    }
+}
+
+fn theme(_: &State) -> Theme {
+    const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (24.0, 600.0);
+    let (ink, quiet, plate) = (rgb(0xF4F4F2), rgb(0xC9C9C6), rgb(0x1D1D1F));
+    Theme {
+        page: BEHIND_THE_FLAPS,
+        bar_and_cities: BEHIND_THE_FLAPS,
+        panel_over_the_map: BEHIND_THE_FLAPS,
+        ink,
+        picked: ink,
+        ink_on_picked: rgb(0x101011),
+        font: family::ONE_UI,
+        titles: Titles {
+            font: family::ONE_UI,
+            times_the_size: 1.0,
+            of_a_page: LETTERS_AND_WEIGHT_OF_A_TITLE,
+            of_a_section: LETTERS_AND_WEIGHT_OF_A_TITLE,
+            are_quiet_over_a_section: false,
+        },
+        roundness: Roundness::Times(0.15),
+        group: None,
+        choices_in_a_row: ChoicesInARow::InATrough { corner_of_a_choice: Some(2.0) },
+        button: Button { height: 50.0, corner: 3.0, letters: 17.0, weight: 600.0 },
+        corner_of_a_panel: 3.0,
+        least_for_a_finger: 48.0,
+        least_letters: 0.0,
+        margin: 16.0,
+        arrow_back: Icon::Back,
+        navigation_bar_on_every_main_page: None,
+        colours_instead_of_shades: Some(WholeColours {
+            quiet_words: quiet,
+            box_ground: plate,
+            edge: rgb(0x3A3A3D),
+            layer_that_is_on: plate,
+            ink_on_a_layer: ink,
+            control_that_is_on: rgb(0xFF6A3D),
+            track: rgb(0x2C2C2F),
+        }),
+    }
+}

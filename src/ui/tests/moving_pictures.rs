@@ -6,14 +6,17 @@ struct MovingPicture {
     in_a_second_of_rain: std::ops::RangeInclusive<u32>,
 }
 
-const MOVING_PICTURES: [MovingPicture; 2] = [
+const MOVING_PICTURES: [MovingPicture; 3] = [
     MovingPicture { design: "pixel", drawn: |s| s.pixel.beats(), in_a_second_of_rain: 9..=13 },
     MovingPicture { design: "ascii", drawn: |s| s.ascii.beats(), in_a_second_of_rain: 7..=9 },
+    MovingPicture { design: "split-flap", drawn: |s| s.split_flap.beats(), in_a_second_of_rain: 4..=5 },
 ];
+
+const TYPED: [&str; 2] = ["pixel", "ascii"];
 
 #[test]
 fn barrys_line_is_typed_a_few_letters_at_a_time() {
-    for MovingPicture { design, .. } in MOVING_PICTURES {
+    for design in TYPED {
         let mut rt = open_in(design, "rain");
         rt.poll = Some(|s, clock, tx| (s.design().step)(s, clock, tx));
         let line = rt.state.desk.script.head.join(" ");
@@ -24,7 +27,7 @@ fn barrys_line_is_typed_a_few_letters_at_a_time() {
         let whole = letters_on_screen(&rt);
         assert!(whole + 1 >= line.len(), "{design}: a picture of a scene has the whole line");
         rt.update(|s, _| {
-            s.frozen = false;
+            s.plays_the_opening = true;
             s.pixel = design::pixel::Own::default();
             s.ascii = design::ascii::Own::default();
         });
@@ -68,5 +71,23 @@ fn pictures_move_only_where_they_are_seen() {
         }
         wait(&mut rt, 120);
         assert!(pictures_in_a_second(&mut rt) > 0, "{design}: never starts again");
+    }
+}
+
+#[test]
+fn a_new_city_turns_the_flaps_unless_motion_is_reduced() {
+    for is_motion_reduced in [false, true] {
+        let mut rt = open_in("split-flap", "split-flap-opening");
+        rt.poll = Some(State::before_every_frame);
+        rt.set_system_reduced_motion(is_motion_reduced);
+        wait(&mut rt, 90);
+        assert!(!rt.state.split_flap.is_turning(), "it stops by itself");
+        rt.update(|s, _| s.show_place(1));
+        wait(&mut rt, 5);
+        assert_eq!(rt.state.split_flap.is_turning(), !is_motion_reduced);
+        let names_the_city = |rt: &Runtime<State>| rt.elements().iter().any(|e| e.text.as_deref() == Some("Glasgow"));
+        assert!(names_the_city(&rt), "screen readers and tests find the new words at once");
+        wait(&mut rt, 90);
+        assert!(!rt.state.split_flap.is_turning());
     }
 }

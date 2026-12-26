@@ -125,7 +125,7 @@ fn landscape_and_what_goes_with_it(
     let temperature = units.temp(now.temp);
     let talk = match report.headline() {
         Headline::Warning { title, remark } => warning(look, title, remark),
-        Headline::Barry { rows, remark } => talk(s, look, rows, remark, is_moving && !s.frozen),
+        Headline::Barry { rows, remark } => talk(s, look, rows, remark, is_moving && s.plays_the_opening),
     };
     let advisory = report.advisory().map(|alert| advisory(look, &alert.title));
     let height_of_the_advisory = advisory.as_ref().map_or(0.0, |sign| sign.height);

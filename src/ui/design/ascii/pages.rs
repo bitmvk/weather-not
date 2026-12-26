@@ -54,8 +54,8 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
 fn motion(s: &State, is_moving: bool) -> Motion {
     match is_moving {
         false => Motion::None,
-        true if s.frozen => Motion::OnlyTheWeather,
-        true => Motion::PrintsInFirst,
+        true if s.plays_the_opening => Motion::PrintsInFirst,
+        true => Motion::OnlyTheWeather,
     }
 }
 
@@ -102,7 +102,7 @@ fn forecast<'a>(
 
     match report.headline() {
         Headline::Warning { title, remark } => warning(&mut roll, paper, title, remark),
-        Headline::Barry { rows, remark } => barry(s, &mut roll, paper, rows, remark, is_moving && !s.frozen),
+        Headline::Barry { rows, remark } => barry(s, &mut roll, paper, rows, remark, is_moving && s.plays_the_opening),
     }
     if let Some(alert) = report.advisory() {
         roll.skip(1);
@@ -188,7 +188,7 @@ fn barry(s: &State, roll: &mut Roll, paper: Paper, head: &[String], tail: &str, 
     for (i, row) in remark.iter().enumerate() {
         block.say([left, under_the_headline + i], row, paper.inks.black);
     }
-    if let Some((i, last)) = remark.iter().enumerate().last() {
+    if let Some((i, last)) = remark.iter().enumerate().next_back() {
         block.draw([(left + count(last) + 1).min(paper.end - 1), under_the_headline + i], "_", paper.inks.red);
     }
     roll.print_with(block, |view| view.label(read_aloud(head, tail)));
@@ -289,7 +289,7 @@ fn barry_in_a_quiet_night<'a>(
     let view = own.home.borrow_mut().show(night, paper, motion(s, is_moving), &own.album);
     roll.add(el().child(view), rows);
     roll.skip(1);
-    barry(s, &mut roll, paper, head, tail, is_moving && !s.frozen);
+    barry(s, &mut roll, paper, head, tail, is_moving && s.plays_the_opening);
     if let Some(error) = error {
         roll.skip(1);
         paragraph(&mut roll, paper, &problem(error, s.settings.source));

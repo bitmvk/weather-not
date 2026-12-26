@@ -8,7 +8,7 @@ use crate::ui::app::State;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::palette::Rgb;
 use crate::ui::tide::Side;
-use crate::units::{Celsius, Extent, UnixSeconds, compass};
+use crate::units::{Celsius, Extent, UnixSeconds, initials_of_the_compass};
 use crate::weather::{HOUR, Hour};
 use rune::{Cx, El, el};
 use std::rc::Rc;
@@ -98,10 +98,6 @@ impl Columns {
     }
 }
 
-fn initials_of_the_compass(hour: &Hour) -> String {
-    compass(hour.wind_from).split('-').filter_map(|part| part.chars().next()).flat_map(char::to_uppercase).collect()
-}
-
 impl Hours {
     fn new(paper: Paper, report: &Report, hours: &[Hour]) -> Hours {
         const LEAST_DEGREES_SO_A_STEADY_DAY_LOOKS_STEADY: Celsius = 6.0;
@@ -118,7 +114,7 @@ impl Hours {
                 feels: units.temp(hour.feels),
                 rain: report.rain_of(hour, hours),
                 wind: units.wind(hour.wind),
-                wind_from: initials_of_the_compass(hour),
+                wind_from: initials_of_the_compass(hour.wind_from),
                 suns: report.suns(hour.time, hour.time + HOUR).iter().map(|sun| report.words_of(sun)).collect(),
                 hour: hour.clone(),
             })

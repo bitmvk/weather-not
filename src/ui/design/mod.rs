@@ -3,6 +3,7 @@ pub mod ascii;
 mod chart;
 pub mod classic;
 pub mod grouped;
+mod letterpress;
 mod material;
 mod noise;
 pub mod one_ui;
@@ -10,6 +11,7 @@ pub mod pixel;
 mod rhythm;
 mod sight;
 pub mod slide;
+pub mod split_flap;
 mod teletext;
 mod typist;
 mod wrapping;
@@ -49,8 +51,15 @@ pub enum Home<'a> {
     AdBreak(&'a AdBreak),
 }
 
-pub static DESIGNS: &[Design] =
-    &[classic::DESIGN, teletext::DESIGN, pixel::DESIGN, material::DESIGN, one_ui::DESIGN, ascii::DESIGN];
+pub static DESIGNS: &[Design] = &[
+    classic::DESIGN,
+    teletext::DESIGN,
+    pixel::DESIGN,
+    material::DESIGN,
+    one_ui::DESIGN,
+    ascii::DESIGN,
+    split_flap::DESIGN,
+];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];
 
 pub fn find_or_first(id: &str) -> &'static Design {

@@ -95,7 +95,7 @@ fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) {
 
 #[test]
 fn every_design_draws_every_scene() {
-    for_each_at_the_same_time(&DESIGNS, |design| {
+    for_each_at_the_same_time(DESIGNS, |design| {
         let is_of_this_one = |scene: &&(&str, _)| scene.0.starts_with(design.id);
         let scenes_of_this_one = demo::SCENES_OF_ONE_DESIGN.concat().iter().filter(is_of_this_one).copied().collect();
         for (scene, _) in [demo::SCENES_OF_EVERY_DESIGN.to_vec(), scenes_of_this_one].concat() {
