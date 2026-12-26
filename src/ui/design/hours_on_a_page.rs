@@ -327,8 +327,8 @@ fn ending_at(x: f32, words: El) -> El {
     row().absolute(0.0, 0.0).w(x.max(1.0)).h_full().justify_end().items_center().child(words)
 }
 
-const SUN: f32 = 18.0;
-const BESIDE_THE_SUN: f32 = 10.0;
+pub const SUN: f32 = 18.0;
+pub const BESIDE_THE_SUN: f32 = 10.0;
 const PADDING: f32 = 14.0;
 const BELOW_THE_TITLE: f32 = 6.0;
 

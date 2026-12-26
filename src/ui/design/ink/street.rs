@@ -12,7 +12,7 @@ pub const TALL: f32 = 420.0;
 pub const TALL_OF_THE_ROOFS: f32 = 226.0;
 pub const X_ABOVE_THE_ROAD: f32 = 168.0;
 
-static STREET: Source = Source::new(include_str!("street.wgsl"), &[]);
+static STREET: Source = Source::new(concat!(include_str!("hills_of_chance.wgsl"), include_str!("street.wgsl")), &[]);
 
 pub const SUNLIGHT: Rgb = rgb(0xDDA93F);
 const LAMPLIGHT: Rgb = rgb(0xE3B24A);

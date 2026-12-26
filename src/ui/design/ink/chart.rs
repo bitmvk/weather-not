@@ -10,12 +10,20 @@ static CHART: Source = Source::new(
     concat!(
         include_str!("../numbers_in_pixels.wgsl"),
         include_str!("../edge_in_samples.wgsl"),
+        include_str!("hills_of_chance.wgsl"),
         include_str!("chart.wgsl")
     ),
-    &[("SAMPLES", SAMPLES as f32), CONSTANTS[0], CONSTANTS[1], CONSTANTS[2]],
+    &[
+        ("SAMPLES", SAMPLES as f32),
+        ("MOST_TURNS", MOST_TURNS_IN_A_DAY as f32),
+        CONSTANTS[0],
+        CONSTANTS[1],
+        CONSTANTS[2],
+    ],
 );
 
 const SAMPLES: usize = 1024;
+const MOST_TURNS_IN_A_DAY: usize = 4;
 const RAIN_ON_PAPER: Rgb = rgb(0x6B7B82);
 const RAIN_ON_INK: Rgb = rgb(0x7E929A);
 
@@ -24,6 +32,14 @@ pub struct Row {
     pub until: f32,
     pub is_dark: bool,
     pub rain: ZeroToOne,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Turn {
+    pub from: f32,
+    pub until: f32,
+    pub end_of_the_words: f32,
+    pub is_into_the_dark: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +51,7 @@ pub struct Chart {
     pub line: Vec<[f32; 2]>,
     pub likely: Vec<[f32; 2]>,
     pub rows: Vec<Row>,
+    pub turns: Vec<Turn>,
     pub where_it_rains: [f32; 2],
     pub chance: [f32; 2],
     pub wind: [f32; 2],
@@ -62,11 +79,17 @@ impl Chart {
     }
 
     pub fn view(&self, pixels: &Pixels) -> El {
+        assert!(self.turns.len() <= MOST_TURNS_IN_A_DAY, "the sun rises and sets once a day");
+        let mut turns = self.turns.clone();
+        turns.resize(MOST_TURNS_IN_A_DAY, Turn::default());
+        let numbers = |turn: &Turn| [turn.from, turn.until, turn.end_of_the_words, turn.is_into_the_dark.into()];
+        let turns: Vec<f32> = turns.iter().flat_map(numbers).collect();
         let shader = Parameters::default()
             .with("BETWEEN", &[self.samples().between()])
             .with("TALL_OF_AN_HOUR", &[self.tall_of_an_hour])
             .with("PANEL", &self.panel)
             .with("SINCE_AND_UNTIL", &[self.line[0][0], self.line[self.line.len() - 1][0]])
+            .with("TURNS", &turns)
             .with("WHERE_IT_RAINS", &self.where_it_rains)
             .with("CHANCE", &self.chance)
             .with("WIND", &self.wind)

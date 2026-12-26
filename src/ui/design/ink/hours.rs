@@ -1,9 +1,11 @@
-use super::chart::{Chart, Row};
+use super::chart::{Chart, Row, Turn};
 use super::look::{BODY, BRUSH, CALM_BRUSH, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
-use crate::ui::design::hours_on_a_page::{self, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard};
+use crate::ui::design::hours_on_a_page::{
+    self, BESIDE_THE_SUN, CardOfAnHour, Drawn, Hours, InksOfARow, Print, SUN, WordsOfACard,
+};
 use crate::ui::design::kept::Kept;
 use crate::ui::palette::Rgb;
 use crate::ui::theme::Surface;
@@ -15,6 +17,7 @@ const HEAD: Size = Size::new(14.0, 18.0, 500.0);
 const TITLE_OF_A_CARD: Size = Size::new(28.0, 32.0, 400.0);
 const LINE_OF_A_FRAME: f32 = 2.5;
 const BESIDE_THE_WORDS: f32 = 20.0;
+const START_OF_THE_WORDS_OF_A_SUN: f32 = BESIDE_THE_WORDS + SUN + BESIDE_THE_SUN;
 
 pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
     const DOT: f32 = 22.0;
@@ -90,6 +93,13 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
         let sun = (next > foot).then_some(Row { until: next, is_dark, rain: 0.0 });
         [Some(Row { until: foot, is_dark, rain }), sun].into_iter().flatten()
     });
+    let turns = hours.windows(2).enumerate().filter_map(|(i, pair)| {
+        let [is_dark, will_be_dark] = [&pair[0], &pair[1]].map(|hour| starts_in_the_dark(report, hour));
+        let (from, until) = (rows.hours[i] + rows.tall, rows.hours[i + 1]);
+        let words = rows.suns.iter().filter(|sun| (from..until).contains(&sun.top)).map(|sun| sun.words.clone());
+        let end_of_the_words = START_OF_THE_WORDS_OF_A_SUN + book(look, 500.0).widest(words);
+        (is_dark != will_be_dark).then_some(Turn { from, until, end_of_the_words, is_into_the_dark: will_be_dark })
+    });
     Chart {
         width: look.width,
         tall: rows.height,
@@ -98,6 +108,7 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
         line,
         likely,
         rows: rows_with_the_suns_below_them.collect(),
+        turns: turns.collect(),
         where_it_rains,
         chance,
         wind,
