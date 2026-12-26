@@ -1,12 +1,12 @@
 use super::block::{Block, count};
-use super::card;
+use super::card::{self, Card};
 use super::paper::{Column, Inks, Paper, Row};
 use super::skies;
 use crate::interpolation::{curve_past_hours, value_on_a_curve};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
-use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen, height_that_cuts_no_hour};
+use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen, height_that_cuts_no_number};
 use crate::ui::palette::Rgb;
 use crate::ui::tide::Side;
 use crate::units::{Extent, UnixSeconds, initials_of_the_compass};
@@ -20,7 +20,7 @@ pub struct Hours {
     rows: Vec<RowOfAnHour>,
     names: Vec<([usize; 2], &'static str)>,
     line: Vec<Spot>,
-    least_height_of_a_card: usize,
+    rows_of_the_tallest_card: usize,
 }
 
 struct RowOfAnHour {
@@ -85,6 +85,18 @@ impl Columns {
             end,
             unit_of_the_wind,
         }
+    }
+
+    fn across_a_card(&self, paper: &Paper, line: Column) -> [Column; 2] {
+        const WIDEST: usize = 30;
+        let end = self.end - card::SHADOW;
+        if self.is_stacked {
+            return [paper.first, end];
+        }
+        let from = self.temperature_ends;
+        let wide = (end - from).min(WIDEST);
+        let left = line.saturating_sub(wide / 2).clamp(from, end - wide);
+        [left, left + wide]
     }
 
     fn rows_of_an_hour(&self) -> usize {
@@ -165,19 +177,36 @@ impl Hours {
 
         let falls = report.what_falls_in(hours).unwrap_or_default();
         let names = if columns.is_stacked { Vec::new() } else { columns.names(paper.first, falls) };
-        let least_height_of_a_card = hours.iter().map(|hour| card::rows(&paper, report, hour)).max().unwrap_or(0);
-        Hours { paper, columns, rows, names, line, least_height_of_a_card }
+        let across = columns.across_a_card(&paper, columns.line[0]);
+        let rows_of_the_tallest_card = hours.iter().map(|hour| card::rows(report, hour, across)).max().unwrap_or(0);
+        Hours { paper, columns, rows, names, line, rows_of_the_tallest_card }
     }
 
     fn rows_on_the_page(&self) -> usize {
         self.line.len()
     }
 
-    fn height_of_the_card_of(&self, row: &RowOfAnHour, side: Side) -> usize {
+    fn rows_of_the_card_beside(&self, row: &RowOfAnHour, side: Side, least: usize) -> usize {
+        const ROWS_OF_A_LARGE_NUMBER: usize = 2;
+        if !self.columns.is_stacked {
+            return least;
+        }
+        let from = if side == Side::Above { row.top } else { row.top + self.columns.rows_of_an_hour() };
+        let numbers = self.rows.iter().map(|row| [row.top, row.top + ROWS_OF_A_LARGE_NUMBER].map(|row| row as f32));
+        let least = (least + card::SHADOW) as f32;
+        height_that_cuts_no_number(least, from as f32, side, numbers) as usize - card::SHADOW
+    }
+
+    fn card_of(&self, report: &Report, row: &RowOfAnHour, side: Side) -> Card {
         let tall = self.columns.rows_of_an_hour();
-        let from = if side == Side::Above { row.top } else { row.top + tall };
-        let hours = self.rows.iter().map(|row| [row.top, row.top + tall].map(|row| row as f32));
-        height_that_cuts_no_hour(self.least_height_of_a_card as f32, from as f32, side, hours) as usize
+        let line = self.line[row.top + if side == Side::Above { 0 } else { tall - 1 }].x;
+        let across = self.columns.across_a_card(&self.paper, line);
+        let rows = self.rows_of_the_card_beside(row, side, card::rows(report, &row.hour, across));
+        let top = match side {
+            Side::Above => row.top.saturating_sub(rows + card::SHADOW),
+            Side::Below => row.top + tall,
+        };
+        Card { across, top, rows, line, side }
     }
 
     fn block_of_an_hour(&self, i: usize, paper: Paper, mark_on_the_line: &str) -> Block {
@@ -240,14 +269,7 @@ impl Hours {
         let inverted = self.paper.with_inks(self.paper.inks.inverted());
         let tall = self.columns.rows_of_an_hour();
         let hour = self.block_of_an_hour(i, inverted, HELD).print(album, "picked hour");
-        let line = self.line[row.top + if s.bubble.side_of_the_row == Side::Above { 0 } else { tall - 1 }].x;
-        let side = s.bubble.side_of_the_row;
-        let rows = self.height_of_the_card_of(row, side);
-        let card = card::card(&inverted, &report, &row.hour, line, side, rows);
-        let y_of_the_card = match side {
-            Side::Above => self.paper.tall(row.top) - self.paper.tall(rows),
-            Side::Below => self.paper.tall(row.top + tall),
-        };
+        let card = self.card_of(&report, row, s.bubble.side_of_the_row);
         let ground: Rgb = inverted.inks.paper;
         let [x, wide] = [self.paper.x(self.paper.first), self.paper.wide(self.paper.inside())];
         let highlight = el().absolute(x, 0.0).size(wide, self.paper.tall(tall)).fill(ground.into());
@@ -258,7 +280,7 @@ impl Hours {
                 .child(highlight)
                 .child(hour.absolute(0.0, 0.0)),
         )
-        .child(card.view(album).absolute(0.0, y_of_the_card))
+        .child(card.view(&self.paper, album, &report, &row.hour))
     }
 }
 
@@ -286,8 +308,11 @@ pub fn list(s: &State, paper: Paper, report: &Report, hours: &[Hour], screen: Sc
     let tall = hours.columns.rows_of_an_hour();
     let place = |row: &RowOfAnHour| {
         let y = paper.tall(row.top);
-        let [above, below] = [Side::Above, Side::Below].map(|side| paper.tall(hours.height_of_the_card_of(row, side)));
-        let covers_no_title = y >= above;
+        let [above, below] = [Side::Above, Side::Below].map(|side| {
+            let rows = hours.rows_of_the_card_beside(row, side, hours.rows_of_the_tallest_card);
+            paper.tall(rows + card::SHADOW)
+        });
+        let covers_no_title = y - paper.tall(hours.columns.rows_of_the_names()) >= above;
         PlaceOfAnHour { time: row.time, y, room: RoomForABubble { above: covers_no_title.then_some(above), below } }
     };
     let grip =

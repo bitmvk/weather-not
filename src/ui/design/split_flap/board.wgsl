@@ -68,6 +68,7 @@ fn shades(tone: u32) -> array<vec3<f32>, 4> {
         case BLANK: { return array<vec3<f32>, 4>(vec3<f32>(0.118, 0.118, 0.125), vec3<f32>(0.102, 0.102, 0.110), vec3<f32>(0.082, 0.082, 0.086), vec3<f32>(0.082, 0.082, 0.086)); }
         case BLANK_ON_LIGHT: { return array<vec3<f32>, 4>(vec3<f32>(0.851, 0.851, 0.839), vec3<f32>(0.812, 0.812, 0.800), vec3<f32>(0.776, 0.776, 0.765), vec3<f32>(0.776, 0.776, 0.765)); }
         case CARD: { return array<vec3<f32>, 4>(vec3<f32>(0.957, 0.957, 0.949), vec3<f32>(0.929, 0.929, 0.918), vec3<f32>(0.886, 0.886, 0.875), vec3<f32>(0.918, 0.918, 0.906)); }
+        case FACT: { return array<vec3<f32>, 4>(vec3<f32>(0.184, 0.184, 0.200), vec3<f32>(0.157, 0.157, 0.169), vec3<f32>(0.122, 0.122, 0.129), vec3<f32>(0.145, 0.145, 0.153)); }
         default: { return array<vec3<f32>, 4>(NO_PLATE, NO_PLATE, NO_PLATE, NO_PLATE); }
     }
 }

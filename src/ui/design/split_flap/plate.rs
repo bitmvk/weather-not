@@ -15,6 +15,7 @@ pub enum Tone {
     Blank,
     BlankOnLight,
     Card,
+    Fact,
     Nothing,
     Lit,
     Alarm,

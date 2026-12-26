@@ -45,8 +45,13 @@ pub struct RoomForABubble {
     pub below: f32,
 }
 
-pub fn height_that_cuts_no_hour(least: f32, from: f32, side: Side, hours: impl IntoIterator<Item = [f32; 2]>) -> f32 {
-    let is_cut_at = |edge: f32| hours.into_iter().find(|&[top, bottom]| top < edge && edge < bottom);
+pub fn height_that_cuts_no_number(
+    least: f32,
+    from: f32,
+    side: Side,
+    numbers: impl IntoIterator<Item = [f32; 2]>,
+) -> f32 {
+    let is_cut_at = |edge: f32| numbers.into_iter().find(|&[top, bottom]| top < edge && edge < bottom);
     match side {
         Side::Above => is_cut_at(from - least).map_or(least, |[top, _]| from - top),
         Side::Below => is_cut_at(from + least).map_or(least, |[_, bottom]| bottom - from),

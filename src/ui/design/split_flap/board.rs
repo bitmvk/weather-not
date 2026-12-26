@@ -39,6 +39,7 @@ static FLAPS: Source = Source::new(
     ("BLANK", Tone::Blank as u32),
     ("BLANK_ON_LIGHT", Tone::BlankOnLight as u32),
     ("CARD", Tone::Card as u32),
+    ("FACT", Tone::Fact as u32),
     ("NOTHING", Tone::Nothing as u32),
     ("LIT", Tone::Lit as u32),
     ("ALARM", Tone::Alarm as u32),
@@ -337,7 +338,7 @@ impl Board {
 
 fn blank(tone: Tone) -> Tone {
     match tone {
-        Tone::Dark | Tone::Nothing => tone,
+        Tone::Dark | Tone::Fact | Tone::Nothing => tone,
         Tone::Light | Tone::Card | Tone::Alarm => Tone::Dark,
         Tone::Signal | Tone::Lit | Tone::Likely | Tone::Blank | Tone::BlankOnLight => Tone::Blank,
     }

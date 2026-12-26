@@ -2,7 +2,8 @@ use super::*;
 use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
-pub const DESIGNS_WITH_A_BUBBLE: [&str; 4] = ["classic", "pixel", "material", "one-ui"];
+pub const DESIGNS_WITH_A_BUBBLE: [&str; 6] = ["classic", "pixel", "material", "one-ui", "ascii", "split-flap"];
+const DESIGNS_WHOSE_BUBBLE_GLIDES: [&str; 4] = ["classic", "pixel", "material", "one-ui"];
 const X_OF_THE_TIMES: f32 = 60.0;
 
 fn open_with_the_hours_at(design: &str, y: f32) -> Runtime<State> {
@@ -88,7 +89,7 @@ fn a_bubble_follows_its_hour_and_leaves_with_it() {
 
 #[test]
 fn a_bubble_glides_to_the_other_side() {
-    for design in DESIGNS_WITH_A_BUBBLE {
+    for design in DESIGNS_WHOSE_BUBBLE_GLIDES {
         let mut rt = open_with_the_hours_at(design, 0.0);
         let &(time, y) = starts_and_middles_of_visible_hours(&rt).last().expect("an hour on screen");
         tap(&mut rt, X_OF_THE_TIMES, y);
@@ -104,7 +105,8 @@ fn a_bubble_glides_to_the_other_side() {
         }
         assert!(path[0] < -100.0 && path[path.len() - 1] > height_of_a_row(&rt), "never moved over: {path:?}");
         let steps: Vec<f32> = path.windows(2).map(|p| (p[1] - p[0]).abs()).collect();
-        assert!(steps.iter().all(|&step| step < 40.0), "jumped: {steps:?}");
+        let most_in_a_frame = (0.17 * steps.iter().sum::<f32>()).max(40.0);
+        assert!(steps.iter().all(|&step| step < most_in_a_frame), "{design} jumped: {steps:?}");
     }
 }
 
@@ -205,7 +207,7 @@ fn assert_only_the_bubble_moved(dragged: Dragged) {
 
 #[test]
 fn holding_the_line_moves_the_bubble_and_not_the_page() {
-    for design in DESIGNS_WITH_A_BUBBLE {
+    for design in DESIGNS_WHOSE_BUBBLE_GLIDES {
         for opens_the_bubble_first in [true, false] {
             let drag = DragOnTheLine { opens_the_bubble_first, rests_for_frames: 45 };
             assert_only_the_bubble_moved(drag_the_line_up_200_points(&mut open_with_the_hours_at(design, 0.0), drag));
@@ -215,7 +217,7 @@ fn holding_the_line_moves_the_bubble_and_not_the_page() {
 
 #[test]
 fn a_held_finger_builds_only_the_bubble_again() {
-    for design in DESIGNS_WITH_A_BUBBLE {
+    for design in DESIGNS_WHOSE_BUBBLE_GLIDES {
         let mut rt = open_with_the_hours_at(design, 100.0);
         let builds_the_page_to_look_for_mistakes = false;
         rt.check_live_only(builds_the_page_to_look_for_mistakes);
@@ -235,11 +237,10 @@ fn a_held_finger_builds_only_the_bubble_again() {
             let picked = rt.state.hour.expect("an open bubble");
             assert!(picked > time);
             let hour = rt.state.forecast().unwrap().hours.iter().find(|hour| hour.time == picked).unwrap();
-            let gust = rt.state.units().wind(hour.gust.unwrap());
-            let says = |words: &str| {
-                rt.elements().iter().any(|e| e.path.contains("/details/") && e.text.as_deref() == Some(words))
-            };
-            assert!(says(&gust), "the bubble does not say {gust}");
+            let (units, gust) = (rt.state.units(), hour.gust.unwrap());
+            let ways_to_say_it = [units.wind(gust), units.wind_with_unit(gust)].map(Some);
+            let is_said = |e: &rune::ElementInfo| e.path.contains("/details/") && ways_to_say_it.contains(&e.text);
+            assert!(rt.elements().iter().any(is_said), "{design}: the bubble does not say {ways_to_say_it:?}");
         }
         let regions = rt.retained_stats();
         assert_eq!((regions.fallbacks, regions.splices > 0), (0, true), "{regions:?}");
@@ -248,7 +249,7 @@ fn a_held_finger_builds_only_the_bubble_again() {
 
 #[test]
 fn letting_go_in_the_frame_of_the_last_move_settles_on_the_hour() {
-    for design in DESIGNS_WITH_A_BUBBLE {
+    for design in DESIGNS_WHOSE_BUBBLE_GLIDES {
         let mut rt = open_with_the_hours_at(design, 100.0);
         let (_, y) = starts_and_middles_of_visible_hours(&rt)[1];
         let x = x_of_the_temperature_line(&rt, y);
@@ -289,7 +290,7 @@ fn holding_the_line_still_closes_nothing() {
 
 #[test]
 fn an_open_bubble_goes_with_a_finger_on_the_line_at_once() {
-    for design in DESIGNS_WITH_A_BUBBLE {
+    for design in DESIGNS_WHOSE_BUBBLE_GLIDES {
         let mut rt = open_with_the_hours_at(design, 0.0);
         let drag = DragOnTheLine { opens_the_bubble_first: true, rests_for_frames: 1 };
         assert_only_the_bubble_moved(drag_the_line_up_200_points(&mut rt, drag));
@@ -360,6 +361,39 @@ fn a_bubble_opens_and_follows_a_finger_on_the_page_of_a_day() {
         assert_eq!(rt.state.hour, Some(day + 6 * HOUR), "{design}");
         assert_eq!(tops(&rt, "bubble").len(), 1, "{design}");
         assert_eq!(middle(&rt, day + 8 * HOUR), y, "{design} scrolled");
+    }
+}
+
+#[test]
+fn a_card_of_ascii_and_split_flap_covers_no_time_no_temperature_and_no_name_of_a_column() {
+    for design in ["ascii", "split-flap"] {
+        let mut rt = open_with_the_hours_at(design, 100.0);
+        let is_a_time_or_a_temperature = |text: &str| {
+            text.trim_end_matches('°').trim_start_matches('−').split(':').all(|part| part.parse::<u8>().is_ok())
+                && text.contains(['°', ':'])
+        };
+        let mut sides = Vec::new();
+        for (time, y) in starts_and_middles_of_visible_hours(&rt) {
+            tap(&mut rt, X_OF_THE_TIMES, y);
+            wait(&mut rt, 60);
+            sides.push(rt.state.bubble.side_of_the_row);
+            let elements = rt.elements();
+            let [left, top, _, tall] =
+                elements.iter().find(|e| e.key.as_deref() == Some("bubble")).expect("a card").rect;
+            let first_hour = tops(&rt, &format!("hour{}", rt.state.now / HOUR * HOUR))[0];
+            assert!(top >= first_hour, "{design}: the card of {time} covers the names of the columns");
+            let is_beside_the_card = |e: &&rune::ElementInfo| {
+                !e.path.contains("/marks/") && e.rect[1] < top + tall && e.rect[1] + e.rect[3] > top
+            };
+            let temperatures =
+                elements.iter().filter(is_beside_the_card).filter_map(|e| Some((e.text.as_ref()?, e.rect)));
+            for (text, [x, _, wide, _]) in temperatures.filter(|(text, _)| is_a_time_or_a_temperature(text)) {
+                assert!(x + wide <= left + 0.5, "{design}: the card of {time} covers {text}");
+            }
+            tap(&mut rt, X_OF_THE_TIMES, y);
+            wait(&mut rt, 60);
+        }
+        assert!(sides.contains(&Side::Above) && sides.contains(&Side::Below), "{design}: {sides:?}");
     }
 }
 

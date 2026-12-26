@@ -111,6 +111,10 @@ pub fn button_that_closes_the_details() -> El {
     col().role("button").label("Close the details").tap(|s, _| s.hour = None)
 }
 
+pub fn details_read_aloud(report: &Report, hour: &Hour) -> El {
+    el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).inert().label(report.details_read_aloud(hour))
+}
+
 pub fn row_that_opens_a_day(report: &Report, index: usize) -> El {
     let start = report.days[index].start;
     row()

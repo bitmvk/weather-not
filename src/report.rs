@@ -111,6 +111,8 @@ pub struct SunEvent {
     pub is_sunset: bool,
 }
 
+const LEAST_TO_COUNT: f32 = 0.05;
+
 pub struct Fall {
     pub is_snow: bool,
     pub amount_with_unit: String,
@@ -198,7 +200,7 @@ impl<'a> Report<'a> {
         suns
     }
 
-    fn clock(&self, time: UnixSeconds) -> String {
+    pub fn clock(&self, time: UnixSeconds) -> String {
         self.units.clock(self.zone.hour(time))
     }
 
@@ -377,7 +379,6 @@ impl<'a> Report<'a> {
     }
 
     pub fn fall_in(&self, hour: &Hour) -> Fall {
-        const LEAST_TO_COUNT: f32 = 0.05;
         let units = self.units;
         let has_snow = hour.snow >= LEAST_TO_COUNT;
         let is_snow = has_snow || hour.sky == Sky::Snow;
@@ -391,6 +392,36 @@ impl<'a> Report<'a> {
             format!("0 {}", units.rain_unit())
         };
         Fall { is_snow, amount_with_unit, chance: hour.chance.map(percent) }
+    }
+
+    pub fn sky_and_amount(&self, hour: &Hour) -> (&'static str, Option<String>) {
+        if hour.wetness() == 0.0 {
+            return (hour.sky.name(), None);
+        }
+        let fall = self.fall_in(hour);
+        let name = match fall.is_snow {
+            _ if hour.sky.is_wet() => hour.sky.name(),
+            true => "Snow",
+            false => "Rain",
+        };
+        let fallen = if fall.is_snow { hour.snow } else { hour.water };
+        (name, (fallen >= LEAST_TO_COUNT).then_some(fall.amount_with_unit))
+    }
+
+    pub fn likely_from_and_to(&self, hour: &Hour) -> Option<[String; 2]> {
+        let margin = hour.margin?;
+        Some([hour.temp - margin, hour.temp + margin].map(|celsius| self.units.temp(celsius)))
+    }
+
+    pub fn details_read_aloud(&self, hour: &Hour) -> String {
+        let (sky, amount) = self.sky_and_amount(hour);
+        let chance = hour.chance.map(|chance| format!("{} chance", percent(chance)));
+        let sky = [Some(sky.to_owned()), amount, chance].into_iter().flatten().collect::<Vec<_>>().join(", ");
+        let wind = format!("Wind {}", self.units.wind_with_unit(hour.wind));
+        let facts = self.facts_of(hour).into_iter().map(|fact| format!("{} {}", fact.name, fact.value_with_unit()));
+        let likely = self.likely_from_and_to(hour).map(|[least, most]| format!("Likely {least} to {most}"));
+        let all = [self.label_of(hour), sky, wind].into_iter().chain(facts).chain(likely);
+        all.map(|words| format!("{words}.")).collect::<Vec<_>>().join(" ")
     }
 
     pub fn facts_of(&self, hour: &Hour) -> Vec<FactOfAnHour> {
