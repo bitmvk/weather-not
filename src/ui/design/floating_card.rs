@@ -33,6 +33,7 @@ pub struct Line {
     pub y_and_x: Rc<[[f32; 2]]>,
     pub row: f32,
     pub height_of_the_card: f32,
+    pub height_of_the_heads: f32,
 }
 
 pub fn room_for_a_card(tall: f32) -> f32 {
@@ -45,13 +46,20 @@ pub fn x_of_the_line(y_and_x: &[[f32; 2]], y: f32) -> f32 {
 }
 
 impl Line {
+    fn foot_of_a_card_above(&self, top_of_the_row: f32) -> f32 {
+        const CLEAR_OF_THE_HEADS: f32 = 4.0;
+        let foot = top_of_the_row - FROM_THE_ROW;
+        let cuts_the_heads = (-self.height_of_the_heads..0.0).contains(&foot);
+        if cuts_the_heads { -self.height_of_the_heads - CLEAR_OF_THE_HEADS } else { foot }
+    }
+
     fn put(&self, marks: &Marks, y: f32, side: Side, move_to: fn(&Live<[f32; 2]>, [f32; 2]) -> bool) {
         let top = y - self.row / 2.0;
         move_to(&marks.picked_row, [0.0, top]);
         move_to(&marks.dot, [slide::Marks::x_of_the_line(self, y), y]);
         move_to(&marks.card_with_its_top_at_the_row, [0.0, top]);
         let from_the_row = match side {
-            Side::Above => -room_for_a_card(self.height_of_the_card),
+            Side::Above => self.foot_of_a_card_above(top) - self.height_of_the_card - top,
             Side::Below => self.row + FROM_THE_ROW,
         };
         marks.from_there_to_its_side_of_the_row.set([0.0, from_the_row]);

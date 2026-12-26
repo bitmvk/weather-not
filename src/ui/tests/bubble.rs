@@ -368,6 +368,43 @@ fn a_bubble_opens_and_follows_a_finger_on_the_page_of_a_day() {
 }
 
 #[test]
+fn todays_last_hour_opens_clear_of_the_title_and_of_the_names_of_the_columns() {
+    const TITLE: &str = "Hour by hour";
+    let names_above_the_hours: [(&str, &[&str]); 5] = [
+        ("classic", &[TITLE, "Temp", "Feels", "km/h"]),
+        ("material", &[TITLE]),
+        ("one-ui", &[TITLE]),
+        ("ink", &["Temp", "Feels", "km/h"]),
+        ("shadow-box", &["Temp", "Feels", "km/h"]),
+    ];
+    for (design, names) in names_above_the_hours {
+        let mut rt = open_in(design, &format!("{design}-last-hour"));
+        let bubble = |rt: &Runtime<State>| {
+            let bubbles = rt.elements().into_iter().filter(|e| e.key.as_deref() == Some("bubble"));
+            bubbles.map(|e| e.rect).next_back()
+        };
+        let time = rt.state.hour.expect("the last hour is open");
+        rt.update(|s, _| s.hour = None);
+        wait(&mut rt, 60);
+        assert_eq!(bubble(&rt), None);
+        let row = tops(&rt, &format!("hour{time}")).pop().expect("the row of the last hour");
+        tap(&mut rt, X_OF_THE_TIMES, row + 10.0);
+        wait(&mut rt, 90);
+        let [left, top, wide, tall] = bubble(&rt).unwrap_or_else(|| panic!("{design}: nothing opened"));
+        let all = rt.elements();
+        for name in names {
+            let words = all
+                .iter()
+                .rfind(|e| e.text.as_deref() == Some(*name))
+                .unwrap_or_else(|| panic!("{design} says no {name}"));
+            let [x, y, w, h] = words.rect;
+            let is_covered = x < left + wide && x + w > left && y < top + tall && y + h > top;
+            assert!(!is_covered, "{design}: the card at {top} to {} covers {name} at {y}", top + tall);
+        }
+    }
+}
+
+#[test]
 fn a_card_beside_the_hours_covers_no_time_no_temperature_and_no_name_of_a_column() {
     for design in ["ascii", "shadow-box", "ink"] {
         let mut rt = open_with_the_hours_at(design, 100.0);

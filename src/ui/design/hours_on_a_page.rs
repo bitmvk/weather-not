@@ -104,7 +104,9 @@ pub fn view(
     Hours { hours, after_the_hours, screen }: Hours,
     behind_the_hours: impl FnOnce(Drawn) -> El,
 ) -> El {
+    const FROM_THE_HEADS_TO_THE_ROWS: f32 = 2.0;
     let columns = Columns::of(&look, report, hours);
+    let height_of_the_heads = if columns.are_stacked() { 0.0 } else { look.head.height() + FROM_THE_HEADS_TO_THE_ROWS };
     let above_the_rows = look.above_the_rows - if columns.are_stacked() { look.head.height() } else { 0.0 };
     let (small, large) = (look.small.height(), look.temperature.height());
     let lines: Vec<f32> = std::iter::once(large).chain(columns.lines_of_facts_below().map(|_| small)).collect();
@@ -141,6 +143,7 @@ pub fn view(
             y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(),
             row: rows.tall,
             height_of_the_card: size.tall,
+            height_of_the_heads,
         },
         screen,
     };
@@ -193,7 +196,7 @@ pub fn view(
         .key("strip")
         .size(look.width, rows.height)
         .child(behind.absolute(0.0, -above_the_rows))
-        .child(heads.absolute(0.0, -look.head.height() - 2.0))
+        .child(heads.absolute(0.0, -height_of_the_heads))
         .child(layer_that_stays_when_empty_so_nothing_after_it_moves("picked layer").children(picked))
         .children(suns)
         .children(words)

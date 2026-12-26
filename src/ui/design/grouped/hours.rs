@@ -46,6 +46,7 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
             y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(),
             row: rows.tall,
             height_of_the_card: card.tall,
+            height_of_the_heads: 0.0,
         },
         screen,
     };
