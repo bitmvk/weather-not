@@ -2,13 +2,13 @@ use super::BEHIND_THE_FLAPS;
 use super::board::Board;
 use super::face::{
     Bar, DARK, Drawing, Face as FaceOfAFlap, Figure, Line, Look, Side, bare, blank, count_of_flaps, large_number,
-    line_saying, lines_saying, sentence, side_by_side,
+    line_saying, line_with_a_value, lines_saying, sentence, side_by_side,
 };
 use super::grid::Grid;
 use super::hours;
 use super::picture::{Picture, SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE};
 use super::signs::Signs;
-use super::table::{Table, WhatDoesNotFit};
+use super::table::{Column, Table, WhatDoesNotFit};
 use super::tables::table_of_the_week;
 use super::wall::{Motion, Wall};
 use crate::barry::read_aloud;
@@ -16,13 +16,14 @@ use crate::report::{Headline, greatest_chance_in, name_of_what_falls};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::chart::{LEAST_DEGREES_IN_A_GRAPH, curve_without_overshoot};
 use crate::ui::design::sight::Sight;
-use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, on_tap, sheet};
+use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, facts_as_wide_as, on_tap, sheet};
 use crate::ui::widget::{Kind, Tap, Widget};
 use rune::{El, el};
 use std::cell::RefCell;
 use std::ops::Range;
 
 const TALLEST_NUMBER: usize = 4;
+const TALLEST_NUMBER_WITHOUT_WORDS: usize = 2;
 const FEWEST_LINES_WITH_A_PICTURE: usize = 10;
 const LINES_BELOW_A_PICTURE: usize = 5;
 
@@ -35,21 +36,34 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
         case.add(words.as_large_as_fits(case.columns(), case.lines_left()));
         return case.finish(|ground| on_tap(sheet(widget, size, ground), Tap::Open, "weather not".into()));
     };
-    match widget.choice.kind() {
-        Kind::Forecast if face.is_wide() => forecast(&face, &mut case),
+    fill(&face, &mut case);
+    case.finish(|ground| face.sheet_that_opens_the_app(ground))
+}
+
+fn fill(face: &Face, case: &mut Case) {
+    match face.widget.choice.kind() {
+        Kind::Forecast if face.is_wide() => forecast(face, case),
         Kind::Week => {
-            let table = table_of_the_week(&face.report, case.columns(), WhatDoesNotFit::IsLeftOut);
-            rows_of_a_table(&face, &mut case, &table, face.week());
+            let days = face.week();
+            let fact = column_of_the_chosen_fact(face, &days);
+            let table = table_of_the_week(&face.report, fact, case.columns(), WhatDoesNotFit::IsLeftOut);
+            rows_of_a_table(face, case, &table, days);
         }
         Kind::Hours => {
-            let table = hours::table(&face.report, &face.report.ahead, case.columns(), WhatDoesNotFit::IsLeftOut);
-            rows_of_a_table(&face, &mut case, &table, face.hours());
+            let (hours, report) = (face.hours(), &face.report);
+            let fact = column_of_the_chosen_fact(face, &hours);
+            let table = hours::table(report, &report.ahead, fact, case.columns(), WhatDoesNotFit::IsLeftOut);
+            rows_of_a_table(face, case, &table, hours);
         }
-        Kind::Graph => graph(&face, &mut case),
-        Kind::Barry => barry(&face, &mut case),
-        Kind::Forecast | Kind::Small => small(&face, &mut case),
+        Kind::Graph => graph(face, case),
+        Kind::Barry => barry(face, case),
+        Kind::Forecast | Kind::Small => small(face, case),
     }
-    case.finish(|ground| face.sheet_that_opens_the_app(ground))
+}
+
+fn column_of_the_chosen_fact(face: &Face, parts: &[Part]) -> Option<Column<'static>> {
+    face.widget.choice.fact()?;
+    Some(Column::of_the_chosen_fact(parts.iter().map(|part| part.fact.clone())))
 }
 
 struct Case {
@@ -264,15 +278,21 @@ fn number_and_words(face: &Face, case: &mut Case, lines: usize) {
         let place = case.add(side_by_side([number, between, words]));
         return case.tap(wide + 1..columns, place, said.tap, said.label);
     }
-    let fits = |tall: &usize| said.words().head_fits(columns, lines - tall);
-    let tall = (1..lines.min(TALLEST_NUMBER + 1)).rev().find(fits).unwrap_or(0);
+    let is_whole = |tall: &usize| number(*tall).1 <= columns;
+    let fits = |tall: &usize| is_whole(tall) && said.words().head_fits(columns, lines - tall);
+    let above_the_words = (1..lines.min(TALLEST_NUMBER + 1)).rev().find(fits);
+    let alone = || (1..=lines.min(TALLEST_NUMBER_WITHOUT_WORDS)).rev().find(is_whole).unwrap_or(0);
+    let tall = above_the_words.unwrap_or_else(|| if face.warning().is_some() { 0 } else { alone() });
     if tall > 0 {
         let (number, wide) = number(tall);
         let free = vec![blank(columns.saturating_sub(wide), DARK); tall];
         case.add(side_by_side([number, free]));
     }
-    case.add(said.words().lines(columns, lines - tall));
-    case.tap(0..columns, from + tall..from + lines, said.tap, said.label);
+    if above_the_words.is_some() || tall == 0 {
+        case.add(said.words().lines(columns, lines - tall));
+    }
+    let words = if above_the_words.is_some() { from + tall } else { from };
+    case.tap(0..columns, words..from + lines, said.tap, said.label);
 }
 
 fn high_and_low(face: &Face, columns: usize) -> Line {
@@ -289,12 +309,17 @@ fn high_and_low(face: &Face, columns: usize) -> Line {
 fn small(face: &Face, case: &mut Case) {
     const FEWEST_LINES_WITH_HIGH_AND_LOW: usize = 5;
     case.picture(face);
-    let lines = case.lines_left();
-    let has_high_and_low = lines >= FEWEST_LINES_WITH_HIGH_AND_LOW && face.warning().is_none();
-    number_and_words(face, case, lines - usize::from(has_high_and_low));
-    if has_high_and_low {
-        case.add(vec![high_and_low(face, case.columns())]);
-    }
+    let (lines, columns) = (case.lines_left(), case.columns());
+    let fact = face.chosen_fact_beside_the_temperature();
+    let fact = fact.map(|fact| {
+        let has_room_for_its_name = count_of_flaps(fact.name) + 1 + count_of_flaps(&fact.value) <= columns;
+        line_with_a_value(if has_room_for_its_name { fact.name } else { "" }, &fact.value, columns, Look::USUAL)
+    });
+    let high_and_low = face.warning().is_none().then(|| high_and_low(face, columns));
+    let below: Vec<Line> = [fact, high_and_low].into_iter().flatten().collect();
+    let kept_for_them = if lines >= FEWEST_LINES_WITH_HIGH_AND_LOW { below.len() } else { 0 };
+    number_and_words(face, case, lines - kept_for_them);
+    case.add(below);
 }
 
 fn barry(face: &Face, case: &mut Case) {
@@ -305,37 +330,41 @@ fn barry(face: &Face, case: &mut Case) {
 }
 
 fn forecast(face: &Face, case: &mut Case) {
-    const FEWEST_LINES_WITH_THE_CHANCE: usize = 6;
+    const FEWEST_LINES_WITH_THE_USUAL_FACT: usize = 6;
+    const FEWEST_LINES_WITH_A_CHOSEN_FACT: usize = 4;
     const LINES_OF_THE_NUMBER_BELOW_A_PICTURE: usize = 1;
     const BETWEEN_TWO_HOURS: usize = 1;
     case.picture(face);
-    let units = face.report.units;
-    let left = case.lines_left();
-    let has_the_chance = left >= FEWEST_LINES_WITH_THE_CHANCE;
-    let lines_of_the_hours = if has_the_chance { 3 } else { 2 };
-    let above = left.saturating_sub(lines_of_the_hours).max(LINES_OF_THE_NUMBER_BELOW_A_PICTURE);
-    number_and_words(face, case, above);
+    let (units, wide) = (face.report.units, case.grid.flap.wide());
+    let width_of = |words: &str| count_of_flaps(words) as f32 * wide;
     let temperatures = face.report.ahead.iter().map(|hour| count_of_flaps(&units.temp(hour.temp)));
     let widest = temperatures.max().unwrap_or(0) + BETWEEN_TWO_HOURS;
-    let least = LEAST_WIDTH_OF_AN_HOUR.max(widest as f32 * case.grid.flap.wide());
-    let hours = face.every_third_hour_that_fits(case.grid.wide(), least);
+    let least = LEAST_WIDTH_OF_AN_HOUR.max(widest as f32 * wide);
+    let least = face.width_of_an_hour_with_the_chosen_fact(least, width_of);
+    let in_whole_flaps = (least / wide).ceil() * wide;
+    let hours = face.every_third_hour_that_fits(case.grid.wide(), in_whole_flaps);
+    let narrowest = (case.columns() / hours.len()) as f32 * wide;
+    let left = case.lines_left();
+    let fewest = match face.widget.choice.fact() {
+        Some(_) => FEWEST_LINES_WITH_A_CHOSEN_FACT,
+        None => FEWEST_LINES_WITH_THE_USUAL_FACT,
+    };
+    let facts = facts_as_wide_as(narrowest, &hours, width_of).filter(|_| left >= fewest);
+    let lines_of_the_hours = if facts.is_some() { 3 } else { 2 };
+    let above = left.saturating_sub(lines_of_the_hours).max(LINES_OF_THE_NUMBER_BELOW_A_PICTURE);
+    number_and_words(face, case, above);
     let edge = |i: usize| case.columns() * i / hours.len();
-    let line = |say: &dyn Fn(&Part, usize) -> String, look: Look| -> Line {
-        let cell = |(i, hour)| {
-            let wide = edge(i + 1) - edge(i);
-            line_saying(&say(hour, wide), wide, Side::Left, look)
-        };
-        hours.iter().enumerate().flat_map(cell).collect()
+    let wide = |i: usize| edge(i + 1) - edge(i);
+    let line = |say: &dyn Fn(usize) -> String, look: Look| -> Line {
+        (0..hours.len()).flat_map(|i| line_saying(&say(i), wide(i), Side::Left, look)).collect()
     };
-    let name = |hour: &Part, wide: usize| {
-        if count_of_flaps(&hour.name) < wide { hour.name.clone() } else { hours::without_minutes(&hour.name) }
+    let every_name_fits = hours.iter().enumerate().all(|(i, hour)| count_of_flaps(&hour.name) < wide(i));
+    let name = |i: usize| {
+        let name = &hours[i].name;
+        if every_name_fits { name.clone() } else { hours::without_minutes(name) }
     };
-    let mut lines = vec![
-        line(&name, Look::USUAL.quietly()),
-        line(&|hour, _| units.temp(hour.high), Look::USUAL),
-        line(&|hour, _| hour.chance_worth_saying().unwrap_or_default(), Look::USUAL.quietly()),
-    ];
-    lines.truncate(lines_of_the_hours);
+    let mut lines = vec![line(&name, Look::USUAL.quietly()), line(&|i| units.temp(hours[i].high), Look::USUAL)];
+    lines.extend(facts.map(|facts| line(&|i| facts[i].clone(), Look::USUAL.quietly())));
     let edges: Vec<usize> = (0..=hours.len()).map(edge).collect();
     let from = case.add(lines).start;
     for (hour, edge) in hours.into_iter().zip(edges.windows(2)) {
@@ -459,4 +488,47 @@ fn graph(face: &Face, case: &mut Case) {
     };
     let taps = face.taps_on_equal_parts(hours, most, area_of);
     case.zones.extend(taps);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::face::words_on;
+    use super::*;
+    use crate::ui::widget::{Choice, sample};
+
+    #[test]
+    fn every_widget_with_a_chosen_fact_has_it_on_the_board() {
+        const SCENES_WITH_WIDE_VALUES: [&str; 3] = ["rain", "american", "material-windy"];
+        const SIZES: [[f32; 2]; 4] = [[170.0, 180.0], [250.0, 180.0], [360.0, 180.0], [411.0, 300.0]];
+        for (kind, scene) in Kind::ALL.iter().flat_map(|kind| SCENES_WITH_WIDE_VALUES.map(|scene| (*kind, scene))) {
+            for (&fact, size) in kind.facts_to_choose_from().iter().flat_map(|fact| SIZES.map(|size| (fact, size))) {
+                let choice = Choice { kind: Some(kind), fact: Some(fact), ..Choice::default() };
+                let widget = sample(scene, "split-flap", choice).expect("a scene that exists");
+                let face = Face::once_there_is_a_forecast(&widget, size).expect("a forecast");
+                let mut case = Case::new(&widget, size, 1.0);
+                fill(&face, &mut case);
+                let said: Vec<String> = case.lines.iter().map(|line| words_on(line)).collect();
+                let what = format!("{scene} {kind:?} {size:?} {fact:?}: {said:#?}");
+                let without_spaces = |words: &str| words.to_uppercase().replace(' ', "");
+                let is_there =
+                    |words: &str| said.iter().any(|line| without_spaces(line).contains(&without_spaces(words)));
+                match kind {
+                    Kind::Hours | Kind::Week => {
+                        let parts = if kind == Kind::Hours { face.hours() } else { face.week() };
+                        for fact in parts.into_iter().take(case.count_of_lines - 1).map(|part| part.fact) {
+                            assert!(is_there(&fact.in_full) || is_there(&fact.in_short), "{fact:?} in {what}");
+                        }
+                    }
+                    _ => {
+                        let value = face.chosen_fact_beside_the_temperature().expect("a fact").value;
+                        let first = &face.hours()[0].fact;
+                        assert!(
+                            [&value, &first.in_full, &first.in_short].into_iter().any(|fact| is_there(fact)),
+                            "{what}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

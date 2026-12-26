@@ -1,7 +1,7 @@
 use super::face::{Bar, Face, Line, Look, Side, count_of_flaps, line_with_a_value};
 use super::grid::Stack;
 use super::hours::flap_of;
-use super::table::{Column, Table, WhatDoesNotFit};
+use super::table::{Column, RANK_OF_A_CHOSEN_FACT, Table, WhatDoesNotFit};
 use crate::report::{Detail, NextTwoHours, Report, name_of_what_falls_on};
 use crate::ui::design::row_that_opens_a_day;
 use crate::ui::design::wrapping::after_a_comma;
@@ -13,7 +13,12 @@ pub fn title(stack: &mut Stack, words: &str) {
     stack.say_aloud_too(words, Look::USUAL);
 }
 
-pub fn table_of_the_week<'a>(report: &'a Report, wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'a> {
+pub fn table_of_the_week<'a>(
+    report: &'a Report,
+    chosen_fact: Option<Column<'a>>,
+    wide: usize,
+    what_does_not_fit: WhatDoesNotFit,
+) -> Table<'a> {
     let (units, days) = (report.units, &report.days);
     let words = |say: &dyn Fn(&Day) -> String| days.iter().map(say).collect::<Vec<_>>();
     let temperatures = temperatures_of_days(days);
@@ -25,18 +30,20 @@ pub fn table_of_the_week<'a>(report: &'a Report, wide: usize, what_does_not_fit:
     const LETTERS_IN_SHORT: usize = 3;
     let names: Vec<String> = (0..days.len()).map(|i| report.short_name(i).to_owned()).collect();
     let in_short = names.iter().map(|name| name.chars().take(LETTERS_IN_SHORT).collect()).collect();
+    let rain =
+        || Column::of_words(name_of_what_falls_on(days), RANK_OF_A_CHOSEN_FACT + 3, words(&|day| report.rain_on(day)));
     let columns = vec![
-        Column::of_words("Day", 0, names).or_in_short(in_short).written_from_the_left(),
-        Column::of_words(name_of_what_falls_on(days), 4, words(&|day| report.rain_on(day))).quietly(),
-        Column::of_words("Low", 2, words(&|day| units.temp(day.low))).quietly(),
-        Column::of_bars("", 3, Box::new(bars)),
-        Column::of_words("High", 1, words(&|day| units.temp(day.high))),
+        Column::of_words("Day", 0, names).or_in_short(in_short).written_from_the_left().needed(),
+        chosen_fact.unwrap_or_else(rain).quietly(),
+        Column::of_words("Low", RANK_OF_A_CHOSEN_FACT + 1, words(&|day| units.temp(day.low))).quietly(),
+        Column::of_bars("", RANK_OF_A_CHOSEN_FACT + 2, Box::new(bars)),
+        Column::of_words("High", 1, words(&|day| units.temp(day.high))).needed(),
     ];
     Table::new(columns, wide, what_does_not_fit)
 }
 
 pub fn week(stack: &mut Stack, report: &Report) {
-    let table = table_of_the_week(report, stack.grid.columns, WhatDoesNotFit::GoesBelow);
+    let table = table_of_the_week(report, None, stack.grid.columns, WhatDoesNotFit::GoesBelow);
     table.paint_the_names(stack);
     for i in 0..report.days.len() {
         let from = stack.lines(table.row(i, Look::USUAL)).start;

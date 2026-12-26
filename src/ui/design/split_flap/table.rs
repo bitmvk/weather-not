@@ -1,7 +1,9 @@
 use super::face::{Bar, Face, Line, Look, Side, blank, count_of_flaps, write};
 use super::grid::Stack;
+use crate::report::FactOnAWidget;
 use std::ops::Range;
 
+pub const RANK_OF_A_CHOSEN_FACT: usize = 2;
 const FEWEST_BARS: usize = 5;
 const FEWEST_FLAPS_UNDER_A_NAME: usize = 2;
 const BETWEEN_COLUMNS: usize = 1;
@@ -20,6 +22,7 @@ pub struct Column<'a> {
     pub cells: Cells<'a>,
     with_their_name: Option<Vec<String>>,
     in_short: Option<Vec<String>>,
+    is_needed: bool,
 }
 
 fn most_flaps(words: &[String]) -> usize {
@@ -34,11 +37,19 @@ impl<'a> Column<'a> {
             cells: Cells::Words { words, side: Side::Right, is_quiet: false },
             with_their_name: None,
             in_short: None,
+            is_needed: false,
         }
     }
 
     pub fn of_bars(name: impl Into<String>, rank: usize, paint: PaintBars<'a>) -> Column<'a> {
-        Column { name: name.into(), rank, cells: Cells::Bars(paint), with_their_name: None, in_short: None }
+        Column {
+            name: name.into(),
+            rank,
+            cells: Cells::Bars(paint),
+            with_their_name: None,
+            in_short: None,
+            is_needed: false,
+        }
     }
 
     pub fn written_from_the_left(mut self) -> Column<'a> {
@@ -63,9 +74,24 @@ impl<'a> Column<'a> {
         Column { in_short: Some(words), ..self }
     }
 
+    pub fn of_the_chosen_fact(facts: impl Iterator<Item = FactOnAWidget>) -> Column<'a> {
+        let (in_full, in_short) = facts.map(|fact| (fact.in_full, fact.in_short)).unzip();
+        Column::of_words("", RANK_OF_A_CHOSEN_FACT, in_full).or_in_short(in_short).needed()
+    }
+
+    pub fn needed(self) -> Column<'a> {
+        Column { is_needed: true, ..self }
+    }
+
     fn shorten(&mut self) {
         if let (Cells::Words { words, .. }, Some(in_short)) = (&mut self.cells, self.in_short.take()) {
             *words = in_short;
+        }
+    }
+
+    fn write_the_unit_against_the_number(&mut self) {
+        if let Cells::Words { words, .. } = &mut self.cells {
+            words.iter_mut().for_each(|words| words.retain(|letter| letter != ' '));
         }
     }
 
@@ -196,12 +222,19 @@ impl<'a> Table<'a> {
     pub fn new(mut columns: Vec<Column<'a>>, wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'a> {
         let mut by_rank: Vec<usize> = (0..columns.len()).collect();
         by_rank.sort_by_key(|&i| columns[i].rank);
-        let the_two_that_matter_most = &by_rank[..by_rank.len().min(2)];
-        if fewest_flaps_of_a_line(&columns, the_two_that_matter_most) > wide {
-            the_two_that_matter_most.iter().for_each(|&i| columns[i].shorten());
+        let needed: Vec<usize> = by_rank.iter().copied().filter(|&i| columns[i].is_needed).collect();
+        let is_too_wide = |columns: &[Column]| fewest_flaps_of_a_line(columns, &needed) > wide;
+        for make_shorter in [Column::shorten, Column::write_the_unit_against_the_number] {
+            for &column in &needed {
+                if is_too_wide(&columns) {
+                    make_shorter(&mut columns[column]);
+                }
+            }
         }
-        let without_a_gap: usize = the_two_that_matter_most.iter().map(|&i| columns[i].fewest_flaps()).sum();
-        let least = if without_a_gap <= wide { the_two_that_matter_most.len() } else { 1 };
+        const COLUMNS_THAT_MAY_TOUCH: usize = 2;
+        let first = &by_rank[..needed.len().min(COLUMNS_THAT_MAY_TOUCH)];
+        let without_a_gap: usize = first.iter().map(|&i| columns[i].fewest_flaps()).sum();
+        let least = if without_a_gap <= wide { first.len() } else { 1 };
         let fits = |count: &usize| fewest_flaps_of_a_line(&columns, &by_rank[..*count]) <= wide;
         let count = (1..=columns.len()).take_while(fits).last().unwrap_or(1).max(least);
         let (first, rest) = by_rank.split_at(count.min(columns.len()));
@@ -325,9 +358,13 @@ mod tests {
     fn names_grow_short_and_the_gap_goes_before_a_temperature_does() {
         let names = |names: [&str; 2]| names.map(str::to_owned).to_vec();
         let table = |wide| {
-            let temperatures = Column::of_words("Temp", 1, names(["10°", "−12°"]));
+            let temperatures = Column::of_words("Temp", 1, names(["10°", "−12°"])).needed();
             let times = Column::of_words("Time", 0, names(["Now", "15:00"])).written_from_the_left();
-            Table::new(vec![times.or_in_short(names(["Now", "15"])), temperatures], wide, WhatDoesNotFit::IsLeftOut)
+            Table::new(
+                vec![times.or_in_short(names(["Now", "15"])).needed(), temperatures],
+                wide,
+                WhatDoesNotFit::IsLeftOut,
+            )
         };
         let words = |wide| [0, 1].map(|row| words_on(&table(wide).row(row, Look::USUAL)[0]));
         assert_eq!(words(12), ["NOW      10°", "15:00   −12°"]);

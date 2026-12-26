@@ -6,7 +6,7 @@ use super::face::{
 use super::grid::{Grid, Stack};
 use super::pace::SLIDING;
 use super::signs::Signs;
-use super::table::{Column, Table, WhatDoesNotFit};
+use super::table::{Column, RANK_OF_A_CHOSEN_FACT, Table, WhatDoesNotFit};
 use crate::report::Report;
 use crate::shown::Fact;
 use crate::ui::app::State;
@@ -21,7 +21,13 @@ use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
-pub fn table<'a>(report: &Report, hours: &'a [Hour], wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'a> {
+pub fn table<'a>(
+    report: &Report,
+    hours: &'a [Hour],
+    chosen_fact: Option<Column<'a>>,
+    wide: usize,
+    what_does_not_fit: WhatDoesNotFit,
+) -> Table<'a> {
     let units = report.units;
     let words = |say: &dyn Fn(&Hour) -> String| hours.iter().map(say).collect::<Vec<_>>();
     let temperatures = temperatures_of(hours);
@@ -37,24 +43,31 @@ pub fn table<'a>(report: &Report, hours: &'a [Hour], wide: usize, what_does_not_
         };
         (0..wide).map(bar).collect()
     };
+    const RANK_OF_THE_LIKELY_RANGE: usize = RANK_OF_A_CHOSEN_FACT + 1;
+    const RANK_OF_THE_FIRST_FACT: usize = RANK_OF_THE_LIKELY_RANGE + 1;
+    const PLACE_BESIDE_THE_TEMPERATURE: usize = 2;
     let mut columns = vec![
         Column::of_words("Time", 0, words(&|hour| report.name_of(hour)))
             .or_in_short(words(&|hour| without_minutes(&report.name_of(hour))))
-            .written_from_the_left(),
-        Column::of_words("Temp", 1, words(&|hour| units.temp(hour.temp))),
-        Column::of_bars("Likely range", 2, Box::new(bars)),
+            .written_from_the_left()
+            .needed(),
+        Column::of_words("Temp", 1, words(&|hour| units.temp(hour.temp))).needed(),
+        Column::of_bars("Likely range", RANK_OF_THE_LIKELY_RANGE, Box::new(bars)),
     ];
-    const RANK_OF_THE_FIRST_FACT: usize = 3;
-    const PLACE_BESIDE_THE_TEMPERATURE: usize = 2;
     for (i, fact) in report.columns(hours).into_iter().enumerate() {
+        let is_beside_the_temperature = fact.fact == Fact::FeelsLike;
+        if chosen_fact.is_some() && !is_beside_the_temperature {
+            continue;
+        }
         let with_their_name = (0..hours.len()).map(|row| fact.value_that_needs_no_head(row)).collect();
         let is_rain = matches!(fact.fact, Fact::ChanceOfRain | Fact::AmountOfRain);
-        let place = if fact.fact == Fact::FeelsLike { PLACE_BESIDE_THE_TEMPERATURE } else { columns.len() };
+        let place = if is_beside_the_temperature { PLACE_BESIDE_THE_TEMPERATURE } else { columns.len() };
         let column =
             Column::of_words(fact.head, RANK_OF_THE_FIRST_FACT + i, fact.values).that_can_stand_below(with_their_name);
         let column = if is_rain { column } else { column.quietly() };
         columns.insert(place, column);
     }
+    columns.extend(chosen_fact);
     Table::new(columns, wide, what_does_not_fit)
 }
 
@@ -307,7 +320,7 @@ pub fn list(
     changing: Turning,
 ) {
     let grid = stack.grid;
-    let table = table(report, hours, grid.columns, WhatDoesNotFit::GoesBelow);
+    let table = table(report, hours, None, grid.columns, WhatDoesNotFit::GoesBelow);
     table.paint_the_names(stack);
     let hours = Rc::new(Hours::new(grid, report, hours, &table));
     let grip = Grip {
