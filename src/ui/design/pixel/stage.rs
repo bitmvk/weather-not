@@ -146,8 +146,8 @@ impl Layer {
 }
 
 fn has_yet_to_change(x: i32, y: i32, tall: usize, done: ZeroToOne) -> bool {
-    let above_the_finger_on_the_bars = 1.0 - y as f32 / tall as f32;
-    threshold(x, y) * 0.4 + above_the_finger_on_the_bars * 0.6 > done
+    let above_the_foot = 1.0 - y as f32 / tall as f32;
+    threshold(x, y) * 0.4 + above_the_foot * 0.6 > done
 }
 
 fn stamp(dots: &mut Dots, number: Number, turn: &Turn, colors: Colors) {

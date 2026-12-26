@@ -74,12 +74,8 @@ pub struct Briefing {
 
 impl Briefing {
     pub fn new(forecast: &Forecast, place: &Place, units: Units, time: UnixSeconds) -> Briefing {
-        Briefing::under(&Conditions::over(place, forecast, time), forecast, place, units)
-    }
-
-    pub fn under(conditions: &Conditions, forecast: &Forecast, place: &Place, units: Units) -> Briefing {
         let zone = place.zone();
-        let Conditions { time, ref now, next_24_hours: next_day, scene, .. } = *conditions;
+        let Conditions { now, next_24_hours: next_day, scene, .. } = Conditions::over(place, forecast, time);
         let rain = RainSpells::read(now.has_rain_falling(), next_day);
         let every_day = forecast.days(&zone, time);
         let after_today = every_day.get(1..).filter(|days| !days.is_empty()).unwrap_or(&every_day);
@@ -87,7 +83,7 @@ impl Briefing {
             scene,
             day: DayTale::of(next_day, &rain),
             week: WeekTale::of(after_today),
-            now: facts_of_the_next_day(now, next_day, &rain, &zone, units),
+            now: facts_of_the_next_day(&now, next_day, &rain, &zone, units),
             ahead: facts_of_the_week(after_today, &zone, units),
         }
     }

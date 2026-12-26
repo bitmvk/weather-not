@@ -1,13 +1,12 @@
-use super::HeldHour;
-use super::bars::{HEIGHT_OF_THE_BARS_AND_THEIR_NAMES, bars_of_the_hours, rain_soon};
 use super::hours::{self, List};
 use super::lettering::{Letters, Setting, print};
 use super::look::{Look, SIDE};
+use super::rain_soon::rain_soon;
 use super::sight::{NIGHT, Sight};
 use super::sprite::Sprite;
 use super::stage::{Frame, View};
 use super::tables::{details, week};
-use crate::barry::{Briefing, Conditions, Scene, SplitMix64, Spoken, read_aloud};
+use crate::barry::{Scene, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
 use crate::ui::design::slide::Screen;
@@ -17,7 +16,6 @@ use crate::ui::design::{
 };
 use crate::ui::parts::{FeltPress, always_in_its_place};
 use crate::units::ZeroToOne;
-use crate::weather::Hour;
 use rune::{Cx, El, ScrollPos, ScrollSpec, Tx, col, el, row};
 
 const BUTTONS: f32 = 54.0;
@@ -32,9 +30,9 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let bottom = cx.safe_area()[2] + BUTTONS;
     let (key, ground, content) = match home {
         Home::Weather(report) => {
-            let moment = Shown::by(s, report);
-            let look = Look::new(cx, moment.view.sight.colors());
-            ("forecast", look.colors.ground(), forecast(s, cx, look, report, moment, is_moving, is_covered))
+            let sight = Sight::of_report(report);
+            let look = Look::new(cx, sight.colors());
+            ("forecast", look.colors.ground(), forecast(s, cx, look, report, sight, is_moving, is_covered))
         }
         Home::WaitingForAForecast(error) => {
             let help = error.map(|error| {
@@ -62,49 +60,6 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     el().w_full().h_full().fill(ground.into()).child(scroll.child(content.w_full().pb(bottom + 24.0)))
 }
 
-struct Shown {
-    index: usize,
-    view: View,
-    sky: &'static str,
-    feels_and_wind: String,
-    said: Spoken,
-}
-
-impl Shown {
-    fn by(s: &State, report: &Report) -> Shown {
-        let held = s.pixel.held_among(&report.ahead);
-        held.map_or_else(|| Shown::now(report), |(index, held)| Shown::at(s, report, index, held))
-    }
-
-    fn now(report: &Report) -> Shown {
-        let script = report.script;
-        let said = Spoken { head: script.head.clone(), tail: script.tail.clone() };
-        Shown::new(report, 0, &report.now, Sight::of_report(report), said)
-    }
-
-    fn at(s: &State, report: &Report, index: usize, held: HeldHour) -> Shown {
-        let hour = &report.ahead[index];
-        let conditions = Conditions::expected_over(report.place, report.forecast, hour.time);
-        let briefing = Briefing::under(&conditions, report.forecast, report.place, report.units);
-        let same_while_the_finger_is_there =
-            held.writing_as_the_finger_came.wrapping_mul(31).wrapping_add(briefing.scene as u64);
-        let said = briefing.headline(s.level(), &[], &mut SplitMix64(same_while_the_finger_is_there));
-        Shown::new(report, index, hour, Sight::under(&conditions, report.place), said)
-    }
-
-    fn new(report: &Report, index: usize, hour: &Hour, sight: Sight, said: Spoken) -> Shown {
-        let [temp, feels] = [hour.temp, hour.feels].map(|celsius| report.units.temp(celsius));
-        let wind = report.wind(hour.wind, hour.wind_from);
-        Shown {
-            index,
-            view: View { sight, temperature: Some(temp) },
-            sky: hour.sky.name(),
-            feels_and_wind: format!("Feels like {feels}, {wind}"),
-            said,
-        }
-    }
-}
-
 struct Sized {
     view: El,
     height: f32,
@@ -115,7 +70,7 @@ fn forecast(
     cx: &Cx<State>,
     look: Look,
     report: &Report,
-    shown: Shown,
+    sight: Sight,
     is_moving: bool,
     is_covered: bool,
 ) -> El {
@@ -148,7 +103,7 @@ fn forecast(
         .child(button.child(print(words, 14.0, 400.0, look.colors.quiet())));
     col()
         .w_full()
-        .child(landscape_and_what_goes_with_it(s, look, report, shown, [top, first_screen], is_moving))
+        .child(landscape_and_what_goes_with_it(s, look, report, sight, [top, first_screen], is_moving))
         .child(always_in_its_place(rain))
         .child(look.heading(report.about_hours().unwrap_or("Next 24 hours")))
         .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours))
@@ -162,21 +117,22 @@ fn landscape_and_what_goes_with_it(
     s: &State,
     look: Look,
     report: &Report,
-    shown: Shown,
+    sight: Sight,
     [top, first_screen]: [f32; 2],
     is_moving: bool,
 ) -> El {
     const FEELS_AND_WIND: f32 = 26.0;
     const LEAST_LANDSCAPE: f32 = 230.0;
     const TALLEST_PER_WIDTH_LIKE_A_POSTER: f32 = 1.5;
-    let raster = look.raster;
+    let (raster, units, now) = (look.raster, report.units, &report.now);
+    let temperature = units.temp(now.temp);
     let talk = match report.headline() {
         Headline::Warning { title, remark } => warning(look, title, remark),
-        Headline::Barry { rows, remark } => talk(s, look, (rows, remark), &shown.said, is_moving && !s.frozen),
+        Headline::Barry { rows, remark } => talk(s, look, rows, remark, is_moving && !s.frozen),
     };
     let advisory = report.advisory().map(|alert| advisory(look, &alert.title));
     let height_of_the_advisory = advisory.as_ref().map_or(0.0, |sign| sign.height);
-    let below = talk.height + height_of_the_advisory + FEELS_AND_WIND + HEIGHT_OF_THE_BARS_AND_THEIR_NAMES;
+    let below = talk.height + height_of_the_advisory + FEELS_AND_WIND;
     let tall = (first_screen - below).min(look.width * TALLEST_PER_WIDTH_LIKE_A_POSTER).max(LEAST_LANDSCAPE);
 
     let number = look.number(top, tall);
@@ -186,22 +142,21 @@ fn landscape_and_what_goes_with_it(
         tall_with_the_bare_ground: raster.dots_to_cover(tall + below),
         number: Some(number),
     };
-    let reading = el()
-        .absolute(0.0, top)
-        .size(look.width * 0.7, number.height() * raster.dot + 14.0)
-        .label(shown.view.temperature.clone().unwrap_or_default());
-    let feels_and_wind = print(shown.feels_and_wind, 14.0, 400.0, look.colors.quiet()).truncate();
+    let reading =
+        el().absolute(0.0, top).size(look.width * 0.7, number.height() * raster.dot + 14.0).label(temperature.clone());
+    let feels_and_wind = format!("Feels like {}, {}", units.temp(now.feels), report.wind(now.wind, now.wind_from));
+    let feels_and_wind = print(feels_and_wind, 14.0, 400.0, look.colors.quiet()).truncate();
     let below_the_landscape = col()
         .w_full()
         .child(always_in_its_place(advisory.map(|sign| sign.view)))
         .child(talk.view)
-        .child(el().w_full().h(FEELS_AND_WIND).px(SIDE).pt(6.0).child(feels_and_wind))
-        .child(bars_of_the_hours(s, look, report, shown.index));
+        .child(el().w_full().h(FEELS_AND_WIND).px(SIDE).pt(6.0).child(feels_and_wind));
+    let view = View { sight, temperature: Some(temperature) };
     el().w_full()
         .h(tall + below)
-        .child(s.pixel.home.borrow_mut().show(frame, shown.view, is_moving, raster))
+        .child(s.pixel.home.borrow_mut().show(frame, view, is_moving, raster))
         .child(reading)
-        .child(look.line_on_the_landscape(shown.sky).absolute(SIDE, number.y_below_it(raster)))
+        .child(look.line_on_the_landscape(now.sky.name()).absolute(SIDE, number.y_below_it(raster)))
         .child(below_the_landscape.absolute(0.0, tall))
 }
 
@@ -220,28 +175,22 @@ fn advisory(look: Look, title: &str) -> Sized {
     Sized { view, height: HEIGHT + GAP }
 }
 
-fn talk(s: &State, look: Look, now: (&[String], &str), shown: &Spoken, is_moving: bool) -> Sized {
+fn talk(s: &State, look: Look, head: &[String], tail: &str, is_moving: bool) -> Sized {
     const GAP: f32 = 8.0;
     const MOST_FOR_THE_LINE: f32 = 104.0;
-    const ROW_OF_THE_REMARK: f32 = 20.0;
+    const MOST_FOR_THE_REMARK: f32 = 100.0;
     let (ink, wide) = (look.colors.ink(), look.between_the_sides());
-    let line = |head: &[String], high| {
-        Setting::keeping_the_rows_if_large_enough(head, [wide, high], LARGEST_LINE, look.letters())
-    };
-    let remark = |tail: &str, high| Setting::filling(tail, [wide, high], 15.5, Letters::Print { weight: 500.0 });
-    let (head_of_now, tail_of_now) = now;
-    let room_of_the_line_of_now = line(head_of_now, MOST_FOR_THE_LINE).height();
-    let room_of_the_remark_of_now = remark(tail_of_now, 5.0 * ROW_OF_THE_REMARK).height().max(2.0 * ROW_OF_THE_REMARK);
-    let typed = s.pixel.typist.borrow_mut().letters_typed_of(shown.head.join(" "), is_moving);
-    let typed_line = line(&shown.head, room_of_the_line_of_now).draw_the_first(typed, ink);
+    let line = Setting::keeping_the_rows_if_large_enough(head, [wide, MOST_FOR_THE_LINE], LARGEST_LINE, look.letters());
+    let remark = Setting::filling(tail, [wide, MOST_FOR_THE_REMARK], 15.5, Letters::Print { weight: 500.0 });
+    let typed = s.pixel.typist.borrow_mut().letters_typed_of(head.join(" "), is_moving);
     let view = col()
         .w_full()
         .px(SIDE)
         .gap(GAP)
-        .label(read_aloud(&shown.head, &shown.tail))
-        .child(col().h(room_of_the_line_of_now).justify_center().child(typed_line))
-        .child(el().h(room_of_the_remark_of_now).child(remark(&shown.tail, room_of_the_remark_of_now).draw(ink)));
-    Sized { view, height: room_of_the_line_of_now + GAP + room_of_the_remark_of_now }
+        .label(read_aloud(head, tail))
+        .child(line.draw_the_first(typed, ink))
+        .child(remark.draw(ink));
+    Sized { view, height: line.height() + GAP + remark.height() }
 }
 
 fn warning(look: Look, title: &str, advice: &str) -> Sized {

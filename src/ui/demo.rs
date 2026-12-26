@@ -1,5 +1,4 @@
 use super::app::{Page, State, Step};
-use super::design::pixel::HeldHour;
 use super::map::{Map, Panel};
 use super::widget::{self, Placed};
 use crate::appearance::Palettes;
@@ -151,11 +150,6 @@ pub const SCENES: &[NameAndSetup] = &[
     }),
     ("pixel", |s| pixel(s, |s| spring_week_with_some_of_everything(s, 2))),
     ("pixel-rain", |s| pixel(s, |s| rain(s, 2))),
-    ("pixel-peek", |s| {
-        pixel(s, |s| rain(s, 2));
-        let time = s.now / HOUR * HOUR + 9 * HOUR;
-        s.pixel.held = Some(HeldHour { time, writing_as_the_finger_came: s.desk.writing });
-    }),
     ("pixel-hour", |s| {
         pixel(s, |s| rain(s, 2));
         s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
@@ -163,6 +157,10 @@ pub const SCENES: &[NameAndSetup] = &[
     ("pixel-warning", |s| {
         pixel(s, |s| snow(s, 4));
         warn(s, true);
+    }),
+    ("pixel-advisory", |s| {
+        pixel(s, |s| rain(s, 2));
+        warn(s, false);
     }),
     ("pixel-alerts", |s| {
         pixel(s, |s| snow(s, 4));

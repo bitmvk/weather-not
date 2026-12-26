@@ -86,8 +86,7 @@ fn every_design_draws_every_scene() {
             let words = rt.state.desk.script.head.join(" ");
             let s = &rt.state;
             let is_home = s.pages.is_empty() && s.step.is_none() && s.ad.is_none();
-            let speaks_of_another_hour = s.pixel.held.is_some();
-            if is_home && !speaks_of_another_hour && !s.is_serious() {
+            if is_home && !s.is_serious() {
                 let is_said = labels(&rt).iter().any(|label| label.contains(&words));
                 assert!(is_said, "{} {scene} does not say {words}", design.id);
             }

@@ -189,7 +189,7 @@ impl Forecast {
         self.expected_at(now)
     }
 
-    pub fn expected_at(&self, time: UnixSeconds) -> Hour {
+    fn expected_at(&self, time: UnixSeconds) -> Hour {
         let next = self.hours.partition_point(|h| h.time <= time).clamp(1, self.hours.len() - 1);
         let (a, b) = (&self.hours[next - 1], &self.hours[next]);
         a.between(b, ((time - a.time) as f32 / (b.time - a.time) as f32).clamp(0.0, 1.0))

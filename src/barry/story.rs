@@ -97,14 +97,7 @@ pub struct Conditions<'a> {
 
 impl<'a> Conditions<'a> {
     pub fn over(place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
-        Conditions::with(forecast.at(time), place, forecast, time)
-    }
-
-    pub fn expected_over(place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
-        Conditions::with(forecast.expected_at(time), place, forecast, time)
-    }
-
-    fn with(now: Hour, place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
+        let now = forecast.at(time);
         let (next_24_hours, sun) = (forecast.next_24_hours(time), place.sun_at(time));
         let scene = Scene::most_noteworthy(&now, next_24_hours, sun.is_dark());
         Conditions { time, now, next_24_hours, sun, scene }

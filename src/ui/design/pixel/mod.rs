@@ -1,4 +1,3 @@
-mod bars;
 mod card;
 mod dots;
 mod hours;
@@ -9,6 +8,7 @@ mod look;
 mod marks;
 mod number;
 mod pages;
+mod rain_soon;
 mod sight;
 mod sprite;
 mod stage;
@@ -22,8 +22,6 @@ use crate::ui::app::State;
 use crate::ui::palette::rgb;
 use crate::ui::parts::family;
 use crate::ui::theme::{Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
-use crate::units::UnixSeconds;
-use crate::weather::Hour;
 use dots::Album;
 use lettering::Typist;
 use marks::Marks;
@@ -47,15 +45,8 @@ pub const DESIGN: Design = Design {
     is_handwritten: false,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HeldHour {
-    pub time: UnixSeconds,
-    pub writing_as_the_finger_came: u64,
-}
-
 #[derive(Default)]
 pub struct Own {
-    pub held: Option<HeldHour>,
     is_landscape_out_of_sight: bool,
     home: RefCell<Stage>,
     day: RefCell<Stage>,
@@ -70,13 +61,6 @@ impl Own {
         self.home.get_mut().has_a_new_picture(clock, tx) && self.typist.get_mut().types_on()
     }
 
-    fn held_among(&self, next_24_hours: &[Hour]) -> Option<(usize, HeldHour)> {
-        let held = self.held?;
-        let index = next_24_hours.iter().position(|hour| hour.time == held.time)?;
-        let has_begun_and_is_now = index == 0;
-        (!has_begun_and_is_now).then_some((index, held))
-    }
-
     #[cfg(test)]
     pub fn beats(&self) -> u32 {
         self.home.borrow().beats
@@ -85,11 +69,7 @@ impl Own {
 
 fn colors_on_screen(s: &State) -> Colors {
     let (Some(place), Some(forecast), None) = (s.place(), s.forecast(), &s.ad) else { return NIGHT };
-    let conditions = match s.pixel.held_among(forecast.next_24_hours(s.now)) {
-        Some((_, held)) => Conditions::expected_over(place, forecast, held.time),
-        None => Conditions::over(place, forecast, s.now),
-    };
-    Sight::under(&conditions, place).colors()
+    Sight::under(&Conditions::over(place, forecast, s.now), place).colors()
 }
 
 fn theme(s: &State) -> Theme {
