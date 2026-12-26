@@ -70,7 +70,7 @@ pub fn rain_soon(look: &Look, soon: &NextTwoHours) -> El {
         let name = format!("quarter {quarter}");
         if share > 0.0 {
             let bar = el().size(WIDE, (share * TALLEST).max(LEAST));
-            BRUSH.paint(bar, &name, Surface::filled(INK))
+            CALM_BRUSH.paint(bar, &name, Surface::filled(INK))
         } else {
             el().w(WIDE).child(BRUSH.rule(&name, INK.into()))
         }

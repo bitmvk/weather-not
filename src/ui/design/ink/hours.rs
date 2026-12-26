@@ -1,5 +1,5 @@
 use super::chart::{Chart, Row, Turn};
-use super::look::{BODY, BRUSH, CALM_BRUSH, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
+use super::look::{BODY, BRUSH_NEAR_WORDS, CALM_BRUSH, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
@@ -15,6 +15,7 @@ const HEAD: Size = Size::new(14.0, 18.0, 500.0);
 const TITLE_OF_A_CARD: Size = Size::new(28.0, 32.0, 400.0);
 const LINE_OF_A_FRAME: f32 = 2.5;
 const BESIDE_THE_WORDS: f32 = 20.0;
+const PAPER_OF_THE_HOURS: &str = "hours";
 
 pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
     const DOT: f32 = 22.0;
@@ -50,7 +51,11 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         },
         size_of_the_dot: DOT,
         card: CardOfAnHour {
-            look: CALM_BRUSH.paint(el(), "card of an hour", Surface::filled(PAPER).with_an_edge(LINE_OF_A_FRAME, INK)),
+            look: BRUSH_NEAR_WORDS.paint(
+                el(),
+                "card of an hour",
+                Surface::filled(PAPER).with_an_edge(LINE_OF_A_FRAME, INK),
+            ),
             inks: [INK, INK],
             words: WordsOfACard {
                 title: Print::new(look.poster, TITLE_OF_A_CARD),
@@ -64,7 +69,7 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         let above = drawn.above_the_rows;
         let chart = chart(look, &starts_in_the_dark, of_the_rows, drawn);
         let pixels = kept.get(&chart, Chart::pixels);
-        let around = BRUSH.without_dry_hairs().page_around_a_picture("hours", INK.into());
+        let around = BRUSH_NEAR_WORDS.page_around_a_picture(PAPER_OF_THE_HOURS, INK.into());
         let around = el().absolute(MARGIN, above).size(look.inner(), chart.tall).child(around);
         el().child(el().pt(above).child(chart.view(&pixels))).child(around)
     })
@@ -107,5 +112,24 @@ fn chart(look: &Look, starts_in_the_dark: &dyn Fn(&Hour) -> bool, hours: &[Hour]
         end_of_the_words_of_a_turn: end_of_the_suns,
         where_it_rains,
         words_in_the_rain: drawn.words_of_the_facts_in_a_row,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rough_edge_beside_the_hours_leaves_their_words_alone() {
+        const FURTHEST_IN: f32 = 7.0;
+        const CLEAR_OF_THE_WORDS: f32 = 4.0;
+        assert!(FURTHEST_IN + CLEAR_OF_THE_WORDS <= BESIDE_THE_WORDS - MARGIN);
+        for wide in [304.0, 344.0, 396.0, 800.0] {
+            for tall in (60..6000).step_by(7) {
+                let reach = BRUSH_NEAR_WORDS
+                    .furthest_in_from_the_left_and_right_of_a_picture(PAPER_OF_THE_HOURS, [wide, tall as f32]);
+                assert!(reach <= FURTHEST_IN, "{reach} in from a side of {wide} by {tall}");
+            }
+        }
     }
 }

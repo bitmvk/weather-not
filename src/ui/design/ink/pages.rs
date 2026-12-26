@@ -1,6 +1,8 @@
 use super::chart::Chart;
 use super::hours;
-use super::look::{BODY, BRUSH, CAPTION, HEADLINE, INK, Look, MARGIN, NUMBER, PADDING, PAPER, REMARK, TITLE, WARNING};
+use super::look::{
+    BODY, BRUSH, CALM_BRUSH, CAPTION, HEADLINE, INK, Look, MARGIN, NUMBER, PADDING, PAPER, REMARK, TITLE, WARNING,
+};
 use super::street::{self, Drawing, Window, ink_on_the_sky};
 use super::tables::{details, facts, rain_soon, week};
 use crate::barry::{Scene, Spoken, read_aloud};
@@ -95,7 +97,7 @@ pub fn street_with_the_temperature(poster: Letters, sight: &Sight, on: WindowOnT
 fn tag(look: &Look, words: &str, size: Size) -> El {
     let within = look.inner() - 2.0 * (GAP + 11.0);
     let surface = Surface::filled(PAPER).with_an_edge(1.5, INK);
-    BRUSH
+    CALM_BRUSH
         .paint(el().px(11.0).pt(4.0).pb(5.0), words, surface)
         .child(look.caption.tell_in_even_lines(within, words, size, INK))
 }
@@ -395,11 +397,9 @@ fn days(look: &Look) -> Days {
         date: (look.poster, DAY),
         ink: PAPER,
         ink_when_shown: INK,
-        dressed: Box::new(
-            |tab, is_shown| {
-                if is_shown { BRUSH.paint(tab, "day that is shown", Surface::filled(PAPER)) } else { tab }
-            },
-        ),
+        dressed: Box::new(|tab, is_shown| {
+            if is_shown { CALM_BRUSH.paint(tab, "day that is shown", Surface::filled(PAPER)) } else { tab }
+        }),
     }
 }
 

@@ -10,21 +10,68 @@ use std::f32::consts::TAU;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Brush {
     deepest_swell: f32,
-    most_dry_hairs: usize,
+    shortest_and_longest_swell: [f32; 2],
+    share_of_the_ripples: ZeroToOne,
+    roundest_corner: f32,
+    fewest_and_most_dry_hairs: [usize; 2],
+    strokes_that_show: Option<StrokesThatShow>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StrokesThatShow {
+    most_lean: f32,
+    deepest_notch: f32,
+    share_with_a_dry_end: ZeroToOne,
+    furthest_in_of_a_dry_end: f32,
 }
 
 impl Brush {
-    pub const FULL_OF_INK: Brush = Brush { deepest_swell: 3.2, most_dry_hairs: 3 };
-    pub const CALM: Brush = Brush { deepest_swell: 2.2, most_dry_hairs: 1 };
+    pub const CALM: Brush = Brush {
+        deepest_swell: 2.2,
+        shortest_and_longest_swell: [64.0, 140.0],
+        share_of_the_ripples: 0.18,
+        roundest_corner: 1.1,
+        fewest_and_most_dry_hairs: [0, 1],
+        strokes_that_show: None,
+    };
+    pub const ROUGH: Brush = Brush {
+        deepest_swell: 6.0,
+        shortest_and_longest_swell: [42.0, 96.0],
+        share_of_the_ripples: 0.3,
+        roundest_corner: 5.5,
+        fewest_and_most_dry_hairs: [2, 5],
+        strokes_that_show: Some(StrokesThatShow {
+            most_lean: 2.6,
+            deepest_notch: 2.8,
+            share_with_a_dry_end: 0.9,
+            furthest_in_of_a_dry_end: 10.5,
+        }),
+    };
+    pub const ROUGH_NEAR_WORDS: Brush = Brush {
+        deepest_swell: 3.72,
+        fewest_and_most_dry_hairs: [0; 2],
+        strokes_that_show: Some(StrokesThatShow {
+            most_lean: 1.61,
+            deepest_notch: 1.74,
+            share_with_a_dry_end: 0.9,
+            furthest_in_of_a_dry_end: 6.8,
+        }),
+        ..Brush::ROUGH
+    };
 
     pub const fn without_dry_hairs(self) -> Brush {
-        Brush { most_dry_hairs: 0, ..self }
+        let strokes_that_show = match self.strokes_that_show {
+            Some(strokes) => Some(StrokesThatShow { share_with_a_dry_end: 0.0, ..strokes }),
+            None => None,
+        };
+        Brush { fewest_and_most_dry_hairs: [0; 2], strokes_that_show, ..self }
     }
 
     pub fn most_it_reaches_in(self, surface: Surface) -> f32 {
         let [_, thickest] = THINNEST_AND_THICKEST_EDGE;
         let edge = surface.edge.map_or(0.0, |(wide, _)| thickest * wide);
-        MOST_OF_A_SWELL_AT_THE_END_OF_A_STROKE * self.deepest_swell + edge
+        let lean_and_notch = self.strokes_that_show.map_or(0.0, |strokes| strokes.most_lean + strokes.deepest_notch);
+        MOST_OF_A_SWELL_AT_THE_END_OF_A_STROKE * self.deepest_swell + lean_and_notch + edge
     }
 
     pub fn paint(self, el: El, name: &str, surface: Surface) -> El {
@@ -133,6 +180,7 @@ fn a_ring(wide: f32, ground: Color, color: Color) -> Shape {
 
 const THINNEST_AND_THICKEST_EDGE: [f32; 2] = [0.6, 1.5];
 const MOST_OF_A_SWELL_AT_THE_END_OF_A_STROKE: f32 = 1.3;
+const HALF_OF_A_NOTCH: f32 = 4.5;
 
 const SHAPES_OF_ONE_SIZE_AS_THE_SCREEN_KEEPS_EVERY_OUTLINE: u32 = 32;
 
@@ -199,11 +247,14 @@ enum Side {
 struct Patch {
     chance: Chance,
     size: [f32; 2],
+    brush: Brush,
+    strokes_that_show: Option<StrokesThatShow>,
     deepest: f32,
     ends_of_the_strokes: Vec<f32>,
     dry_hairs: Vec<DryHair>,
 }
 
+#[derive(Clone)]
 struct DryHair {
     side: Side,
     from_the_side: f32,
@@ -216,48 +267,154 @@ impl Patch {
         const SWELL_OF_THE_SMALLEST: f32 = 0.3;
         const SWELL_PER_POINT: f32 = 0.09;
         const SMALLEST_WITH_DRY_HAIRS: [f32; 2] = [120.0, 52.0];
+        const SMALLEST_THAT_IS_AS_ROUGH_AS_CAN_BE: f32 = 90.0;
         let size = size.map(|long| if long > 1.0 { long.floor() } else { long });
         let [wide, tall] = size;
-        let has_room_for_dry_hairs = wide >= SMALLEST_WITH_DRY_HAIRS[0] && tall >= SMALLEST_WITH_DRY_HAIRS[1];
-        let most_dry_hairs = if has_room_for_dry_hairs { brush.most_dry_hairs } else { 0 };
-        Patch {
+        let share_of_a_large_box = (wide.min(tall) / SMALLEST_THAT_IS_AS_ROUGH_AS_CAN_BE).min(1.0);
+        let strokes_that_show = brush.strokes_that_show.map(|strokes| StrokesThatShow {
+            most_lean: share_of_a_large_box * strokes.most_lean,
+            deepest_notch: share_of_a_large_box * strokes.deepest_notch,
+            ..strokes
+        });
+        let mut patch = Patch {
             chance,
             size,
+            brush,
+            strokes_that_show,
             deepest: brush.deepest_swell.min(SWELL_OF_THE_SMALLEST + SWELL_PER_POINT * wide.min(tall)),
             ends_of_the_strokes: ends_of_the_strokes(chance.another(10), tall),
-            dry_hairs: dry_hairs(chance.another(11), wide, most_dry_hairs),
+            dry_hairs: Vec::new(),
+        };
+        if wide >= SMALLEST_WITH_DRY_HAIRS[0] && tall >= SMALLEST_WITH_DRY_HAIRS[1] {
+            let at_the_ends = strokes_that_show.map_or(Vec::new(), |strokes| patch.dry_ends_of(&strokes));
+            patch.dry_hairs = [patch.dry_hairs_at_the_top_and_foot(), at_the_ends].concat();
         }
+        patch
     }
 
     fn long(&self, side: Side) -> f32 {
         self.size[usize::from(matches!(side, Side::Left | Side::Right))]
     }
 
-    fn depth(&self, side: Side, along: f32) -> f32 {
-        const SHORTEST_AND_LONGEST_SWELL: [f32; 2] = [64.0, 140.0];
-        const RIPPLE: f32 = 37.0;
-        const SHARE_OF_THE_RIPPLES: f32 = 0.18;
-        let chance = self.chance.another(side as u32);
-        let [shortest, longest] = SHORTEST_AND_LONGEST_SWELL;
-        let swell = chance.another(1).wave(along / lerp(shortest, longest, chance.share(0)));
-        let depth = lerp(swell, chance.another(2).wave(along / RIPPLE), SHARE_OF_THE_RIPPLES);
-        self.deepest
-            * match side {
-                Side::Top | Side::Foot => depth,
-                Side::Left => 0.7 * depth,
-                Side::Right => {
-                    0.4 * depth
-                        + (MOST_OF_A_SWELL_AT_THE_END_OF_A_STROKE - 0.4)
-                            * self.where_a_stroke_ends(chance.another(3), along)
+    fn dry_hairs_at_the_top_and_foot(&self) -> Vec<DryHair> {
+        const NEAREST_TO_THE_SIDE: f32 = 1.8;
+        const BETWEEN_HAIRS: f32 = 1.6;
+        const LONGEST: f32 = 110.0;
+        const SHARE_OF_THE_LONGEST: ZeroToOne = 0.34;
+        const FURTHEST_IN: f32 = 9.5;
+        let [wide, tall] = self.size;
+        let [fewest, most] = self.brush.fewest_and_most_dry_hairs;
+        let hairs = [Side::Top, Side::Foot].into_iter().flat_map(|side| {
+            let chance = self.chance.another(11).another(side as u32);
+            let count = fewest as u32 + (chance.share(0) * (most + 1 - fewest) as f32) as u32;
+            (0..count).map(move |i| {
+                let own = chance.another(1 + i);
+                DryHair {
+                    side,
+                    from_the_side: NEAREST_TO_THE_SIDE + BETWEEN_HAIRS * (i as f32 + 0.3 * own.share(0)),
+                    long: (wide * SHARE_OF_THE_LONGEST).min(LONGEST) * lerp(0.15, 1.0, own.share(1).powi(2)),
+                    wide: lerp(0.5, 1.0, own.share(2)),
                 }
+            })
+        });
+        let is_beside_the_words =
+            |hair: &DryHair| self.gap_left_by(hair).iter().all(|[_, y]| y.min(tall - y) < FURTHEST_IN);
+        hairs.filter(is_beside_the_words).collect()
+    }
+
+    fn dry_ends_of(&self, strokes: &StrokesThatShow) -> Vec<DryHair> {
+        const SHORTEST: f32 = 2.5;
+        const LONGEST_SHARE_OF_THE_WIDTH: ZeroToOne = 0.05;
+        const FROM_THE_TOP_AND_FOOT: f32 = 14.0;
+        const ABOVE_THE_NEXT_STROKE: f32 = 4.0;
+        const LEAST_AND_MOST_BETWEEN_HAIRS: [f32; 2] = [2.0, 4.6];
+        const HIGHEST_AND_LOWEST_START: [ZeroToOne; 2] = [0.15, 0.7];
+        const MOST_IN_A_STROKE: f32 = 3.0;
+        const THINNEST_AND_THICKEST: [f32; 2] = [0.6, 1.2];
+        let between = |[from, to]: [f32; 2], share: ZeroToOne| lerp(from, to, share);
+        let [wide, tall] = self.size;
+        let furthest_in = strokes.furthest_in_of_a_dry_end.min(LONGEST_SHARE_OF_THE_WIDTH * wide);
+        let tops = std::iter::once(0.0).chain(self.ends_of_the_strokes.iter().copied());
+        let feet = self.ends_of_the_strokes.iter().copied().chain([tall]);
+        let mut hairs = Vec::new();
+        for ((top, foot), number) in tops.zip(feet).zip(60..) {
+            let chance = self.chance.another(number);
+            if chance.share(0) >= strokes.share_with_a_dry_end {
+                continue;
             }
+            let count = 1 + (MOST_IN_A_STROKE * chance.share(1)) as u32;
+            let mut y = lerp(top, foot, between(HIGHEST_AND_LOWEST_START, chance.share(2)));
+            for own in (0..count).map(|i| chance.another(3 + i)) {
+                let longest = furthest_in - self.depth(Side::Right, y);
+                let is_clear_of_the_corners = (FROM_THE_TOP_AND_FOOT..tall - FROM_THE_TOP_AND_FOOT).contains(&y);
+                if y < foot - ABOVE_THE_NEXT_STROKE && is_clear_of_the_corners && longest > SHORTEST {
+                    hairs.push(DryHair {
+                        side: Side::Right,
+                        from_the_side: y,
+                        long: lerp(SHORTEST, longest, own.share(0).sqrt()),
+                        wide: between(THINNEST_AND_THICKEST, own.share(1)),
+                    });
+                }
+                y += between(LEAST_AND_MOST_BETWEEN_HAIRS, own.share(3));
+            }
+        }
+        hairs
+    }
+
+    fn depth(&self, side: Side, along: f32) -> f32 {
+        const RIPPLE: f32 = 37.0;
+        const SHARE_OF_THE_SWELL_AT_THE_RIGHT: ZeroToOne = 0.4;
+        let chance = self.chance.another(side as u32);
+        let [shortest, longest] = self.brush.shortest_and_longest_swell;
+        let swell = chance.another(1).wave(along / lerp(shortest, longest, chance.share(0)));
+        let ripple = chance.another(2).wave(along / RIPPLE);
+        let end_of_a_stroke = || self.where_a_stroke_ends(chance.another(3), along);
+        let with_ripples = |swell: ZeroToOne| lerp(swell, ripple, self.brush.share_of_the_ripples);
+        let at_the_right = |depth: ZeroToOne| {
+            let most_of_an_end = MOST_OF_A_SWELL_AT_THE_END_OF_A_STROKE - SHARE_OF_THE_SWELL_AT_THE_RIGHT;
+            SHARE_OF_THE_SWELL_AT_THE_RIGHT * depth + most_of_an_end * end_of_a_stroke()
+        };
+        let Some(strokes) = &self.strokes_that_show else {
+            let depth = with_ripples(swell);
+            return self.deepest
+                * match side {
+                    Side::Top | Side::Foot => depth,
+                    Side::Left => 0.7 * depth,
+                    Side::Right => at_the_right(depth),
+                };
+        };
+        let depth = with_ripples(smoothstep(swell));
+        let lean = strokes.most_lean * lean(chance, along / self.long(side).max(1.0));
+        match side {
+            Side::Top | Side::Foot => self.deepest * depth + lean,
+            Side::Left => {
+                self.deepest * (0.25 * depth + 0.6 * end_of_a_stroke()) + lean + self.notch(strokes, chance, along)
+            }
+            Side::Right => self.deepest * at_the_right(depth) + lean + self.notch(strokes, chance, along),
+        }
+    }
+
+    fn notch(&self, strokes: &StrokesThatShow, chance: Chance, along: f32) -> f32 {
+        const LEAST_AND_MOST_WHERE_BELOW_ZERO_IS_NO_NOTCH: [f32; 2] = [-0.7, 1.0];
+        let [least, most] = LEAST_AND_MOST_WHERE_BELOW_ZERO_IS_NO_NOTCH;
+        let notches = self.ends_of_the_strokes.iter().zip(100..).map(|(end, number)| {
+            let near = (1.0 - (along - end).abs() / HALF_OF_A_NOTCH).max(0.0);
+            strokes.deepest_notch * lerp(least, most, chance.share(number)).max(0.0) * near.powi(2)
+        });
+        notches.fold(0.0, f32::max)
     }
 
     fn where_a_stroke_ends(&self, chance: Chance, along: f32) -> ZeroToOne {
         const FROM_ONE_STROKE_INTO_THE_NEXT: f32 = 9.0;
+        const FROM_ONE_STROKE_THAT_SHOWS_INTO_THE_NEXT: f32 = 4.0;
+        let from_one_into_the_next = if self.strokes_that_show.is_some() {
+            FROM_ONE_STROKE_THAT_SHOWS_INTO_THE_NEXT
+        } else {
+            FROM_ONE_STROKE_INTO_THE_NEXT
+        };
         let ends = self.ends_of_the_strokes.iter().enumerate();
         ends.fold(chance.share(0), |before, (stroke, end)| {
-            let part = ((along - end) / FROM_ONE_STROKE_INTO_THE_NEXT + 0.5).clamp(0.0, 1.0);
+            let part = ((along - end) / from_one_into_the_next + 0.5).clamp(0.0, 1.0);
             lerp(before, chance.share(stroke as u32 + 1), smoothstep(part))
         })
     }
@@ -288,17 +445,30 @@ impl Patch {
         let round = [first, last].map(|other| self.roundness_of_the_corner(other, side));
         let [start, end] = [round[0], long - round[1]];
         let [bend_is_over, next_bend] = [2.0 * round[0], long - 2.0 * round[1]];
-        let between = (1..steps as usize).map(|i| long * i as f32 / steps);
-        let between = between.filter(|along| (bend_is_over..next_bend).contains(along));
+        let mut between: Vec<f32> = (1..steps as usize).map(|i| long * i as f32 / steps).collect();
+        if self.strokes_that_show.is_some() && matches!(side, Side::Left | Side::Right) {
+            self.follow_every_notch(&mut between);
+        }
+        let between = between.into_iter().filter(|along| (bend_is_over..next_bend).contains(along));
         [start, bend_is_over].into_iter().chain(between).chain([next_bend, end]).map(point).collect()
     }
 
+    fn follow_every_notch(&self, places: &mut Vec<f32>) {
+        const FROM_A_NOTCH_TO_THE_NEXT_PLACE: f32 = 1.0;
+        const AROUND_A_NOTCH: [f32; 5] = [-HALF_OF_A_NOTCH, -1.8, 0.0, 1.8, HALF_OF_A_NOTCH];
+        let ends = &self.ends_of_the_strokes;
+        let is_clear =
+            |place: &f32| ends.iter().all(|end| (place - end).abs() > HALF_OF_A_NOTCH + FROM_A_NOTCH_TO_THE_NEXT_PLACE);
+        places.retain(is_clear);
+        places.extend(ends.iter().flat_map(|end| AROUND_A_NOTCH.map(|away| end + away)));
+        places.sort_by(f32::total_cmp);
+    }
+
     fn roundness_of_the_corner(&self, one: Side, other: Side) -> f32 {
-        const SHARPEST_AND_ROUNDEST: [f32; 2] = [0.2, 1.1];
+        const SHARPEST: f32 = 0.2;
         const MOST_OF_A_SIDE: ZeroToOne = 0.16;
-        let [sharpest, roundest] = SHARPEST_AND_ROUNDEST;
         let corner = self.chance.another(30 + (1 << one as u32) + (1 << other as u32));
-        lerp(sharpest, roundest, corner.share(0)).min(MOST_OF_A_SIDE * self.size[0].min(self.size[1]))
+        lerp(SHARPEST, self.brush.roundest_corner, corner.share(0)).min(MOST_OF_A_SIDE * self.size[0].min(self.size[1]))
     }
 
     fn right_side_with_gaps_left_by_dry_hairs(&self) -> Outline {
@@ -321,6 +491,9 @@ impl Patch {
         const STEPS: usize = 4;
         let [wide, tall] = self.size;
         let middle = |x: f32| {
+            if hair.side == Side::Right {
+                return hair.from_the_side;
+            }
             let from_the_edge = self.depth(hair.side, x) + hair.from_the_side;
             if hair.side == Side::Top { from_the_edge } else { tall - from_the_edge }
         };
@@ -390,6 +563,11 @@ impl Patch {
     }
 }
 
+fn lean(chance: Chance, part: ZeroToOne) -> ZeroToOne {
+    let slope = 2.0 * chance.share(4) - 1.0;
+    slope.abs().sqrt() * if slope > 0.0 { part } else { 1.0 - part }
+}
+
 fn ends_of_the_strokes(chance: Chance, tall: f32) -> Vec<f32> {
     const LOWEST_AND_TALLEST_STROKE: [f32; 2] = [30.0, 84.0];
     const LEAST_FOR_THE_LAST: f32 = 18.0;
@@ -399,27 +577,6 @@ fn ends_of_the_strokes(chance: Chance, tall: f32) -> Vec<f32> {
         Some(*end)
     });
     ends.take_while(|&end| end < tall - LEAST_FOR_THE_LAST).collect()
-}
-
-fn dry_hairs(chance: Chance, wide: f32, most: usize) -> Vec<DryHair> {
-    const NEAREST_TO_THE_SIDE: f32 = 1.8;
-    const BETWEEN_HAIRS: f32 = 1.6;
-    const LONGEST: f32 = 110.0;
-    const SHARE_OF_THE_LONGEST: ZeroToOne = 0.34;
-    let at_a_side = |side: Side| {
-        let chance = chance.another(side as u32);
-        let count = (chance.share(0) * (most + 1) as f32) as u32;
-        (0..count).map(move |i| {
-            let own = chance.another(1 + i);
-            DryHair {
-                side,
-                from_the_side: NEAREST_TO_THE_SIDE + BETWEEN_HAIRS * (i as f32 + 0.3 * own.share(0)),
-                long: (wide * SHARE_OF_THE_LONGEST).min(LONGEST) * lerp(0.15, 1.0, own.share(1).powi(2)),
-                wide: lerp(0.5, 1.0, own.share(2)),
-            }
-        })
-    };
-    at_a_side(Side::Top).chain(at_a_side(Side::Foot)).collect()
 }
 
 struct Stroke {
@@ -490,6 +647,16 @@ impl Stroke {
 }
 
 #[cfg(test)]
+impl Brush {
+    pub fn furthest_in_from_the_left_and_right_of_a_picture(self, name: &str, size: [f32; 2]) -> f32 {
+        let patch = Patch::new(self, Chance::of(name), size);
+        let left = patch.side(Side::Left, &|_, _| 0.0).into_iter().map(|[x, _]| x);
+        let right = patch.right_side_with_gaps_left_by_dry_hairs().into_iter().map(|[x, _]| patch.size[0] - x);
+        left.chain(right).fold(0.0, f32::max)
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -502,7 +669,7 @@ mod tests {
     }
 
     fn outline(name: &str) -> Outline {
-        Patch::new(Brush::FULL_OF_INK, Chance::of(name), [344.0, 130.0]).outline()
+        Patch::new(Brush::ROUGH, Chance::of(name), [344.0, 130.0]).outline()
     }
 
     #[test]
@@ -529,7 +696,7 @@ mod tests {
 
     #[test]
     fn a_shape_stays_in_its_box_and_reaches_in_no_further_than_the_brush_says() {
-        for brush in [Brush::FULL_OF_INK, Brush::CALM] {
+        for brush in [Brush::ROUGH, Brush::ROUGH_NEAR_WORDS, Brush::CALM] {
             let edge = Surface::default().with_an_edge(1.5, Color::srgb(0));
             for patch in patches(brush.without_dry_hairs()) {
                 let [wide, tall] = patch.size;
@@ -545,18 +712,21 @@ mod tests {
 
     #[test]
     fn dry_hairs_stay_out_of_the_words() {
-        const LEAST_ABOVE_AND_BELOW_WORDS: f32 = 10.0;
-        const SIZES_WITH_DRY_HAIRS: [[f32; 2]; 3] = [[120.0, 52.0], [240.0, 60.0], [344.0, 130.0]];
-        for size in SIZES_WITH_DRY_HAIRS {
+        const ABOVE_AND_BELOW_WORDS: f32 = 10.0;
+        const BESIDE_WORDS: f32 = 11.0;
+        const SIZES_WITH_DRY_HAIRS: [[f32; 2]; 4] = [[120.0, 52.0], [240.0, 60.0], [344.0, 130.0], [344.0, 1400.0]];
+        for (brush, [wide, tall]) in
+            [Brush::CALM, Brush::ROUGH].into_iter().flat_map(|brush| SIZES_WITH_DRY_HAIRS.map(|size| (brush, size)))
+        {
             let names = (0..200).map(|number| number.to_string());
-            let patches = names.map(|name| Patch::new(Brush::FULL_OF_INK, Chance::of(&name), size));
+            let patches = names.map(|name| Patch::new(brush, Chance::of(&name), [wide, tall]));
             let gaps = patches
                 .flat_map(|patch| patch.dry_hairs.iter().map(|hair| patch.gap_left_by(hair)).collect::<Vec<_>>());
             let gaps: Outline = gaps.flatten().collect();
             assert!(!gaps.is_empty());
             for [x, y] in gaps {
                 assert!(
-                    y.min(size[1] - y) < LEAST_ABOVE_AND_BELOW_WORDS,
+                    y.min(tall - y) < ABOVE_AND_BELOW_WORDS || wide - x < BESIDE_WORDS,
                     "a dry hair at {x} {y} runs through the words"
                 );
             }
@@ -565,7 +735,7 @@ mod tests {
 
     #[test]
     fn the_ground_of_a_framed_box_ends_everywhere_under_its_line() {
-        for patch in patches(Brush::FULL_OF_INK) {
+        for patch in patches(Brush::ROUGH_NEAR_WORDS) {
             let [outside, mut inside] = patch.outlines_of_an_edge(1.5);
             inside.reverse();
             let ground = patch.outline_of_the_ground_under_an_edge(1.5);
@@ -590,7 +760,7 @@ mod tests {
 
     #[test]
     fn small_things_have_no_dry_hairs() {
-        let small = NAMES.map(|name| Patch::new(Brush::FULL_OF_INK, Chance::of(name), [344.0, 48.0]));
+        let small = NAMES.map(|name| Patch::new(Brush::ROUGH, Chance::of(name), [344.0, 48.0]));
         assert!(small.iter().all(|patch| patch.dry_hairs.is_empty()));
     }
 }
