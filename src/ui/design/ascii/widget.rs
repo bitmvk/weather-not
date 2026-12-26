@@ -251,7 +251,8 @@ impl Slip {
         for (i, row) in said.remark.iter().enumerate() {
             self.block.say([left, top + said.head.len() + i], row, quiet);
         }
-        if let Some(last) = said.remark.last() {
+        let has_room_for_the_mark = |last: &&String| count(last) + SPACE_AND_MARK_AFTER_THE_WORDS <= area.wide();
+        if let Some(last) = said.remark.last().filter(has_room_for_the_mark) {
             let after_the_words = self.block.sign_at([left + count(last) + 1, top + said.rows() - 1]);
             self.block.draw_mark_after_the_words(after_the_words);
         }
@@ -331,11 +332,8 @@ impl Said {
         let head = head.join(" ");
         let has_room_for_the_name = columns > count(BARRY);
         let head = if has_room_for_the_name { format!("{BARRY} {head}") } else { head };
-        let columns_of_the_remark = columns.saturating_sub(SPACE_AND_MARK_AFTER_THE_WORDS).max(1);
-        Said {
-            head: wrap(&head, columns.max(1)),
-            remark: remark.map(|remark| wrap(remark, columns_of_the_remark)).unwrap_or_default(),
-        }
+        let columns = columns.max(1);
+        Said { head: wrap(&head, columns), remark: remark.map(|remark| wrap(remark, columns)).unwrap_or_default() }
     }
 
     fn rows(&self) -> usize {
