@@ -78,7 +78,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     c = mix(c, rgb(0xffb45cu), heat * 0.3 * disc(p, vec2<f32>(200.0, 108.0), 44.0));
     c = mix(c, rgb(0xffd27au), heat * 0.45 * disc(p, vec2<f32>(200.0, 108.0), 26.0));
     c = mix(c, rgb(0xffd98fu), sunny * 0.45 * disc(p, vec2<f32>(204.0, 106.0), 24.0));
-    let moon = disc(p, vec2<f32>(200.0, 92.0), 12.0) * (1.0 - disc(p, vec2<f32>(207.0, 87.0), 11.0));
+    let moon = disc(p, vec2<f32>(199.0, 94.5), 9.0) * (1.0 - disc(p, vec2<f32>(204.2, 90.8), 8.2));
     c = mix(c, rgb(0xf4eec2u), night * 0.6 * moon);
     let oval = cover_from_distance_to_the_edge((length((p - vec2<f32>(180.0, 102.0)) / vec2<f32>(50.0, 18.0)) - 1.0) * 18.0);
     let puffs = max(disc(p, vec2<f32>(168.0, 92.0), 20.0), disc(p, vec2<f32>(196.0, 96.0), 14.0));

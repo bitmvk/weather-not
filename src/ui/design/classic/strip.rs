@@ -1,8 +1,10 @@
 use super::bubble;
 use super::marks::{BUBBLE_AND_GAP, DOT, GLIDE, Line, PointOnTheLine};
 use super::sheet::{LIP, Sheet};
+use super::widget::print_width;
 use crate::interpolation::{curve_past_hours, lerp, smoothstep};
-use crate::report::{Report, SunEvent};
+use crate::report::{Column, Report, SunEvent};
+use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::chart::{likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve};
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble};
@@ -16,6 +18,9 @@ use rune::{El, LineCap, Shape, Transition, canvas, el, row};
 
 pub const ROW: f32 = 25.0;
 const SUN_ROW: f32 = 20.0;
+const LINE_OF_FACTS_BELOW: f32 = 19.0;
+const SIZE_OF_A_NUMBER: f32 = 14.0;
+const SIZE_OF_A_HEAD: f32 = 12.5;
 
 pub struct Strip {
     pub view: El,
@@ -34,7 +39,8 @@ pub fn view(
     let (three_handwritten_lines, one_printed_line) = (124.0, 72.0);
     let top = if comment.is_some() { three_handwritten_lines } else { one_printed_line };
     let (start, count) = (hours[0].time, hours.len());
-    let what_falls = report.what_falls_in(hours);
+    let columns = Columns::of(report, hours, sheet.width);
+    let below = if columns.below.is_empty() { 0.0 } else { LINE_OF_FACTS_BELOW };
     let margin = |h: &Hour| h.margin.unwrap_or(0.0);
     let hours = Hours {
         s,
@@ -42,12 +48,10 @@ pub fn view(
         hours,
         mood,
         sheet,
-        rows: Rows::new(top, count, start, report.suns(start, start + count as i64 * HOUR)),
-        what_falls,
+        rows: Rows::new(top, count, start, report.suns(start, start + count as i64 * HOUR), below),
         has_likely_range: hours.iter().any(|h| h.margin.is_some()),
         temps: Extent::of(hours.iter().flat_map(|h| [h.temp - margin(h), h.temp + margin(h), h.feels])),
-        left_of_the_temps: 146.0,
-        right_of_the_temps: sheet.width - if what_falls.is_some() { 126.0 } else { 88.0 },
+        columns,
     };
     hours.draw(name, comment)
 }
@@ -59,11 +63,68 @@ struct Hours<'a> {
     mood: Mood,
     sheet: Sheet,
     rows: Rows,
-    what_falls: Option<&'static str>,
+    columns: Columns,
     has_likely_range: bool,
     temps: Extent,
-    left_of_the_temps: f32,
-    right_of_the_temps: f32,
+}
+
+struct AtTheRight {
+    column: Column,
+    ends_at: f32,
+}
+
+struct Columns {
+    feels: Option<Column>,
+    at_the_right: Vec<AtTheRight>,
+    below: Vec<Column>,
+    temps: [f32; 2],
+}
+
+impl Columns {
+    fn of(report: &Report, hours: &[Hour], width: f32) -> Columns {
+        const END_OF_THE_TEMPERATURE: f32 = 100.0;
+        const BESIDE_THE_LINE: f32 = 16.0;
+        const NARROWEST_LINE: f32 = 40.0;
+        let columns = report.columns(hours).into_iter().filter(|column| !column.has_nothing_to_say());
+        let (feels, others): (Vec<_>, Vec<_>) = columns.partition(|column| column.fact == Fact::FeelsLike);
+        let feels = feels.into_iter().next();
+        let left = if feels.is_some() { 146.0 } else { END_OF_THE_TEMPERATURE + BESIDE_THE_LINE };
+        let mut end = width - 22.0;
+        let (mut at_the_right, mut below) = (Vec::new(), Vec::new());
+        for column in others {
+            let wide = width_of_a_column(&column);
+            if below.is_empty() && end - wide - BESIDE_THE_LINE - left >= NARROWEST_LINE {
+                at_the_right.push((column, wide));
+                end -= wide;
+            } else {
+                below.push(column);
+            }
+        }
+        let right = (end - BESIDE_THE_LINE).max(left + 1.0);
+        let at_the_right = at_the_right.into_iter().map(|(column, wide)| {
+            end += wide;
+            AtTheRight { column, ends_at: end }
+        });
+        let at_the_right = at_the_right.collect();
+        Columns { feels, at_the_right, below, temps: [left, right] }
+    }
+
+    fn facts_below(&self, i: usize) -> String {
+        let facts = self.below.iter().map(|column| column.value_that_needs_no_head(i));
+        facts.filter(|fact| !fact.is_empty()).collect::<Vec<_>>().join("   ")
+    }
+}
+
+fn width_of_a_column(column: &Column) -> f32 {
+    const CLEAR_OF_THE_NEXT: f32 = 10.0;
+    match column.fact {
+        Fact::ChanceOfRain => 38.0,
+        Fact::Wind => 50.0,
+        _ => {
+            let values = column.values.iter().map(|value| print_width(value, SIZE_OF_A_NUMBER, 400.0));
+            values.fold(print_width(column.head, SIZE_OF_A_HEAD, 400.0), f32::max) + CLEAR_OF_THE_NEXT
+        }
+    }
 }
 
 impl Hours<'_> {
@@ -112,7 +173,8 @@ impl Hours<'_> {
 
     fn x(&self, temp: Celsius) -> f32 {
         let part = (temp - self.temps.least) / self.temps.length().max(1.0);
-        self.left_of_the_temps + part * (self.right_of_the_temps - self.left_of_the_temps)
+        let [left, right] = self.columns.temps;
+        left + part * (right - left)
     }
 
     fn curve(&self, value: fn(&Hour) -> f32) -> Vec<[f32; 2]> {
@@ -187,15 +249,13 @@ impl Hours<'_> {
     }
 
     fn column_names(&self) -> Vec<El> {
-        let (width, top) = (self.sheet.width, self.rows.top - 22.0);
-        let (left, right) = (self.left_of_the_temps, self.right_of_the_temps);
-        let name = |words: &str| print(words, 12.5, 400.0, WHITE.alpha(0.72));
-        let mut names = vec![
-            ending_at(100.0, top, name("Temp")),
-            ending_at(138.0, top, name("Feels")),
-            ending_at(width - 22.0, top, name(self.report.units.wind_unit())),
-        ];
-        names.extend(self.what_falls.map(|rain| ending_at(width - 72.0, top, name(rain))));
+        let top = self.rows.top - 22.0;
+        let [left, right] = self.columns.temps;
+        let name = |words: &str| print(words, SIZE_OF_A_HEAD, 400.0, WHITE.alpha(0.72));
+        let mut names = vec![ending_at(100.0, top, name("Temp"))];
+        names.extend(self.columns.feels.iter().map(|feels| ending_at(138.0, top, name(feels.head))));
+        let at_the_right = self.columns.at_the_right.iter();
+        names.extend(at_the_right.map(|AtTheRight { column, ends_at }| ending_at(*ends_at, top, name(column.head))));
         if self.has_likely_range && right - left > 80.0 {
             names.push(row().absolute(left, top).w(right - left).justify_center().child(name("Likely range")));
         }
@@ -228,17 +288,37 @@ impl Hours<'_> {
     fn hour_row(&self, i: usize, hour: &Hour, grip: &Grip<Line>, open: Option<usize>) -> El {
         let (report, units) = (self.report, self.report.units);
         let (width, top) = (self.sheet.width, self.rows.y(i as f32));
-        let (left, right) = (self.left_of_the_temps, self.right_of_the_temps);
-        let (name, temp, feels) = (report.name_of(hour), units.temp(hour.temp), units.temp(hour.feels));
+        let [left, right] = self.columns.temps;
+        let (name, temp) = (report.name_of(hour), units.temp(hour.temp));
+        let from_the_edge_of_the_row = |x: f32| x - 10.0;
+        let number = |value: &str, weight: f32| print(value, SIZE_OF_A_NUMBER, weight, WHITE);
+        let feels =
+            self.columns.feels.iter().map(|feels| {
+                ending_at(124.0, 3.0, print(&feels.values[i], SIZE_OF_A_NUMBER, 400.0, WHITE.alpha(0.72)))
+            });
+        let at_the_right = self.columns.at_the_right.iter().map(|AtTheRight { column, ends_at }| {
+            let end = from_the_edge_of_the_row(*ends_at);
+            let value = &column.values[i];
+            match column.fact {
+                Fact::ChanceOfRain => ending_at(end, 3.0, number(value, 600.0)),
+                Fact::Wind => el()
+                    .absolute(0.0, 0.0)
+                    .child(wind_arrow(hour.wind_from, WHITE).absolute(end - 37.0, 6.0))
+                    .child(ending_at(end, 3.0, number(value, 400.0))),
+                _ => ending_at(end, 3.0, number(value, 400.0)),
+            }
+        });
+        let below = (!self.columns.below.is_empty()).then(|| {
+            print(self.columns.facts_below(i), SIZE_OF_A_HEAD, 400.0, WHITE.alpha(0.8)).absolute(12.0, ROW - 4.0)
+        });
         grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i))
             .absolute(10.0, top)
-            .size(width - 20.0, ROW)
+            .size(width - 20.0, ROW + self.rows.below)
             .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
             .child(ending_at(90.0, 2.0, print(temp, 16.0, 700.0, WHITE)))
-            .child(ending_at(124.0, 3.0, print(feels, 14.0, 400.0, WHITE.alpha(0.72))))
-            .child(ending_at(width - 82.0, 3.0, print(report.rain_of(hour, self.hours), 14.0, 600.0, WHITE)))
-            .child(wind_arrow(hour.wind_from, WHITE).absolute(width - 69.0, 6.0))
-            .child(ending_at(width - 32.0, 3.0, print(units.wind(hour.wind), 14.0, 400.0, WHITE)))
+            .children(feels)
+            .children(at_the_right)
+            .children(below)
             .child(grip.handle(i, "handle", [left - 10.0, right - 10.0]))
             .child(grip.thread(i, open.is_some()))
     }
@@ -247,7 +327,7 @@ impl Hours<'_> {
         let same_row_when_the_marks_come_or_go = format!("sun{}", event.time);
         row()
             .key(same_row_when_the_marks_come_or_go)
-            .absolute(22.0, self.rows.y(hours_from_the_first.floor()) + ROW)
+            .absolute(22.0, self.rows.y(hours_from_the_first.floor()) + ROW + self.rows.below)
             .h(SUN_ROW)
             .gap(7.0)
             .items_center()
@@ -265,19 +345,20 @@ struct Rows {
     top: f32,
     count: usize,
     suns: Vec<SunRow>,
+    below: f32,
 }
 
 impl Rows {
-    fn new(top: f32, count: usize, start: UnixSeconds, suns: Vec<SunEvent>) -> Rows {
+    fn new(top: f32, count: usize, start: UnixSeconds, suns: Vec<SunEvent>, below: f32) -> Rows {
         let row = |event: SunEvent| SunRow { hours_from_the_first: (event.time - start) as f32 / HOUR as f32, event };
-        Rows { top, count, suns: suns.into_iter().map(row).collect() }
+        Rows { top, count, suns: suns.into_iter().map(row).collect(), below }
     }
 
     fn y(&self, at: f32) -> f32 {
         let part_that_is_above = |row: f32| (at - row).clamp(0.0, 1.0);
         let suns: f32 =
             self.suns.iter().map(|sun| SUN_ROW * part_that_is_above(sun.hours_from_the_first.floor())).sum();
-        self.top + at * ROW + suns
+        self.top + at * (ROW + self.below) + suns
     }
 
     fn height(&self) -> f32 {
@@ -331,12 +412,14 @@ mod tests {
     #[test]
     fn rows_make_room_for_the_sun() {
         let sunrise = SunEvent { time: 5 * HOUR + 24 * 60, is_sunset: false };
-        let rows = Rows::new(100.0, 24, 0, vec![sunrise]);
-        assert_eq!(rows.y(3.0), 100.0 + 3.0 * ROW);
-        assert_eq!(rows.y(6.0), 100.0 + 6.0 * ROW + SUN_ROW);
-        assert!((0..240).all(|k| rows.y(k as f32 / 10.0) < rows.y((k + 1) as f32 / 10.0)));
-        for at in [0.0, 3.5, 5.7, 23.9] {
-            assert!((rows.hours_from_the_first(rows.y(at)) - at).abs() < 0.001, "{at}");
+        for below in [0.0, LINE_OF_FACTS_BELOW] {
+            let rows = Rows::new(100.0, 24, 0, vec![sunrise], below);
+            assert_eq!(rows.y(3.0), 100.0 + 3.0 * (ROW + below));
+            assert_eq!(rows.y(6.0), 100.0 + 6.0 * (ROW + below) + SUN_ROW);
+            assert!((0..240).all(|k| rows.y(k as f32 / 10.0) < rows.y((k + 1) as f32 / 10.0)));
+            for at in [0.0, 3.5, 5.7, 23.9] {
+                assert!((rows.hours_from_the_first(rows.y(at)) - at).abs() < 0.001, "{at}");
+            }
         }
     }
 }

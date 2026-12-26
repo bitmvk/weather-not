@@ -85,12 +85,14 @@ fn fall_and_sky(report: &Report, hour: &Hour, fall: Fall) -> El {
 }
 
 fn facts(report: &Report, hour: &Hour) -> El {
+    const MOST_IN_COLUMNS_OF_ONE_WIDTH: usize = 5;
+    let facts = report.facts_of(hour);
+    let are_in_columns = facts.len() <= MOST_IN_COLUMNS_OF_ONE_WIDTH;
+    let width_of_a_column = (SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / MOST_IN_COLUMNS_OF_ONE_WIDTH as f32;
     let fact = |fact: FactOfAnHour| {
-        col()
-            .w((SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / 5.0)
-            .items_center()
-            .child(print(fact.value, 12.5, 700.0, WHITE))
-            .child(quiet(fact.name_in_short, 9.5))
+        let column = if are_in_columns { col().w(width_of_a_column) } else { col() };
+        column.items_center().child(print(fact.value, 12.5, 700.0, WHITE)).child(quiet(fact.name_in_short, 9.5))
     };
-    row().w_full().children(report.facts_of(hour).into_iter().map(fact))
+    let row = if are_in_columns { row() } else { row().justify_between() };
+    row.w_full().children(facts.into_iter().map(fact))
 }
