@@ -89,7 +89,7 @@ pub fn draw_every_widget(
 }
 
 pub fn follows_the_phone() -> bool {
-    design::find_or_first(&Settings::load().design_id).follows_the_phone
+    design::find_or_first(&Settings::load().design_id).follows_the_phone()
 }
 
 pub fn fetch_what_is_due_blocking() {

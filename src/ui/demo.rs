@@ -207,6 +207,11 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         s.open(Page::Settings);
         s.open_widget(4);
     }),
+    ("designs", |s| {
+        rain(s, 2);
+        s.open(Page::Settings);
+        s.open(Page::Designs);
+    }),
     ("lines", |s| {
         rain(s, 2);
         s.level_of_all_lines = Some(Level::Fired);
@@ -234,6 +239,15 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
 ];
 
 pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
+    in_light_and_dark! { "classic": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "teletext": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "pixel": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "material": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "one-ui": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "ascii": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "split-flap": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "ink": "-small-picture" => rain_in_clean_words, },
+    in_light_and_dark! { "shadow-box": "-small-picture" => rain_in_clean_words, },
     scenes_of_a_design!("material" in_light_and_dark),
     in_light_and_dark! { "material":
         "-green" => |s| clear_with_colors_from(s, 0x3E7D32),
@@ -312,6 +326,11 @@ fn in_a_design(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State
 fn clear_with_colors_from(s: &mut State, wallpaper: u32) {
     s.appearance.palettes = Palettes::sample(rgb(wallpaper));
     one_sky_all_day(s, (Sky::Clear, 13), 18.0);
+}
+
+fn rain_in_clean_words(s: &mut State) {
+    s.settings.level = Level::OnAir;
+    rain(s, 2);
 }
 
 fn follow_two_more_cities(s: &mut State) {

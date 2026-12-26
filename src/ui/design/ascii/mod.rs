@@ -19,6 +19,7 @@ use super::sight::Sight;
 use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use paper::{Inks, Paper};
@@ -37,7 +38,10 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| s.ascii.step(clock, tx),
-    follows_the_phone: true,
+    small_picture: SmallPicture::LightAndDark([
+        include_bytes!("../../../../assets/designs/ascii.webp"),
+        include_bytes!("../../../../assets/designs/ascii-dark.webp"),
+    ]),
     is_handwritten: false,
 };
 

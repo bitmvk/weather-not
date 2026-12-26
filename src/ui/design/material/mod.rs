@@ -7,6 +7,7 @@ mod widget;
 use super::Design;
 use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Roles, SECTION, TITLE, TITLE_LARGE};
@@ -22,7 +23,10 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |_, _, _| false,
-    follows_the_phone: true,
+    small_picture: SmallPicture::LightAndDark([
+        include_bytes!("../../../../assets/designs/material.webp"),
+        include_bytes!("../../../../assets/designs/material-dark.webp"),
+    ]),
     is_handwritten: false,
 };
 

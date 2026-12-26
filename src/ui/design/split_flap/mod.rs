@@ -12,6 +12,7 @@ mod widget;
 
 use super::{Design, Seconds};
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -31,7 +32,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| s.split_flap.step(clock, tx),
-    follows_the_phone: false,
+    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),
     is_handwritten: false,
 };
 

@@ -9,6 +9,7 @@ pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
 use super::design::slide::Bubble;
+use super::design::small_pictures::SmallPictures;
 use super::design::{ascii, classic, grouped, ink, one_ui, pixel, shadow_box, split_flap};
 use super::desk::{self, Desk};
 use super::failures::Failures;
@@ -33,6 +34,7 @@ pub enum Page {
     Map,
     Day(UnixSeconds),
     Settings,
+    Designs,
     Lines,
     Preview(Scene, usize),
     Alerts,
@@ -84,6 +86,7 @@ pub struct State {
     pub split_flap: split_flap::Own,
     pub ink: ink::Own,
     pub shadow_box: shadow_box::Own,
+    pub small_pictures: SmallPictures,
     pub grouped: grouped::WeatherBehindEveryPage,
     pub one_ui: one_ui::Own,
     pub map: Map,
@@ -121,6 +124,7 @@ impl State {
             split_flap: split_flap::Own::default(),
             ink: ink::Own::default(),
             shadow_box: shadow_box::Own::default(),
+            small_pictures: SmallPictures::default(),
             grouped: grouped::WeatherBehindEveryPage::default(),
             one_ui: one_ui::Own::default(),
             map: Map::new(settings.map_style),
@@ -277,7 +281,16 @@ impl State {
     }
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        self.forget_small_pictures_out_of_sight();
         self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx)
+    }
+
+    fn forget_small_pictures_out_of_sight(&mut self) {
+        if self.pages.contains(&Page::Designs) {
+            return;
+        }
+        let shown_in_the_settings = self.pages.contains(&Page::Settings).then(|| self.design());
+        self.small_pictures.forget_all_but(shown_in_the_settings);
     }
 
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {

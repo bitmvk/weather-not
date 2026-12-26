@@ -63,6 +63,7 @@ cargo run --example fetch                  # ask every source for a real forecas
 cargo run --example map -- some-folder     # download the map's weather and paint it
 cargo run --example widget -- some-folder  # draw the widgets with made-up weather
 python3 tools/previews.py                  # draw their pictures for Android's list
+python3 tools/design_pictures.py           # draw the small pictures of the designs for Settings
 cargo test
 ```
 
@@ -97,7 +98,7 @@ pub const DESIGN: Design = Design {
 };
 ```
 
-What is left out looks like Classic. A `theme` changes the colours, letters and corners of the settings, the city list and the map's buttons, a `step` runs before every frame for what moves by itself, and a `widget` draws the ones on the home screen: `cargo run --example widget -- some-folder all all all all all all poster` shows them.
+What is left out looks like Classic. The `small_picture` is what people choose the design by: name a scene `poster-small-picture` in `src/ui/demo.rs`, start with a copy of another design's file in `assets/designs/`, and `tools/design_pictures.py` draws yours over it. `tools/release.py` stops if a design no longer looks like its picture. A `theme` changes the colours, letters and corners of the settings, the city list and the map's buttons, a `step` runs before every frame for what moves by itself, and a `widget` draws the ones on the home screen: `cargo run --example widget -- some-folder all all all all all all poster` shows them.
 
 ### The map's weather
 

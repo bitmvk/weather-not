@@ -8,6 +8,7 @@ mod widget_table;
 
 use super::Design;
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family, style};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
@@ -33,7 +34,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: |widget, size, _| widget::view(widget, size),
     step: |_, _, _| false,
-    follows_the_phone: false,
+    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/teletext.webp")),
     is_handwritten: false,
 };
 

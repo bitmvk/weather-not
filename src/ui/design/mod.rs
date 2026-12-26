@@ -19,6 +19,7 @@ mod rows_of_hours;
 pub mod shadow_box;
 mod sight;
 pub mod slide;
+pub mod small_pictures;
 pub mod split_flap;
 mod teletext;
 mod two_hours;
@@ -35,6 +36,7 @@ use crate::report::Report;
 use crate::units::UnixSeconds;
 use crate::weather::{Hour, Source};
 use rune::{Cx, El, Tx, col, el, row};
+use small_pictures::SmallPicture;
 
 pub struct Design {
     pub id: &'static str,
@@ -47,8 +49,14 @@ pub struct Design {
     pub line: fn(&State, &Cx<State>, Scene, &Spoken) -> El,
     pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
-    pub follows_the_phone: bool,
+    pub small_picture: SmallPicture,
     pub is_handwritten: bool,
+}
+
+impl Design {
+    pub fn follows_the_phone(&self) -> bool {
+        matches!(self.small_picture, SmallPicture::LightAndDark(_))
+    }
 }
 
 pub const LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH: f32 = 1.3;

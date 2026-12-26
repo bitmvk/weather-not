@@ -5,6 +5,7 @@ mod widget;
 use super::Design;
 use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Colours, MARGIN, SUB_HEADER, TITLE_IN_THE_BAR};
@@ -20,7 +21,10 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |_, _, _| false,
-    follows_the_phone: true,
+    small_picture: SmallPicture::LightAndDark([
+        include_bytes!("../../../../assets/designs/one-ui.webp"),
+        include_bytes!("../../../../assets/designs/one-ui-dark.webp"),
+    ]),
     is_handwritten: false,
 };
 

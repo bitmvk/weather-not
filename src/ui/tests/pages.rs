@@ -89,3 +89,47 @@ fn swiping_the_forecast_presses_nothing() {
         assert!(s.pages.is_empty() && !s.cities_open && s.desk.writing == 3, "pressed something at {x}, {from}");
     }
 }
+
+fn designs_to_choose(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
+    let is_a_choice = |e: &rune::ElementInfo| e.role == "radio" && e.path.contains("designs/");
+    let choices = rt.elements().into_iter().filter(is_a_choice);
+    choices.map(|e| (e.label.expect("a name"), e.rect)).collect()
+}
+
+#[test]
+fn a_design_is_chosen_by_its_picture_and_the_page_stays_open() {
+    for design in DESIGNS {
+        let mut rt = open_in_a_window("classic", "designs", (360.0, 1400.0));
+        let choices = designs_to_choose(&rt);
+        assert_eq!(
+            choices.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+            DESIGNS.iter().map(|design| design.name).collect::<Vec<_>>()
+        );
+        let (_, [x, y, wide, tall]) = choices.iter().find(|(name, _)| name == design.name).unwrap();
+        tap(&mut rt, x + wide / 2.0, y + tall / 2.0);
+        wait(&mut rt, 60);
+        assert_eq!(rt.state.design().id, design.id);
+        assert_eq!(rt.state.pages, [Page::Settings, Page::Designs]);
+        rt.update(|s, _| assert!(s.back()));
+        assert_eq!(rt.state.pages, [Page::Settings]);
+    }
+}
+
+#[test]
+fn the_settings_are_where_they_were_after_choosing_a_design() {
+    let mut rt = open_in_a_window("ink", "settings", (320.0, 480.0));
+    let top_of_the_row = |rt: &Runtime<State>| {
+        rt.elements().iter().find(|e| e.role == "button" && e.label.as_deref() == Some("Design, Ink")).unwrap().rect[1]
+    };
+    let unscrolled = top_of_the_row(&rt);
+    swipe(&mut rt, 160.0, 400.0, 360.0);
+    wait(&mut rt, 90);
+    let before = top_of_the_row(&rt);
+    assert!(before < unscrolled - 10.0, "did not scroll");
+    tap(&mut rt, 160.0, before + 40.0);
+    wait(&mut rt, 60);
+    assert_eq!(rt.state.pages, [Page::Settings, Page::Designs]);
+    rt.update(|s, _| assert!(s.back()));
+    wait(&mut rt, 60);
+    assert_eq!((rt.state.pages.clone(), top_of_the_row(&rt)), (vec![Page::Settings], before));
+}

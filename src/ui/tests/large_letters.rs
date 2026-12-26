@@ -74,7 +74,8 @@ fn assert_the_buttons_of_the_map_are_beside_the_tape(rt: &Runtime<State>, what: 
 
 #[test]
 fn large_letters_are_neither_cut_nor_on_top_of_each_other_on_a_page_every_design_shares() {
-    const KEY_OF_THE_PAGE_OF_A_SCENE: [(&str, &str); 11] = [
+    const KEY_OF_THE_PAGE_OF_A_SCENE: [(&str, &str); 12] = [
+        ("designs", "designs"),
         ("settings", "settings"),
         ("lines", "lines"),
         ("about", "about"),

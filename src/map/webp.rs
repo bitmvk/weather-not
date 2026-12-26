@@ -9,6 +9,15 @@ pub struct Picture {
     pub bytes: Vec<u8>,
 }
 
+impl Picture {
+    pub fn into_rgba(self) -> Vec<u8> {
+        match self.channels {
+            4 => self.bytes,
+            _ => self.bytes.as_chunks::<3>().0.iter().flat_map(|&[r, g, b]| [r, g, b, u8::MAX]).collect(),
+        }
+    }
+}
+
 pub fn unpack(file: &[u8]) -> Result<Picture, Error> {
     let bad = |error: DecodingError| Error::Bad(error.to_string());
     let mut decoder = WebPDecoder::new(Cursor::new(file)).map_err(bad)?;

@@ -14,10 +14,8 @@ const CODE: &str = "https://github.com/bitmvk/weather-not";
 
 pub fn view(s: &State, cx: &Cx<State>) -> El {
     let t = s.theme(cx);
-    let designs = DESIGNS.iter().map(|design| {
-        let is_picked = std::ptr::eq(design, s.design());
-        t.choice(design.name, design.about, is_picked, |s, _| s.set_design(design.id))
-    });
+    let design = s.design();
+    let small_picture = s.small_pictures.of(design, s.appearance.is_dark);
     let levels = Level::ALL.map(|level| {
         t.choice(
             level.name(),
@@ -46,7 +44,12 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     }
     let content = col()
         .gap(30.0)
-        .child(t.section("Design").children(t.options(designs)))
+        .child(t.section("Design").child(t.link_with_a_picture(
+            &small_picture,
+            [design.name, design.about],
+            &format!("Design, {}", design.name),
+            |s, _| s.open(Page::Designs),
+        )))
         .child(t.section("How rude is Barry?").children(t.options(levels)))
         .child(widget_page::list(s, &t))
         .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))
@@ -61,6 +64,16 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
             concat!("weather not ", env!("CARGO_PKG_VERSION"), ". Free software under the GNU GPL, version 3."),
         )));
     t.page(cx, "Settings", "settings", content)
+}
+
+pub fn designs(s: &State, cx: &Cx<State>) -> El {
+    let t = s.theme(cx);
+    let designs = DESIGNS.iter().map(|design| {
+        let small_picture = s.small_pictures.of(design, s.appearance.is_dark);
+        let is_picked = std::ptr::eq(design, s.design());
+        t.choice_by_a_picture(&small_picture, design.name, is_picked, |s, _| s.set_design(design.id))
+    });
+    t.page(cx, "Design", "designs", t.options_in_two_columns(designs))
 }
 
 pub fn all_lines(s: &State, cx: &Cx<State>) -> El {

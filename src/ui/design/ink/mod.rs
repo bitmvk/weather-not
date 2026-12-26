@@ -8,6 +8,7 @@ mod widget;
 
 use super::Design;
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{INK, PAPER, QUIET_ON_INK};
@@ -24,7 +25,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |_, _, _| false,
-    follows_the_phone: false,
+    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/ink.webp")),
     is_handwritten: false,
 };
 

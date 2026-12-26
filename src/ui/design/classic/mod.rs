@@ -12,6 +12,7 @@ mod widget_ribbon;
 use super::{Design, Seconds};
 use crate::ui::app::State;
 use crate::ui::bar;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::{Mood, WHITE, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
@@ -32,7 +33,7 @@ pub const DESIGN: Design = Design {
     line: home::line,
     widget: |widget, size, _| widget::view(widget, size),
     step: blend_the_card_without_building_the_page,
-    follows_the_phone: false,
+    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/classic.webp")),
     is_handwritten: true,
 };
 

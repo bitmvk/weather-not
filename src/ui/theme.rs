@@ -1,9 +1,9 @@
 use super::app::State;
-use super::design::LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH;
+use super::design::{LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH, small_pictures};
 use super::palette::{Rgb, rgb};
 use super::parts::{FeltPress, Icon, style};
 use rune::text::measure;
-use rune::{Color, Cx, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Color, Cx, El, Pixels, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Theme {
@@ -112,6 +112,12 @@ impl From<El> for Choice {
     fn from(view: El) -> Choice {
         Choice { view, is_picked: false }
     }
+}
+
+const PADDING_OF_HALF_A_ROW: f32 = 8.0;
+
+fn half_of_a_row() -> El {
+    col().grow(1.0).flex_basis(0.0).min_w(0.0).px(PADDING_OF_HALF_A_ROW)
 }
 
 impl Theme {
@@ -254,6 +260,103 @@ impl Theme {
             ))
     }
 
+    fn title_and_about(&self, title: &str, about: &str) -> El {
+        let mut words =
+            col().grow(1.0).shrink().gap(1.0).child(self.print(title, 17.0, 700.0, self.ink).wrap().w_full());
+        if !about.is_empty() {
+            words = words.child(self.print(about, 14.0, 400.0, self.soft_ink(0.78)).wrap().w_full());
+        }
+        words
+    }
+
+    fn mark_of_a_choice(&self, picked: bool) -> El {
+        let on = self.control_that_is_on();
+        let ring = if picked { on.into() } else { self.soft_ink(0.45) };
+        el().size(22.0, 22.0)
+            .radius(self.half_of_its_height(11.0))
+            .border(2.0, ring)
+            .center()
+            .children(picked.then(|| el().size(10.0, 10.0).radius(self.half_of_its_height(5.0)).fill(on.into())))
+    }
+
+    fn ground_of_a_choice(&self, picked: bool) -> Color {
+        let solid_even_over_a_sky = self.page.mix(self.ink, if picked { 0.18 } else { 0.07 });
+        self.colours_instead_of_shades.map_or(solid_even_over_a_sky, |whole| whole.box_ground).into()
+    }
+
+    fn small_picture(&self, pixels: &Pixels, corner: f32) -> El {
+        el().aspect_ratio(small_pictures::WIDTH_BY_HEIGHT)
+            .radius(self.corner(corner))
+            .fill(self.tint(0.12))
+            .pixels(pixels)
+    }
+
+    pub fn choice_by_a_picture(
+        &self,
+        picture: &Pixels,
+        name: &str,
+        picked: bool,
+        press: impl Fn(&mut State, &mut Tx) + 'static,
+    ) -> Choice {
+        const LARGEST_TIMES_THE_LETTERS_OF_A_NAME: f32 = 1.5;
+        let name_and_mark = row()
+            .w_full()
+            .px(2.0)
+            .pb(2.0)
+            .gaps(4.0, 4.0)
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .child(
+                self.with_letters_up_to(LARGEST_TIMES_THE_LETTERS_OF_A_NAME)
+                    .print(name, 15.0, 700.0, self.ink)
+                    .wrap()
+                    .shrink()
+                    .min_w(0.0),
+            )
+            .child(self.mark_of_a_choice(picked));
+        let outline = if picked { self.control_that_is_on().into() } else { rgb(0).alpha(0.0) };
+        let view = half_of_a_row()
+            .py(PADDING_OF_HALF_A_ROW)
+            .gap(PADDING_OF_HALF_A_ROW)
+            .radius(self.corner(18.0))
+            .fill(self.ground_of_a_choice(picked))
+            .border(3.0, outline)
+            .role("radio")
+            .label(name)
+            .checked(picked)
+            .press_scale(0.98)
+            .pick(press)
+            .child(self.small_picture(picture, 10.0).w_full())
+            .child(name_and_mark);
+        Choice { view, is_picked: picked }
+    }
+
+    pub fn options_in_two_columns(&self, options: impl IntoIterator<Item = Choice>) -> El {
+        const COLUMNS: usize = 2;
+        const GAP_WITHOUT_A_GROUP: f32 = 10.0;
+        let gap = self.group.map_or(GAP_WITHOUT_A_GROUP, |group| group.gap);
+        let ground = self.ground_of_a_choice(false);
+        let empty = || if self.group.is_some() { half_of_a_row().fill(ground) } else { half_of_a_row() };
+        let mut options: Vec<Choice> = options.into_iter().collect();
+        let rows = options.len().div_ceil(COLUMNS);
+        options.resize_with(rows * COLUMNS, || Choice::from(empty()));
+        let mut cells = options.into_iter().enumerate().map(|(i, Choice { view, is_picked })| {
+            let Some(group) = self.group else { return view };
+            view.corners(if is_picked {
+                [group.corner_when_picked.unwrap_or(group.corner_at_the_ends); 4]
+            } else {
+                group.corners([i / COLUMNS, rows], [i % COLUMNS, COLUMNS])
+            })
+        });
+        let rows = (0..rows).map(|_| row().w_full().gap(gap).children(cells.by_ref().take(COLUMNS)));
+        let grid = col().w_full().gap(gap).children(rows);
+        match self.group.filter(|group| group.gap == 0.0) {
+            Some(group) => grid.radius(group.corner_at_the_ends).fill(ground),
+            None => grid,
+        }
+    }
+
     pub fn choice(
         &self,
         title: &str,
@@ -261,19 +364,6 @@ impl Theme {
         picked: bool,
         press: impl Fn(&mut State, &mut Tx) + 'static,
     ) -> Choice {
-        let on = self.control_that_is_on();
-        let ring = if picked { on.into() } else { self.soft_ink(0.45) };
-        let dot = el()
-            .size(22.0, 22.0)
-            .radius(self.half_of_its_height(11.0))
-            .border(2.0, ring)
-            .center()
-            .children(picked.then(|| el().size(10.0, 10.0).radius(self.half_of_its_height(5.0)).fill(on.into())));
-        let mut words = col().grow(1.0).shrink().gap(1.0).child(self.print(title, 17.0, 700.0, self.ink));
-        if !about.is_empty() {
-            words = words.child(self.print(about, 14.0, 400.0, self.soft_ink(0.78)).wrap().w_full());
-        }
-        let solid_even_over_a_sky = self.page.mix(self.ink, if picked { 0.18 } else { 0.07 });
         let view = row()
             .w_full()
             .px(self.padding_of_an_option())
@@ -281,14 +371,14 @@ impl Theme {
             .gap(14.0)
             .items_center()
             .radius(self.corner(18.0))
-            .fill(self.colours_instead_of_shades.map_or(solid_even_over_a_sky, |whole| whole.box_ground).into())
+            .fill(self.ground_of_a_choice(picked))
             .role("radio")
             .label(title)
             .checked(picked)
             .press_scale(0.98)
             .pick(press)
-            .child(words)
-            .child(dot);
+            .child(self.title_and_about(title, about))
+            .child(self.mark_of_a_choice(picked));
         Choice { view, is_picked: picked }
     }
 
@@ -336,6 +426,33 @@ impl Theme {
             .press_scale(0.98)
             .tap(press)
             .child(self.print(words, 17.0, 600.0, self.ink).wrap().shrink())
+            .child(Icon::Right.draw(18.0, self.ink))
+    }
+
+    pub fn link_with_a_picture(
+        &self,
+        picture: &Pixels,
+        [title, about]: [&str; 2],
+        label: &str,
+        press: impl Fn(&mut State, &mut Tx) + 'static,
+    ) -> El {
+        const WIDTH: f32 = 64.0;
+        const PADDING: f32 = 12.0;
+        let corner = self.group.map_or(self.corner(18.0), |group| group.corner_at_the_ends);
+        row()
+            .w_full()
+            .px(PADDING)
+            .py(PADDING)
+            .gap(14.0)
+            .items_center()
+            .radius(corner)
+            .fill(self.ground_of_a_choice(false))
+            .role("button")
+            .label(label)
+            .press_scale(0.98)
+            .tap(press)
+            .child(self.small_picture(picture, 8.0).w(WIDTH))
+            .child(self.title_and_about(title, about))
             .child(Icon::Right.draw(18.0, self.ink))
     }
 

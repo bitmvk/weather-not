@@ -6,6 +6,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import design_pictures
+
 PROJECT = Path(__file__).resolve().parent.parent
 FLAGS_THAT_CARGO_ADDS_TO_ITS_CONFIG = "CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS"
 
@@ -53,6 +55,8 @@ def main() -> None:
     arguments.add_argument("--only-check", action="store_true")
     chosen = arguments.parse_args()
     folder = chosen.folder.resolve()
+    if not chosen.only_check:
+        design_pictures.stop_if_out_of_date()
     apk = folder if chosen.only_check else build(folder)
     if places := places_that_give_the_builder_away(apk):
         sys.exit("The APK gives away who built it:\n" + "\n".join(places))

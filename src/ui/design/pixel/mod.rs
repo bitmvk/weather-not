@@ -22,6 +22,7 @@ use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::barry::Conditions;
 use crate::ui::app::State;
+use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
@@ -42,7 +43,7 @@ pub const DESIGN: Design = Design {
     line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| s.pixel.step(clock, tx),
-    follows_the_phone: false,
+    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/pixel.webp")),
     is_handwritten: false,
 };
 
