@@ -1,5 +1,6 @@
 use crate::barry::Level;
 use crate::place::Place;
+use crate::shown::{Fact, fact_if_this_version_knows_it};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +41,15 @@ impl Kind {
             Kind::Hours => "The next hours one by one, with their sky, temperature and rain.",
             Kind::Graph => "Temperature, rain and daylight over the next 24 hours.",
             Kind::Small => "His line and the temperature. Fits two by two.",
+        }
+    }
+
+    pub fn facts_to_choose_from(self) -> &'static [Fact] {
+        use Fact::*;
+        match self {
+            Kind::Forecast | Kind::Week | Kind::Hours => &[ChanceOfRain, AmountOfRain, Wind, Uv],
+            Kind::Small => &[FeelsLike, ChanceOfRain, AmountOfRain, Wind, Uv],
+            Kind::Barry | Kind::Graph => &[],
         }
     }
 }
@@ -89,11 +99,21 @@ pub struct Choice {
     pub spot: Spot,
     pub level: Option<Level>,
     pub see_through: bool,
+    #[serde(deserialize_with = "fact_if_this_version_knows_it")]
+    pub fact: Option<Fact>,
 }
 
 impl Choice {
     pub fn kind(&self) -> Kind {
         self.kind.unwrap_or_default()
+    }
+
+    pub fn fact(&self) -> Option<Fact> {
+        self.fact.filter(|fact| self.kind().facts_to_choose_from().contains(fact))
+    }
+
+    pub fn fact_under_every_hour_or_day(&self) -> Fact {
+        self.fact().unwrap_or(Fact::ChanceOfRain)
     }
 }
 

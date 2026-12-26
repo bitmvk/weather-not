@@ -1,7 +1,7 @@
 use super::sky::Look;
 use super::widget::{Tap, Widget};
-use crate::report::{Headline, Report};
-use crate::shown::Shown;
+use crate::report::{FactBesideTheTemperature, FactOnAWidget, Headline, Report};
+use crate::shown::{Fact, Shown};
 use crate::units::{Celsius, Extent, ZeroToOne, chance_worth_saying};
 use crate::weather::{Day, Hour, Sky};
 use rune::{El, el};
@@ -12,6 +12,7 @@ pub const WIDE_FROM: f32 = 220.0;
 pub const SPACE_AT_THE_SIDES: f32 = 16.0;
 pub const LEAST_WIDTH_OF_AN_HOUR: f32 = 46.0;
 const HOURS_TOGETHER: usize = 3;
+const CLEAR_OF_THE_NEXT_FACT: f32 = 6.0;
 
 pub struct Face<'a> {
     pub widget: &'a Widget,
@@ -29,12 +30,20 @@ pub struct Part {
     pub low: Option<Celsius>,
     pub tap: Tap,
     pub label: String,
+    pub fact: FactOnAWidget,
 }
 
 impl Part {
     pub fn chance_worth_saying(&self) -> Option<String> {
         chance_worth_saying(self.chance)
     }
+}
+
+pub fn facts_as_wide_as(width_of_each: f32, parts: &[Part], width_of: impl Fn(&str) -> f32) -> Option<Vec<String>> {
+    let has_something_to_say = parts.iter().any(|part| !part.fact.in_full.is_empty());
+    let fits_in_full = parts.iter().all(|part| width_of(&part.fact.in_full) + CLEAR_OF_THE_NEXT_FACT <= width_of_each);
+    let form = |part: &Part| if fits_in_full { part.fact.in_full.clone() } else { part.fact.in_short.clone() };
+    has_something_to_say.then(|| parts.iter().map(form).collect())
 }
 
 pub fn temperatures_of(parts: &[Part]) -> Extent {
@@ -50,15 +59,19 @@ impl<'a> Face<'a> {
     }
 
     pub fn week(&self) -> Vec<Part> {
-        let part = |(i, day): (usize, &Day)| Part {
-            name: self.report.short_name(i).to_owned(),
-            sky: day.sky,
-            is_dark: false,
-            label: self.report.label_of_day(i) + &spoken(day.chance),
-            chance: day.chance,
-            high: day.high,
-            low: Some(day.low),
-            tap: Tap::Day(day.start),
+        let part = |(i, day): (usize, &Day)| {
+            let in_an_hour_or_day = |fact| self.report.fact_under_a_day(fact, day);
+            Part {
+                name: self.report.short_name(i).to_owned(),
+                sky: day.sky,
+                is_dark: false,
+                label: self.report.label_of_day(i) + &self.facts_read_aloud(in_an_hour_or_day),
+                chance: day.chance,
+                high: day.high,
+                low: Some(day.low),
+                tap: Tap::Day(day.start),
+                fact: in_an_hour_or_day(self.widget.choice.fact_under_every_hour_or_day()),
+            }
         };
         self.report.days.iter().enumerate().map(part).collect()
     }
@@ -66,8 +79,10 @@ impl<'a> Face<'a> {
     pub fn hours(&self) -> Vec<Part> {
         let part = |(i, hour): (usize, &Hour)| {
             let name = self.report.name_of(hour);
+            let in_an_hour_or_day = |fact| self.report.fact_under_an_hour(fact, hour);
+            let facts = self.facts_read_aloud(in_an_hour_or_day);
             Part {
-                label: format!("{name}, {}{}", self.report.units.temp(hour.temp), spoken(hour.chance)),
+                label: format!("{name}, {}{facts}", self.report.units.temp(hour.temp)),
                 name,
                 sky: if i == 0 { self.report.now.sky } else { hour.sky },
                 is_dark: self.report.is_dark(hour),
@@ -75,9 +90,26 @@ impl<'a> Face<'a> {
                 high: hour.temp,
                 low: None,
                 tap: Tap::Hour(hour.time),
+                fact: in_an_hour_or_day(self.widget.choice.fact_under_every_hour_or_day()),
             }
         };
         self.report.ahead.iter().enumerate().map(part).collect()
+    }
+
+    fn facts_read_aloud(&self, in_an_hour_or_day: impl Fn(Fact) -> FactOnAWidget) -> String {
+        let chosen = self.widget.choice.fact().filter(|fact| *fact != Fact::ChanceOfRain);
+        let facts = std::iter::once(Fact::ChanceOfRain).chain(chosen).map(in_an_hour_or_day);
+        facts.filter(|fact| !fact.read_aloud.is_empty()).map(|fact| format!(", {}", fact.read_aloud)).collect()
+    }
+
+    pub fn chosen_fact_beside_the_temperature(&self) -> Option<FactBesideTheTemperature> {
+        self.report.fact_beside_the_temperature(self.widget.choice.fact()?)
+    }
+
+    pub fn width_of_an_hour_with_the_chosen_fact(&self, least: f32, width_of: impl Fn(&str) -> f32) -> f32 {
+        let Some(fact) = self.widget.choice.fact() else { return least };
+        let facts = self.report.ahead.iter().map(|hour| self.report.fact_under_an_hour(fact, hour));
+        facts.map(|fact| width_of(&fact.in_full) + CLEAR_OF_THE_NEXT_FACT).fold(least, f32::max)
     }
 
     pub fn every_third_hour_that_fits(&self, room: f32, least_width_of_an_hour: f32) -> Vec<Part> {
@@ -150,8 +182,4 @@ pub fn on_tap(part: El, tap: Tap, label: String) -> El {
 pub fn sheet(widget: &Widget, [width, height]: [f32; 2], ground: impl FnOnce() -> El) -> El {
     let page = el().size(width, height).clip_rounded(widget.corner());
     if widget.choice.see_through { page } else { page.child(ground()) }
-}
-
-fn spoken(chance: Option<ZeroToOne>) -> String {
-    chance_worth_saying(chance).map_or(String::new(), |chance| format!(", {chance} chance of rain"))
 }

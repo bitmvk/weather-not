@@ -92,6 +92,12 @@ fn every_design_has_an_id_of_its_own() {
     }
 }
 
+pub fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
+    const SPACE_AROUND_LETTERS: f32 = 1.0;
+    let share = |a: f32, wide: f32, b: f32, other: f32| (a + wide).min(b + other) - a.max(b);
+    share(ax, aw, bx, bw) > SPACE_AROUND_LETTERS && share(ay, ah, by, bh) > SPACE_AROUND_LETTERS
+}
+
 fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) {
     std::thread::scope(|scope| {
         for one in all {

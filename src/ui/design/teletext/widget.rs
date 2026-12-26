@@ -1,12 +1,14 @@
 use super::picture::{block_for_a_height, size_of_the_weather, weather};
 use super::setting::Setting;
 use super::widget_graph::graph;
-use super::widget_table::table;
-use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
+use super::widget_table;
+use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::barry::read_aloud;
-use crate::report::Headline;
+use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::wrapping::wrap;
-use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, sheet};
+use crate::ui::face::{
+    Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, facts_as_wide_as, on_tap, sheet,
+};
 use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::weather::Sky;
@@ -22,8 +24,8 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face),
-        Kind::Week if has_room_for_a_chart => table(&face, face.week()),
-        Kind::Hours if has_room_for_a_chart => table(&face, face.hours()),
+        Kind::Week if has_room_for_a_chart => widget_table::week(&face),
+        Kind::Hours if has_room_for_a_chart => widget_table::hours(&face),
         Kind::Graph if has_room_for_a_chart => graph(&face),
         Kind::Barry => barry(&face),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face),
@@ -136,21 +138,26 @@ fn words(face: &Face, [left, top]: [f32; 2], [width, height]: [f32; 2]) -> El {
     part.children(has_remark.then(|| col().absolute(SIDE, height - below).children(plain_rows(face, rows))))
 }
 
+pub fn width_of_plain_words(words: &str) -> f32 {
+    PLAIN.x(words.chars().count() as Columns)
+}
+
 fn forecast(face: &Face) -> El {
     let [width, height] = face.size;
-    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * SIDE, LEAST_WIDTH_OF_AN_HOUR);
-    let has_rain = !face.is_low() && hours.iter().any(|hour| hour.chance_worth_saying().is_some());
-    let tall = if has_rain { 66.0 } else { 50.0 };
+    let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_AN_HOUR, width_of_plain_words);
+    let hours = face.every_third_hour_that_fits(face.size[0] - 2.0 * SIDE, least_width);
     let wide = (width - 2.0 * SIDE) / hours.len() as f32;
+    let facts = if face.is_low() { None } else { facts_as_wide_as(wide, &hours, width_of_plain_words) };
+    let tall = if facts.is_some() { 66.0 } else { 50.0 };
     let color = |color| ink(face.widget, color);
     let hours = hours.into_iter().enumerate().map(|(i, hour)| {
-        let rain = || PLAIN.say(hour.chance_worth_saying().unwrap_or_default(), color(CYAN)).h(16.0);
+        let fact = facts.as_ref().map(|facts| PLAIN.say(&facts[i], color(CYAN)).h(16.0));
         let column = col()
             .absolute(SIDE + wide * i as f32, height - tall)
             .size(wide, tall)
             .child(PLAIN.say(&hour.name, color(GREEN)).h(16.0))
             .child(PLAIN.tall(face.report.units.temp(hour.high), color(WHITE)))
-            .children(has_rain.then(rain));
+            .children(fact);
         on_tap(column, hour.tap, hour.label)
     });
     face.sheet_that_opens_the_app(ground)
@@ -185,6 +192,12 @@ fn letters_of_the_number(face: &Face) -> f32 {
     face.temperature_now().chars().count() as f32
 }
 
+fn chosen_fact(face: &Face) -> Option<El> {
+    let FactBesideTheTemperature { name, value } = face.chosen_fact_beside_the_temperature()?;
+    let words = row().gap(PLAIN.letter).child(PLAIN.say(name, ink(face.widget, CYAN)));
+    Some(words.child(PLAIN.say(value, ink(face.widget, WHITE))).h(HEIGHT_OF_A_PLAIN_ROW))
+}
+
 fn temperature_beside_the_words(face: &Face, top: f32) -> [El; 2] {
     const PART_FOR_THE_TEMPERATURE: f32 = 0.36;
     let ([width, height], left) = (face.size, face.size[0] * PART_FOR_THE_TEMPERATURE);
@@ -198,7 +211,8 @@ fn temperature_beside_the_words(face: &Face, top: f32) -> [El; 2] {
         .justify_center()
         .gap(6.0)
         .child(picture_of_now(face, block))
-        .child(number(face, times));
+        .child(number(face, times))
+        .children(chosen_fact(face));
     [part, words(face, [left, top], [width - left, room])]
 }
 
@@ -212,12 +226,17 @@ fn temperature_under_the_words(face: &Face, top: f32) -> Vec<El> {
     let beside = if has_picture { ROOM_FOR_THE_PICTURE } else { 0.0 };
     let most = (width - 2.0 * SIDE - beside) / letters_of_the_number(face) / PLAIN.letter;
     let times = if is_tight { 1.5 } else { most.min(MOST_TIMES_AS_BIG) };
-    let foot = times * HEIGHT_OF_A_PLAIN_ROW + 16.0;
+    let fact = chosen_fact(face).filter(|_| !is_tight);
+    let below_the_number = if fact.is_some() { HEIGHT_OF_A_PLAIN_ROW + 2.0 } else { 0.0 };
+    let foot = times * HEIGHT_OF_A_PLAIN_ROW + 16.0 + below_the_number;
     let mut parts =
         vec![words(face, [0.0, top], [width, room - foot]), number(face, times).absolute(SIDE, height - foot + 2.0)];
     if has_picture {
         let left = width - SIDE - size_of_the_weather(BLOCK)[0];
-        parts.push(picture_of_now(face, BLOCK).absolute(left, height - foot + (foot - 14.0 - 31.0) / 2.0));
+        parts.push(
+            picture_of_now(face, BLOCK).absolute(left, height - foot + (foot - below_the_number - 14.0 - 31.0) / 2.0),
+        );
     }
+    parts.extend(fact.map(|fact| fact.absolute(SIDE, height - 12.0 - HEIGHT_OF_A_PLAIN_ROW)));
     parts
 }

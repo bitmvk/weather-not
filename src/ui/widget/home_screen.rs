@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(settings.widget(&placed).level, Some(Level::OnAir), "from before each had its own");
         assert_eq!(settings.widget(&placed).kind(), Kind::Graph, "as in Android's list");
         let spot = Spot::of(&home_screen_in_the_rain().1.place.unwrap());
-        let choice = Choice { kind: Some(Kind::Week), spot, level: None, see_through: true };
+        let choice = Choice { kind: Some(Kind::Week), spot, level: None, see_through: true, fact: None };
         settings.widgets.insert(4, choice.clone());
         let read: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
         assert_eq!(read.widget(&placed), choice);

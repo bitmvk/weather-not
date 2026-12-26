@@ -1,6 +1,7 @@
 use super::widget::{
-    GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, name_of_a_chosen_place,
-    print_width, rain_rising_from_the_bottom, warning_or_comment,
+    GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, facts_under,
+    name_of_a_chosen_place, print_a_fact, print_width, rain_rising_from_the_bottom, warning_or_comment,
+    width_of_a_fact,
 };
 use crate::barry::Scene;
 use crate::interpolation::{lerp, smoothstep};
@@ -24,7 +25,7 @@ pub fn week(face: &Face) -> El {
         let noon = report.place.sun_at(day.noon());
         Look::of_day(report.place, report.forecast, day).mood.light_and_ground_under_the_hours(noon)
     };
-    ribbon(face, face.week(), report.days.iter().map(light).collect(), report.about_week())
+    ribbon(face, face.week(), LEAST_WIDTH_OF_A_COLUMN, report.days.iter().map(light).collect(), report.about_week())
 }
 
 pub fn hours(face: &Face) -> El {
@@ -35,7 +36,8 @@ pub fn hours(face: &Face) -> El {
         Look::of(hour, scene, sun).mood.light_and_ground_under_the_hours(sun)
     };
     let as_forecast = report.forecast.next_24_hours(report.time);
-    ribbon(face, face.hours(), as_forecast.iter().map(light).collect(), report.about_hours())
+    let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_A_COLUMN, width_of_a_fact);
+    ribbon(face, face.hours(), least_width, as_forecast.iter().map(light).collect(), report.about_hours())
 }
 
 struct Ribbon<'a> {
@@ -51,11 +53,12 @@ struct Ribbon<'a> {
     has_lows: bool,
     has_skies: bool,
     may_rain: bool,
+    facts: Option<Vec<String>>,
 }
 
-fn ribbon(face: &Face, mut parts: Vec<Part>, mut lights: Vec<[Rgb; 2]>, comment: Option<&str>) -> El {
+fn ribbon(face: &Face, mut parts: Vec<Part>, least_width: f32, mut lights: Vec<[Rgb; 2]>, comment: Option<&str>) -> El {
     let [width, height] = face.size;
-    let that_fit = ((width / LEAST_WIDTH_OF_A_COLUMN) as usize).max(2);
+    let that_fit = ((width / least_width) as usize).max(2);
     parts.truncate(that_fit);
     lights.truncate(that_fit);
     let count = parts.len();
@@ -109,7 +112,8 @@ impl<'a> Ribbon<'a> {
         let may_rain = !face.is_low() && parts.iter().any(|part| part.chance_worth_saying().is_some());
         let has_lows = parts.iter().any(|part| part.low.is_some());
         let has_skies = !face.is_low() || (!has_lows && head == 0.0);
-        let room_for_rain = if may_rain { 28.0 } else { 8.0 };
+        let facts = if face.is_low() { None } else { facts_under(&parts, width / parts.len() as f32) };
+        let room_for_facts = if facts.is_some() { 28.0 } else { 8.0 };
         let room_for_lows = if has_lows { 20.0 } else { 0.0 };
         let Extent { least: coldest, most: warmest } = temperatures_of(&parts);
         let something_to_see_under_the_coldest_hour = ((warmest - coldest) * 0.5).max(2.0);
@@ -119,12 +123,13 @@ impl<'a> Ribbon<'a> {
             column: width / parts.len() as f32,
             head,
             top: head + if has_skies { 74.0 } else { 46.0 },
-            bottom: height - room_for_rain - room_for_lows,
+            bottom: height - room_for_facts - room_for_lows,
             warmest,
             coldest: if has_lows { coldest } else { coldest - something_to_see_under_the_coldest_hour },
             has_lows,
             has_skies,
             may_rain,
+            facts,
             parts,
         }
     }
@@ -195,7 +200,7 @@ impl<'a> Ribbon<'a> {
             let is_first = i == 0;
             let low = part.low.map(|low| at(below, print(units.temp(low), 13.5, 400.0, ink)));
             let sky = || at(30.0, sky_icon(part.sky, part.is_dark, 21.0, ink));
-            let rain = || at(tall - 23.0, print(part.chance_worth_saying().unwrap_or_default(), 11.5, 600.0, ink));
+            let fact = self.facts.as_ref().map(|facts| at(tall - 23.0, print_a_fact(&facts[i], ink.into())));
             let column = el()
                 .absolute(self.column * i as f32, self.head)
                 .size(self.column, tall)
@@ -203,7 +208,7 @@ impl<'a> Ribbon<'a> {
                 .child(at(above, print(units.temp(part.high), 15.0, 700.0, ink)))
                 .children(low)
                 .children(self.has_skies.then(sky))
-                .children(self.may_rain.then(rain));
+                .children(fact);
             on_tap(column, part.tap, part.label.clone())
         };
         self.parts.iter().enumerate().map(column).collect()
