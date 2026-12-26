@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 const SETTINGS_FILE: &str = "settings.json";
+const FOLDER_ON_A_COMPUTER: &str = if cfg!(test) { "weather-not-tests" } else { "weather-not" };
 const FORECAST_FILE_PREFIX: &str = "forecast_";
 const LEAST_TIME_LEFT_IN_A_SAVED_FORECAST: i64 = DAY;
 
@@ -168,7 +169,7 @@ fn folder() -> PathBuf {
     if let Some(folder) = rune::android::files_dir() {
         return folder;
     }
-    std::env::temp_dir().join("weather-not")
+    std::env::temp_dir().join(FOLDER_ON_A_COMPUTER)
 }
 
 pub fn read<T: DeserializeOwned>(name: &str) -> Option<T> {
@@ -215,6 +216,11 @@ mod tests {
 
     fn glasgow() -> Place {
         Place { follows_the_phone: false, ..place::nearest_built_in_town(55.86, -4.25).unwrap() }
+    }
+
+    #[test]
+    fn tests_save_where_no_app_reads() {
+        assert_eq!(folder().file_name().unwrap(), "weather-not-tests");
     }
 
     #[test]
