@@ -100,6 +100,7 @@ fn theme(s: &State) -> Theme {
         least_for_a_finger: 0.0,
         least_letters: 0.0,
         margin: 20.0,
+        navigation_bar_on_every_main_page: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: colors.quiet(),
             edge: colors.quiet(),

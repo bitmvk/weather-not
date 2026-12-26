@@ -31,7 +31,7 @@ impl Layout {
             width,
             height,
             top: top + MARGIN,
-            bottom_inset: bottom.max(4.0) + MARGIN,
+            bottom_inset: bottom.max(4.0) + t.navigation_bar_on_every_main_page.unwrap_or(0.0) + MARGIN,
             key: key::height(t),
             buttons_over_the_tape: height_of_a_small_button(t) + height_for_a_thumb(t),
         }

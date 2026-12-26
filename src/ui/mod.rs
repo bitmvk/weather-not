@@ -90,10 +90,14 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         };
         root = root.child(only_the_top_takes_touches(layer, i + 1 < s.pages.len()));
     }
-    if s.pages.is_empty() {
-        root = root.child(only_the_top_takes_touches((s.design().bar)(s, cx), false));
+    let cities = bar::cities(s, cx);
+    let bar = || (s.design().bar)(s, cx);
+    if s.theme().navigation_bar_on_every_main_page.is_some() {
+        let is_a_main_page = matches!(s.pages.last(), None | Some(Page::Map));
+        root.children(cities).children(is_a_main_page.then(bar))
+    } else {
+        root.children(s.pages.is_empty().then(|| only_the_top_takes_touches(bar(), false))).children(cities)
     }
-    root.children(bar::cities(s, cx))
 }
 
 fn day(s: &State, cx: &Cx<State>, start: UnixSeconds) -> El {

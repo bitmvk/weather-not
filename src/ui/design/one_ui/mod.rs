@@ -8,7 +8,6 @@ use crate::ui::app::State;
 use crate::ui::parts::family;
 use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Colours, MARGIN, SUB_HEADER, TITLE_IN_THE_BAR};
-use rune::Live;
 
 pub const DESIGN: Design = Design {
     id: "one-ui",
@@ -27,19 +26,7 @@ pub const DESIGN: Design = Design {
 
 #[derive(Default)]
 pub struct Own {
-    home: HowFarTheTopHasGone,
-    day: HowFarTheTopHasGone,
-}
-
-pub struct HowFarTheTopHasGone {
-    height_of_the_viewing_area: Live<f32>,
-    title_in_the_bar: Live<f32>,
-}
-
-impl Default for HowFarTheTopHasGone {
-    fn default() -> Self {
-        HowFarTheTopHasGone { height_of_the_viewing_area: Live::new(0.0), title_in_the_bar: Live::new(0.0) }
-    }
+    pub is_menu_open: bool,
 }
 
 const CORNER_OF_A_BUTTON: f32 = 18.0;
@@ -49,7 +36,7 @@ fn theme(s: &State) -> Theme {
     Theme {
         page: colours.page,
         bar_and_cities: colours.page,
-        panel_over_the_map: colours.block,
+        panel_over_the_map: colours.plain_block,
         ink: colours.ink,
         picked: colours.button.ground,
         ink_on_picked: colours.button.ink,
@@ -69,9 +56,10 @@ fn theme(s: &State) -> Theme {
         least_for_a_finger: LEAST_FOR_A_FINGER,
         least_letters: 11.0,
         margin: MARGIN,
+        navigation_bar_on_every_main_page: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: colours.quiet,
-            box_ground: colours.block,
+            box_ground: colours.plain_block,
             edge: colours.line,
             layer_that_is_on: colours.track,
             ink_on_a_layer: colours.ink,

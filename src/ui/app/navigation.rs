@@ -18,7 +18,8 @@ impl State {
         }
         let has_closed_something_on_the_page = match self.pages.last() {
             Some(Page::Map) => self.map.close(),
-            None | Some(Page::Day(_)) => self.hour.take().is_some(),
+            None => std::mem::take(&mut self.one_ui.is_menu_open) || self.hour.take().is_some(),
+            Some(Page::Day(_)) => self.hour.take().is_some(),
             Some(_) => false,
         };
         if has_closed_something_on_the_page {
@@ -111,7 +112,7 @@ impl State {
         }
     }
 
-    fn go_home(&mut self) {
+    pub fn go_home(&mut self) {
         while self.cities_open || !self.pages.is_empty() {
             self.back();
         }

@@ -2,19 +2,16 @@ mod air;
 mod card;
 mod hours;
 mod letters;
-mod week;
 pub mod widget;
 
 pub use air::{Climate, FindTheWeather, WeatherBehindAPage, sky_over, weather_that_leaves_as_the_page_scrolls};
 pub use card::Marks;
-pub use hours::{hours, hours_and_what_their_card_may_reach_over};
+pub use hours::{HoursInABlock, hours_in_a_block};
 pub use letters::{Letters, Size};
-pub use week::week;
 
-use crate::report::{Detail, NextTwoHours};
+use crate::report::{NextTwoHours, Subject};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{Icon, SkyInks, wind_arrow};
-use crate::ui::theme::Group;
 use crate::units::DegreesFromNorth;
 use rune::{Color, Curve, Cx, El, col, el, row};
 
@@ -31,7 +28,6 @@ pub fn times_the_letters<S>(cx: &Cx<S>) -> f32 {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
     pub weight_of_a_name: f32,
-    pub value: Size,
     pub title: Size,
     pub body: Size,
     pub small: Size,
@@ -66,13 +62,10 @@ pub struct Shadow {
 
 #[derive(Clone, Copy, Debug)]
 pub struct LookOfTheHours {
-    pub now: Pair,
-    pub sun: Pair,
+    pub now: Option<OnIts>,
     pub icon_of_the_sun: Rgb,
-    pub corner_of_the_sun: Option<f32>,
     pub picked: Rgb,
-    pub around_the_picked: Rgb,
-    pub corner_when_picked: f32,
+    pub corner_of_a_row: f32,
     pub thickness_of_the_line: f32,
 }
 
@@ -87,7 +80,7 @@ pub struct Look {
     pub accent: Rgb,
     pub track: Rgb,
     pub sky: SkyInks,
-    pub group: Group,
+    pub corner: f32,
     pub strength_of_a_ground: f32,
     pub hours: LookOfTheHours,
     pub card: Card,
@@ -103,25 +96,8 @@ impl Look {
         (self.width - 2.0 * self.margin).max(1.0)
     }
 
-    fn has_letters_that_need_the_whole_width(&self) -> bool {
+    pub fn has_letters_that_need_the_whole_width(&self) -> bool {
         self.letters.times >= LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH
-    }
-
-    pub fn item(&self, index: usize, count: usize) -> El {
-        row()
-            .w_full()
-            .min_h(LEAST_FOR_A_FINGER)
-            .px(self.padding)
-            .py(12.0)
-            .gap(12.0)
-            .items_center()
-            .corners(self.group.corners([index, count], [0, 1]))
-            .fill(self.ground_of_a_block())
-            .children(self.group.line_above(index, self.padding))
-    }
-
-    pub fn group(&self, items: impl IntoIterator<Item = El>) -> El {
-        col().w_full().px(self.margin).gap(self.group.gap).children(items)
     }
 
     fn wind(&self, words: String, from: DegreesFromNorth, ink: Rgb) -> El {
@@ -133,7 +109,7 @@ impl Look {
         size * self.letters.times.clamp(1.0, MOST_TIMES)
     }
 
-    fn rain(&self, words: String, ink: Rgb) -> Option<El> {
+    pub fn rain(&self, words: String, ink: Rgb) -> Option<El> {
         let words = Some(words).filter(|words| !words.is_empty())?;
         let size = self.letters.height(self.sizes.small) * 0.8;
         let words = self.letters.say(words, self.sizes.small.weighing(700.0), ink);
@@ -160,28 +136,30 @@ impl Look {
             .child(row().w_full().justify_between().child(time("Now")).child(time("+1 hour")).child(time("+2 hours")))
     }
 
-    pub fn details(&self, details: &[Detail]) -> El {
+    pub fn two_by_two(&self, gap: f32, tiles: Vec<El>) -> El {
         let columns = if self.has_letters_that_need_the_whole_width() { 1 } else { 2 };
-        let rows = details.len().div_ceil(columns);
-        self.group(details.chunks(columns).enumerate().map(|(i, pair)| {
-            let tiles = pair.iter().enumerate().map(|(k, detail)| {
-                self.tile(detail).corners(self.group.corners([i, rows], [k, pair.len()])).fill(self.ground_of_a_block())
-            });
-            let line = self.group.line_above(i, self.padding);
-            row().w_full().items_stretch().gap(self.group.gap).children(tiles).children(line)
-        }))
+        let mut tiles = tiles.into_iter();
+        let rows = std::iter::from_fn(|| {
+            let pair: Vec<El> = tiles.by_ref().take(columns).collect();
+            (!pair.is_empty()).then(|| row().w_full().items_stretch().gap(gap).children(pair))
+        });
+        col().w_full().px(self.margin).gap(gap).children(rows.collect::<Vec<_>>())
     }
+}
 
-    fn tile(&self, Detail { value, name, note }: &Detail) -> El {
-        let note = Some(note).filter(|note| !note.is_empty());
-        col()
-            .grow(1.0)
-            .flex_basis(0.0)
-            .min_w(0.0)
-            .px(self.padding)
-            .py(14.0)
-            .child(self.letters.tell(*name, self.sizes.small, self.inks.quiet))
-            .child(self.letters.tell(value, self.sizes.value, self.inks.ink))
-            .children(note.map(|note| self.letters.tell(note, self.sizes.small, self.inks.quiet)))
+pub fn icon_of(subject: Subject) -> Icon {
+    match subject {
+        Subject::Humidity => Icon::Drop,
+        Subject::DewPoint => Icon::Dew,
+        Subject::PeakUv => Icon::Sunny,
+        Subject::AirQuality => Icon::Leaf,
+        Subject::Pressure => Icon::Dial,
+        Subject::Visibility => Icon::Eye,
+        Subject::GustsNow | Subject::TopGust => Icon::Gusts,
+        Subject::WindNow | Subject::StrongestWind => Icon::Wind,
+        Subject::CloudCover => Icon::Cloud,
+        Subject::Daylight | Subject::NextSunrise => Icon::Horizon,
+        Subject::LikelyRange => Icon::Heat,
+        Subject::RainAndSnow => Icon::Rain,
     }
 }

@@ -115,17 +115,32 @@ pub fn name_of_the_city(s: &State) -> &str {
 }
 
 pub fn bar_across_the_bottom([settings, city, map]: [El; 3], name_of_the_city: &str) -> El {
-    let button = |look: El, label: String, press: fn(&mut State, &mut Tx)| {
-        look.h_full().center().role("button").label(label).tap(press)
-    };
     row()
         .key("bar")
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
         .claims_drag_axis(true)
-        .on_drag(State::swipe_bar)
-        .child(button(settings, "Settings".into(), |s, _| s.open(Page::Settings)))
-        .child(button(city, format!("{name_of_the_city}. Choose a city."), |s, _| s.open_cities()).grow(1.0).min_w(0.0))
-        .child(button(map, "Open the map".into(), |s, _| s.open_map()))
+        .on_drag(State::swipe_to_another_city)
+        .child(button_that_opens_the_settings(settings).h_full())
+        .child(button_that_opens_the_cities(city, name_of_the_city).h_full().grow(1.0).min_w(0.0))
+        .child(button_that_opens_the_map(map).h_full())
+}
+
+pub fn button_that_opens_the_settings(look: El) -> El {
+    look.center().role("button").label("Settings").tap(|s, _| s.open(Page::Settings))
+}
+
+pub fn button_that_opens_the_cities(look: El, name_of_the_city: &str) -> El {
+    look.center().role("button").label(format!("{name_of_the_city}. Choose a city.")).tap(|s, _| s.open_cities())
+}
+
+pub fn button_that_opens_the_map(look: El) -> El {
+    look.center().role("button").label("Open the map").tap(|s, _| s.open_map())
+}
+
+pub fn button_that_leaves_the_day(look: El) -> El {
+    look.center().role("button").label("Back to now").tap(|s, _| {
+        s.leave_the_day();
+    })
 }
 
 impl State {

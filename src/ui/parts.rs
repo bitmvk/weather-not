@@ -104,6 +104,16 @@ pub enum Icon {
     Map,
     Satellite,
     Warning,
+    Arrow,
+    More,
+    ListOfCities,
+    Sunny,
+    Clock,
+    Calendar,
+    Leaf,
+    Dial,
+    Eye,
+    Horizon,
 }
 
 impl Icon {
@@ -118,6 +128,22 @@ impl Icon {
             Icon::Down => "M5 9.5L12 15.5L19 9.5",
             Icon::Back => "M14.5 5L8 12L14.5 19",
             Icon::Warning => "M12 3.5L21.5 20H2.5L12 3.5M12 10V14.5M12 17.2V17.3",
+            Icon::Arrow => "M20 12H4.5M11 5L4 12L11 19",
+            Icon::More => "M12 5V5.1M12 12V12.1M12 19V19.1",
+            Icon::ListOfCities => {
+                "M4 6H14M4 12H10M4 18H10M17.5 21C14.5 17.6 13.6 16 13.6 14.2A3.9 3.9 0 0 1 21.4 14.2C21.4 16 20.5 17.6 17.5 21M17.5 14.2V14.3"
+            }
+            Icon::Sunny => {
+                "M7.5 12A4.5 4.5 0 1 0 16.5 12A4.5 4.5 0 1 0 7.5 12M12 2.5V4.5M12 19.5V21.5M2.5 12H4.5M19.5 12H21.5M5.3 5.3L6.7 6.7M17.3 17.3L18.7 18.7M5.3 18.7L6.7 17.3M17.3 6.7L18.7 5.3"
+            }
+            Icon::Clock => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M12 7V12L15.5 14",
+            Icon::Calendar => "M4 6.5H20V20H4V6.5M4 10.5H20M8 4V7M16 4V7",
+            Icon::Leaf => "M5 19C4 11 9 5 20 4C20.5 14 15.5 20 8 18M5 19C7.5 14.5 10.5 11.8 14.5 10",
+            Icon::Dial => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M12 12.5L15.5 8.5M7 15.5H17",
+            Icon::Eye => {
+                "M2.5 12C6 6.5 9 5.5 12 5.5C15 5.5 18 6.5 21.5 12C18 17.5 15 18.5 12 18.5C9 18.5 6 17.5 2.5 12M9.2 12A2.8 2.8 0 1 0 14.8 12A2.8 2.8 0 1 0 9.2 12"
+            }
+            Icon::Horizon => "M7 17A5 5 0 0 1 17 17M2.5 17H4M20 17H21.5M12 6V8M4.6 9.6L6 11M19.4 9.6L18 11M5 21H19",
             Icon::Close => "M6 6L18 18M18 6L6 18",
             Icon::Pin => {
                 "M12 21C7 15.5 5 12.5 5 9.5A7 7 0 0 1 19 9.5C19 12.5 17 15.5 12 21M9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5"
@@ -159,8 +185,16 @@ impl Icon {
         }
     }
 
+    fn thickness(self) -> f32 {
+        match self {
+            Icon::More => 4.0,
+            _ => 1.9,
+        }
+    }
+
     pub fn draw(self, size: f32, color: impl Into<Color>) -> El {
-        let shape = Shape::new().stroke_svg(self.path(), 1.9, LineCap::Round, color.into()).view_box(GRID, GRID);
+        let shape =
+            Shape::new().stroke_svg(self.path(), self.thickness(), LineCap::Round, color.into()).view_box(GRID, GRID);
         canvas(shape).size(size, size)
     }
 }

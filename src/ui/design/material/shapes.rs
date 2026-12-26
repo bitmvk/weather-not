@@ -1,21 +1,32 @@
 use crate::ui::palette::Rgb;
+use crate::units::ZeroToOne;
 use rune::{El, Shape, canvas};
 use std::f32::consts::TAU;
 
 const POINTS: usize = 180;
 
-pub fn edge_of_a_cookie(size: f32) -> Vec<[f32; 2]> {
-    const BITES: f32 = 9.0;
-    const DEPTH_OF_A_BITE: f32 = 0.045;
-    let middle = size / 2.0;
-    let edge = |i: usize| {
-        let turn = i as f32 / POINTS as f32 * TAU;
-        let radius = middle * (1.0 - DEPTH_OF_A_BITE + DEPTH_OF_A_BITE * (BITES * turn).cos());
-        [middle + radius * turn.sin(), middle - radius * turn.cos()]
-    };
-    (0..POINTS).map(edge).collect()
+#[derive(Clone, Copy)]
+pub struct Outline {
+    lobes: f32,
+    depth: ZeroToOne,
 }
 
-pub fn cookie(size: f32, color: Rgb) -> El {
-    canvas(Shape::new().fill(edge_of_a_cookie(size), color.into())).size(size, size)
+impl Outline {
+    pub const COOKIE_OF_NINE: Outline = Outline { lobes: 9.0, depth: 0.045 };
+    pub const COOKIE_OF_TWELVE: Outline = Outline { lobes: 12.0, depth: 0.04 };
+    pub const CLOVER: Outline = Outline { lobes: 4.0, depth: 0.09 };
+
+    pub fn around(self, [x, y]: [f32; 2], across: f32) -> Vec<[f32; 2]> {
+        let Outline { lobes, depth } = self;
+        let edge = |i: usize| {
+            let turn = i as f32 / POINTS as f32 * TAU;
+            let radius = across / 2.0 * (1.0 - depth + depth * (lobes * turn).cos());
+            [x + radius * turn.sin(), y - radius * turn.cos()]
+        };
+        (0..POINTS).map(edge).collect()
+    }
+}
+
+pub fn filled(outline: Outline, size: f32, color: Rgb) -> El {
+    canvas(Shape::new().fill(outline.around([size / 2.0; 2], size), color.into())).size(size, size)
 }

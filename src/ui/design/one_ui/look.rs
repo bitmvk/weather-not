@@ -9,16 +9,16 @@ use crate::ui::sky;
 use crate::ui::theme::Group;
 use rune::{Curve, Cx, Easing};
 
-pub const TEMPERATURE: Size = Size::new(76.0, 84.0, 400.0);
-pub const TITLE_OF_THE_PAGE: Size = Size::new(26.0, 34.0, 600.0);
+pub const TEMPERATURE: Size = Size::new(72.0, 80.0, 400.0);
+pub const TITLE_OF_THE_PAGE: Size = Size::new(22.0, 28.0, 700.0);
 pub const TITLE_IN_THE_BAR: Size = Size::new(20.0, 28.0, 600.0);
-pub const VALUE: Size = Size::new(22.0, 30.0, 600.0);
+pub const VALUE: Size = Size::new(24.0, 30.0, 600.0);
 pub const TITLE: Size = Size::new(17.0, 24.0, 600.0);
 pub const BODY: Size = Size::new(15.0, 21.0, 400.0);
 pub const SUB_HEADER: Size = Size::new(14.0, 20.0, 600.0);
-pub const SMALL: Size = Size::new(12.0, 16.0, 400.0);
+pub const SMALL: Size = Size::new(13.0, 18.0, 400.0);
 
-const SIZES: Sizes = Sizes { weight_of_a_name: 600.0, value: VALUE, title: TITLE, body: BODY, small: SMALL };
+const SIZES: Sizes = Sizes { weight_of_a_name: 600.0, title: TITLE, body: BODY, small: SMALL };
 
 pub const TEXT_FROM_THE_EDGE: f32 = 24.0;
 pub const MARGIN: f32 = 10.0;
@@ -30,6 +30,9 @@ pub struct Colours {
     pub sky: [Rgb; 3],
     pub page: Rgb,
     pub block: Rgb,
+    pub strength_of_a_block: f32,
+    pub plain_block: Rgb,
+    pub pill: Rgb,
     pub ink: Rgb,
     pub quiet: Rgb,
     pub line: Rgb,
@@ -43,8 +46,6 @@ pub struct Colours {
     pub gold: Rgb,
     pub icons: SkyInks,
 }
-
-pub const STRENGTH_OF_A_BLOCK: f32 = 0.8;
 
 const LIGHT_SKIES: Climate<3> = Climate {
     clear: [0x62B2F7, 0xA5D3FA, 0xD8ECFC],
@@ -72,6 +73,9 @@ const LIGHT: Colours = Colours {
     sky: [WHITE; 3],
     page: rgb(0xF6F6F8),
     block: WHITE,
+    strength_of_a_block: 0.56,
+    plain_block: WHITE,
+    pill: WHITE,
     ink: rgb(0x17171A),
     quiet: rgb(0x2B2F38),
     line: rgb(0xE6E6EA),
@@ -90,6 +94,9 @@ const DARK: Colours = Colours {
     sky: [rgb(0); 3],
     page: rgb(0x000000),
     block: rgb(0x1C1C1E),
+    strength_of_a_block: 0.5,
+    plain_block: rgb(0x1C1C1E),
+    pill: rgb(0x1C1C1E),
     ink: rgb(0xFAFAFA),
     quiet: rgb(0xDDE3EC),
     line: rgb(0x343438),
@@ -109,14 +116,17 @@ impl Colours {
         let (skies, plain, white_in_a_block) =
             if appearance.is_dark { (&DARK_SKIES, DARK, 0.1) } else { (&LIGHT_SKIES, LIGHT, 0.72) };
         let sky @ [_, middle, foot] = skies.under(sky);
-        let block = middle.mix(WHITE, white_in_a_block);
+        let plain_block = middle.mix(WHITE, white_in_a_block);
+        let block = if appearance.is_dark { foot.mix(rgb(0), 0.5) } else { WHITE };
         Colours {
             sky,
             page: foot,
             block,
-            line: block.mix(plain.ink, 0.12),
-            card: block.mix(WHITE, 0.06),
-            picked: block.mix(plain.accent, 0.16),
+            plain_block,
+            pill: plain_block.mix(WHITE, 0.08),
+            line: plain_block.mix(plain.ink, 0.12),
+            card: plain_block.mix(WHITE, 0.06),
+            picked: plain_block.mix(plain.accent, 0.16),
             ..plain
         }
     }
@@ -156,16 +166,13 @@ impl Look {
             accent,
             track: colours.track,
             sky: colours.icons,
-            strength_of_a_ground: STRENGTH_OF_A_BLOCK,
-            group: colours.group(),
+            strength_of_a_ground: colours.strength_of_a_block,
+            corner: CORNER,
             hours: LookOfTheHours {
-                now: in_a_block,
-                sun: in_a_block,
+                now: None,
                 icon_of_the_sun: colours.gold,
-                corner_of_the_sun: None,
                 picked: colours.picked,
-                around_the_picked: colours.picked,
-                corner_when_picked: 0.0,
+                corner_of_a_row: 18.0,
                 thickness_of_the_line: 4.0,
             },
             card: Card {
@@ -197,11 +204,16 @@ mod tests {
                 let sun = SunHeight { degrees: degrees as f32, is_climbing: true };
                 let colours = Colours::of(&appearance, &sky::Look::sample_under(scene, sun));
                 let what = format!("{scene:?} {degrees} dark {is_dark}");
-                let over_the_sky = colours.sky.map(|sky| sky.mix(colours.block, STRENGTH_OF_A_BLOCK));
+                let over_the_sky = colours.sky.map(|sky| sky.mix(colours.block, colours.strength_of_a_block));
                 let read = |ink: Rgb, ground: Rgb, least: f32| {
                     assert!(ink.contrast(ground) >= least, "{what}: {ink:?} on {ground:?}: {}", ink.contrast(ground));
                 };
-                for ground in colours.sky.into_iter().chain(over_the_sky).chain([colours.card, colours.picked]) {
+                for ground in colours.sky.into_iter().chain(over_the_sky).chain([
+                    colours.card,
+                    colours.picked,
+                    colours.pill,
+                    colours.plain_block,
+                ]) {
                     read(colours.ink, ground, LEAST);
                     read(colours.quiet, ground, LEAST);
                 }

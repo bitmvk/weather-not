@@ -53,6 +53,7 @@ fn theme(s: &State) -> Theme {
         least_for_a_finger: LEAST_FOR_A_FINGER,
         least_letters: 11.0,
         margin: look::MARGIN,
+        navigation_bar_on_every_main_page: Some(pages::NAVIGATION_BAR),
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: roles.on_surface_variant,
             box_ground: roles.item,

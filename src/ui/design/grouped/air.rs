@@ -43,12 +43,17 @@ pub fn sky_over(s: &State) -> sky::Look {
 
 pub struct WeatherBehindAPage {
     pub share_in_sight: Live<f32>,
-    pub is_gone: bool,
+    pub share_of_the_bar_over_the_page: Live<f32>,
+    is_gone: bool,
 }
 
 impl Default for WeatherBehindAPage {
     fn default() -> WeatherBehindAPage {
-        WeatherBehindAPage { share_in_sight: Live::new(1.0), is_gone: false }
+        WeatherBehindAPage {
+            share_in_sight: Live::new(1.0),
+            share_of_the_bar_over_the_page: Live::new(0.0),
+            is_gone: false,
+        }
     }
 }
 
@@ -60,15 +65,14 @@ impl WeatherBehindAPage {
 
 pub type FindTheWeather = fn(&mut State) -> &mut WeatherBehindAPage;
 
-pub fn weather_that_leaves_as_the_page_scrolls(
-    scroll: El,
-    weather: FindTheWeather,
-    share_in_sight_at: impl Fn(ScrollPos) -> f32 + 'static,
-) -> El {
+pub fn weather_that_leaves_as_the_page_scrolls(scroll: El, weather: FindTheWeather) -> El {
+    const GONE_AFTER: f32 = 200.0;
+    const THE_BAR_IS_THERE_AFTER: f32 = 24.0;
     scroll.on_scroll_offset_state(move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
         let weather = weather(s);
-        let share = share_in_sight_at(at).clamp(0.0, 1.0);
+        let share = (1.0 - at.offset[1] / GONE_AFTER).clamp(0.0, 1.0);
         weather.share_in_sight.set(share);
+        weather.share_of_the_bar_over_the_page.set((at.offset[1] / THE_BAR_IS_THERE_AFTER).clamp(0.0, 1.0));
         let is_gone = share == 0.0;
         if std::mem::replace(&mut weather.is_gone, is_gone) == is_gone {
             tx.live_only();

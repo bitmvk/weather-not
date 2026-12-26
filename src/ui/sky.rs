@@ -16,6 +16,12 @@ pub struct Look {
     pub effects: Effects,
 }
 
+pub struct SoftSky<'a> {
+    pub from_the_top: [Rgb; 3],
+    pub share_in_sight: &'a Live<f32>,
+    pub below_the_clock: f32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Effects {
     pub sun: ZeroToOne,
@@ -132,25 +138,28 @@ impl Look {
     }
 
     pub fn draw(&self, is_moving: bool) -> El {
-        let whole = |all: Parameters| all.with("SHARE_IN_SIGHT", &[1.0]);
+        let whole = |all: Parameters| all.with("SHARE_IN_SIGHT", &[1.0]).with("BELOW_THE_CLOCK", &[0.0]);
         self.draw_on([self.sky; 3], 0.0, whole, is_moving)
     }
 
-    pub fn draw_in_soft_colours(&self, from_the_top: [Rgb; 3], share_in_sight: &Live<f32>, is_moving: bool) -> El {
-        let share = |all: Parameters| all.with_live("SHARE_IN_SIGHT", share_in_sight);
-        self.draw_on(from_the_top, 1.0, share, is_moving)
+    pub fn draw_in_soft_colours(&self, behind: SoftSky, is_moving: bool) -> El {
+        let SoftSky { from_the_top, share_in_sight, below_the_clock } = behind;
+        let live = |all: Parameters| {
+            all.with_live("SHARE_IN_SIGHT", share_in_sight).with("BELOW_THE_CLOCK", &[below_the_clock])
+        };
+        self.draw_on(from_the_top, 1.0, live, is_moving)
     }
 
     fn draw_on(
         &self,
         [top, middle, foot]: [Rgb; 3],
         softness: ZeroToOne,
-        with_share_in_sight: impl FnOnce(Parameters) -> Parameters,
+        with_the_rest: impl FnOnce(Parameters) -> Parameters,
         is_moving: bool,
     ) -> El {
         static SOURCE: Source = Source::new(include_str!("sky.wgsl"), &[]);
         let effects = &self.effects;
-        let shader = with_share_in_sight(Parameters::default())
+        let shader = with_the_rest(Parameters::default())
             .with("TOP", &top.0)
             .with("MIDDLE", &middle.0)
             .with("FOOT", &foot.0)

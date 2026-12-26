@@ -76,10 +76,12 @@ fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
         .child(t.print(kind.topic().name(), 15.0, 750.0, t.ink))
         .children(kind.type_name().map(|name| t.print(name, 13.5, 550.0, t.soft_ink(0.8))))
         .child(if is_open { Icon::Down } else { Icon::Up }.draw(14.0, t.soft_ink(0.8)));
-    let back = round_button(t, Icon::Back, "Back", |s, _| {
-        s.back();
+    let back = t.navigation_bar_on_every_main_page.is_none().then(|| {
+        round_button(t, Icon::Back, "Back", |s, _| {
+            s.back();
+        })
     });
-    row().key("buttons").gap(GAP).child(back).child(what_is_on)
+    row().key("buttons").gap(GAP).children(back).child(what_is_on)
 }
 
 fn sheet(s: &State, t: &Theme, width: f32) -> El {

@@ -112,10 +112,11 @@ pub fn week(g: Grid, report: &Report) -> El {
 pub fn details(g: Grid, details: &[Detail]) -> El {
     const NAMES_DOTS_AND_VALUES: usize = 26;
     const SPACES: usize = 2;
-    let rows = details.iter().map(|Detail { value, name, note }| {
+    let rows = details.iter().map(|Detail { subject, value, note, .. }| {
+        let name = subject.name();
         let written = name.chars().count() + value.chars().count() + SPACES;
         let dots = ".".repeat(NAMES_DOTS_AND_VALUES.saturating_sub(written));
-        let name = row().gap(g.letter).child(g.say(*name, GREEN)).child(g.say(dots, GREEN));
+        let name = row().gap(g.letter).child(g.say(name, GREEN)).child(g.say(dots, GREEN));
         el().w_full()
             .h(26.0)
             .child(g.from(1.0, name))

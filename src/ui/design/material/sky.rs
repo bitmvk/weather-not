@@ -1,9 +1,9 @@
-use super::shapes::edge_of_a_cookie;
+use super::shapes::Outline;
 use crate::appearance::Appearance;
 use crate::ui::design::grouped::Climate;
-use crate::ui::palette::{Mood, Rgb};
+use crate::ui::palette::{Mood, Rgb, rgb};
 use crate::ui::sky;
-use rune::{El, LineCap, Shape, canvas, el};
+use rune::{Color, El, LineCap, Shape, canvas, el};
 use std::f32::consts::{PI, TAU};
 
 const LIGHT: Climate<5> = Climate {
@@ -14,7 +14,7 @@ const LIGHT: Climate<5> = Climate {
     snow: [0xB5CDFF, 0xE4EDFF, 0x8FB0F8, 0xF4F8FF, 0xFFFFFF],
     storm: [0xBDB3EA, 0xE6E0FA, 0x9183DB, 0xFFD143, 0x5B49B8],
     sun_on_the_horizon: [0xFFB59F, 0xFFE4D0, 0xFF8C73, 0xFFD143, 0xFFFFFF],
-    night: [0xAAB0F8, 0xDBDDFF, 0x7F88EE, 0xFFF0B8, 0xFFFFFF],
+    night: [0xAAB0F8, 0xDBDDFF, 0x7F88EE, 0xFFF0B8, 0x5F6AE0],
 };
 
 const DARK: Climate<5> = Climate {
@@ -35,6 +35,9 @@ pub struct Colours {
     pub shape: Rgb,
     pub bright_shape: Rgb,
     pub falling: Rgb,
+    pub cloud: Rgb,
+    pub far_cloud: Rgb,
+    pub ring: Color,
 }
 
 impl Colours {
@@ -44,7 +47,17 @@ impl Colours {
         let wallpaper = appearance.palettes.primary.at(TONE_WITH_THE_MOST_COLOUR);
         let [top, foot, shape, bright_shape, falling] = climate.under(look);
         let [top, foot, shape] = [top, foot, shape].map(|color| color.with_its_hue_nearer_to(wallpaper));
-        Colours { top, foot, shape, bright_shape, falling }
+        let ring = rgb(0xFFFFFF).alpha(if appearance.is_dark { 0.05 } else { 0.16 });
+        Colours {
+            top,
+            foot,
+            shape,
+            bright_shape,
+            falling,
+            cloud: top.mix(shape, 0.5),
+            far_cloud: top.mix(shape, 0.26),
+            ring,
+        }
     }
 }
 
@@ -57,10 +70,8 @@ fn round(shape: Shape, [x, y]: [f32; 2], across: f32, color: Rgb) -> Shape {
     shape.line([x, y], [x, y + 0.01], across, LineCap::Round, color.into())
 }
 
-fn cookie(shape: Shape, [x, y]: [f32; 2], across: f32, color: Rgb) -> Shape {
-    let points: Vec<_> =
-        edge_of_a_cookie(across).into_iter().map(|[dx, dy]| [x + dx - across / 2.0, y + dy - across / 2.0]).collect();
-    shape.fill(points, color.into())
+fn cookie(shape: Shape, centre: [f32; 2], across: f32, color: Rgb) -> Shape {
+    shape.fill(Outline::COOKIE_OF_NINE.around(centre, across), color.into())
 }
 
 fn cloud(shape: Shape, [x, y]: [f32; 2], wide: f32, color: Rgb) -> Shape {
@@ -104,81 +115,126 @@ fn bolt(shape: Shape, [x, y]: [f32; 2], tall: f32, color: Rgb) -> Shape {
     shape.fill(EDGE.map(|[dx, dy]| [x + dx * tall, y + dy * tall]).to_vec(), color.into())
 }
 
-pub const HEIGHT_OF_THE_SHAPES: f32 = 136.0;
+#[derive(Clone, Copy)]
+pub struct RoomAroundTheReading {
+    pub width: f32,
+    pub at_each_side: f32,
+}
 
-pub fn shapes(look: &sky::Look, colours: &Colours, [width, height]: [f32; 2]) -> El {
-    const STARS: [[f32; 3]; 6] = [
-        [0.1, 0.34, 0.2],
-        [0.24, 0.72, 0.11],
-        [0.36, 0.22, 0.12],
-        [0.48, 0.58, 0.22],
-        [0.6, 0.2, 0.1],
-        [0.63, 0.86, 0.11],
-    ];
-    const UNDER_THE_CLOUD: [[f32; 2]; 7] =
-        [[-0.56, 0.7], [-0.34, 0.8], [-0.12, 0.7], [0.1, 0.82], [0.32, 0.7], [0.54, 0.8], [0.72, 0.68]];
+pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, top_of_the_reading: f32) -> El {
+    const HEIGHT_OF_THE_READING: f32 = 220.0;
+    const FROM_THE_READING: f32 = 12.0;
+    const RINGS_AROUND_THE_SUN: [f32; 2] = [430.0, 300.0];
+    const NARROWEST_SIDE: f32 = 18.0;
+    const FALLING: [[f32; 2]; 6] = [[0.5, 0.1], [0.12, 0.28], [0.86, 0.38], [0.4, 0.52], [0.78, 0.7], [0.14, 0.82]];
+    const STARS: [[f32; 3]; 5] =
+        [[0.3, 0.02, 14.0], [0.7, 0.2, 22.0], [0.16, 0.44, 24.0], [0.62, 0.66, 14.0], [0.3, 0.9, 18.0]];
     const MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH: f32 = 0.12;
-    let Colours { shape: plain, bright_shape: bright, falling, .. } = *colours;
-    let effects = &look.effects;
-    let has_something_falling = effects.rain > 0.0 || effects.snow > 0.0;
+    let Colours { shape: plain, bright_shape: bright, falling, cloud: pale, .. } = *colours;
+    let (width, effects) = (room.width, &look.effects);
+    let side = room.at_each_side - FROM_THE_READING;
+    let is_there_room_at_the_sides = side >= NARROWEST_SIDE;
+    let size_at_a_side = (side / 70.0).clamp(0.4, 1.0);
+    let at_the_sides = |[along, down]: [f32; 2]| {
+        let y = top_of_the_reading + down * HEIGHT_OF_THE_READING;
+        [[along * side, y], [width - along * side, y + 0.12 * HEIGHT_OF_THE_READING]]
+    };
+    let both_sides = |spots: &[[f32; 2]]| -> Vec<[f32; 2]> {
+        if is_there_room_at_the_sides {
+            spots.iter().flat_map(|&spot| at_the_sides(spot)).collect()
+        } else {
+            Vec::new()
+        }
+    };
+    let corner = [width - 26.0, top_of_the_reading - 52.0];
     let mut shape = Shape::new();
     if effects.sun > 0.0 {
-        let centre = [width - height * 0.62, height * 0.5];
-        shape = cookie(shape, centre, height * 0.98, plain);
-        shape = cookie(shape, centre, height * 0.68, bright);
+        let sun = if side > 60.0 { 172.0 } else { 132.0 };
+        shape = RINGS_AROUND_THE_SUN
+            .iter()
+            .fold(shape, |shape, &across| shape.fill(Outline::COOKIE_OF_TWELVE.around(corner, across), colours.ring));
+        shape = cookie(shape, corner, sun, bright);
     }
     if effects.stars > 0.0 {
-        shape = STARS
-            .iter()
-            .fold(shape, |shape, &[x, y, across]| sparkle(shape, [x * width, y * height], across * height, falling));
-        shape = crescent(shape, [width - height * 0.58, height * 0.52], height * 0.82, bright);
+        shape = STARS.iter().fold(shape, |shape, &[along, down, across]| {
+            both_sides(&[[along, down]])
+                .into_iter()
+                .fold(shape, |shape, spot| sparkle(shape, spot, across * size_at_a_side, falling))
+        });
+        shape = crescent(shape, [width - 104.0, top_of_the_reading - 46.0], 62.0, bright);
     }
     if look.mood == Mood::Fog {
-        const BANDS: [[f32; 3]; 4] = [[0.42, 0.9, 0.14], [0.14, 0.7, 0.38], [0.34, 1.1, 0.62], [-0.1, 0.5, 0.86]];
-        return canvas(BANDS.iter().enumerate().fold(shape, |shape, (i, &[from, to, y])| {
-            let color = if i.is_multiple_of(2) { plain } else { bright };
-            shape.line(
-                [from * width, y * height],
-                [to * width, y * height],
-                height * 0.17,
-                LineCap::Round,
-                color.into(),
-            )
-        }));
+        const BANDS: [[f32; 2]; 5] = [[0.9, 0.05], [0.55, 0.22], [1.0, 0.42], [0.6, 0.62], [0.85, 0.82]];
+        shape =
+            [[0.5, -88.0], [0.62, -56.0], [0.44, -24.0]].iter().enumerate().fold(shape, |shape, (i, &[from, y])| {
+                let color = if i.is_multiple_of(2) { pale } else { bright };
+                let y = top_of_the_reading + y;
+                shape.line([from * width, y], [width + 40.0, y], 22.0, LineCap::Round, color.into())
+            });
+        return BANDS
+            .iter()
+            .enumerate()
+            .fold(Some(shape), |shape, (i, &[reach, down])| {
+                let color = if i.is_multiple_of(2) { plain } else { bright };
+                let thick = 18.0 * size_at_a_side;
+                let stripes = both_sides(&[[reach, down]]);
+                stripes.into_iter().fold(shape, |shape, [x, y]| {
+                    let (edge, x) =
+                        if x < width / 2.0 { (-20.0, x - thick / 2.0) } else { (width + 20.0, x + thick / 2.0) };
+                    shape.map(|shape| shape.line([edge, y], [x, y], thick, LineCap::Round, color.into()))
+                })
+            })
+            .map_or_else(el, on_the_whole_top);
     }
     let is_overcast = !matches!(look.mood, Mood::Clear | Mood::Hot);
     if is_overcast {
-        let (y, wide) = if has_something_falling { (0.3, 1.25) } else { (0.44, 1.5) };
-        let middle = width - height * 0.92;
-        shape =
-            cloud(shape, [middle - height * 1.15, height * (y - 0.06)], height * wide * 0.56, bright.mix(plain, 0.35));
-        shape = cloud(shape, [middle, height * y], height * wide, plain);
-        if effects.lightning > 0.0 {
-            shape = bolt(shape, [middle, height * 0.7], height * 0.62, bright);
+        shape = cloud(shape, [width - 176.0, top_of_the_reading - 78.0], 150.0, colours.far_cloud);
+        shape = cloud(shape, [width - 62.0, top_of_the_reading - 62.0], 210.0, pale);
+        let lower = side * 1.5;
+        if !has_something_falling(look) && is_there_room_at_the_sides {
+            shape = cloud(shape, [side * 0.28, top_of_the_reading + 176.0], lower, pale);
+            shape = cloud(shape, [width - side * 0.3, top_of_the_reading + 116.0], lower * 0.9, colours.far_cloud);
         }
-        let falls = UNDER_THE_CLOUD.map(|[x, y]| [middle + x * height * 0.8, y * height]);
+        if effects.lightning > 0.0 && is_there_room_at_the_sides {
+            let tall = (side * 1.7).min(118.0);
+            shape = bolt(shape, [width - side * 0.5, top_of_the_reading + 10.0 + tall / 2.0], tall, bright);
+        }
+        let falls = both_sides(&FALLING);
+        let is_clear_of_the_bolt =
+            |&[x, y]: &[f32; 2]| effects.lightning == 0.0 || x < width / 2.0 || y > top_of_the_reading + 146.0;
+        let falls = falls.into_iter().filter(is_clear_of_the_bolt);
         if effects.rain > 0.0 {
-            let (long, slant) = (height * 0.15, 0.25 + effects.slant_of_the_rain);
-            shape = falls.iter().fold(shape, |shape, &[x, y]| {
-                shape.line([x, y], [x - long * slant, y + long], height * 0.055, LineCap::Round, falling.into())
+            let (long, slant) = (24.0 * size_at_a_side, 0.25 + effects.slant_of_the_rain);
+            shape = falls.clone().fold(shape, |shape, [x, y]| {
+                shape.line([x, y], [x - long * slant, y + long], 8.0 * size_at_a_side, LineCap::Round, falling.into())
             });
         }
         if effects.snow > 0.0 {
-            shape = falls.iter().enumerate().fold(shape, |shape, (i, &[x, y])| {
-                cookie(shape, [x, y + height * 0.06], height * if i.is_multiple_of(2) { 0.13 } else { 0.18 }, falling)
+            shape = falls.enumerate().fold(shape, |shape, (i, spot)| {
+                cookie(shape, spot, size_at_a_side * if i.is_multiple_of(2) { 18.0 } else { 25.0 }, falling)
             });
         }
-    } else if effects.cloud > MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH {
-        shape = cloud(shape, [width - height * 1.05, height * 0.7], height * 0.8, falling);
+    } else if effects.cloud > MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH && is_there_room_at_the_sides {
+        shape = cloud(shape, [width - side * 0.38, top_of_the_reading + 84.0], side * 1.15, falling);
+        shape = cloud(shape, [side * 0.26, top_of_the_reading + 168.0], side * 1.1, falling);
     }
-    if effects.wind > 0.3 {
-        const GUSTS: [[f32; 3]; 3] = [[-0.1, 0.3, 0.3], [0.05, 0.42, 0.52], [-0.1, 0.24, 0.74]];
-        shape = GUSTS.iter().fold(shape, |shape, &[from, to, y]| {
-            let ends = [from, to].map(|x| [x * width, y * height]);
-            shape.line(ends[0], ends[1], height * 0.06, LineCap::Round, bright.into())
-        });
+    if effects.wind > 0.3 && is_there_room_at_the_sides {
+        for [reach, down] in [[0.95, 0.12], [0.6, 0.24], [0.8, 0.94]] {
+            for [x, y] in at_the_sides([reach, down]) {
+                let edge = if x < width / 2.0 { -10.0 } else { width + 10.0 };
+                shape = shape.line([edge, y], [x, y], 7.0 * size_at_a_side, LineCap::Round, bright.into());
+            }
+        }
     }
-    canvas(shape)
+    on_the_whole_top(shape)
+}
+
+fn has_something_falling(look: &sky::Look) -> bool {
+    look.effects.rain > 0.0 || look.effects.snow > 0.0
+}
+
+fn on_the_whole_top(shape: Shape) -> El {
+    canvas(shape).key("shapes").absolute(0.0, 0.0).w_full().h(1.0)
 }
 
 #[cfg(test)]
@@ -188,7 +244,6 @@ mod tests {
     use crate::barry::Scene;
     use crate::ui::design::grouped::OnIts;
     use crate::ui::design::material::look::Roles;
-    use crate::ui::palette::rgb;
     use crate::weather::sun::SunHeight;
 
     #[test]
@@ -205,9 +260,9 @@ mod tests {
                 let sun = SunHeight { degrees: degrees as f32, is_climbing: true };
                 let look = sky::Look::sample_under(scene, sun);
                 let roles = Roles::of(&appearance, &look);
-                let Colours { top, foot, .. } = Colours::of(&appearance, &look);
+                let Colours { top, foot, cloud, .. } = Colours::of(&appearance, &look);
                 let what = format!("{scene:?} {degrees} dark {is_dark} {:?}", appearance.palettes.primary.at(40.0));
-                for ground in [top, foot, roles.page, roles.item, roles.sheet] {
+                for ground in [top, foot, cloud, roles.page, roles.item, roles.card, roles.sheet] {
                     for ink in [roles.on_surface, roles.on_surface_variant] {
                         assert!(ink.contrast(ground) >= LEAST, "{what}: {ground:?} {}", ink.contrast(ground));
                     }
@@ -217,6 +272,7 @@ mod tests {
                     roles.primary_container,
                     roles.secondary_container,
                     roles.tertiary_container,
+                    roles.sun_container,
                     roles.error_container,
                 ];
                 for OnIts { ground, ink } in containers {

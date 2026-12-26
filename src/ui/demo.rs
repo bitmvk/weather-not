@@ -437,10 +437,12 @@ pub const SCENES: &[NameAndSetup] = &[
     ("one-ui", |s| {
         in_a_design_that_follows_the_phone(s, "one-ui", false);
         rain(s, 2);
+        follow_two_more_cities(s);
     }),
     ("one-ui-dark", |s| {
         in_a_design_that_follows_the_phone(s, "one-ui", true);
         rain(s, 2);
+        follow_two_more_cities(s);
     }),
     ("one-ui-warning", |s| {
         in_a_design_that_follows_the_phone(s, "one-ui", false);
@@ -524,6 +526,12 @@ fn teletext(s: &mut State, weather: fn(&mut State)) {
 fn in_a_design_that_follows_the_phone(s: &mut State, design_id: &str, is_dark: bool) {
     s.settings.design_id = design_id.into();
     s.appearance.is_dark = is_dark;
+}
+
+fn follow_two_more_cities(s: &mut State) {
+    let more = ["Bristol", "Edinburgh"].map(|name| Place { name: name.into(), ..s.settings.places[0].clone() });
+    s.settings.places[0].follows_the_phone = true;
+    s.settings.places.extend(more);
 }
 
 fn pixel(s: &mut State, weather: fn(&mut State)) {

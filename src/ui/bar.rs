@@ -33,7 +33,7 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
 }
 
 impl State {
-    pub fn swipe_bar(&mut self, drag: &mut Drag, tx: &mut Tx) {
+    pub fn swipe_to_another_city(&mut self, drag: &mut Drag, tx: &mut Tx) {
         let is_sideways = drag.dx.abs() > drag.dy.abs();
         let is_swipe = is_sideways && drag.dx.abs() > FARTHEST_SWIPE_THAT_CHANGES_NOTHING;
         if drag.phase == Phase::Up && !drag.cancelled() && is_swipe {
@@ -63,7 +63,7 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
         .fill(t.bar_and_cities.into())
         .px(20.0)
         .pt(20.0)
-        .pb(bottom.max(cx.keyboard_inset()) + 14.0)
+        .pb((bottom + t.navigation_bar_on_every_main_page.unwrap_or(0.0)).max(cx.keyboard_inset()) + 14.0)
         .gap(10.0)
         .transition(Transition::move_edge(Edge::Bottom))
         .on_press(keep_taps_from_the_veil)

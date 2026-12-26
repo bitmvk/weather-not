@@ -1,4 +1,6 @@
 const SECONDS_BETWEEN_FLASHES: f32 = 7.0;
+const MIDDLE_OF_THE_READING: f32 = 152.0;
+const FOOT_OF_THE_READING: f32 = 290.0;
 const RAIN_INK = vec3<f32>(0.84, 0.92, 0.97);
 
 fn hash_alike_on_every_chip(p: vec2<f32>) -> f32 {
@@ -61,6 +63,23 @@ fn colour_at(down: f32) -> vec3<f32> {
     return upper + (colour(FOOT) - middle) * smoothstep(0.35, 1.0, down);
 }
 
+fn away_from_a_stroke(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+    let along = clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0);
+    return distance(p, mix(a, b, along));
+}
+
+fn lightning_bolt(p: vec2<f32>) -> f32 {
+    var bends = array<vec2<f32>, 6>(vec2<f32>(6.0, 0.0), vec2<f32>(-12.0, 38.0), vec2<f32>(4.0, 50.0), vec2<f32>(-16.0, 92.0), vec2<f32>(-2.0, 102.0), vec2<f32>(-20.0, 146.0));
+    var away = 1000.0;
+    for (var i = 0; i < 5; i++) {
+        away = min(away, away_from_a_stroke(p, bends[i], bends[i + 1]) + f32(i) * 0.25);
+    }
+    let branch = away_from_a_stroke(p, bends[2], vec2<f32>(28.0, 88.0)) + 1.2;
+    away = min(away, branch);
+    let glow = pow(clamp(1.0 - away / 80.0, 0.0, 1.0), 2.5) * 0.45;
+    return max(1.0 - smoothstep(1.6, 3.0, away), glow);
+}
+
 @fragment
 fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let size = u_rune.size;
@@ -69,15 +88,16 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let in_sight = rune_param(SHARE_IN_SIGHT);
     let softness = rune_param(SOFTNESS);
     let base = colour_at(in.uv.y);
-    let beside_the_words = smoothstep(0.38, 0.47, abs(in.uv.x - 0.5));
-    let among_the_words = smoothstep(0.03, 0.14, in.uv.y) * (1.0 - beside_the_words) * softness;
-    let falling = in_sight * (1.0 - 0.72 * among_the_words);
+    let from_the_top = rune_param(BELOW_THE_CLOCK);
+    let beside_the_reading = vec2<f32>(size.x * 0.79, MIDDLE_OF_THE_READING + from_the_top);
+    let right_of_the_reading = smoothstep(0.56, 0.72, in.uv.x) * (1.0 - smoothstep(FOOT_OF_THE_READING - 70.0, FOOT_OF_THE_READING, p.y - from_the_top));
+    let falling = in_sight * mix(1.0, right_of_the_reading, softness);
     let slant = rune_param(SLANT);
     var c = base;
 
     let sun = rune_param(SUN) * in_sight;
     if (sun > 0.0) {
-        let centre = vec2<f32>(size.x * 0.86, 70.0 + 4.0 * sin(t * 0.4));
+        let centre = mix(vec2<f32>(size.x * 0.86, 70.0), beside_the_reading, softness) + vec2<f32>(0.0, 4.0 * sin(t * 0.4));
         let glow = pow(clamp(1.0 - distance(p, centre) / 340.0, 0.0, 1.0), 1.6);
         c = mix(c, vec3<f32>(1.0, 0.94, 0.76), glow * 0.72 * sun);
         let soft_disc = 1.0 - smoothstep(24.0, 40.0, distance(p, centre));
@@ -100,7 +120,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
 
     let moon = rune_param(STARS) * in_sight * softness;
     if (moon > 0.0) {
-        let centre = vec2<f32>(size.x * 0.82, 104.0);
+        let centre = beside_the_reading;
         let from_the_moon = distance(p, centre);
         let halo = pow(clamp(1.0 - from_the_moon / 210.0, 0.0, 1.0), 2.0);
         let shadow = 1.0 - smoothstep(25.0, 26.5, distance(p, centre + vec2<f32>(-13.0, -7.0)));
@@ -153,7 +173,9 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         let turn = floor(t / SECONDS_BETWEEN_FLASHES);
         let since = t - turn * SECONDS_BETWEEN_FLASHES - 1.0 - 3.0 * hash_alike_on_every_chip(vec2<f32>(turn, 2.0));
         let dim_slow_flash = smoothstep(0.0, 0.08, since) * exp(-max(since, 0.0) * 4.0);
-        c = mix(c, vec3<f32>(0.86, 0.88, 1.0), dim_slow_flash * 0.3 * lightning * (1.0 - in.uv.y * 0.6));
+        c = mix(c, vec3<f32>(0.86, 0.88, 1.0), dim_slow_flash * 0.3 * lightning * (1.0 - in.uv.y * 0.6) * (1.0 - softness));
+        let bolt = lightning_bolt((p - beside_the_reading + vec2<f32>(0.0, 66.0)) * 1.25);
+        c = mix(c, vec3<f32>(1.0, 0.93, 0.7), bolt * lightning * softness);
     }
 
     let towards_the_hours = smoothstep(size.y - 150.0, size.y, p.y);

@@ -21,6 +21,7 @@ pub struct Theme {
     pub least_for_a_finger: f32,
     pub least_letters: f32,
     pub margin: f32,
+    pub navigation_bar_on_every_main_page: Option<f32>,
     pub colours_instead_of_shades: Option<WholeColours>,
 }
 

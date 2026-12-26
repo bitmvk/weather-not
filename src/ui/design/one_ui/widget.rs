@@ -3,6 +3,7 @@ use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, number_beside_its_sky};
 use crate::ui::design::grouped::{Letters, Pair, Size};
 use crate::ui::parts::family;
+use crate::ui::sky::SoftSky;
 use crate::ui::widget::Widget;
 use rune::{El, Live};
 
@@ -10,8 +11,8 @@ const HEADLINES: &[Size] = &[
     Size::new(52.0, 60.0, 600.0),
     Size::new(42.0, 50.0, 600.0),
     Size::new(34.0, 42.0, 600.0),
-    TITLE_OF_THE_PAGE,
     VALUE,
+    TITLE_OF_THE_PAGE,
     TITLE_IN_THE_BAR,
     TITLE,
     SUB_HEADER,
@@ -25,7 +26,12 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let look = widget::Look {
         letters: Letters { family: family::ONE_UI, times: 1.0 },
         ground: page,
-        weather: &|_| sky.draw_in_soft_colours(colours.sky, &Live::new(1.0), false),
+        weather: &|_| {
+            sky.draw_in_soft_colours(
+                SoftSky { from_the_top: colours.sky, share_in_sight: &Live::new(1.0), below_the_clock: 0.0 },
+                false,
+            )
+        },
         inks: on_the_sky,
         accent,
         track: colours.track.into(),

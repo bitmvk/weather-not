@@ -8,7 +8,7 @@ pub use forecast::{Day, Forecast, Hour, RainByQuarterHour};
 
 use crate::net::Error;
 use crate::place::Place;
-use crate::units::{Celsius, KilometresPerHour, Percent};
+use crate::units::{Celsius, KilometresPerHour, Percent, ZeroToOne};
 use serde::{Deserialize, Serialize};
 
 pub const MINUTE: i64 = 60;
@@ -137,6 +137,14 @@ impl Air {
     pub fn index(self) -> f32 {
         let (Air::European(index) | Air::American(index)) = self;
         index
+    }
+
+    pub fn share_of_the_worst(self) -> ZeroToOne {
+        let worst = match self {
+            Air::European(_) => 100.0,
+            Air::American(_) => 300.0,
+        };
+        (self.index() / worst).min(1.0)
     }
 
     pub fn word(self) -> &'static str {

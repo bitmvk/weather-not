@@ -288,12 +288,12 @@ pub fn grid(details: &[Detail]) -> El {
     col().w_full().px(16.0).pt(20.0).gap(8.0).children(rows)
 }
 
-fn card(Detail { value, name, note }: &Detail) -> El {
+fn card(Detail { subject, value, note, .. }: &Detail) -> El {
     let name_and_note = row()
         .w_full()
         .gap(8.0)
         .justify_between()
-        .child(print(*name, 14.0, 400.0, WHITE))
+        .child(print(subject.name(), 14.0, 400.0, WHITE))
         .child(print(note, 14.0, 400.0, WHITE.alpha(0.75)).shrink().truncate());
     col()
         .grow(1.0)

@@ -19,6 +19,11 @@ fn put_the_hours_at(rt: &mut Runtime<State>, y: f32) {
     assert!((tops(rt, "strip")[0] - y).abs() < 1.0, "the hours are at {}", tops(rt, "strip")[0]);
 }
 
+fn foot_of_a_bar_at_the_top(rt: &Runtime<State>) -> f32 {
+    let bar = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("title"));
+    bar.map_or(0.0, |bar| bar.rect[1] + bar.rect[3])
+}
+
 fn height_of_a_row(rt: &Runtime<State>) -> f32 {
     let is_an_hour = |key: &str| key.strip_prefix("hour").is_some_and(|time| time.parse::<UnixSeconds>().is_ok());
     let row = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(is_an_hour));
@@ -76,7 +81,8 @@ fn a_bubble_follows_its_hour_and_leaves_with_it() {
         }
         sides.dedup();
         assert_eq!(sides, [Side::Above, Side::Below]);
-        assert!(tops(&rt, &format!("hour{time}"))[0] < 0.0, "closed while its hour was on screen");
+        let left_at = tops(&rt, &format!("hour{time}"))[0];
+        assert!(left_at < foot_of_a_bar_at_the_top(&rt), "closed while its hour was on screen, at {left_at}");
     }
 }
 

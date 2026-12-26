@@ -62,8 +62,9 @@ pub fn bar_from_to(
 
 pub fn details(look: Look, details: &[Detail]) -> El {
     const GAP: f32 = 12.0;
-    let cells = details.iter().map(|Detail { value, name, note }| {
-        let about = if note.is_empty() { (*name).to_owned() } else { format!("{name}, {}", after_a_comma(note)) };
+    let cells = details.iter().map(|Detail { subject, value, note, .. }| {
+        let name = subject.name();
+        let about = if note.is_empty() { name.to_owned() } else { format!("{name}, {}", after_a_comma(note)) };
         col()
             .w((look.between_the_sides() - GAP) / 2.0 - 1.0)
             .label(format!("{name}: {value}. {note}"))

@@ -2,8 +2,8 @@ use crate::barry::{Conditions, Scene, Script, lines};
 use crate::net::Error;
 use crate::place::{Place, Zone};
 use crate::units::{
-    Celsius, DegreesFromNorth, Extent, KilometresPerHour, Percent, Units, UnixSeconds, chance_worth_saying, compass,
-    percent,
+    Celsius, DegreesFromNorth, Extent, KilometresPerHour, Percent, Units, UnixSeconds, ZeroToOne, chance_worth_saying,
+    compass, percent,
 };
 use crate::weather::sun::{Daylight, SunHeight};
 use crate::weather::{Alert, DAY, Day, Forecast, HOUR, Hour, MINUTE, Sky, Source};
@@ -17,15 +17,63 @@ pub enum Headline<'a> {
     Warning { title: &'a str, remark: &'a str },
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Detail {
-    pub value: String,
-    pub name: &'static str,
-    pub note: String,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    Humidity,
+    DewPoint,
+    PeakUv,
+    AirQuality,
+    Pressure,
+    Visibility,
+    GustsNow,
+    TopGust,
+    WindNow,
+    StrongestWind,
+    CloudCover,
+    Daylight,
+    NextSunrise,
+    LikelyRange,
+    RainAndSnow,
 }
 
-fn detail(value: String, name: &'static str, note: impl Into<String>) -> Detail {
-    Detail { value, name, note: note.into() }
+impl Subject {
+    pub fn name(self) -> &'static str {
+        match self {
+            Subject::Humidity => "Humidity",
+            Subject::DewPoint => "Dew point",
+            Subject::PeakUv => "Peak UV",
+            Subject::AirQuality => "Air quality",
+            Subject::Pressure => "Pressure",
+            Subject::Visibility => "Visibility",
+            Subject::GustsNow => "Gusts now",
+            Subject::TopGust => "Top gust",
+            Subject::WindNow => "Wind now",
+            Subject::StrongestWind => "Strongest wind",
+            Subject::CloudCover => "Cloud cover",
+            Subject::Daylight => "Daylight",
+            Subject::NextSunrise => "Next sunrise",
+            Subject::LikelyRange => "Likely range",
+            Subject::RainAndSnow => "Rain and snow",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Detail {
+    pub subject: Subject,
+    pub value: String,
+    pub note: String,
+    pub share_of_its_scale: Option<ZeroToOne>,
+}
+
+fn detail(value: String, subject: Subject, note: impl Into<String>) -> Detail {
+    Detail { subject, value, note: note.into(), share_of_its_scale: None }
+}
+
+impl Detail {
+    fn reaching(self, share: f32) -> Detail {
+        Detail { share_of_its_scale: Some(share.clamp(0.0, 1.0)), ..self }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -234,11 +282,14 @@ impl<'a> Report<'a> {
                 d if d < 21.0 => "Sticky",
                 _ => "Swampy",
             };
-            details.push(detail(units.temp(dew), "Dew point", feel));
+            details.push(detail(units.temp(dew), Subject::DewPoint, feel));
         }
         details.extend(peak_uv(&self.ahead));
         if let Some(air) = self.forecast.air {
-            details.push(detail(air.word().into(), "Air quality", format!("{:.0}", air.index())));
+            details.push(
+                detail(air.word().into(), Subject::AirQuality, format!("{:.0}", air.index()))
+                    .reaching(air.share_of_the_worst()),
+            );
         }
         if let Some(pressure) = now.pressure {
             const STEADY_WITHIN: f32 = 0.8;
@@ -251,7 +302,7 @@ impl<'a> Report<'a> {
             } else {
                 "Steady"
             };
-            details.push(detail(format!("{pressure:.0} hPa"), "Pressure", trend));
+            details.push(detail(format!("{pressure:.0} hPa"), Subject::Pressure, trend));
         }
         if let Some(km) = now.visibility {
             let word = match km {
@@ -260,16 +311,16 @@ impl<'a> Report<'a> {
                 km if km < 15.0 => "Fair",
                 _ => "Clear",
             };
-            details.push(detail(units.distance(km), "Visibility", word));
+            details.push(detail(units.distance(km), Subject::Visibility, word));
         }
         if let Some(gust) = now.gust {
-            details.push(detail(units.wind(gust), "Gusts now", units.wind_unit()));
+            details.push(detail(units.wind(gust), Subject::GustsNow, units.wind_unit()));
         }
         if let Some(cloud) = now.cloud {
-            details.push(detail(percent(cloud), "Cloud cover", ""));
+            details.push(cloud_cover(cloud));
         }
         details.push(self.daylight(self.time));
-        details.push(detail(units.wind(now.wind), "Wind now", units.wind_unit()));
+        details.push(detail(units.wind(now.wind), Subject::WindNow, units.wind_unit()));
         details.truncate(MOST_DETAILS);
         details
     }
@@ -285,14 +336,14 @@ impl<'a> Report<'a> {
         let details = [
             mean(|h| Some(h.humidity)).map(humidity),
             peak_uv(hours),
-            gust.map(|g| detail(units.wind(g), "Top gust", units.wind_unit())),
+            gust.map(|g| detail(units.wind(g), Subject::TopGust, units.wind_unit())),
             Some(self.daylight(day.start)),
-            mean(|h| h.cloud).map(|c| detail(percent(c), "Cloud cover", "")),
-            mean(|h| h.margin).map(|m| detail(units.margin(m), "Likely range", "")),
-            mean(|h| h.pressure).map(|p| detail(format!("{p:.0} hPa"), "Pressure", "")),
-            mean(|h| h.dew).map(|d| detail(units.temp(d), "Dew point", "")),
-            Some(detail(units.wind(day.wind), "Strongest wind", units.wind_unit())),
-            Some(detail(units.rain(day.water), "Rain and snow", "")),
+            mean(|h| h.cloud).map(cloud_cover),
+            mean(|h| h.margin).map(|m| detail(units.margin(m), Subject::LikelyRange, "")),
+            mean(|h| h.pressure).map(|p| detail(format!("{p:.0} hPa"), Subject::Pressure, "")),
+            mean(|h| h.dew).map(|d| detail(units.temp(d), Subject::DewPoint, "")),
+            Some(detail(units.wind(day.wind), Subject::StrongestWind, units.wind_unit())),
+            Some(detail(units.rain(day.water), Subject::RainAndSnow, "")),
         ];
         details.into_iter().flatten().take(MOST_DETAILS).collect()
     }
@@ -334,16 +385,22 @@ impl<'a> Report<'a> {
         match self.place.daylight(midnight) {
             Daylight::Between { sunrise, sunset } => {
                 let minutes = (sunset - sunrise) / MINUTE;
-                detail(format!("{} h {:02}", minutes / 60, minutes % 60), "Daylight", "")
+                let share_of_a_day = (sunset - sunrise) as f32 / DAY as f32;
+                detail(format!("{} h {:02}", minutes / 60, minutes % 60), Subject::Daylight, "")
+                    .reaching(share_of_a_day)
             }
-            Daylight::AllDay => detail("24 h".into(), "Daylight", "Midnight sun"),
+            Daylight::AllDay => detail("24 h".into(), Subject::Daylight, "Midnight sun").reaching(1.0),
             Daylight::Never => {
                 let next = (1..LONGEST_POLAR_NIGHT_IN_DAYS)
                     .map(|day| midnight + day * DAY)
                     .find(|&day| self.place.daylight(day) != Daylight::Never);
-                detail(next.map_or("None".into(), |day| self.zone.date(day)), "Next sunrise", "")
+                detail(next.map_or("None".into(), |day| self.zone.date(day)), Subject::NextSunrise, "")
             }
         }
+    }
+
+    pub fn updated(&self) -> String {
+        format!("Updated {}", self.clock(self.forecast.fetched))
     }
 
     pub fn credit(&self) -> String {
@@ -371,7 +428,11 @@ fn humidity(percent: Percent) -> Detail {
         h if h < 85.0 => "Damp",
         _ => "Humid",
     };
-    detail(format!("{percent:.0}%"), "Humidity", word)
+    detail(format!("{percent:.0}%"), Subject::Humidity, word).reaching(percent / 100.0)
+}
+
+fn cloud_cover(share: ZeroToOne) -> Detail {
+    detail(percent(share), Subject::CloudCover, "").reaching(share)
 }
 
 fn peak_uv(hours: &[Hour]) -> Option<Detail> {
@@ -383,7 +444,8 @@ fn peak_uv(hours: &[Hour]) -> Option<Detail> {
         8..=10 => "Very high",
         _ => "Extreme",
     };
-    Some(detail(format!("{uv:.0}"), "Peak UV", word))
+    const EXTREME: f32 = 11.0;
+    Some(detail(format!("{uv:.0}"), Subject::PeakUv, word).reaching(uv / EXTREME))
 }
 
 pub fn soon(forecast: &Forecast, now: &Hour, time: UnixSeconds) -> Option<NextTwoHours> {
