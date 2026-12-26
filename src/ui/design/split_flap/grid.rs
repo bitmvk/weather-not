@@ -121,6 +121,11 @@ impl Stack {
         self.lines([blank(self.grid.columns, DARK)]);
     }
 
+    pub fn blank_lines_down_to(&mut self, y: f32) {
+        let free = self.grid.lines_that_fit(y - self.top).saturating_sub(self.next());
+        self.lines(std::iter::repeat_n(blank(self.grid.columns, DARK), free));
+    }
+
     pub fn bare_lines(&mut self, count: usize) -> Range<usize> {
         self.lines(std::iter::repeat_n(bare(self.grid.columns), count))
     }

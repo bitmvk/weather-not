@@ -85,6 +85,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         }
     };
     let below = height_of_a_bar(&grid) + cx.safe_area()[2] + BELOW_THE_LAST_LINE;
+    stack.blank_lines_down_to(cx.window_size().1 - below);
     let content = stack.print(&own.home, &own.signs, below, turning);
     let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
     let scroll =
