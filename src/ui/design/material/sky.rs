@@ -4,6 +4,7 @@ use crate::ui::design::chart::mesh_as_a_fill_leaves_notches_in_a_tall_curve;
 use crate::ui::design::grouped::Climate;
 use crate::ui::palette::{Mood, Rgb, rgb};
 use crate::ui::sky;
+use crate::units::ZeroToOne;
 use rune::{Color, El, LineCap, Shape, canvas, el};
 use std::f32::consts::{PI, TAU};
 
@@ -102,8 +103,12 @@ fn crescent(shape: Shape, [x, y]: [f32; 2], across: f32, color: Rgb) -> Shape {
     let horn_on_the_moon = ((1.0 + away * away - BITE * BITE) / (2.0 * away)).acos();
     let horn_on_the_bite = ((1.0 - away * away - BITE * BITE) / (2.0 * away * BITE)).acos();
     let arc = |from: f32, i: usize| from + (TAU - 2.0 * from) * i as f32 / STEPS as f32 + TOWARDS_THE_BITE;
-    let outside = (0..=STEPS).map(|i| arc(horn_on_the_moon, i)).map(|turn| [turn.cos(), turn.sin()]);
-    let inside = (0..=STEPS).map(|i| arc(horn_on_the_bite, i)).map(|turn| {
+    let short_of_the_tips_where_a_triangle_has_no_width = 1..STEPS;
+    let outside = short_of_the_tips_where_a_triangle_has_no_width
+        .clone()
+        .map(|i| arc(horn_on_the_moon, i))
+        .map(|turn| [turn.cos(), turn.sin()]);
+    let inside = short_of_the_tips_where_a_triangle_has_no_width.map(|i| arc(horn_on_the_bite, i)).map(|turn| {
         [away * TOWARDS_THE_BITE.cos() + BITE * turn.cos(), away * TOWARDS_THE_BITE.sin() + BITE * turn.sin()]
     });
     let place = |[dx, dy]: [f32; 2]| [x + dx * radius, y + dy * radius];
@@ -123,31 +128,39 @@ pub struct RoomAroundTheReading {
     pub at_each_side: f32,
 }
 
+impl RoomAroundTheReading {
+    const NARROWEST_SIDE: f32 = 30.0;
+    const STRIP_ABOVE: f32 = 116.0;
+
+    pub fn strip_above(&self) -> f32 {
+        if self.at_each_side >= Self::NARROWEST_SIDE { 0.0 } else { Self::STRIP_ABOVE }
+    }
+}
+
 pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, top_of_the_reading: f32) -> El {
     const HEIGHT_OF_THE_READING: f32 = 220.0;
     const FROM_THE_READING: f32 = 12.0;
+    const SHARE_OF_THE_STRIP: ZeroToOne = 0.44;
+    const HEIGHT_OF_THE_STRIP: f32 = 96.0;
     const RINGS_AROUND_THE_SUN: [f32; 2] = [330.0, 240.0];
-    const NARROWEST_SIDE: f32 = 18.0;
     const FALLING: [[f32; 2]; 6] = [[0.62, 0.38], [0.2, 0.46], [0.88, 0.56], [0.42, 0.66], [0.74, 0.8], [0.14, 0.86]];
     const STARS: [[f32; 3]; 5] =
         [[0.3, 0.02, 14.0], [0.7, 0.2, 22.0], [0.16, 0.44, 24.0], [0.62, 0.66, 14.0], [0.3, 0.9, 18.0]];
     const MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH: f32 = 0.12;
     let Colours { shape: plain, bright_shape: bright, falling, cloud: pale, .. } = *colours;
     let (width, effects) = (room.width, &look.effects);
-    let side = room.at_each_side - FROM_THE_READING;
-    let is_there_room_at_the_sides = side >= NARROWEST_SIDE;
+    let [side, height] = if room.strip_above() > 0.0 {
+        [width * SHARE_OF_THE_STRIP, HEIGHT_OF_THE_STRIP]
+    } else {
+        [room.at_each_side - FROM_THE_READING, HEIGHT_OF_THE_READING]
+    };
     let size_at_a_side = (side / 70.0).clamp(0.4, 1.0);
     let at_the_sides = |[along, down]: [f32; 2]| {
-        let y = top_of_the_reading + down * HEIGHT_OF_THE_READING;
-        [[along * side, y], [width - along * side, y + 0.12 * HEIGHT_OF_THE_READING]]
+        let y = top_of_the_reading + down * height;
+        [[along * side, y], [width - along * side, y + 0.12 * height]]
     };
-    let both_sides = |spots: &[[f32; 2]]| -> Vec<[f32; 2]> {
-        if is_there_room_at_the_sides {
-            spots.iter().flat_map(|&spot| at_the_sides(spot)).collect()
-        } else {
-            Vec::new()
-        }
-    };
+    let both_sides =
+        |spots: &[[f32; 2]]| -> Vec<[f32; 2]> { spots.iter().flat_map(|&spot| at_the_sides(spot)).collect() };
     let middle_of_the_sun = [width - 6.0, top_of_the_reading + 48.0];
     let mut shape = Shape::new();
     let is_overcast = !matches!(look.mood, Mood::Clear | Mood::Hot);
@@ -155,9 +168,7 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
         shape = RINGS_AROUND_THE_SUN.iter().fold(shape, |shape, &across| {
             shape.fill(Outline::COOKIE_OF_TWELVE.around(middle_of_the_sun, across), colours.ring)
         });
-        if is_there_room_at_the_sides {
-            shape = cookie(shape, middle_of_the_sun, (side * 1.7).min(150.0), bright);
-        }
+        shape = cookie(shape, middle_of_the_sun, (side * 1.7).min(150.0).min(height * 1.1), bright);
     }
     if effects.stars > 0.0 {
         shape = STARS.iter().fold(shape, |shape, &[along, down, across]| {
@@ -184,20 +195,18 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
         return on_the_whole_top(shape);
     }
     if is_overcast {
-        let wide = (side * 1.5).min(130.0);
+        let wide = (side * 1.5).min(130.0).min(height);
         let mut clouds = vec![([0.3, 0.2], 0.9, colours.far_cloud), ([-0.3, 0.12], 1.0, pale)];
         if !has_something_falling(look) {
             clouds.extend([([0.28, 0.8], 1.0, pale), ([-0.3, 0.6], 0.9, colours.far_cloud)]);
         }
-        if is_there_room_at_the_sides {
-            for ([from_the_edge, down], times, color) in clouds {
-                let from_the_left = (from_the_edge * side).rem_euclid(width);
-                let place = [from_the_left, top_of_the_reading + down * HEIGHT_OF_THE_READING];
-                shape = cloud(shape, place, wide * times, color);
-            }
+        for ([from_the_edge, down], times, color) in clouds {
+            let from_the_left = (from_the_edge * side).rem_euclid(width);
+            let place = [from_the_left, top_of_the_reading + down * height];
+            shape = cloud(shape, place, wide * times, color);
         }
-        if effects.lightning > 0.0 && is_there_room_at_the_sides {
-            let tall = (side * 1.5).min(100.0);
+        if effects.lightning > 0.0 {
+            let tall = (side * 1.5).min(100.0).min(height * 0.5);
             shape = bolt(shape, [width - side * 0.5, top_of_the_reading + 52.0 + tall / 2.0], tall, bright);
         }
         let falls = both_sides(&FALLING);
@@ -215,11 +224,11 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
                 cookie(shape, spot, size_at_a_side * if i.is_multiple_of(2) { 18.0 } else { 25.0 }, falling)
             });
         }
-    } else if effects.cloud > MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH && is_there_room_at_the_sides {
+    } else if effects.cloud > MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH {
         shape = cloud(shape, [width - side * 0.38, top_of_the_reading + 84.0], side * 1.15, falling);
         shape = cloud(shape, [side * 0.26, top_of_the_reading + 168.0], side * 1.1, falling);
     }
-    if effects.wind > 0.3 && is_there_room_at_the_sides {
+    if effects.wind > 0.3 {
         for [reach, down] in [[0.95, 0.12], [0.6, 0.24], [0.8, 0.94]] {
             for [x, y] in at_the_sides([reach, down]) {
                 let edge = if x < width / 2.0 { -10.0 } else { width + 10.0 };

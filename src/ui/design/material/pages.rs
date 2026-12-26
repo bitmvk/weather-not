@@ -183,7 +183,7 @@ fn page_over_the_sky(
     let content = col()
         .w_full()
         .child(shapes(sky, &look.sky, room, top + APP_BAR + ABOVE_A_READING))
-        .child(words.pt(top + APP_BAR + ABOVE_A_READING))
+        .child(words.pt(top + APP_BAR + ABOVE_A_READING + room.strip_above()))
         .child(cards);
     let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default()).child(content);
     el().w_full()
@@ -426,12 +426,17 @@ fn tiles(look: Look, details: &[Detail]) -> El {
         };
         let words = |words: &str, size: Size| words_in(room, words, size);
         let icon = look.grouped.icon(18.0);
+        let room_for_the_name = size * 0.84;
         let name = row()
-            .max_w(room)
+            .max_w(room_for_the_name)
             .gap(GAP_AFTER_THE_ICON)
             .items_center()
             .child(icon_of(detail.subject).draw(icon, on_it.ink))
-            .child(words_in(room - icon - GAP_AFTER_THE_ICON, detail.subject.name(), LABEL_LARGE).shrink().min_w(0.0));
+            .child(
+                words_in(room_for_the_name - icon - GAP_AFTER_THE_ICON, detail.subject.name(), LABEL_LARGE)
+                    .shrink()
+                    .min_w(0.0),
+            );
         let content = col()
             .w_full()
             .min_h(size)

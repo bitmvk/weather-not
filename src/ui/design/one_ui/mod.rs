@@ -62,7 +62,7 @@ fn theme(s: &State) -> Theme {
             quiet_words: colours.quiet,
             box_ground: colours.plain_block,
             edge: colours.line,
-            layer_that_is_on: colours.track,
+            layer_that_is_on: colours.picked,
             ink_on_a_layer: colours.ink,
             control_that_is_on: colours.accent,
             track: colours.line,

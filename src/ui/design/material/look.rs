@@ -127,7 +127,7 @@ impl Look {
             padding: PADDING,
             inks: on_a_card,
             accent: roles.primary.ground,
-            track: roles.card.mix(roles.primary.ground, 0.24),
+            track: roles.card.mix(roles.primary.ground, 0.38),
             sky: roles.icons,
             strength_of_a_ground: 1.0,
             corner: 28.0,
