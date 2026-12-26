@@ -1,6 +1,7 @@
 use crate::barry::Level;
 use crate::place::Place;
-use crate::shown::{Fact, fact_if_this_version_knows_it};
+use crate::saved;
+use crate::shown::Fact;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,7 +100,7 @@ pub struct Choice {
     pub spot: Spot,
     pub level: Option<Level>,
     pub see_through: bool,
-    #[serde(deserialize_with = "fact_if_this_version_knows_it")]
+    #[serde(deserialize_with = "saved::if_this_version_knows_it")]
     pub fact: Option<Fact>,
 }
 

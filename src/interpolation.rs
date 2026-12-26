@@ -11,6 +11,9 @@ pub fn smoothstep(part: ZeroToOne) -> ZeroToOne {
 
 pub fn curve_past_hours(points: &[[f32; 2]], length_of_an_hour: f32) -> Vec<[f32; 2]> {
     const STEP: f32 = 4.0;
+    if points.len() == 1 {
+        return points.to_vec();
+    }
     let reach = 1.5 * length_of_an_hour;
     let (first, last) = (points[0][0], points[points.len() - 1][0]);
     let steps = ((last - first) / STEP).ceil();
@@ -38,6 +41,9 @@ pub fn value_on_a_curve(points: &[[f32; 2]], along: f32) -> f32 {
 }
 
 pub fn neighbours_and_part_between<P>(points: &[P], place: fn(&P) -> f32, at: f32) -> (&P, &P, ZeroToOne) {
+    if let [only] = points {
+        return (only, only, 0.0);
+    }
     let next = points.partition_point(|point| place(point) < at).clamp(1, points.len() - 1);
     let (from, to) = (&points[next - 1], &points[next]);
     (from, to, ((at - place(from)) / (place(to) - place(from))).clamp(0.0, 1.0))
@@ -46,6 +52,13 @@ pub fn neighbours_and_part_between<P>(points: &[P], place: fn(&P) -> f32, at: f3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_single_hour_keeps_its_value_everywhere() {
+        let one = [[12.0, 7.0]];
+        assert_eq!(curve_past_hours(&one, 25.0), one);
+        assert_eq!([0.0, 12.0, 90.0].map(|along| value_on_a_curve(&one, along)), [7.0; 3]);
+    }
 
     #[test]
     fn a_flowing_curve_stays_close_to_the_hours() {

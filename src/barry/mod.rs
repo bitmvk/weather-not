@@ -164,6 +164,7 @@ fn pick_another<T: Default>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::SetOfUnits;
 
     fn briefing(scene: Scene, now: Facts) -> Briefing {
         Briefing { scene, day: DayTale::Dry, week: WeekTale::Dry, now, ahead: Facts::default() }
@@ -183,7 +184,7 @@ mod tests {
 
     #[test]
     fn rewriting_changes_the_line() {
-        let briefing = briefing(Scene::Rain, Facts::made_up_to_show_every_line(Units::Metric));
+        let briefing = briefing(Scene::Rain, Facts::made_up_to_show_every_line(SetOfUnits::Metric.units()));
         let mut random = SplitMix64(7);
         let mut shown = Vec::new();
         for _ in 0..50 {

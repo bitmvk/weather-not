@@ -1,6 +1,7 @@
 use crate::interpolation::curve_past_hours;
 use crate::report::Report;
 use crate::weather::{HOUR, Hour};
+use std::ops::Range;
 
 pub struct Sun {
     pub top: f32,
@@ -13,6 +14,25 @@ pub struct Rows {
     pub tall: f32,
     pub tall_for_a_sun: f32,
     pub height: f32,
+}
+
+pub struct FactInALine {
+    pub wide: f32,
+    pub starts_with_a_drop: bool,
+}
+
+pub fn two_in_a_line_where_they_fit(facts: &[FactInALine], room: f32) -> Vec<Range<usize>> {
+    const BEFORE_A_DROP_AS_ITS_PICTURE_HAS_ROOM: f32 = 0.0;
+    const BEFORE_WORDS: f32 = 12.0;
+    let mut lines: Vec<Range<usize>> = Vec::new();
+    for (i, fact) in facts.iter().enumerate() {
+        let gap = if fact.starts_with_a_drop { BEFORE_A_DROP_AS_ITS_PICTURE_HAS_ROOM } else { BEFORE_WORDS };
+        match lines.last_mut() {
+            Some(line) if line.len() == 1 && facts[line.start].wide + gap + fact.wide <= room => line.end = i + 1,
+            _ => lines.push(i..i + 1),
+        }
+    }
+    lines
 }
 
 impl Rows {
@@ -51,5 +71,31 @@ impl Rows {
 
     pub fn likely_margins(&self, hours: &[Hour]) -> Vec<[f32; 2]> {
         self.curve(hours, |hour| hour.margin.unwrap_or(0.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn facts_stand_two_in_a_line_unless_they_are_too_wide() {
+        let lines = |widths: &[f32]| {
+            let facts: Vec<_> = widths.iter().map(|&wide| FactInALine { wide, starts_with_a_drop: false }).collect();
+            two_in_a_line_where_they_fit(&facts, 110.0)
+        };
+        assert_eq!(lines(&[50.0, 40.0, 60.0]), [0..2, 2..3]);
+        assert_eq!(lines(&[50.0, 90.0, 60.0, 20.0]), [0..1, 1..2, 2..4]);
+        assert!(lines(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_drop_may_stand_closer_to_the_fact_before_it_than_words() {
+        let lines = |starts_with_a_drop| {
+            let facts =
+                [FactInALine { wide: 50.0, starts_with_a_drop: false }, FactInALine { wide: 54.0, starts_with_a_drop }];
+            two_in_a_line_where_they_fit(&facts, 110.0).len()
+        };
+        assert_eq!((lines(true), lines(false)), (1, 2));
     }
 }

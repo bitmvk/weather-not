@@ -1,7 +1,7 @@
 use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
 use crate::report::{FactOfAnHour, Fall, Report};
 use crate::ui::app::State;
-use crate::ui::design::button_that_closes_the_details;
+use crate::ui::design::{button_that_closes_the_details, details_read_aloud};
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::print;
 use crate::ui::tide::{Card, RADIUS, Tide};
@@ -63,7 +63,7 @@ fn details(s: &State, report: &Report, hour: &Hour, is_moving: bool) -> El {
         .gap(12.0)
         .child(fall_and_sky(report, hour, fall))
         .child(facts(report, hour));
-    el().size(SIZE[0], SIZE[1]).child(card.absolute(0.0, 0.0)).child(content)
+    el().size(SIZE[0], SIZE[1]).child(card.absolute(0.0, 0.0)).child(content).child(details_read_aloud(report, hour))
 }
 
 fn quiet(words: impl Into<String>, size: f32) -> El {
@@ -85,12 +85,16 @@ fn fall_and_sky(report: &Report, hour: &Hour, fall: Fall) -> El {
 }
 
 fn facts(report: &Report, hour: &Hour) -> El {
+    const MOST_IN_COLUMNS_OF_ONE_WIDTH: usize = 5;
+    const MOST_LETTERS_IN_A_COLUMN: usize = 5;
+    let facts = report.facts_of(hour);
+    let fits_a_column = |fact: &FactOfAnHour| fact.value.chars().count() <= MOST_LETTERS_IN_A_COLUMN;
+    let are_in_columns = facts.len() <= MOST_IN_COLUMNS_OF_ONE_WIDTH && facts.iter().all(fits_a_column);
+    let width_of_a_column = (SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / MOST_IN_COLUMNS_OF_ONE_WIDTH as f32;
     let fact = |fact: FactOfAnHour| {
-        col()
-            .w((SIZE[0] - 2.0 * SPACE_AT_THE_SIDES) / 5.0)
-            .items_center()
-            .child(print(fact.value, 12.5, 700.0, WHITE))
-            .child(quiet(fact.name_in_short, 9.5))
+        let column = if are_in_columns { col().w(width_of_a_column) } else { col() };
+        column.items_center().child(print(fact.value, 12.5, 700.0, WHITE)).child(quiet(fact.name_in_short, 9.5))
     };
-    row().w_full().children(report.facts_of(hour).into_iter().map(fact))
+    let row = if are_in_columns { row() } else { row().justify_between() };
+    row.w_full().children(facts.into_iter().map(fact))
 }

@@ -495,41 +495,74 @@ fn graph(face: &Face, case: &mut Case) {
 mod tests {
     use super::super::face::words_on;
     use super::*;
+    use crate::shown::Fact;
     use crate::ui::widget::{Choice, sample};
+
+    fn said_on(kind: Kind, scene: &str, fact: Fact, size: [f32; 2], check: impl FnOnce(&Face, &[String])) {
+        let choice = Choice { kind: Some(kind), fact: Some(fact), ..Choice::default() };
+        let widget = sample(scene, "split-flap", choice).expect("a scene that exists");
+        let face = Face::once_there_is_a_forecast(&widget, size).expect("a forecast");
+        let mut case = Case::new(&widget, size, 1.0);
+        fill(&face, &mut case);
+        let said: Vec<String> = case.lines.iter().map(|line| words_on(line)).collect();
+        check(&face, &said);
+    }
 
     #[test]
     fn every_widget_with_a_chosen_fact_has_it_on_the_board() {
-        const SCENES_WITH_WIDE_VALUES: [&str; 3] = ["rain", "american", "material-windy"];
+        const SCENES_WITH_WIDE_VALUES: [&str; 6] =
+            ["rain", "american", "material-windy", "snow", COLDEST_WITH_HUNDREDTHS_OF_AN_INCH, "split-flap-own-units"];
+        const COLDEST_WITH_HUNDREDTHS_OF_AN_INCH: &str = "split-flap-widest";
+        const LEAST_WIDTH_FOR_THE_COLDEST: f32 = 250.0;
         const SIZES: [[f32; 2]; 4] = [[170.0, 180.0], [250.0, 180.0], [360.0, 180.0], [411.0, 300.0]];
+        let has_room = |scene, [wide, _]: [f32; 2]| {
+            scene != COLDEST_WITH_HUNDREDTHS_OF_AN_INCH || wide >= LEAST_WIDTH_FOR_THE_COLDEST
+        };
         for (kind, scene) in Kind::ALL.iter().flat_map(|kind| SCENES_WITH_WIDE_VALUES.map(|scene| (*kind, scene))) {
-            for (&fact, size) in kind.facts_to_choose_from().iter().flat_map(|fact| SIZES.map(|size| (fact, size))) {
-                let choice = Choice { kind: Some(kind), fact: Some(fact), ..Choice::default() };
-                let widget = sample(scene, "split-flap", choice).expect("a scene that exists");
-                let face = Face::once_there_is_a_forecast(&widget, size).expect("a forecast");
-                let mut case = Case::new(&widget, size, 1.0);
-                fill(&face, &mut case);
-                let said: Vec<String> = case.lines.iter().map(|line| words_on(line)).collect();
-                let what = format!("{scene} {kind:?} {size:?} {fact:?}: {said:#?}");
-                let without_spaces = |words: &str| words.to_uppercase().replace(' ', "");
-                let is_there =
-                    |words: &str| said.iter().any(|line| without_spaces(line).contains(&without_spaces(words)));
-                match kind {
-                    Kind::Hours | Kind::Week => {
-                        let parts = if kind == Kind::Hours { face.hours() } else { face.week() };
-                        for fact in parts.into_iter().take(case.count_of_lines - 1).map(|part| part.fact) {
-                            assert!(is_there(&fact.in_full) || is_there(&fact.in_short), "{fact:?} in {what}");
+            let sizes = SIZES.into_iter().filter(|&size| has_room(scene, size));
+            for (size, &fact) in sizes.flat_map(|size| kind.facts_to_choose_from().iter().map(move |fact| (size, fact)))
+            {
+                said_on(kind, scene, fact, size, |face, said| {
+                    let what = format!("{scene} {kind:?} {size:?} {fact:?}: {said:#?}");
+                    let without_spaces = |words: &str| words.to_uppercase().replace(' ', "");
+                    let is_there =
+                        |words: &str| said.iter().any(|line| without_spaces(line).contains(&without_spaces(words)));
+                    match kind {
+                        Kind::Hours | Kind::Week => {
+                            let parts = if kind == Kind::Hours { face.hours() } else { face.week() };
+                            for fact in parts.into_iter().take(said.len() - 1).map(|part| part.fact) {
+                                let number = fact.in_short.trim_end_matches(|letter: char| !letter.is_ascii_digit());
+                                assert!(is_there(&fact.in_full) || is_there(number), "{fact:?} in {what}");
+                            }
+                        }
+                        _ => {
+                            let forms: Vec<String> = if kind == Kind::Forecast && face.is_wide() {
+                                face.hours()
+                                    .into_iter()
+                                    .flat_map(|hour| [hour.fact.in_full, hour.fact.in_short])
+                                    .collect()
+                            } else {
+                                face.chosen_fact_beside_the_temperature().map(|fact| fact.value).into_iter().collect()
+                            };
+                            let forms: Vec<String> = forms.into_iter().filter(|form| !form.is_empty()).collect();
+                            assert!(forms.is_empty() || forms.iter().any(|form| is_there(form)), "{what}");
                         }
                     }
-                    _ => {
-                        let value = face.chosen_fact_beside_the_temperature().expect("a fact").value;
-                        let first = &face.hours()[0].fact;
-                        assert!(
-                            [&value, &first.in_full, &first.in_short].into_iter().any(|fact| is_there(fact)),
-                            "{what}"
-                        );
-                    }
-                }
+                });
             }
+        }
+    }
+
+    #[test]
+    fn a_chosen_fact_the_source_lacks_leaves_no_other_in_its_place() {
+        const TIME_TEMPERATURE_AND_FEELS_LIKE: usize = 3;
+        const DAY_LOW_AND_HIGH: usize = 3;
+        for (kind, words) in [(Kind::Hours, TIME_TEMPERATURE_AND_FEELS_LIKE), (Kind::Week, DAY_LOW_AND_HIGH)] {
+            said_on(kind, "split-flap-bare", Fact::Uv, [360.0, 180.0], |_, said| {
+                for line in said.iter().filter(|line| !line.is_empty()) {
+                    assert_eq!(line.split_whitespace().count(), words, "{kind:?}: {line}");
+                }
+            });
         }
     }
 }

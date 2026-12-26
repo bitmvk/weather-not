@@ -1,15 +1,17 @@
 mod block;
 mod card;
-mod headline;
+mod columns;
 mod hours;
 mod pages;
 mod paper;
+mod range;
 mod roll;
 mod scene;
+mod severe_title;
 mod signs;
-mod skies;
 mod stage;
 mod tables;
+mod vignettes;
 mod widget;
 mod widget_graph;
 
@@ -35,6 +37,7 @@ pub const DESIGN: Design = Design {
     home: pages::home,
     bar: pages::bar,
     day: pages::day,
+    example_of_the_hours: pages::example_of_the_hours,
     line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| s.ascii.step(clock, tx),

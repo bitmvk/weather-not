@@ -1,7 +1,7 @@
 use super::board::{Board, Turning};
 use super::face::{
-    Bar, DARK, Line, Look, Side as Edge, blank, fit_on_a_line, line_saying, line_with_a_value, line_with_both,
-    lines_saying,
+    Bar, DARK, Line, Look, Side as Edge, blank, count_of_flaps, fit_on_a_line, line_saying, line_with_a_value,
+    line_with_both, lines_saying,
 };
 use super::grid::{Grid, Stack};
 use super::pace::SLIDING;
@@ -20,6 +20,8 @@ use rune::{Cx, El, el};
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
+
+const SIDE_THAT_COMES_FIRST: Side = Side::Below;
 
 pub fn table<'a>(
     report: &Report,
@@ -170,7 +172,14 @@ struct RowOfAnHour {
 
 struct RowOfTheSun {
     words: String,
-    line: usize,
+    lines: Range<usize>,
+}
+
+fn lines_of_a_sun(words: &str, columns: usize) -> Vec<Line> {
+    let has_room = count_of_flaps(words) <= columns;
+    let (name, time) = words.split_once(' ').filter(|_| !has_room).unwrap_or((words, ""));
+    let lines = [name, time].into_iter().filter(|words| !words.is_empty());
+    lines.map(|words| line_saying(words, columns, Edge::Left, Look::ADVICE)).collect()
 }
 
 struct Hours {
@@ -199,18 +208,23 @@ impl Hours {
             });
             for sun in report.suns(hour.time, hour.time + HOUR) {
                 let words = report.words_of(&sun);
-                let line = line_saying(&words, grid.columns, Edge::Left, Look::ADVICE);
-                suns.push(RowOfTheSun { words, line: lines.len() });
-                lines.push(line);
+                let from = lines.len();
+                lines.extend(lines_of_a_sun(&words, grid.columns));
+                suns.push(RowOfTheSun { words, lines: from..lines.len() });
             }
         }
         let details = hours.iter().map(|hour| details_of(report, hour, grid.columns).len());
         let lines_of_details = details.max().unwrap_or(0);
-        let enough_for_the_details_on_one_side_of_any_hour = 2 * lines_of_details + table.lines_of_a_row() - 1;
-        let least = enough_for_the_details_on_one_side_of_any_hour.max(lines.len());
-        lines.resize(least, blank(grid.columns, DARK));
         let temperatures = temperatures_of(hours);
         Hours { grid, rows, suns, lines, lines_of_details, temperatures, bars: table.bars().unwrap_or(0..grid.columns) }
+    }
+
+    fn with_room_for_the_details(mut self) -> Hours {
+        let have_no_room_above = self.rows.iter().filter(|row| row.lines.start < self.lines_of_details);
+        let least = have_no_room_above.map(|row| row.lines.end + self.lines_of_details).max().unwrap_or(0);
+        let least = least.max(self.lines.len());
+        self.lines.resize(least, blank(self.grid.columns, DARK));
+        self
     }
 
     fn lines_beside(&self, row: usize, side: Side) -> Option<Range<usize>> {
@@ -269,7 +283,7 @@ impl Hours {
         let report = s.report();
         let is_open = |row: &RowOfAnHour| may_open && Some(row.hour.time) == s.hour;
         let open = self.rows.iter().position(is_open).filter(|_| report.is_some());
-        let open = open.map(|row| (row, self.lines_of_the_details(row, s.bubble.side_of_the_row)));
+        let open = open.map(|row| (row, self.lines_of_the_details(row, s.bubble.side_or(SIDE_THAT_COMES_FIRST))));
         let lines = report.as_ref().map_or_else(|| self.lines.clone(), |report| self.lines_with(report, open.clone()));
         let flaps = shown.borrow_mut().show(&s.split_flap.signs, self, &lines, changing);
         let button = report.zip(open).map(|(report, (row, lines))| {
@@ -307,7 +321,7 @@ impl slide::Marks for Rc<Hours> {
     }
 
     fn side_that_comes_first(&self) -> Side {
-        Side::Below
+        SIDE_THAT_COMES_FIRST
     }
 
     fn settle(&self, _: &State, _: f32) {}
@@ -329,7 +343,7 @@ pub fn list(
     let grid = stack.grid;
     let table = table(report, hours, None, grid.columns, WhatDoesNotFit::GoesBelow);
     table.paint_the_names(stack);
-    let hours = Rc::new(Hours::new(grid, report, hours, &table));
+    let hours = Rc::new(Hours::new(grid, report, hours, &table).with_room_for_the_details());
     let grip = Grip {
         hours: (0..hours.rows.len()).map(|row| hours.place_of(row)).collect(),
         row: grid.tall(table.lines_of_a_row()),
@@ -348,7 +362,7 @@ pub fn list(
     let suns = hours
         .suns
         .iter()
-        .map(|RowOfTheSun { words, line }| grid.place(el().label(words.clone()), 0..grid.columns, *line..line + 1));
+        .map(|RowOfTheSun { words, lines }| grid.place(el().label(words.clone()), 0..grid.columns, lines.clone()));
     let strip = el().key("strip").children(presses).children(suns);
     let lines = stack.bare_lines(hours.lines.len());
     stack.across_the_page(grip.watch_where_the_hours_are(strip), lines.clone());
@@ -364,6 +378,12 @@ pub fn list(
     );
 }
 
+pub fn example(stack: &mut Stack, report: &Report, hours: &[Hour]) {
+    let table = table(report, hours, None, stack.grid.columns, WhatDoesNotFit::GoesBelow);
+    table.paint_the_names(stack);
+    stack.lines(Hours::new(stack.grid, report, hours, &table).lines);
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::face::words_on;
@@ -376,6 +396,15 @@ mod tests {
             value: value.to_owned(),
         });
         lines_of_facts(facts.collect(), columns).iter().map(|line| words_on(line)).collect()
+    }
+
+    #[test]
+    fn a_time_of_the_sun_is_never_cut() {
+        let said = |words, columns| -> Vec<String> {
+            lines_of_a_sun(words, columns).iter().map(|line| words_on(line)).collect()
+        };
+        assert_eq!(said("Sunrise 6:14 AM", 28), ["SUNRISE 6:14 AM"]);
+        assert_eq!(said("Sunrise 6:14 AM", 14), ["SUNRISE", "6:14 AM"]);
     }
 
     #[test]

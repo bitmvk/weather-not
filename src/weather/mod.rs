@@ -1,5 +1,6 @@
 pub mod forecast;
 pub mod met_norway;
+pub mod moon;
 pub mod nws;
 pub mod open_meteo;
 pub mod sun;

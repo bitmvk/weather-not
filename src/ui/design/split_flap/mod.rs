@@ -33,6 +33,7 @@ pub const DESIGN: Design = Design {
     home: pages::home,
     bar: pages::bar,
     day: pages::day,
+    example_of_the_hours: pages::example_of_the_hours,
     line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| {
@@ -58,9 +59,14 @@ pub struct Own {
     header: RefCell<Board>,
     tabs: RefCell<Board>,
     bar: RefCell<Board>,
+    example: RefCell<Board>,
 }
 
 impl Own {
+    fn boards_without_hours(&self) -> [&RefCell<Board>; 6] {
+        [&self.home, &self.day, &self.header, &self.tabs, &self.bar, &self.example]
+    }
+
     fn step(&mut self, clock: Seconds, tx: &mut Tx) {
         for wall in [&self.wall, &self.wall_of_the_day] {
             wall.borrow_mut().step(&self.signs, clock, tx);
@@ -68,7 +74,7 @@ impl Own {
         for hours in [&self.hours, &self.hours_of_the_day] {
             hours.borrow_mut().board.step(&self.signs, clock, tx);
         }
-        for board in [&self.home, &self.day, &self.header, &self.tabs, &self.bar] {
+        for board in self.boards_without_hours() {
             board.borrow_mut().step(&self.signs, clock, tx);
         }
     }
@@ -80,15 +86,14 @@ impl Own {
 
     #[cfg(test)]
     pub fn is_turning(&self) -> bool {
-        let boards = [&self.home, &self.bar, &self.day, &self.header, &self.tabs];
         let hours = [&self.hours, &self.hours_of_the_day];
-        boards.into_iter().any(|board| board.borrow().is_turning())
+        self.boards_without_hours().into_iter().any(|board| board.borrow().is_turning())
             || hours.into_iter().any(|hours| hours.borrow().board.is_turning())
     }
 
     #[cfg(test)]
     pub fn sizes_of_the_flaps(&self) -> Vec<board::FlapSize> {
-        let boards = [&self.home, &self.bar, &self.day, &self.header, &self.tabs].map(|board| board.borrow().size());
+        let boards = self.boards_without_hours().map(|board| board.borrow().size());
         let walls = [&self.wall, &self.wall_of_the_day].map(|wall| wall.borrow().board.size());
         let hours = [&self.hours, &self.hours_of_the_day].map(|hours| hours.borrow().board.size());
         [&boards[..], &walls, &hours].concat().into_iter().flatten().collect()

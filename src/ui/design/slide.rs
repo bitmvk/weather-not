@@ -12,7 +12,7 @@ use std::time::Duration;
 pub struct Bubble {
     pub side_of_the_row: Side,
     pub is_held: bool,
-    has_no_side_yet: bool,
+    has_a_side: bool,
     pub details: RetainedRegion,
     pub marks: floating_card::Marks,
     y_of_the_hours_on_screen: HashMap<&'static str, f32>,
@@ -20,7 +20,11 @@ pub struct Bubble {
 
 impl Bubble {
     pub fn appear_beside_the_row(&mut self) {
-        (self.has_no_side_yet, self.is_held) = (true, false);
+        (self.side_of_the_row, self.has_a_side, self.is_held) = (Side::default(), false, false);
+    }
+
+    pub fn side_or(&self, side_that_comes_first: Side) -> Side {
+        if self.has_a_side { self.side_of_the_row } else { side_that_comes_first }
     }
 }
 
@@ -42,6 +46,11 @@ pub struct Screen {
     pub key: &'static str,
     pub visible_from_top_to_bottom: [f32; 2],
     pub is_covered: bool,
+}
+
+impl Screen {
+    pub const OF_AN_EXAMPLE: Screen =
+        Screen { key: "example", visible_from_top_to_bottom: [0.0, 0.0], is_covered: true };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -113,8 +122,8 @@ impl<M: Marks> Grip<M> {
         hours.on_layout_tx(move |s: &mut State, [_, y, _, _], tx| {
             s.bubble.y_of_the_hours_on_screen.insert(grip.screen.key, y);
             let Some(row) = grip.open_row(s) else { return tx.live_only() };
-            let is_new = std::mem::take(&mut s.bubble.has_no_side_yet);
-            let last = if is_new { grip.marks.side_that_comes_first() } else { s.bubble.side_of_the_row };
+            let last = s.bubble.side_or(grip.marks.side_that_comes_first());
+            s.bubble.has_a_side = true;
             match grip.side_of_the_bubble(s, row, last) {
                 Some(side) if side == s.bubble.side_of_the_row => tx.live_only(),
                 Some(side) => {
@@ -192,7 +201,7 @@ impl<M: Marks> Grip<M> {
     fn open(&self, s: &mut State, row: usize, tx: &mut Tx) {
         if let Some(side) = self.side_of_the_bubble(s, row, self.marks.side_that_comes_first()) {
             s.hour = Some(self.hours[row].time);
-            s.bubble.side_of_the_row = side;
+            (s.bubble.side_of_the_row, s.bubble.has_a_side) = (side, true);
             start_moving_the_marks(tx);
         }
     }

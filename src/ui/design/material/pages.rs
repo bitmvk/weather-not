@@ -20,7 +20,7 @@ use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, SkyInks, always_in_its_place, sky_icon_in};
 use crate::ui::sky;
 use crate::units::ZeroToOne;
-use crate::weather::Sky;
+use crate::weather::{Hour, Sky};
 use rune::{Color, Cx, El, ScrollSpec, Tx, col, el, row};
 
 const APP_BAR: f32 = 64.0;
@@ -412,8 +412,9 @@ fn tiles(look: Look, details: &[Detail]) -> El {
     let are_all_plain = look.grouped.has_letters_that_need_the_whole_width();
     let size = ((look.grouped.width_of_a_group() - GAP) / 2.0).max(1.0);
     let tile = |(i, detail): (usize, &Detail)| {
+        let is_alone_in_its_row = i % 2 == 0 && i + 1 == details.len();
         let (outline, on_it) = match i % 6 {
-            _ if are_all_plain => (None, roles.card()),
+            _ if are_all_plain || is_alone_in_its_row => (None, roles.card()),
             1 => (Some(Outline::COOKIE_OF_TWELVE), roles.sun_container),
             2 => (Some(Outline::CLOVER), roles.tertiary_container),
             5 => (Some(Outline::COOKIE_OF_NINE), roles.primary),
@@ -562,4 +563,11 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
         .child(weather)
         .child(cities)
         .child(map)
+}
+
+pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
+    let look = Look::new(s, cx, &sky::Look::of_report(report));
+    let title = look.title_of_a_card(Icon::Clock, "For example");
+    let hours = HoursInABlock { title, hours, after_the_block: el(), screen: Screen::OF_AN_EXAMPLE };
+    hours_in_a_block(s, look.grouped, report, hours)
 }

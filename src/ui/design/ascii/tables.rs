@@ -1,27 +1,21 @@
-use super::block::{Block, columns_of_large_degrees, count};
-use super::paper::{Column, Inks, Paper};
+use super::block::{Block, COLUMNS_OF_THE_RULE_AROUND_A_TITLE, COLUMNS_OF_THE_STROKES, SignAt, count};
+use super::paper::{Column, Inks, Paper, Row};
 use super::roll::Roll;
-use super::skies;
+use super::vignettes::{COLUMNS_OF_A_SKY, Vignette};
 use crate::report::{Detail, NextTwoHours, Report};
 use crate::ui::design::row_that_opens_a_day;
 use crate::ui::design::wrapping::{after_a_comma, wrap, wrap_evenly};
 use crate::units::{Celsius, Extent};
+use crate::weather::Day;
 use crate::weather::forecast::temperatures_of_days;
 
 pub const BARRY: &str = "BARRY>";
 const ROWS_OF_A_DAY: usize = 3;
 
 pub fn title(roll: &mut Roll, paper: Paper, words: &str) {
-    const RULE_AROUND_IT: usize = 5;
-    let rows = wrap(words, paper.inside().saturating_sub(RULE_AROUND_IT).max(1));
+    let rows = wrap(words, paper.inside().saturating_sub(COLUMNS_OF_THE_RULE_AROUND_A_TITLE).max(1));
     let mut block = Block::new(paper, 1 + rows.len());
-    for (i, row) in rows.iter().enumerate() {
-        if i + 1 == rows.len() {
-            block.rule(1 + i, row);
-        } else {
-            block.say([paper.first + 3, 1 + i], row, paper.inks.black);
-        }
-    }
+    block.title_in_a_rule(1, &rows);
     roll.print(block);
 }
 
@@ -31,7 +25,7 @@ pub fn comment(roll: &mut Roll, paper: Paper, words: &str) {
     let (left, top) = if has_room_beside_the_name { (after_the_name, 0) } else { (paper.first, 1) };
     let rows = wrap_evenly(words, paper.end - left);
     let mut block = Block::new(paper, top + rows.len());
-    block.draw([paper.first, 0], BARRY, paper.inks.red);
+    block.say([paper.first, 0], BARRY, paper.inks.red);
     for (i, row) in rows.iter().enumerate() {
         block.say([left, top + i], row, paper.inks.black);
     }
@@ -48,15 +42,12 @@ struct ColumnsOfAWeek {
 }
 
 impl ColumnsOfAWeek {
-    const NAME: usize = 10;
-    const RAIN: usize = 4;
-
-    fn new(paper: &Paper, low: usize, columns_of_the_high: usize) -> ColumnsOfAWeek {
+    fn new(paper: &Paper, [name, rain, low, high]: [usize; 4]) -> ColumnsOfAWeek {
         const NARROWEST_BAR: usize = 5;
-        let sky = paper.first + Self::NAME + 1;
-        let rain_ends = sky + skies::WIDE + 1 + Self::RAIN;
+        let sky = paper.first + name + 1;
+        let rain_ends = sky + COLUMNS_OF_A_SKY + 1 + rain.max(COLUMNS_OF_THE_STROKES);
         let low_ends = rain_ends + 1 + low;
-        let end_of_the_bar = paper.end.saturating_sub(columns_of_the_high + 1);
+        let end_of_the_bar = paper.end.saturating_sub(high + 1);
         let is_stacked = end_of_the_bar < low_ends + 1 + NARROWEST_BAR;
         ColumnsOfAWeek {
             is_stacked,
@@ -76,28 +67,25 @@ impl ColumnsOfAWeek {
 pub fn week(roll: &mut Roll, paper: Paper, report: &Report) {
     let units = report.units;
     let temps = temperatures_of_days(&report.days);
-    let words: Vec<_> = report.days.iter().map(|day| [units.temp(day.low), units.temp(day.high)]).collect();
-    let widest_low = words.iter().map(|[low, _]| count(low)).max().unwrap_or(0);
-    let widest_high = words.iter().map(|[_, high]| columns_of_large_degrees(high)).max().unwrap_or(0);
-    let columns = ColumnsOfAWeek::new(&paper, widest_low, widest_high);
+    let words = |(i, day): (usize, &Day)| {
+        [report.short_name(i).to_owned(), report.rain_on(day), units.temp(day.low), units.temp(day.high)]
+    };
+    let words: Vec<_> = report.days.iter().enumerate().map(words).collect();
+    let widest = [0, 1, 2, 3].map(|column| words.iter().map(|words| count(&words[column])).max().unwrap_or(0));
+    let c = ColumnsOfAWeek::new(&paper, widest);
     let Inks { black, blue, .. } = paper.inks;
-    for (i, (day, [low, high])) in report.days.iter().zip(&words).enumerate() {
-        let c = &columns;
+    for (i, (day, [name, rain, low, high])) in report.days.iter().zip(&words).enumerate() {
         let mut block = Block::new(paper, c.rows_of_a_day());
-        block.say_large([paper.first, 0], report.short_name(i), black);
-        block.say_large_degrees_up_to([c.end, 0], high, black);
-        let has_room_for_the_sky = c.sky + skies::WIDE + widest_high <= c.end;
-        if has_room_for_the_sky {
-            block.draw_sky([c.sky, 0], day.sky, false);
-        }
-        let rain = report.rain_on(day);
-        let drops = "/".repeat((day.chance.unwrap_or(0.0) * 5.0).round() as usize);
+        block.say([paper.first, 0], name, black);
+        block.say_up_to([c.end, 0], high, black);
+        block.draw_vignette(block.sign_at([c.sky, 0]), &Vignette::sky(day.sky, false, paper.inks));
         if c.is_stacked {
             block.say([paper.first, 2], format!("Low {low}"), black);
             block.say_up_to([c.end, 2], rain, blue);
         } else {
+            let strokes = [c.rain_ends - COLUMNS_OF_THE_STROKES, 1];
             block.say_up_to([c.rain_ends, 0], rain, blue);
-            block.draw([c.rain_ends - ColumnsOfAWeek::RAIN, 1], &drops, blue);
+            block.draw_strokes_of_rain(strokes, day.chance.unwrap_or(0.0));
             block.say_up_to([c.low_ends, 0], low, black);
             bar_from_to(&mut block, 0, c.bar, [day.low, day.high], temps);
         }
@@ -105,22 +93,48 @@ pub fn week(roll: &mut Roll, paper: Paper, report: &Report) {
     }
 }
 
-pub fn bar_from_to(block: &mut Block, row: usize, [from, to]: [Column; 2], [low, high]: [Celsius; 2], all: Extent) {
-    let Inks { quiet, red, .. } = block.paper.inks;
-    let last = to - from - 1;
-    let column = |celsius: Celsius| {
-        let part = (celsius - all.least) / all.length().max(1.0);
-        from + ((part * last as f32).round() as usize).min(last)
-    };
-    let (low, high) = (column(low), column(high));
-    block.dots(row, [from, to], quiet);
-    block.draw([low, row], &"=".repeat(high - low + 1), red);
-    block.draw([low, row], "[", red);
-    block.draw([high, row], "]", red);
+pub fn bar_from_to(block: &mut Block, row: Row, across: [Column; 2], [low, high]: [Celsius; 2], all: Extent) {
+    const SIGNS_OF_THE_NARROWEST: usize = 3;
+    let red = block.paper.inks.red;
+    let start = first_sign_of_the_lower_half(block, row, across);
+    let signs = signs_across(block, across);
+    let [low, high] = [low, high].map(|celsius| sign_of(celsius, all, signs - SIGNS_OF_THE_NARROWEST));
+    let inside = "=".repeat(high - low + SIGNS_OF_THE_NARROWEST - 2);
+    block.dots(row, across);
+    block.draw(start.right(low), &format!(".{inside}."), red);
+    block.draw(start.right(low).down(1), &format!("'{inside}'"), red);
 }
 
-pub fn details(roll: &mut Roll, paper: Paper, details: &[Detail]) {
+pub fn dot_at(block: &mut Block, row: Row, across: [Column; 2], celsius: Celsius, all: Extent) {
+    const DOT: [&str; 2] = ["..", "@@"];
+    let start = first_sign_of_the_lower_half(block, row, across);
+    let sign = sign_of(celsius, all, signs_across(block, across) - DOT[0].len());
+    block.dots(row, across);
+    for (i, signs) in DOT.into_iter().enumerate() {
+        block.draw(start.right(sign).down(i), signs, block.paper.inks.red);
+    }
+}
+
+fn first_sign_of_the_lower_half(block: &Block, row: Row, [from, _]: [Column; 2]) -> SignAt {
+    const TALL: usize = 2;
+    block.sign_at([from, row]).down(block.paper.finer() - TALL)
+}
+
+fn signs_across(block: &Block, [from, to]: [Column; 2]) -> usize {
+    (to - from) * block.paper.finer()
+}
+
+fn sign_of(celsius: Celsius, all: Extent, last: usize) -> usize {
+    let part = (celsius - all.least) / all.length().max(1.0);
+    ((part * last as f32).round() as usize).min(last)
+}
+
+pub fn details(roll: &mut Roll, paper: Paper, name: &str, details: &[Detail]) {
     const LEAST_DOTS: usize = 4;
+    if details.is_empty() {
+        return;
+    }
+    title(roll, paper, name);
     for Detail { subject, value, note, .. } in details {
         let name = subject.name();
         let with_the_note = format!("{name}, {}", after_a_comma(note));
@@ -140,16 +154,17 @@ pub fn rain_soon(paper: Paper, soon: &NextTwoHours) -> Block {
     let most = soon.rate_that_fills_the_height();
     let wide = paper.inside() / rates.len();
     let mut block = Block::new(paper, TALL + 1);
+    let signs = TALL * paper.finer();
     for (i, rate) in rates.iter().enumerate() {
         let left = paper.first + i * wide;
-        let tall = if *rate > 0.0 { (rate / most * TALL as f32).ceil() as usize } else { 0 };
-        for row in 0..TALL {
-            if row < tall {
-                block.draw([left, TALL - 1 - row], &"/".repeat(wide.saturating_sub(1).max(1)), blue);
+        if *rate > 0.0 {
+            let strokes = "/".repeat((wide * paper.finer()).saturating_sub(1));
+            let tall = ((rate / most * signs as f32).ceil() as usize).min(signs);
+            for row in signs - tall..signs {
+                block.draw(block.sign_at([left, 0]).down(row), &strokes, blue);
             }
-        }
-        if tall == 0 {
-            block.dots(TALL - 1, [left, left + wide.saturating_sub(1).max(1)], quiet);
+        } else {
+            block.dots(TALL - 1, [left, left + wide.saturating_sub(1).max(1)]);
         }
     }
     let names = if wide * QUARTERS_IN_HALF_AN_HOUR > count("+30 min") {

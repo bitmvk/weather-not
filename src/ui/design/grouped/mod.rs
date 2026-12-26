@@ -157,5 +157,6 @@ pub fn icon_of(subject: Subject) -> Icon {
         Subject::Daylight | Subject::NextSunrise => Icon::Horizon,
         Subject::LikelyRange => Icon::Heat,
         Subject::RainAndSnow => Icon::Rain,
+        Subject::Moon => Icon::Night,
     }
 }

@@ -23,7 +23,7 @@ pub fn light_around(hours: &Hours, middle: f32) -> Dots {
         let line = hours.line_without_gaps(y);
         for x in 0..dots.wide {
             let threshold_here = threshold(x, y);
-            let is_rim = rim > threshold_here && !hours.has_words_of_the_sun(x, y);
+            let is_rim = rim > threshold_here && !hours.has_words_below_the_numbers(x, y);
             if line.contains(&x) || !(is_rim || glow > threshold_here) {
                 continue;
             }

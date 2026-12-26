@@ -61,7 +61,10 @@ pub fn bar_from_to(
     })
 }
 
-pub fn details(look: Look, details: &[Detail]) -> El {
+pub fn details(look: Look, title: &str, details: &[Detail]) -> El {
+    if details.is_empty() {
+        return el();
+    }
     const GAP: f32 = 12.0;
     let cells = details.iter().map(|Detail { subject, value, note, .. }| {
         let name = subject.name();
@@ -72,5 +75,6 @@ pub fn details(look: Look, details: &[Detail]) -> El {
             .child(look.big(value, 37.4, look.colors.ink()))
             .child(print(about, 13.5, 400.0, look.colors.quiet()).wrap().w_full())
     });
-    row().w_full().px(SIDE).flex_wrap().gaps(16.0, GAP).children(cells)
+    let cells = row().w_full().px(SIDE).flex_wrap().gaps(16.0, GAP).children(cells);
+    col().w_full().child(look.heading(title)).child(cells)
 }

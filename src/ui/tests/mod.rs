@@ -1,3 +1,4 @@
+mod ascii;
 mod bubble;
 mod from_the_home_screen;
 mod grouped;
@@ -8,6 +9,8 @@ mod pages;
 mod pixel;
 mod split_flap;
 mod teletext;
+mod units;
+mod what_is_shown;
 
 use super::design::DESIGNS;
 use super::*;
@@ -68,6 +71,15 @@ pub fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
 
 pub fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
     rt.elements().iter().filter(|e| e.key.as_deref() == Some(key)).map(|e| e.rect[1]).collect()
+}
+
+pub fn tap_the_one_called(rt: &mut Runtime<State>, label: &str) {
+    let all = rt.elements();
+    let is_called = |name: &str| name == label || name.strip_prefix(label).is_some_and(|rest| rest.starts_with(", "));
+    let one = all.iter().rfind(|e| e.label.as_deref().or(e.text.as_deref()).is_some_and(is_called));
+    let [x, y, wide, tall] = one.unwrap_or_else(|| panic!("nothing is called {label}")).rect;
+    tap(rt, x + wide / 2.0, y + tall / 2.0);
+    wait(rt, 60);
 }
 
 fn tap_on_the_home_screen(rt: &mut Runtime<State>, tap: widget::Tap) {
@@ -152,6 +164,16 @@ fn every_design_opens_an_hour_and_a_day() {
             rt.update(|s, _| assert!(s.back() && s.hour.is_none(), "back closes the hour first"));
         }
     }
+}
+
+#[test]
+fn the_last_hour_of_today_opens_when_the_source_gives_no_earlier_one() {
+    for_each_at_the_same_time(DESIGNS, |design| {
+        let rt = open_in(design.id, &format!("{}-last-hour", design.id));
+        assert_eq!(rt.state.report().unwrap().days[0].hours.len(), 1);
+        let row = tops(&rt, &format!("hour{}", rt.state.hour.unwrap()));
+        assert!(row.iter().all(|top| top.is_finite()) && !row.is_empty(), "{}: {row:?}", design.id);
+    });
 }
 
 #[test]

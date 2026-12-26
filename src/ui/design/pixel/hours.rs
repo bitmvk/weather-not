@@ -1,11 +1,12 @@
 use super::card::{self, Face};
 use super::colors::Colors;
 use super::dots::{Dots, is_on_the_chequerboard, threshold};
-use super::lettering::print;
+use super::lettering::{print, print_width};
 use super::look::{Look, SIDE};
 use super::marks::FADE_OF_THE_NUMBERS;
 use crate::interpolation::{curve_past_hours, lerp, value_on_a_curve};
-use crate::report::Report;
+use crate::report::{Column, Report};
+use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
 use crate::ui::design::sight::Sight;
@@ -19,24 +20,93 @@ use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 pub const ROW: i32 = 17;
-pub const SUN: i32 = 12;
+pub const LINE_BELOW: i32 = 12;
 pub const WORDS_IN_A_ROW: [i32; 2] = [5, 12];
 const COLUMN_NAMES: i32 = ROW;
 
 const TEMP_ENDS: f32 = 108.0;
 const FEELS_ENDS: f32 = 144.0;
 const LINE_STARTS: f32 = 160.0;
-const LINE_ENDS_FROM_THE_RIGHT: f32 = 116.0;
-const RAIN_ENDS_FROM_THE_RIGHT: f32 = 73.0;
-const WIND_ARROW_ENDS_FROM_THE_RIGHT: f32 = 46.0;
-const WORDS_OF_THE_SUN_END: f32 = 156.0;
+const FROM_THE_WIND_TO_ITS_ARROW: f32 = 24.0;
+const SIZE_OF_A_NUMBER: f32 = 15.0;
+const SIZE_OF_A_HEAD: f32 = 12.5;
+const WORDS_BELOW_THE_NUMBERS_END: f32 = 156.0;
 
 pub struct Hours {
     pub look: Look,
     pub is_moving: bool,
     pub rows: Vec<Row>,
+    columns: Columns,
     line: Vec<f32>,
     dots_per_degree: f32,
+}
+
+struct AtTheRight {
+    column: Column,
+    ends_at: f32,
+}
+
+struct Columns {
+    feels: Option<Column>,
+    at_the_right: Vec<AtTheRight>,
+    below: Vec<Column>,
+    line: [f32; 2],
+}
+
+impl Columns {
+    fn of(look: Look, report: &Report, hours: &[Hour]) -> Columns {
+        const BESIDE_THE_LINE: f32 = 6.0;
+        const NARROWEST_LINE: f32 = 40.0;
+        let (feels, others): (Vec<_>, Vec<_>) =
+            report.columns(hours).into_iter().partition(|column| column.fact == Fact::FeelsLike);
+        let feels = feels.into_iter().next();
+        let left = if feels.is_some() { LINE_STARTS } else { LINE_STARTS - (FEELS_ENDS - TEMP_ENDS) };
+        let mut end = look.width - SIDE;
+        let (mut at_the_right, mut below) = (Vec::new(), Vec::new());
+        for column in others {
+            let wide = width_of_a_column(&column);
+            let fits = end - wide - BESIDE_THE_LINE - left >= NARROWEST_LINE;
+            if below.is_empty() && fits {
+                at_the_right.push((column, wide));
+                end -= wide;
+            } else {
+                below.push(column);
+            }
+        }
+        let line = [left, (end - BESIDE_THE_LINE).max(left)];
+        let at_the_right = at_the_right.into_iter().map(|(column, wide)| {
+            end += wide;
+            AtTheRight { column, ends_at: end }
+        });
+        let at_the_right = at_the_right.collect();
+        Columns { feels, at_the_right, below, line }
+    }
+
+    fn heads(&self, look: Look) -> Vec<El> {
+        let head =
+            |right: f32, words: &str| ending_at(look, right, print(words, SIZE_OF_A_HEAD, 400.0, look.colors.quiet()));
+        let feels = self.feels.iter().map(|feels| head(FEELS_ENDS, feels.head));
+        let others = self.at_the_right.iter().filter(|other| !other.column.has_nothing_to_say());
+        let others = others.map(|AtTheRight { column, ends_at }| head(*ends_at, column.head));
+        std::iter::once(head(TEMP_ENDS, "Temp")).chain(feels).chain(others).collect()
+    }
+
+    fn facts_below(&self, i: usize) -> String {
+        let facts = self.below.iter().map(|column| column.value_that_needs_no_head(i));
+        facts.filter(|fact| !fact.is_empty()).collect::<Vec<_>>().join("  ")
+    }
+}
+
+fn width_of_a_column(column: &Column) -> f32 {
+    const CLEAR_OF_THE_NEXT: f32 = 10.0;
+    match column.fact {
+        Fact::ChanceOfRain => 37.0,
+        Fact::Wind => 51.0,
+        _ => {
+            let values = column.values.iter().map(|value| print_width(value, SIZE_OF_A_NUMBER, 400.0));
+            values.fold(print_width(column.head, SIZE_OF_A_HEAD, 400.0), f32::max) + CLEAR_OF_THE_NEXT
+        }
+    }
 }
 
 pub struct Row {
@@ -52,31 +122,27 @@ pub struct Row {
 struct Words {
     name: String,
     temp: String,
-    feels: String,
-    rain: String,
-    wind: String,
     wind_from: DegreesFromNorth,
-    suns: Vec<String>,
+    below: Vec<String>,
 }
 
 impl Row {
-    fn new(report: &Report, hour: &Hour, hours: &[Hour], top: i32) -> Row {
+    fn new(report: &Report, hour: &Hour, facts_below: Option<String>, top: i32) -> Row {
         let suns = report.suns(hour.time, hour.time + HOUR);
+        let suns = suns.iter().map(|sun| report.words_of(sun));
+        let below: Vec<String> = facts_below.into_iter().chain(suns).collect();
         Row {
             time: hour.time,
             top,
-            tall: ROW + SUN * suns.len() as i32,
+            tall: ROW + LINE_BELOW * below.len() as i32,
             face: Face { colors: Colors::under(&Sight::of_hour(report, hour)), wetness: hour.wetness() },
             margin: hour.margin.unwrap_or(0.0),
             label: report.label_of(hour),
             words: Words {
                 name: report.name_of(hour),
                 temp: report.units.temp(hour.temp),
-                feels: report.units.temp(hour.feels),
-                rain: report.rain_of(hour, hours),
-                wind: report.units.wind(hour.wind),
                 wind_from: hour.wind_from,
-                suns: suns.iter().map(|sun| report.words_of(sun)).collect(),
+                below,
             },
         }
     }
@@ -96,7 +162,6 @@ pub struct List {
 }
 
 pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hour], screen: Screen) -> List {
-    let names = names_of_the_columns(look, report.what_falls_in(hours), report.units.wind_unit());
     let hours = Rc::new(Hours::new(look, report, hours, !cx.is_reduced_motion()));
     let (raster, marks) = (look.raster, &s.pixel.marks);
     let place = |i: usize| PlaceOfAnHour {
@@ -132,20 +197,20 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
             .child(hours.feels(i, ink, Emphasis::None).live_opacity(words.feels.smooth(FADE_OF_THE_NUMBERS)))
             .child(
                 hours
-                    .rain_and_wind(i, ink, Emphasis::None)
-                    .live_opacity(words.rain_and_wind.smooth(FADE_OF_THE_NUMBERS)),
+                    .numbers_at_the_right(i, ink, Emphasis::None)
+                    .live_opacity(words.numbers_at_the_right.smooth(FADE_OF_THE_NUMBERS)),
             )
-            .child(grip.handle(i, "handle", [LINE_STARTS, hours.line_ends()]))
+            .child(grip.handle(i, "handle", hours.columns.line))
             .child(grip.thread(i, is_open))
     });
     let suns = (0..hours.rows.len()).map(|i| {
         let goes_with_the_time = marks.words_of_a_row(i).time_and_temperature;
-        hours.suns(i, ink).absolute(0.0, grip.hours[i].y + raster.points(ROW)).live_opacity(&goes_with_the_time)
+        hours.lines_below(i, ink).absolute(0.0, grip.hours[i].y + raster.points(ROW)).live_opacity(&goes_with_the_time)
     });
     let view = el()
         .key("strip")
         .size(look.width, height)
-        .children(names)
+        .children(hours.columns.heads(look))
         .child(picture.absolute(0.0, hours.y_on_the_page(0.0)))
         .child(
             layer_that_stays_when_empty_so_nothing_after_it_moves()
@@ -158,13 +223,6 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
         card_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves()
             .children(is_open.then(|| marks.card(s, look))),
     }
-}
-
-fn names_of_the_columns(look: Look, what_falls: Option<&str>, unit_of_the_wind: &str) -> Vec<El> {
-    let name = |right: f32, words: &str| ending_at(look, right, print(words, 12.5, 400.0, look.colors.quiet()));
-    let mut names = vec![name(TEMP_ENDS, "Temp"), name(FEELS_ENDS, "Feels"), name(look.width - SIDE, unit_of_the_wind)];
-    names.extend(what_falls.map(|rain| name(look.width - RAIN_ENDS_FROM_THE_RIGHT, rain)));
-    names
 }
 
 fn ending_at(look: Look, right: f32, child: El) -> El {
@@ -187,33 +245,31 @@ impl Emphasis {
 impl Hours {
     fn new(look: Look, report: &Report, hours: &[Hour], is_moving: bool) -> Hours {
         let mut rows: Vec<Row> = Vec::with_capacity(hours.len());
-        for hour in hours {
+        let columns = Columns::of(look, report, hours);
+        for (i, hour) in hours.iter().enumerate() {
             let top = rows.last().map_or(0, Row::end);
-            rows.push(Row::new(report, hour, hours, top));
+            let facts_below = (!columns.below.is_empty()).then(|| columns.facts_below(i));
+            rows.push(Row::new(report, hour, facts_below, top));
         }
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
         let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
         let degrees = temps.length().max(LEAST_DEGREES_IN_THE_HOURS);
-        let [from, to] = [LINE_STARTS, line_ends(look)].map(|points| points / look.raster.dot);
+        let [from, to] = columns.line.map(|points| points / look.raster.dot);
         let dots_per_degree = (to - from) / degrees;
         let x = |hour: &Hour| from + (hour.temp - temps.least) * dots_per_degree;
         let points: Vec<_> = rows.iter().zip(hours).map(|(row, hour)| [row.middle_of_the_numbers(), x(hour)]).collect();
         let curve = curve_past_hours(&points, ROW as f32);
         let middle_of_a_dot = |y: i32| y as f32 + 0.5;
         let line = (0..rows[rows.len() - 1].end()).map(|y| value_on_a_curve(&curve, middle_of_a_dot(y))).collect();
-        Hours { look, is_moving, rows, line, dots_per_degree }
+        Hours { look, is_moving, rows, columns, line, dots_per_degree }
     }
 
     pub fn feels_from_to(&self) -> [f32; 2] {
         [TEMP_ENDS, FEELS_ENDS]
     }
 
-    pub fn rain_and_wind_from_to(&self) -> [f32; 2] {
-        [self.line_ends(), self.look.width]
-    }
-
-    fn line_ends(&self) -> f32 {
-        line_ends(self.look)
+    pub fn numbers_at_the_right_from_to(&self) -> [f32; 2] {
+        [self.columns.line[1], self.look.width]
     }
 
     pub fn tall(&self) -> i32 {
@@ -243,8 +299,8 @@ impl Hours {
         self.rows.iter().rfind(|row| row.top <= y).unwrap_or(&self.rows[0])
     }
 
-    pub fn has_words_of_the_sun(&self, x: i32, y: i32) -> bool {
-        y >= self.row_at(y).top + ROW && self.look.raster.points(x) < WORDS_OF_THE_SUN_END
+    pub fn has_words_below_the_numbers(&self, x: i32, y: i32) -> bool {
+        y >= self.row_at(y).top + ROW && self.look.raster.points(x) < WORDS_BELOW_THE_NUMBERS_END
     }
 
     fn painted(&self) -> Dots {
@@ -297,29 +353,31 @@ impl Hours {
     }
 
     fn number_ending_at(&self, right: f32, words: &str, ink: Rgb, emphasis: Emphasis) -> El {
-        ending_at(self.look, right, print(words, 15.0, emphasis.weight(400.0), ink))
+        ending_at(self.look, right, print(words, SIZE_OF_A_NUMBER, emphasis.weight(400.0), ink))
     }
 
     fn feels(&self, row: usize, ink: Rgb, emphasis: Emphasis) -> El {
-        let feels = &self.rows[row].words.feels;
-        self.layer_for_a_row().child(self.number_ending_at(FEELS_ENDS, feels, ink, emphasis))
+        let feels = self.columns.feels.iter();
+        let feels = feels.map(|feels| self.number_ending_at(FEELS_ENDS, &feels.values[row], ink, emphasis));
+        self.layer_for_a_row().children(feels)
     }
 
-    fn rain_and_wind(&self, row: usize, ink: Rgb, emphasis: Emphasis) -> El {
-        let (look, words) = (self.look, &self.rows[row].words);
-        let number = |right: f32, words: &str| self.number_ending_at(right, words, ink, emphasis);
-        let arrow = wind_arrow(words.wind_from, ink);
-        self.layer_for_a_row()
-            .child(number(look.width - RAIN_ENDS_FROM_THE_RIGHT, &words.rain))
-            .child(ending_at(look, look.width - WIND_ARROW_ENDS_FROM_THE_RIGHT, arrow))
-            .child(number(look.width - SIDE, &words.wind))
+    fn numbers_at_the_right(&self, row: usize, ink: Rgb, emphasis: Emphasis) -> El {
+        let numbers = self.columns.at_the_right.iter().flat_map(|AtTheRight { column, ends_at }| {
+            let arrow = (column.fact == Fact::Wind).then(|| {
+                let arrow = wind_arrow(self.rows[row].words.wind_from, ink);
+                ending_at(self.look, ends_at - FROM_THE_WIND_TO_ITS_ARROW, arrow)
+            });
+            arrow.into_iter().chain([self.number_ending_at(*ends_at, &column.values[row], ink, emphasis)])
+        });
+        self.layer_for_a_row().children(numbers)
     }
 
-    fn suns(&self, row: usize, ink: Rgb) -> El {
-        let suns = &self.rows[row].words.suns;
-        let words = suns.iter().map(|sun| {
-            let words = print(sun, 12.5, 600.0, ink);
-            el().h(self.look.raster.points(SUN)).px(SIDE).child(words)
+    fn lines_below(&self, row: usize, ink: Rgb) -> El {
+        let below = &self.rows[row].words.below;
+        let words = below.iter().map(|line| {
+            let words = print(line, 12.5, 600.0, ink);
+            el().h(self.look.raster.points(LINE_BELOW)).px(SIDE).child(words)
         });
         rune::col().children(words)
     }
@@ -328,11 +386,7 @@ impl Hours {
         const NEARLY_WHITE: Rgb = rgb(0xFFFDF0);
         el().child(self.time_and_temperature(row, NEARLY_WHITE, Emphasis::Picked))
             .child(self.feels(row, NEARLY_WHITE, Emphasis::Picked))
-            .child(self.rain_and_wind(row, NEARLY_WHITE, Emphasis::Picked))
-            .child(self.suns(row, NEARLY_WHITE).absolute(0.0, self.look.raster.points(ROW)))
+            .child(self.numbers_at_the_right(row, NEARLY_WHITE, Emphasis::Picked))
+            .child(self.lines_below(row, NEARLY_WHITE).absolute(0.0, self.look.raster.points(ROW)))
     }
-}
-
-fn line_ends(look: Look) -> f32 {
-    (look.width - LINE_ENDS_FROM_THE_RIGHT).max(LINE_STARTS)
 }

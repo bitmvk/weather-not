@@ -85,12 +85,25 @@ impl<'a> Column<'a> {
         }
     }
 
+    fn leave_out_the_unit(&mut self) {
+        if let Cells::Words { words, .. } = &mut self.cells {
+            let is_of_the_number = |letter: char| letter.is_ascii_digit() || letter == '°';
+            for words in words.iter_mut().filter(|words| words.contains(is_of_the_number)) {
+                words.truncate(words.trim_end_matches(|letter| !is_of_the_number(letter)).len());
+            }
+        }
+    }
+
     fn flaps_with_its_name(&self) -> Option<usize> {
         self.with_their_name.as_deref().map(most_flaps)
     }
 
     fn has_nothing_to_say(&self) -> bool {
         matches!(&self.cells, Cells::Words { words, .. } if words.iter().all(String::is_empty))
+    }
+
+    fn has_neither_a_name_nor_words(&self) -> bool {
+        self.name.is_empty() && self.has_nothing_to_say()
     }
 
     fn has_bars(&self) -> bool {
@@ -213,6 +226,7 @@ pub struct Table<'a> {
 
 impl<'a> Table<'a> {
     pub fn new(mut columns: Vec<Column<'a>>, wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'a> {
+        columns.retain(|column| !column.has_neither_a_name_nor_words());
         let mut by_rank: Vec<usize> = (0..columns.len()).collect();
         by_rank.sort_by_key(|&i| columns[i].rank);
         let needed: Vec<usize> = by_rank.iter().copied().filter(|&i| columns[i].is_needed).collect();
@@ -220,9 +234,12 @@ impl<'a> Table<'a> {
         let shorten = |&column: &usize| (Column::shorten as fn(&mut Column<'a>), column);
         let write_tightly =
             |&column: &usize| (Column::write_the_unit_against_the_number as fn(&mut Column<'a>), column);
+        let leave_out_the_unit = |&column: &usize| (Column::leave_out_the_unit as fn(&mut Column<'a>), column);
         let (name_of_the_row, values) = needed.split_at(needed.len().min(1));
         let ways = name_of_the_row.iter().map(shorten).chain(needed.iter().map(write_tightly));
-        for (make_shorter, column) in ways.chain(values.iter().map(shorten)) {
+        for (make_shorter, column) in
+            ways.chain(values.iter().map(shorten)).chain(values.iter().map(leave_out_the_unit))
+        {
             if is_too_wide(&columns) {
                 make_shorter(&mut columns[column]);
             }
@@ -343,6 +360,30 @@ mod tests {
             Column::of_words("Rain", 2, vec![String::new()]),
         ];
         assert_eq!(Table::new(columns, 20, WhatDoesNotFit::GoesBelow).bars(), Some(6..17));
+    }
+
+    #[test]
+    fn a_column_without_a_name_or_a_word_takes_no_room() {
+        let columns = vec![
+            Column::of_words("Day", 0, vec!["Wed".to_owned()]).written_from_the_left().needed(),
+            Column::of_words("", 1, vec![String::new()]).needed(),
+            Column::of_words("High", 2, vec!["11°".to_owned()]),
+        ];
+        assert_eq!(words_on(&Table::new(columns, 7, WhatDoesNotFit::IsLeftOut).row(0, Look::USUAL)[0]), "WED 11°");
+    }
+
+    #[test]
+    fn a_needed_value_loses_its_unit_before_it_goes() {
+        let words = |words: &str| vec![words.to_owned()];
+        let table = |wide| {
+            let columns = vec![
+                Column::of_words("Day", 0, words("Wed")).written_from_the_left().needed(),
+                Column::of_words("", 2, words("2.7 cm")).or_in_short(words("2.7 cm")).needed(),
+                Column::of_words("High", 1, words("−7°")).needed(),
+            ];
+            words_on(&Table::new(columns, wide, WhatDoesNotFit::IsLeftOut).row(0, Look::USUAL)[0])
+        };
+        assert_eq!([14, 13, 12].map(table), ["WED 2.7 CM −7°", "WED 2.7CM −7°", "WED 2.7  −7°"]);
     }
 
     #[test]

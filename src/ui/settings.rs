@@ -4,9 +4,10 @@ use super::onboarding::units;
 use super::palette::{WHITE, rgb};
 use super::parts::{FeltPress, Icon};
 use super::theme::Theme;
-use super::widget_page;
+use super::{what_is_shown, widget_page};
 use crate::barry::lines::{self, LevelBlocks, Sayings};
 use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
+use crate::units::{Clock, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units};
 use crate::weather::{Source, open_meteo};
 use rune::{Cx, El, col, el, row};
 
@@ -50,10 +51,11 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
             &format!("Design, {}", design.name),
             |s, _| s.open(Page::Designs),
         )))
+        .child(what_is_shown::rows(s, &t))
         .child(t.section("How rude is Barry?").children(t.options(levels)))
         .child(widget_page::list(s, &t))
         .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))
-        .child(t.section("Units").child(units(s, &t)))
+        .child(t.section("Units").child(units(s, &t)).child(t.link("Each unit on its own", |s, _| s.open(Page::Units))))
         .child(source)
         .child(
             t.section("Developer options")
@@ -74,6 +76,45 @@ pub fn designs(s: &State, cx: &Cx<State>) -> El {
         t.choice_by_a_picture(&small_picture, design.name, is_picked, |s, _| s.set_design(design.id))
     });
     t.page(cx, "Design", "designs", t.options_in_two_columns(designs))
+}
+
+pub fn each_unit(s: &State, cx: &Cx<State>) -> El {
+    let t = &s.theme(cx);
+    let now = s.units();
+    let section =
+        |title: &str, chips: Vec<El>| t.section(title).child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips));
+    fn chips<T: Copy + PartialEq + 'static>(
+        t: &Theme,
+        all: impl IntoIterator<Item = T>,
+        name: fn(T) -> &'static str,
+        chosen: T,
+        with: impl Fn(T) -> Units,
+    ) -> Vec<El> {
+        let chip = |one: T| {
+            let units = with(one);
+            t.chip(name(one), one == chosen, move |s, _| s.set_units(units))
+        };
+        all.into_iter().map(chip).collect()
+    }
+    let temperatures = chips(t, UnitOfTemperature::ALL, UnitOfTemperature::name, now.temperature, |temperature| {
+        Units { temperature, ..now }
+    });
+    let winds = chips(t, UnitOfWind::ALL, UnitOfWind::name, now.wind, |wind| Units { wind, ..now });
+    let rains = chips(t, UnitOfRain::ALL, UnitOfRain::name, now.rain, |rain| Units { rain, ..now });
+    let pressures =
+        chips(t, UnitOfPressure::ALL, UnitOfPressure::name, now.pressure, |pressure| Units { pressure, ..now });
+    let distances =
+        chips(t, UnitOfDistance::ALL, UnitOfDistance::name, now.distance, |distance| Units { distance, ..now });
+    let clocks = chips(t, Clock::ALL, Clock::name, now.clock, |clock| Units { clock, ..now });
+    let content = col()
+        .gap(26.0)
+        .child(section("Temperature", temperatures))
+        .child(section("Wind", winds))
+        .child(section("Rain and snow", rains))
+        .child(section("Pressure", pressures))
+        .child(section("Distance", distances))
+        .child(section("Clock", clocks));
+    t.page(cx, "Units", "each unit", content)
 }
 
 pub fn all_lines(s: &State, cx: &Cx<State>) -> El {

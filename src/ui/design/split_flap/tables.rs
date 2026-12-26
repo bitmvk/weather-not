@@ -60,14 +60,14 @@ pub fn details(stack: &mut Stack, title: &str, details: &[Detail]) {
     for detail in details {
         let subject = detail.subject.name();
         let with_the_note = format!("{subject}, {}", after_a_comma(&detail.note));
-        let has_room_for = |name: &str| fit_on_a_line(name, &detail.value, columns);
-        let place = if !has_room_for(subject) {
-            let from = stack.say(subject, Look::USUAL.quietly()).start;
-            from..stack.lines([line_with_a_value("", &detail.value, columns, Look::USUAL)]).end
+        let value_with_unit = detail.value_with_unit();
+        let place = if !detail.note.is_empty() && fit_on_a_line(&with_the_note, &detail.value, columns) {
+            stack.lines([line_with_a_value(&with_the_note, &detail.value, columns, Look::USUAL)])
+        } else if fit_on_a_line(subject, &value_with_unit, columns) {
+            stack.lines([line_with_a_value(subject, &value_with_unit, columns, Look::USUAL)])
         } else {
-            let has_a_note = !detail.note.is_empty() && has_room_for(&with_the_note);
-            let name = if has_a_note { &with_the_note } else { subject };
-            stack.lines([line_with_a_value(name, &detail.value, columns, Look::USUAL)])
+            let from = stack.say(subject, Look::USUAL.quietly()).start;
+            from..stack.lines([line_with_a_value("", &value_with_unit, columns, Look::USUAL)]).end
         };
         stack.read_aloud(&format!("{subject}: {}. {}", detail.value, detail.note), place);
     }
