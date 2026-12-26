@@ -604,15 +604,13 @@ impl<'a> Report<'a> {
     }
 
     pub fn fact_beside_the_temperature(&self, fact: Fact) -> Option<FactBesideTheTemperature> {
-        const NOT_GIVEN: &str = "–";
         let (units, now, today) = (self.units, &self.now, self.days.first()?);
-        let if_given = |value: Option<String>| value.unwrap_or_else(|| NOT_GIVEN.to_owned());
         let (name, value) = match fact {
             Fact::FeelsLike => ("Feels", units.temp(now.feels)),
-            Fact::ChanceOfRain => ("Rain", if_given(today.chance.map(percent))),
+            Fact::ChanceOfRain => ("Rain", percent(today.chance?)),
             Fact::AmountOfRain => ("Rain", units.rain_in_short(today.water)),
             Fact::Wind => ("Wind", wind_with_initials(units, now.wind, now.wind_from)),
-            Fact::Uv => ("UV", if_given(greatest_uv(self.forecast.hours_of(today)).map(|uv| format!("{uv:.0}")))),
+            Fact::Uv => ("UV", format!("{:.0}", greatest_uv(self.forecast.hours_of(today))?)),
             _ => return None,
         };
         Some(FactBesideTheTemperature { name, value })
@@ -927,7 +925,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fact_on_a_widget_says_what_it_is_and_stays_blank_when_the_source_lacks_it() {
+    fn a_fact_on_a_widget_says_what_it_is_and_says_nothing_when_the_source_lacks_it() {
         with_a_report(hour_with_every_fact(), Shown::THE_USUAL, |report| {
             let in_an_hour = |fact| report.fact_under_an_hour(fact, &report.ahead[0]);
             let in_full = [Fact::ChanceOfRain, Fact::AmountOfRain, Fact::Wind, Fact::Uv].map(|f| in_an_hour(f).in_full);
@@ -940,7 +938,9 @@ mod tests {
                 assert_eq!(report.fact_under_an_hour(fact, &report.ahead[0]), FactOnAWidget::default(), "{fact:?}");
                 assert_eq!(report.fact_under_a_day(fact, &report.days[1]), FactOnAWidget::default(), "{fact:?}");
             }
-            assert_eq!(report.fact_beside_the_temperature(Fact::Uv).unwrap().value, "–");
+            for fact in [Fact::ChanceOfRain, Fact::Uv] {
+                assert_eq!(report.fact_beside_the_temperature(fact), None, "{fact:?}");
+            }
         });
     }
 
