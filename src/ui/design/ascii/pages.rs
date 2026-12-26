@@ -1,11 +1,12 @@
-use super::block::{Block, count};
-use super::headline::Lines;
+use super::block::{Block, SPACE_AND_MARK_AFTER_THE_WORDS, SignAt, count};
 use super::hours;
 use super::paper::{Inks, Paper};
 use super::roll::Roll;
 use super::scene::Scene as Picture;
+use super::severe_title::SevereTitle;
 use super::stage::Motion;
 use super::tables::{BARRY, comment, details, rain_soon, title, week};
+use super::vignettes::Vignette;
 use super::{inks_on_screen, paper_for_a_bar, paper_for_a_page};
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::net::Error;
@@ -175,21 +176,45 @@ fn paragraph(roll: &mut Roll, paper: Paper, words: &str) {
 
 fn barry(s: &State, roll: &mut Roll, paper: Paper, head: &[String], tail: &str, is_typing: bool) {
     const LEAST_BESIDE_THE_NAME: usize = 26;
-    let after_the_name = paper.first + count(BARRY) + 1;
-    let has_room_beside_the_name = paper.end >= after_the_name + LEAST_BESIDE_THE_NAME;
-    let (left, top) = if has_room_beside_the_name { (after_the_name, 0) } else { (paper.first, 1) };
-    let headline = Lines::on_a_page(head, paper.end - left);
-    let remark = wrap_evenly(tail, paper.end - left - 1);
-    let typed = s.ascii.typist.borrow_mut().letters_typed_of(head.join(" "), is_typing);
-    let mut block = Block::new(paper, top + headline.rows() + remark.len());
-    block.draw([paper.first, 0], BARRY, paper.inks.red);
-    headline.say_the_first(typed, &mut block, [left, top]);
-    let under_the_headline = top + headline.rows();
-    for (i, row) in remark.iter().enumerate() {
-        block.say([left, under_the_headline + i], row, paper.inks.black);
+    const INSIDE_THE_BUBBLE: usize = 2;
+    const HALF_A_ROW: f32 = 0.5;
+    const ROWS_AROUND_THE_WORDS: usize = 1;
+    let Paper { inks, first, end, .. } = paper;
+    let after_the_name = first + count(BARRY) + 1;
+    let has_room_beside_the_name = end >= after_the_name + LEAST_BESIDE_THE_NAME;
+    let (left, top) = if has_room_beside_the_name { (after_the_name, 0) } else { (first, 1) };
+    let words_from = left + INSIDE_THE_BUBBLE;
+    let wide = end - INSIDE_THE_BUBBLE - words_from;
+    let head_in_a_row = head.join(" ");
+    let headline = wrap_evenly(&head_in_a_row, wide);
+    let remark = wrap_evenly(tail, wide - SPACE_AND_MARK_AFTER_THE_WORDS);
+    let tall = headline.len() + remark.len() + ROWS_AROUND_THE_WORDS;
+    let mut block = Block::new(paper, top + tall);
+
+    let [corner, past_the_end] = [block.sign_at([left, top]), block.sign_at([end, top + tall])];
+    let last = SignAt { column: past_the_end.column - 1, row: past_the_end.row - 1 };
+    block.bubble(corner, last, inks.quiet);
+    if has_room_beside_the_name {
+        block.say_between_the_rows(first, HALF_A_ROW, BARRY, inks.red);
+        block.draw(corner.down(paper.finer()), "<", inks.quiet);
+    } else {
+        block.say([first, 0], BARRY, inks.red);
+        block.draw(corner.right(2 * paper.finer()), r"/\", inks.quiet);
     }
-    if let Some((i, last)) = remark.iter().enumerate().next_back() {
-        block.draw([(left + count(last) + 1).min(paper.end - 1), under_the_headline + i], "_", paper.inks.red);
+    let mut letters_left = s.ascii.typist.borrow_mut().letters_typed_of(head_in_a_row, is_typing);
+    let row_of = |line: usize| (top + line) as f32 + HALF_A_ROW;
+    for (i, row) in headline.iter().enumerate() {
+        let typed: String = row.chars().take(letters_left).collect();
+        letters_left = letters_left.saturating_sub(count(row));
+        block.say_between_the_rows(words_from, row_of(i), typed, inks.black);
+    }
+    for (i, row) in remark.iter().enumerate() {
+        block.say_between_the_rows(words_from, row_of(headline.len() + i), row, inks.quiet);
+    }
+    if let Some(last) = remark.last() {
+        let last_row = top + headline.len() + remark.len() - 1;
+        let after_the_words = block.sign_at([words_from + count(last) + 1, last_row]).down(paper.finer() / 2);
+        block.draw_mark_after_the_words(after_the_words);
     }
     roll.print_with(block, |view| view.label(read_aloud(head, tail)));
 }
@@ -199,18 +224,19 @@ fn warning(roll: &mut Roll, paper: Paper, title: &str, remark: &str) {
     let ink = paper.inks.on_black;
     let on_red = paper.with_inks(Inks { black: ink, quiet: ink, ..paper.inks });
     let [from, to] = [paper.first + FROM_THE_BORDER, paper.end - FROM_THE_BORDER];
-    let large = Lines::on_a_page(&[title.to_owned()], to - from);
+    let title_in_rows = SevereTitle::on_a_page(title, to - from);
+    let rows_of_the_title = title_in_rows.rows();
     let remark = wrap_evenly(remark, to - from);
-    let mut block = Block::new(on_red, large.rows() + remark.len() + 2);
-    let last = block.rows() - 1;
-    block.boxed([paper.first, paper.end], [0, last], ink);
-    large.say(&mut block, [from, 1]);
+    let mut block = Block::new(on_red, rows_of_the_title + remark.len() + 2);
+    let rows = block.rows();
+    block.boxed([paper.first, paper.end], [0, rows], ink);
+    title_in_rows.say(&mut block, [from, 1]);
     for (i, row) in remark.iter().enumerate() {
-        block.say([from, 1 + large.rows() + i], row, ink);
+        block.say([from, 1 + rows_of_the_title + i], row, ink);
     }
     let ground = el()
         .absolute(paper.x(paper.first), 0.0)
-        .size(paper.wide(paper.inside()), paper.tall(last + 1))
+        .size(paper.wide(paper.inside()), paper.tall(rows))
         .fill(paper.inks.red.into());
     let sign = severe_sign_that_opens_the_warnings(el(), title, lines_as_one(&remark).as_str());
     roll.print_with(block, |view| sign.child(ground).child(view.absolute(0.0, 0.0)));
@@ -221,15 +247,18 @@ fn lines_as_one(rows: &[String]) -> String {
 }
 
 fn advisory(roll: &mut Roll, paper: Paper, title: &str) {
-    const SIGN: &str = "(!)";
-    let from = paper.first + 2;
-    let after_the_sign = from + SIGN.len() + 1;
-    let rows = wrap(title, paper.end - 2 - after_the_sign);
-    let mut block = Block::new(paper, rows.len() + 2);
-    block.boxed([paper.first, paper.end], [0, rows.len() + 1], paper.inks.red);
-    block.draw([from, 1], SIGN, paper.inks.red);
+    const INSIDE_THE_BORDER: usize = 2;
+    const TRIANGLE: [usize; 2] = [4, 2];
+    let from = paper.first + INSIDE_THE_BORDER;
+    let after_the_sign = from + TRIANGLE[0] + 1;
+    let rows = wrap(title, paper.end - INSIDE_THE_BORDER - after_the_sign);
+    let tall = rows.len().max(TRIANGLE[1]);
+    let mut block = Block::new(paper, tall + 2);
+    block.boxed([paper.first, paper.end], [0, tall + 2], paper.inks.red);
+    block.draw_vignette(block.sign_at([from, 1]), &Vignette::warning_triangle());
+    let above_the_words = (tall - rows.len()) as f32 / 2.0;
     for (i, row) in rows.iter().enumerate() {
-        block.say([after_the_sign, 1 + i], row, paper.inks.black);
+        block.say_between_the_rows(after_the_sign, (1 + i) as f32 + above_the_words, row, paper.inks.black);
     }
     roll.print_with(block, |view| sign_that_opens_the_warnings(el(), title.to_owned()).child(view));
 }
@@ -346,8 +375,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     roll.add(el().label(format!("{low} to {high}")).child(view), rows);
     roll.skip(1);
 
-    let sky = Lines::on_a_page(&[day.sky.name().to_owned()], paper.inside());
     let facts = [
+        (day.sky.name().to_owned(), black),
         (format!("High {high}, low {low}"), black),
         (report.fall_on(day), blue),
         (report.wind(day.wind, day.wind_from), black),
@@ -357,10 +386,9 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .into_iter()
         .flat_map(|(words, ink)| wrap(&words, paper.inside()).into_iter().map(move |row| (row, ink)))
         .collect();
-    let mut about = Block::new(paper, sky.rows() + facts.len());
-    sky.say(&mut about, [paper.first, 0]);
+    let mut about = Block::new(paper, facts.len());
     for (i, (words, ink)) in facts.into_iter().enumerate() {
-        about.say([paper.first, sky.rows() + i], words, ink);
+        about.say([paper.first, i], words, ink);
     }
     roll.print(about);
 
@@ -392,23 +420,24 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
 }
 
 fn header_of_a_day(own: &super::Own, paper: Paper, report: &Report, index: usize, rows: usize) -> El {
-    const BACK: &str = "<--";
-    let Inks { red, black, .. } = paper.inks;
+    const COLUMNS_OF_THE_ARROW: usize = 4;
+    const IN_THE_MIDDLE: f32 = 0.5;
+    let black = paper.inks.black;
     let name = report.day_name(index);
     let mut block = Block::new(paper, rows);
-    block.draw([paper.first, 0], BACK, red);
-    let left = paper.first + BACK.len() + 1;
+    block.draw_vignette(block.sign_at([paper.first, 0]), &Vignette::arrow_back());
+    let left = paper.first + COLUMNS_OF_THE_ARROW + 1;
     let date = report.date_of(index);
     let dates = [format!("{date}, {}", report.away(index)), date];
     let ends = |from: usize, date: &String| from + count(date) <= paper.end;
-    let after_a_large_name = left + 2 * count(name) + 1;
-    if let Some(date) = dates.iter().find(|date| ends(after_a_large_name, date)) {
-        block.say_large([left, 0], name, black);
-        block.say([after_a_large_name, 1], date, black);
+    let after_the_name = left + count(name) + 1;
+    if let Some(date) = dates.iter().find(|date| ends(after_the_name, date)) {
+        block.say_between_the_rows(left, IN_THE_MIDDLE, name, black);
+        block.say_between_the_rows(after_the_name, IN_THE_MIDDLE, date, paper.inks.quiet);
     } else {
         block.say([left, 0], name, black);
         let date = dates.iter().find(|date| ends(left, date)).unwrap_or(&dates[1]);
-        block.say([left, 1], date, black);
+        block.say([left, 1], date, paper.inks.quiet);
     }
     let wide = paper.x(left).max(48.0);
     let back = button_that_leaves_the_day(el()).absolute(0.0, 0.0).size(wide, paper.tall(rows).max(48.0));
@@ -421,9 +450,12 @@ fn days_to_step_between(own: &super::Own, paper: Paper, report: &Report, shown: 
     let first = BORDER;
     let left_of = |i: usize| first + i * (paper.columns - 2 * BORDER - 1) / days;
     let mut block = Block::new(paper, ROWS_OF_A_BAR);
+    let last_row = ROWS_OF_A_BAR * paper.finer() - 1;
     for i in 0..days {
-        block.boxed([left_of(i), left_of(i + 1) + 1], [0, ROWS_OF_A_BAR - 1], paper.inks.black);
+        let [left, right] = [i, i + 1].map(|i| block.sign_at([left_of(i), 0]));
+        block.boxed_from_sign_to_sign(left, right.down(last_row), paper.inks.black);
     }
+    let border = paper.wide(1) / paper.finer() as f32;
     let height = paper.tall(ROWS_OF_A_BAR);
     let tabs = (0..days).map(|i| {
         let (from, wide) = (left_of(i), left_of(i + 1) - left_of(i));
@@ -432,12 +464,13 @@ fn days_to_step_between(own: &super::Own, paper: Paper, report: &Report, shown: 
         let letters = wide - 1;
         let name: String = report.day_name(i).chars().take(letters.min(3)).collect();
         let words = |words: String, row: usize| {
-            let left = (letters - count(&words).min(letters)) / 2;
-            el().absolute(paper.wide(1 + left), paper.tall(row)).child(paper.say(words, ink))
+            let in_the_middle = (paper.wide(wide) + border - paper.wide(count(&words))) / 2.0;
+            el().absolute(in_the_middle, paper.tall(row)).child(paper.say(words, ink))
         };
         let picked = (i == shown).then(|| {
-            el().absolute(paper.wide(1), paper.tall(1))
-                .size(paper.wide(letters), paper.tall(ROWS_OF_A_BAR - 2))
+            let border_below = paper.tall(1) / paper.finer() as f32;
+            el().absolute(border, border_below)
+                .size(paper.wide(wide) - border, height - 2.0 * border_below)
                 .fill(paper.inks.black.into())
         });
         tab_of_a_day(report, i, i == shown)
@@ -458,40 +491,46 @@ fn days_to_step_between(own: &super::Own, paper: Paper, report: &Report, shown: 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     const BORDER: usize = 1;
     const COLUMNS_WITH_ROOM_TO_SPARE: usize = 40;
-    const ARROW: &str = "\\/";
+    const COLUMNS_OF_THE_GLOBE: usize = 5;
+    const COLUMNS_OF_THE_ARROW: usize = 2;
+    const ROW_OF_THE_NAMES: f32 = 2.5;
     let paper = paper_for_a_bar(cx, inks_on_screen(s));
     let padding = usize::from(paper.columns >= COLUMNS_WITH_ROOM_TO_SPARE);
-    let [settings, map] = [count("Settings"), count("(/|\\)")].map(|wide| wide + 2 * (BORDER + padding));
-    let Inks { black, red, .. } = paper.inks;
+    let [settings, map] = [count("Settings"), COLUMNS_OF_THE_GLOBE].map(|wide| wide + 2 * (BORDER + padding));
+    let black = paper.inks.black;
     let last = paper.columns - BORDER;
     let [settings_end, map_starts] = [BORDER + settings - 1, last.saturating_sub(map)];
     let mut block = Block::new(paper, ROWS_OF_A_BAR);
-    for sides in [[settings_end, map_starts + 1], [BORDER, settings_end + 1], [map_starts, last]] {
-        if sides[1] > sides[0] + 1 {
-            block.boxed(sides, [0, ROWS_OF_A_BAR - 1], black);
+    let last_row = ROWS_OF_A_BAR * paper.finer() - 1;
+    let borders = [BORDER, settings_end, map_starts, last - 1].map(|column| block.sign_at([column, 0]));
+    let [first_border, before_the_city, after_the_city, last_border] = borders;
+    let [settings_box, map_box] = [[first_border, before_the_city], [after_the_city, last_border]];
+    for [left, right] in [settings_box, [before_the_city, after_the_city], map_box] {
+        if left.column < right.column {
+            block.boxed_from_sign_to_sign(left, right.down(last_row), black);
         }
     }
-    block.draw([BORDER + 2 + padding, 1], "--o---", black);
-    block.say([BORDER + 1 + padding, 2], "Settings", black);
-    block.draw([map_starts + 1 + padding, 1], "(/|\\)", black);
-    block.say([map_starts + 2 + padding, 2], "Map", black);
+    block.draw_vignette(block.sign_at([BORDER + 2 + padding, 1]), &Vignette::sliders());
+    block.say_in_the_middle(settings_box, ROW_OF_THE_NAMES, "Settings", black);
+    block.draw_vignette(block.sign_at([map_starts + 1 + padding, 0]).down(1), &Vignette::globe());
+    block.say_in_the_middle(map_box, ROW_OF_THE_NAMES, "Map", black);
 
+    const ROWS_FOR_THE_CITY: usize = 2;
     let name = name_of_the_city(s);
     let from = settings_end + 1 + padding;
     let room = map_starts.saturating_sub(from);
-    let name_ends = if 2 * count(name) <= room {
-        block.say_large([from, 1], name, black);
-        from + 2 * count(name)
-    } else {
-        let rows = wrap(name, room);
-        for (i, row) in rows.iter().take(2).enumerate() {
-            let fitting: String = row.chars().take(room).collect();
-            block.say([from, 1 + i], fitting, black);
-        }
-        from + rows.iter().take(2).map(|row| count(row).min(room)).max().unwrap_or(0)
-    };
-    if name_ends + 1 + ARROW.len() <= map_starts {
-        block.draw([name_ends + 1, 2], ARROW, red);
+    let rows: Vec<String> =
+        wrap(name, room).iter().take(ROWS_FOR_THE_CITY).map(|row| row.chars().take(room).collect()).collect();
+    let wide = rows.iter().map(|row| count(row)).max().unwrap_or(0);
+    let with_the_arrow = wide + 1 + COLUMNS_OF_THE_ARROW;
+    let left = from + room.saturating_sub(with_the_arrow) / 2;
+    let first_row = (ROWS_OF_A_BAR - rows.len()) as f32 / 2.0;
+    for (i, row) in rows.into_iter().enumerate() {
+        block.say_between_the_rows(left, first_row + i as f32, row, black);
+    }
+    if with_the_arrow <= room {
+        let in_the_middle = last_row / 2;
+        block.draw_vignette(block.sign_at([left + wide + 1, 0]).down(in_the_middle), &Vignette::arrow_down());
     }
 
     let button = |columns: usize| el().w(paper.x(columns));

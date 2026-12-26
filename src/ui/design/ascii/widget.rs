@@ -1,11 +1,11 @@
-use super::block::{Block, columns_of_large_degrees, count};
-use super::headline::Lines;
+use super::block::{Block, SPACE_AND_MARK_AFTER_THE_WORDS, count};
 use super::paper::{Column, Inks, Paper, Row};
 use super::scene::Scene as Picture;
+use super::severe_title::SevereTitle;
 use super::signs::Sheet;
-use super::skies;
 use super::stage::still;
-use super::tables::{BARRY, bar_from_to};
+use super::tables::{BARRY, bar_from_to, dot_at};
+use super::vignettes::{COLUMNS_OF_A_SKY, ROWS_OF_A_SKY, Vignette};
 use super::widget_graph::graph;
 use crate::barry::{Scene, read_aloud};
 use crate::report::Headline;
@@ -15,10 +15,9 @@ use crate::ui::design::sight::{Sight, Weather};
 use crate::ui::design::wrapping::wrap;
 use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES, on_tap, sheet, temperatures_of};
 use crate::ui::widget::{Kind, Tap, Widget};
-use crate::units::Extent;
 use rune::{El, el};
 
-const ROWS_FOR_A_PICTURE: usize = 7;
+const LEAST_ROWS_OF_A_PICTURE: usize = 5;
 
 pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -> El {
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
@@ -56,6 +55,11 @@ impl Area {
 
     fn below(self, row: Row) -> Area {
         Area { rows: [row, self.rows[1]], ..self }
+    }
+
+    fn in_the_middle(self, rows: usize) -> Area {
+        let first = self.rows[0] + self.tall().saturating_sub(rows) / 2;
+        Area { rows: [first, (first + rows).min(self.rows[1])], ..self }
     }
 
     fn after(self, column: Column) -> Area {
@@ -127,7 +131,7 @@ impl Slip {
 
     pub fn print_behind(&mut self, field: Sheet, name: &str, at: [usize; 2]) {
         let paper = self.block.paper;
-        let view = field.print(&self.album, name, paper.letter.smaller(paper.finer()));
+        let view = field.print(&self.album, name, paper.letter_of_a_sign());
         self.put_behind(view, at);
     }
 
@@ -182,35 +186,41 @@ impl Slip {
         self.finish(|ground| face.sheet_that_opens_the_app(ground))
     }
 
+    fn room_in_a_box(area: Area) -> [usize; 2] {
+        [area.wide().saturating_sub(4), area.tall().saturating_sub(2)]
+    }
+
     pub fn alarm(&mut self, area: Area, title: &str, remark: Option<&str>) {
         let paper = self.block.paper;
         let ink = paper.inks.on_black;
         let [from, to] = [area.columns[0], area.columns[1]];
-        let room = [area.wide().saturating_sub(2), area.tall()];
         let is_boxed = area.tall() >= 5 && area.wide() >= 14;
-        let room = if is_boxed { [room[0].saturating_sub(2), room[1] - 2] } else { room };
+        let room = if is_boxed { Slip::room_in_a_box(area) } else { [area.wide().saturating_sub(2), area.tall()] };
         let remark = remark.map(|remark| wrap(remark, room[0].max(1))).unwrap_or_default();
-        let title_of = |rows: usize| Lines::as_large_as_fit(&[title.to_owned()], [room[0], rows], 3);
+        let title_of = |rows: usize| SevereTitle::as_large_as_fits(title, [room[0], rows]);
         let beside_a_remark = title_of(room[1].saturating_sub(remark.len())).filter(|_| !remark.is_empty());
-        let (lines, remark) = match beside_a_remark {
-            Some(lines) => (lines, remark),
-            None => {
-                (title_of(room[1]).unwrap_or_else(|| Lines::on_a_page(&[title.to_owned()], room[0].max(1))), vec![])
-            }
+        let (title_in_rows, remark) = match beside_a_remark {
+            Some(title) => (title, remark),
+            None => (title_of(room[1]).unwrap_or_else(|| SevereTitle::on_a_page(title, room[0].max(1))), vec![]),
         };
-        let ground = el().size(paper.wide(area.wide()), paper.tall(area.tall())).fill(paper.inks.red.into());
-        self.put_behind(ground, [from, area.rows[0]]);
+        let below_the_row = if is_boxed { 0.0 } else { paper.words_hang_below_their_row_by() };
+        let ground = el()
+            .absolute(0.0, below_the_row)
+            .size(paper.wide(area.wide()), paper.tall(area.tall()))
+            .fill(paper.inks.red.into());
+        self.put_behind(el().child(ground), [from, area.rows[0]]);
         let ink_of_the_paper =
             std::mem::replace(&mut self.block.paper, paper.with_inks(Inks { black: ink, ..paper.inks }));
         if is_boxed {
-            self.block.boxed([from, to], [area.rows[0], area.rows[1] - 1], ink);
+            self.block.boxed([from, to], area.rows, ink);
         }
         let left = from + if is_boxed { 2 } else { 1 };
-        let spare = area.tall().saturating_sub(lines.rows() + remark.len());
+        let rows_of_the_title = title_in_rows.rows();
+        let spare = area.tall().saturating_sub(rows_of_the_title + remark.len());
         let first = area.rows[0] + spare / 2;
-        lines.say(&mut self.block, [left, first]);
+        title_in_rows.say(&mut self.block, [left, first]);
         for (i, row) in remark.iter().enumerate() {
-            self.block.say([left, first + lines.rows() + i], row, ink);
+            self.block.say([left, first + rows_of_the_title + i], row, ink);
         }
         self.block.paper = ink_of_the_paper;
         self.tap(area, Tap::Alerts, title.to_owned());
@@ -225,145 +235,155 @@ impl Slip {
         self.free = self.free.below(end);
     }
 
-    fn words(&mut self, area: Area, head: &[String], remark: Option<&str>, most_times: usize) {
-        let paper = self.block.paper;
-        let (Inks { black, red, .. }, [left, top]) = (paper.inks, [area.columns[0], area.rows[0]]);
-        let (wide, tall) = (area.wide().max(1), area.tall());
-        let remark = remark.map(|remark| wrap(remark, wide.saturating_sub(1).max(1))).unwrap_or_default();
-        let has_room_for_the_name = wide > count(BARRY);
-        let under_the_name = |rows_of_the_remark: usize| {
-            let rows = tall.checked_sub(1 + rows_of_the_remark)?;
-            Lines::as_large_as_fit(head, [wide, rows], most_times).filter(|lines| lines.times > 1)
-        };
-        let with_the_remark = under_the_name(remark.len());
-        let without_it = || under_the_name(0);
-        let say_the_remark = |block: &mut Block, first: Row| {
-            for (i, row) in remark.iter().enumerate() {
-                block.say([left, first + i], row, black);
-            }
-            if let Some(last) = remark.last() {
-                block.draw([left + count(last) + 1, first + remark.len() - 1], "_", red);
-            }
-        };
-        let after_the_name = wrap(&format!("{BARRY} {}", head.join(" ")), wide);
-        let fits_beside_the_name = |rows: usize| has_room_for_the_name && after_the_name.len() + rows <= tall;
-        let say_beside_the_name = |block: &mut Block| {
-            block.draw([left, top], BARRY, red);
-            for (i, row) in after_the_name.iter().enumerate() {
-                match row.strip_prefix(BARRY) {
-                    Some(rest) if i == 0 => block.say([left + count(BARRY) + 1, top], rest.trim_start(), black),
-                    _ => block.say([left, top + i], row, black),
+    fn words(&mut self, area: Area, head: &[String], remark: Option<&str>) {
+        let Inks { black, quiet, red, .. } = self.block.paper.inks;
+        let ([left, top], tall) = ([area.columns[0], area.rows[0]], area.tall());
+        let said = Said::on_rows_of(area.wide(), head, remark).that_fits_on(tall);
+        for (i, row) in said.head.iter().take(tall).enumerate() {
+            match row.strip_prefix(BARRY) {
+                Some(rest) if i == 0 => {
+                    self.block.say([left, top], BARRY, red);
+                    self.block.say([left + count(BARRY) + 1, top], rest.trim_start(), black);
                 }
+                _ => self.block.say([left, top + i], row, black),
             }
-        };
-        let large = with_the_remark.map(|lines| (lines, true)).or_else(|| {
-            let is_all_said_in_plain_letters = fits_beside_the_name(remark.len());
-            without_it().filter(|_| !is_all_said_in_plain_letters).map(|lines| (lines, false))
-        });
-        if let Some((lines, has_remark)) = large.filter(|_| has_room_for_the_name) {
-            self.block.draw([left, top], BARRY, red);
-            lines.say(&mut self.block, [left, top + 1]);
-            if has_remark {
-                say_the_remark(&mut self.block, top + 1 + lines.rows());
-            }
-        } else if fits_beside_the_name(remark.len()) {
-            say_beside_the_name(&mut self.block);
-            say_the_remark(&mut self.block, top + after_the_name.len());
-        } else if fits_beside_the_name(0) {
-            say_beside_the_name(&mut self.block);
-        } else if let Some(lines) = Lines::as_large_as_fit(head, [wide, tall], most_times) {
-            lines.say(&mut self.block, [left, top]);
-        } else {
-            for (i, words) in wrap(&head.join(" "), wide).iter().take(tall).enumerate() {
-                self.block.say([left, top + i], words, black);
-            }
+        }
+        for (i, row) in said.remark.iter().enumerate() {
+            self.block.say([left, top + said.head.len() + i], row, quiet);
+        }
+        if let Some(last) = said.remark.last() {
+            let after_the_words = self.block.sign_at([left + count(last) + 1, top + said.rows() - 1]);
+            self.block.draw_mark_after_the_words(after_the_words);
         }
     }
 
-    fn headline(&mut self, face: &Face, zone: Area, area: Area, most_times: usize) {
+    fn headline(&mut self, face: &Face, zone: Area, area: Area) {
         match face.report.headline() {
             Headline::Warning { title, remark } => self.alarm(area, title, Some(remark)),
             Headline::Barry { rows, remark } => {
-                self.words(area, rows, Some(remark), most_times);
+                self.words(area, rows, Some(remark));
                 self.tap(zone, Tap::Open, read_aloud(rows, remark));
             }
         }
     }
 
+    fn rows_of_the_headline(face: &Face, area: Area) -> usize {
+        match face.report.headline() {
+            Headline::Warning { title, remark } => {
+                let [columns, rows] = Slip::room_in_a_box(area);
+                let title = SevereTitle::as_large_as_fits(title, [columns, rows]).map(|title| title.rows());
+                title.map_or(area.tall(), |title| area.tall() - rows + title + wrap(remark, columns).len())
+            }
+            Headline::Barry { rows, remark } => Said::on_rows_of(area.wide(), rows, Some(remark)).rows(),
+        }
+    }
+
+    fn picture_above(&mut self, rows_of_the_words: usize, area: Area, sight: &Sight, number: String) -> Option<Area> {
+        let end = area.rows[1].saturating_sub(rows_of_the_words);
+        let has_room = end >= area.rows[0] + LEAST_ROWS_OF_A_PICTURE && !self.is_on_the_wallpaper;
+        has_room.then(|| {
+            self.picture(sight, number, [area.rows[0], end]);
+            area.below(end)
+        })
+    }
+
+    fn picture_above_the_headline(&mut self, face: &Face, area: Area, number: String) -> Option<Area> {
+        let rows = Slip::rows_of_the_headline(face, area);
+        self.picture_above(rows, area, &Sight::of_report(&face.report), number)
+    }
+
     fn number_and_words(&mut self, face: &Face, area: Area) {
-        const MOST_TIMES: usize = 3;
         const TALLEST_NUMBER: usize = 6;
-        const LEAST_WORDS: usize = 6;
         const LEAST_NUMBER: usize = 3;
         let temperature = face.temperature_now();
-        let sight = Sight::of_report(&face.report);
-        let zone = area;
-        if area.tall() >= ROWS_FOR_A_PICTURE + LEAST_WORDS && !self.is_on_the_wallpaper {
-            let end = area.rows[0] + (area.tall() * 5 / 9).max(ROWS_FOR_A_PICTURE);
-            self.picture(&sight, temperature, [area.rows[0], end]);
-            return self.headline(face, zone, area.below(end), MOST_TIMES);
-        }
         if face.is_wide() {
+            if let Some(below) = self.picture_above_the_headline(face, area, temperature.clone()) {
+                return self.headline(face, area, below);
+            }
             let tall = area.tall().min(TALLEST_NUMBER);
             if tall < LEAST_NUMBER {
-                return self.headline(face, zone, area, MOST_TIMES);
+                return self.headline(face, area, area);
             }
             let wide = tall * 2 * count(&temperature) * 9 / 20 + 1;
             let ends = area.columns[0] + wide.min(area.wide() * 2 / 5);
             let rows = [area.rows[0], area.rows[0] + tall];
             self.number(temperature, Area { columns: [area.columns[0], ends], rows });
-            return self.headline(face, zone, area.after(ends + 1), MOST_TIMES);
+            return self.headline(face, area, area.after(ends + 1));
         }
-        let tall = (area.tall() / 2).min(TALLEST_NUMBER);
-        if tall < 2 {
-            return self.headline(face, zone, area, MOST_TIMES);
+        let left_by_the_words = area.tall().saturating_sub(Slip::rows_of_the_headline(face, area));
+        let tall = left_by_the_words.max(area.tall() / 2).min(TALLEST_NUMBER);
+        if tall < LEAST_NUMBER - 1 {
+            return self.headline(face, area, area);
         }
         let end = area.rows[0] + tall;
         self.number(temperature, area.above(end));
-        self.headline(face, zone, area.below(end), MOST_TIMES);
+        self.headline(face, area, area.below(end));
+    }
+}
+
+struct Said {
+    head: Vec<String>,
+    remark: Vec<String>,
+}
+
+impl Said {
+    fn on_rows_of(columns: usize, head: &[String], remark: Option<&str>) -> Said {
+        let head = head.join(" ");
+        let has_room_for_the_name = columns > count(BARRY);
+        let head = if has_room_for_the_name { format!("{BARRY} {head}") } else { head };
+        let columns_of_the_remark = columns.saturating_sub(SPACE_AND_MARK_AFTER_THE_WORDS).max(1);
+        Said {
+            head: wrap(&head, columns.max(1)),
+            remark: remark.map(|remark| wrap(remark, columns_of_the_remark)).unwrap_or_default(),
+        }
+    }
+
+    fn rows(&self) -> usize {
+        self.head.len() + self.remark.len()
+    }
+
+    fn that_fits_on(self, rows: usize) -> Said {
+        if self.rows() <= rows { self } else { Said { remark: Vec::new(), ..self } }
     }
 }
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -> El {
-    let mut slip = Slip::new(widget, size, &Sight::sample(Scene::Night), pixels_per_point);
+    let night = Sight::sample(Scene::Night);
+    let mut slip = Slip::new(widget, size, &night, pixels_per_point);
     let pick = ["Tap to pick".to_owned(), "a place".to_owned()];
     let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
-    slip.words(slip.free, head, None, 3);
+    let area = slip.free;
+    let rows = Said::on_rows_of(area.wide(), head, None).rows();
+    let no_number = String::new();
+    let below = slip.picture_above(rows, area, &night, no_number).unwrap_or(area.in_the_middle(rows));
+    slip.words(below, head, None);
     slip.finish(|ground| on_tap(sheet(widget, size, ground), Tap::Open, "weather not".into()))
 }
 
 fn forecast(face: &Face, mut slip: Slip) -> El {
     const NAME: usize = 5;
-    const THE_SKY: usize = 2;
+    const NAME_AND_TEMPERATURE: usize = 2;
     const LEAST_ROWS_OF_WORDS: usize = 4;
     let room = face.size[0] - 2.0 * SPACE_AT_THE_SIDES;
     let hours = face.every_third_hour_that_fits(room, LEAST_WIDTH_OF_AN_HOUR);
     let free = slip.free;
     let units = face.report.units;
-    let apart_before_a_last = |wide: usize| free.wide().saturating_sub(wide) as f32 / (hours.len() - 1).max(1) as f32;
-    let widest = hours.iter().map(|hour| columns_of_large_degrees(&units.temp(hour.high))).max().unwrap_or(0).max(NAME);
-    let are_large = widest as f32 <= apart_before_a_last(widest);
-    let apart = apart_before_a_last(if are_large { widest } else { NAME });
-    let name_and_temperature = if are_large { 3 } else { 2 };
-    let has_the_sky = free.tall() >= name_and_temperature + THE_SKY + LEAST_ROWS_OF_WORDS;
-    let tall = name_and_temperature + if has_the_sky { THE_SKY } else { 0 };
+    let apart = free.wide().saturating_sub(NAME) as f32 / (hours.len() - 1).max(1) as f32;
+    let has_the_sky = free.tall() >= NAME_AND_TEMPERATURE + ROWS_OF_A_SKY + LEAST_ROWS_OF_WORDS;
+    let tall = NAME_AND_TEMPERATURE + if has_the_sky { ROWS_OF_A_SKY } else { 0 };
     let top = free.rows[1].saturating_sub(tall);
     slip.number_and_words(face, free.above(top));
     let step = room / hours.len() as f32;
-    let paper = slip.block.paper;
+    let inks = slip.block.paper.inks;
     for (i, hour) in hours.into_iter().enumerate() {
         let sides = [i, i + 1].map(|i| SPACE_AT_THE_SIDES + step * i as f32);
         let column = free.columns[0] + (apart * i as f32) as usize;
-        let temperature = units.temp(hour.high);
         let block = &mut slip.block;
-        block.say([column, top], &hour.name, paper.inks.black);
-        if are_large {
-            block.say_large_degrees_from([column, top + 1], &temperature, paper.inks.black);
-        } else {
-            block.say([column, top + 1], temperature, paper.inks.black);
-        }
+        block.say([column, top], &hour.name, inks.black);
+        block.say([column, top + 1], units.temp(hour.high), inks.black);
         if has_the_sky {
-            block.draw_sky([column, top + name_and_temperature], hour.sky, hour.is_dark);
+            let sky = Vignette::sky(hour.sky, hour.is_dark, inks);
+            block.draw_vignette(block.sign_at([column, top + NAME_AND_TEMPERATURE]), &sky);
         }
         slip.add_zones([on_tap(slip.zone(sides, top), hour.tap, hour.label)]);
     }
@@ -371,18 +391,11 @@ fn forecast(face: &Face, mut slip: Slip) -> El {
 }
 
 fn barry(face: &Face, mut slip: Slip) -> El {
-    const LARGEST: usize = 5;
-    const LEAST_WORDS: usize = 7;
     let free = slip.free;
-    let has_a_picture = free.tall() >= ROWS_FOR_A_PICTURE + LEAST_WORDS && !slip.is_on_the_wallpaper;
-    let area = if has_a_picture {
-        let end = free.rows[0] + (free.tall() / 2).max(ROWS_FOR_A_PICTURE);
-        slip.picture(&Sight::of_report(&face.report), String::new(), [free.rows[0], end]);
-        free.below(end)
-    } else {
-        free
-    };
-    slip.headline(face, free, area, LARGEST);
+    let no_number = String::new();
+    let below = slip.picture_above_the_headline(face, free, no_number);
+    let area = below.unwrap_or_else(|| free.in_the_middle(Slip::rows_of_the_headline(face, free)));
+    slip.headline(face, free, area);
     slip.on_a_page_that_opens_the_app(face)
 }
 
@@ -423,7 +436,7 @@ impl ColumnsOfATable {
             taken
         };
         let low = low.map_or(0, &mut take);
-        let sky = take(skies::WIDE);
+        let sky = take(COLUMNS_OF_A_SKY);
         let rain = take(RAIN);
         let low_ends = names_end + sky + rain + low;
         let bar = [low_ends + 1, bar_ends];
@@ -438,7 +451,7 @@ impl ColumnsOfATable {
 
 fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
     const LEAST_WIDTH_OF_A_COLUMN: usize = 6;
-    const FEWEST_IN_TWO_ROWS_EACH: usize = 9;
+    const MOST_THAT_MUST_ALL_FIT: usize = 9;
     slip.alarm_above_the_chart(face);
     let area = slip.free;
     let columns = (area.wide() / LEAST_WIDTH_OF_A_COLUMN).clamp(1, parts.len());
@@ -448,30 +461,26 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
         return slip.on_a_page_that_opens_the_app(face);
     }
     let units = face.report.units;
-    let are_large = area.tall() >= 2 * parts.len().min(FEWEST_IN_TWO_ROWS_EACH) && area.wide() >= 14;
-    let rows = if are_large { 2 } else { 1 };
+    let has_two_rows_each = area.tall() >= ROWS_OF_A_SKY * parts.len().min(MOST_THAT_MUST_ALL_FIT);
+    let rows = if has_two_rows_each { ROWS_OF_A_SKY } else { 1 };
     parts.truncate((area.tall() / rows).max(1));
     let spread = (area.tall() / parts.len()).min(rows + 1).max(1);
     let temps = temperatures_of(&parts);
-    let widest = |temp: &dyn Fn(&Part) -> Option<String>, columns: fn(&str) -> usize| {
-        parts.iter().filter_map(temp).map(|words| columns(&words)).max()
+    let widest = |temp: &dyn Fn(&Part) -> Option<f32>| {
+        parts.iter().filter_map(temp).map(|celsius| count(&units.temp(celsius))).max()
     };
-    let columns_of_the_high = if are_large { columns_of_large_degrees } else { count };
-    let high = widest(&|part| Some(units.temp(part.high)), columns_of_the_high).unwrap_or(0);
-    let low = widest(&|part| part.low.map(|low| units.temp(low)), count);
+    let high = widest(&|part| Some(part.high)).unwrap_or(0);
+    let low = widest(&|part| part.low);
     let columns = ColumnsOfATable::new(area, low, high);
     let first = area.rows[0] + (area.tall() - spread * parts.len()) / 2;
     let last = parts.len() - 1;
-    let Inks { black, blue, quiet, red, .. } = slip.block.paper.inks;
+    let inks @ Inks { black, blue, quiet, .. } = slip.block.paper.inks;
     for (i, part) in parts.into_iter().enumerate() {
         let (row, block) = (first + spread * i, &mut slip.block);
         block.say([area.columns[0], row], &part.name, black);
         if let Some(column) = columns.sky {
-            if are_large {
-                block.draw_sky([column, row], part.sky, part.is_dark);
-            } else {
-                skies::draw_in_one_row(&mut block.signs, [column, row], part.sky, part.is_dark, block.paper.inks);
-            }
+            let draw = if has_two_rows_each { Vignette::sky } else { Vignette::sky_on_one_row };
+            block.draw_vignette(block.sign_at([column, row]), &draw(part.sky, part.is_dark, inks));
         }
         if let (Some(end), Some(rain)) = (columns.rain_ends, part.chance_worth_saying()) {
             block.say_up_to([end, row], rain, blue);
@@ -482,14 +491,10 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
         if let Some(bar) = columns.bar {
             match part.low {
                 Some(low) => bar_from_to(block, row, bar, [low, part.high], temps),
-                None => spot(block, row, bar, part.high, temps, red),
+                None => dot_at(block, row, bar, part.high, temps),
             }
         }
-        if are_large {
-            block.say_large_degrees_up_to([area.columns[1], row], &units.temp(part.high), black);
-        } else {
-            block.say_up_to([area.columns[1], row], units.temp(part.high), black);
-        }
+        block.say_up_to([area.columns[1], row], units.temp(part.high), black);
         let from = if i == 0 { area.rows[0] } else { row };
         let to = if i == last { area.rows[1] } else { row + spread };
         slip.tap(Area { rows: [from, to], ..area }, part.tap, part.label);
@@ -497,38 +502,23 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>) -> El {
     slip.on_a_page_that_opens_the_app(face)
 }
 
-fn spot(block: &mut Block, row: Row, [from, to]: [Column; 2], temp: f32, all: Extent, ink: crate::ui::palette::Rgb) {
-    let part = (temp - all.least) / all.length().max(1.0);
-    let column = from + (part * (to - from - 1) as f32).round() as usize;
-    block.dots(row, [from, to], block.paper.inks.quiet);
-    block.draw([column.min(to - 1), row], "*", ink);
-}
-
 fn side_by_side(face: &Face, slip: &mut Slip, area: Area, parts: Vec<Part>) {
     let wide = area.wide() / parts.len();
     let units = face.report.units;
-    let Inks { black, quiet, .. } = slip.block.paper.inks;
-    let (tall, last) = (area.tall(), parts.len() - 1);
+    let inks @ Inks { black, quiet, .. } = slip.block.paper.inks;
+    let last = parts.len() - 1;
     for (i, part) in parts.into_iter().enumerate() {
         let left = area.columns[0] + i * wide;
-        let high = units.temp(part.high);
-        let is_large = tall >= 3 && columns_of_large_degrees(&high) < wide;
         let block = &mut slip.block;
         block.say([left, area.rows[0]], &part.name, black);
-        let mut row = area.rows[0] + 1;
-        if is_large {
-            block.say_large_degrees_from([left, row], &high, black);
-            row += 2;
-        } else {
-            block.say([left, row], high, black);
-            row += 1;
-        }
+        block.say([left, area.rows[0] + 1], units.temp(part.high), black);
+        let mut row = area.rows[0] + 2;
         if let Some(low) = part.low.filter(|_| row < area.rows[1]) {
             block.say([left, row], units.temp(low), quiet);
             row += 1;
         }
-        if row + 2 <= area.rows[1] {
-            block.draw_sky([left, row], part.sky, part.is_dark);
+        if row + ROWS_OF_A_SKY <= area.rows[1] {
+            block.draw_vignette(block.sign_at([left, row]), &Vignette::sky(part.sky, part.is_dark, inks));
         }
         let end = if i == last { area.columns[1] } else { left + wide };
         slip.tap(Area { columns: [left, end], ..area }, part.tap, part.label);

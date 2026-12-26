@@ -1,4 +1,4 @@
-use super::block::{Block, count};
+use super::block::{Block, SignAt, count};
 use super::paper::{Column, Paper, Row};
 use crate::report::Report;
 use crate::ui::design::album::Album;
@@ -11,6 +11,7 @@ use rune::{El, el};
 const BESIDE_THE_WORDS: usize = 2;
 const BORDERS: usize = 2;
 pub const SHADOW: usize = 1;
+const SIGNS_OF_THE_POINTER: usize = 2;
 
 type Fact = (String, String);
 
@@ -18,7 +19,7 @@ pub struct Card {
     pub across: [Column; 2],
     pub top: Row,
     pub rows: usize,
-    pub line: Column,
+    pub sign_of_the_line: usize,
     pub side: Side,
 }
 
@@ -61,11 +62,15 @@ impl Card {
         let (ink, shade) = (inverted.inks.black, paper.inks);
         let [from, to] = self.across;
         let mut block = Block::new(inverted, self.rows + SHADOW);
-        block.boxed([from, to], [0, self.rows - 1], ink);
-        let line = self.line.clamp(from + 1, to - 2);
+        block.boxed([from, to], [0, self.rows], ink);
+        let [left, right] = [from, to].map(|column| block.sign_at([column, 0]).column);
+        let column = self.sign_of_the_line.clamp(left + 1, right - 1 - SIGNS_OF_THE_POINTER);
         match self.side {
-            Side::Below => block.draw([line, 0], "^", ink),
-            Side::Above => block.draw([line, self.rows - 1], "v", ink),
+            Side::Below => block.draw(SignAt { column, row: 0 }, r"/\", ink),
+            Side::Above => {
+                let on_the_lower_border = block.sign_at([0, self.rows]).row - 1;
+                block.draw(SignAt { column, row: on_the_lower_border }, r"\/", ink);
+            }
         }
         let within = between_the_borders(self.across);
         let facts = facts(report, hour, within[1] - within[0]);
@@ -80,12 +85,16 @@ impl Card {
             }
         }
         if has_a_rule {
-            block.rule_without_a_title(2, within, ink);
+            block.rule(2, within, ink);
         }
-        for row in SHADOW..self.rows {
-            block.draw([to, row], ":", shade.quiet);
+        let [beside, under] = [[to, SHADOW], [from + SHADOW, self.rows]].map(|at| block.sign_at(at));
+        let [wide, tall] = [to - from, self.rows - SHADOW].map(|letters| letters * paper.finer());
+        for row in 0..tall {
+            block.draw(beside.down(row), &":".repeat(paper.finer()), shade.quiet);
         }
-        block.draw([from + SHADOW, self.rows], &":".repeat(to - from), shade.quiet);
+        for row in 0..paper.finer() {
+            block.draw(under.down(row), &":".repeat(wide), shade.quiet);
+        }
         let ground = |[from, to]: [Column; 2], [top, foot]: [Row; 2]| {
             el().absolute(paper.x(from), paper.tall(top)).size(paper.wide(to - from), paper.tall(foot - top))
         };

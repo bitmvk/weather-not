@@ -1,15 +1,17 @@
 mod block;
 mod card;
-mod headline;
+mod columns;
 mod hours;
 mod pages;
 mod paper;
+mod range;
 mod roll;
 mod scene;
+mod severe_title;
 mod signs;
-mod skies;
 mod stage;
 mod tables;
+mod vignettes;
 mod widget;
 mod widget_graph;
 

@@ -1,6 +1,6 @@
 use super::paper::Paper;
 use super::scene::{Pose, Scene};
-use super::signs::{Letter, Sheet, Sign, print_the_first_rows};
+use super::signs::{Sheet, Sign, print_the_first_rows};
 use crate::ui::design::Seconds;
 use crate::ui::design::album::Album;
 use crate::ui::design::noise::grain;
@@ -23,19 +23,12 @@ pub struct Stage {
     set: Option<Set>,
     pub rhythm: Rhythm,
     signs: Pixels,
-    stars: Pixels,
     printed_rows: Live<f32>,
 }
 
 impl Default for Stage {
     fn default() -> Stage {
-        Stage {
-            set: None,
-            rhythm: Rhythm::default(),
-            signs: Pixels::new(),
-            stars: Pixels::new(),
-            printed_rows: Live::new(0.0),
-        }
+        Stage { set: None, rhythm: Rhythm::default(), signs: Pixels::new(), printed_rows: Live::new(0.0) }
     }
 }
 
@@ -43,7 +36,6 @@ struct Set {
     scene: Scene,
     stars: Vec<Star>,
     poses: [Option<Sheet>; 2],
-    finer: usize,
     printed: usize,
     beats: u32,
 }
@@ -52,7 +44,28 @@ struct Star {
     column: usize,
     row: usize,
     twinkles_at: u32,
-    sign: Sign,
+    shape: Shape,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    Point,
+    Cross,
+    Spark,
+}
+
+impl Shape {
+    const SIZE: [usize; 2] = [5, 3];
+
+    fn letters(self, twinkles: bool) -> [&'static str; Shape::SIZE[1]] {
+        match self {
+            Shape::Point if twinkles => ["", "  .", ""],
+            Shape::Cross | Shape::Spark if twinkles => ["", "  *", ""],
+            Shape::Point => ["", "  *", ""],
+            Shape::Cross => ["  |", " -+-", "  |"],
+            Shape::Spark => [r" \|/", "--*--", r" /|\"],
+        }
+    }
 }
 
 impl Stage {
@@ -60,7 +73,7 @@ impl Stage {
         self.rhythm.is_moving = motion != Motion::None;
         let is_new = self.set.as_ref().is_none_or(|set| set.scene != scene);
         if is_new {
-            self.set = Some(Set::new(scene, paper.finer()));
+            self.set = Some(Set::new(scene));
         }
         let set = self.set.as_mut().expect("a set that was just made");
         if motion != Motion::PrintsInFirst {
@@ -68,21 +81,11 @@ impl Stage {
         }
         self.printed_rows.snap(set.printed as f32);
         if is_new {
-            set.put_on(&self.signs, &self.stars);
+            set.picture().put_on(&self.signs);
         }
-        let small = paper.letter.smaller(set.finer);
-        let [columns, rows] = set.scene.size;
-        let sheet = |pixels: &Pixels, size: [usize; 2], letter: Letter, printed: &Live<f32>| {
-            print_the_first_rows(pixels, size, album, letter, printed).absolute(paper.x(0), 0.0)
-        };
-        let stars = (!set.stars.is_empty()).then(|| {
-            let size = [columns / set.finer, rows / set.finer];
-            sheet(&self.stars, size, paper.letter, &Live::new(size[1] as f32))
-        });
-        el().absolute(0.0, 0.0)
-            .child(el().absolute(0.0, 0.0).children(stars))
-            .child(sheet(&self.signs, [columns, rows], small, &self.printed_rows))
-            .children(self.rhythm.first_wake_up())
+        let signs =
+            print_the_first_rows(&self.signs, set.scene.size, album, paper.letter_of_a_sign(), &self.printed_rows);
+        el().absolute(0.0, 0.0).child(signs.absolute(paper.x(0), 0.0)).children(self.rhythm.first_wake_up())
     }
 
     pub fn step(&mut self, clock: Seconds, tx: &mut Tx) {
@@ -97,21 +100,18 @@ impl Stage {
             self.printed_rows.snap(set.printed as f32);
         } else {
             set.beats = set.beats.wrapping_add(1);
-            set.put_on(&self.signs, &self.stars);
+            set.picture().put_on(&self.signs);
         }
     }
 }
 
 pub fn still(scene: Scene, paper: &Paper, album: &Album) -> El {
-    let mut set = Set::new(scene, paper.finer());
-    let sky = (!set.stars.is_empty()).then(|| set.starry_sky().print(album, "stars", paper.letter));
-    let picture = set.picture().print(album, "picture", paper.letter.smaller(set.finer));
-    el().child(el().absolute(0.0, 0.0).children(sky)).child(picture.absolute(0.0, 0.0))
+    Set::new(scene).picture().print(album, "picture", paper.letter_of_a_sign())
 }
 
 impl Set {
-    fn new(scene: Scene, finer: usize) -> Set {
-        let mut set = Set { scene, stars: Vec::new(), poses: [None, None], finer, printed: 0, beats: 0 };
+    fn new(scene: Scene) -> Set {
+        let mut set = Set { scene, stars: Vec::new(), poses: [None, None], printed: 0, beats: 0 };
         if set.scene.has_stars() {
             set.hang_the_stars();
         }
@@ -141,51 +141,55 @@ impl Set {
 
     fn hang_the_stars(&mut self) {
         const TRIED: i32 = 46;
-        let finer = self.finer;
-        let [columns, rows] = self.scene.size.map(|small| small / finer);
+        const SHAPES: [Shape; 4] = [Shape::Point, Shape::Spark, Shape::Cross, Shape::Point];
+        const FROM_THE_SIDES: usize = 4;
+        const ABOVE_THE_FOOT: usize = 12;
+        const LARGE_ONES_APART: [usize; 2] = [12, 6];
+        const APART: [usize; 2] = [4, 3];
+        let [columns, rows] = self.scene.size;
+        let [wide, tall] = Shape::SIZE;
         let mut picture = self.scene.draw(Pose::First);
-        let lowest = rows.saturating_sub(6);
         for i in 0..TRIED {
-            let column = 2 + (grain(i, 11) * columns.saturating_sub(4) as f32) as usize;
-            let row = 1 + (grain(i, 47) * lowest as f32) as usize;
-            let below: Vec<[usize; 2]> = (0..finer * finer)
-                .map(|k| [column * finer + k % finer, row * finer + k / finer])
-                .filter(|&[column, row]| column < picture.columns && row < picture.rows)
-                .collect();
-            if below.iter().all(|&[column, row]| picture.sign(column, row).is_faint()) {
-                for [column, row] in below {
-                    picture.put(column, row, Sign::BLANK, self.scene.inks.black);
-                }
-                let sign = Sign::of([".", "*", "+", "."][i as usize % 4].chars().next().expect("a star"));
-                self.stars.push(Star { column, row, twinkles_at: i as u32 % 7, sign });
+            let part_of = |salt: i32, signs: usize| (grain(i, salt) * signs as f32) as usize;
+            let column = FROM_THE_SIDES + part_of(11, columns.saturating_sub(2 * FROM_THE_SIDES));
+            let row = 2 + part_of(47, rows.saturating_sub(ABOVE_THE_FOOT));
+            let around: Vec<_> =
+                (0..wide * tall).map(|k| [column + k % wide - wide / 2, row + k / wide - tall / 2]).collect();
+            let is_nearer_to_another_than = |[across, down]: [usize; 2]| {
+                let is_near = |star: &Star| star.column.abs_diff(column) < across && star.row.abs_diff(row) < down;
+                self.stars.iter().any(is_near)
+            };
+            let has_an_empty_sky = around.iter().all(|&[column, row]| picture.sign(column, row).is_faint());
+            if !has_an_empty_sky || is_nearer_to_another_than(APART) {
+                continue;
             }
+            let is_crowded = is_nearer_to_another_than(LARGE_ONES_APART);
+            let shape = if is_crowded { Shape::Point } else { SHAPES[i as usize % SHAPES.len()] };
+            let behind_it = if shape == Shape::Point { vec![[column, row]] } else { around };
+            for [column, row] in behind_it {
+                picture.put(column, row, Sign::BLANK, self.scene.inks.black);
+            }
+            self.stars.push(Star { column, row, twinkles_at: i as u32 % 7, shape });
         }
         self.poses[0] = Some(picture);
     }
 
     fn picture(&mut self) -> Sheet {
         let mut sheet = self.pose().clone();
+        self.let_the_stars_shine(&mut sheet);
         self.let_it_fall(&mut sheet);
         sheet
     }
 
-    fn put_on(&mut self, signs: &Pixels, stars: &Pixels) {
-        self.picture().put_on(signs);
-        if !self.stars.is_empty() {
-            self.starry_sky().put_on(stars);
-        }
-    }
-
-    fn starry_sky(&self) -> Sheet {
+    fn let_the_stars_shine(&self, sheet: &mut Sheet) {
         const BEATS_BETWEEN_TWINKLES: u32 = 7;
-        let [columns, rows] = self.scene.size.map(|small| small / self.finer);
-        let mut sky = Sheet::blank(columns, rows);
+        let [wide, tall] = Shape::SIZE;
         for star in &self.stars {
             let twinkles = self.beats > 0 && self.beats % BEATS_BETWEEN_TWINKLES == star.twinkles_at;
-            let sign = if twinkles { Sign::of(if star.sign == Sign::of('.') { '*' } else { '.' }) } else { star.sign };
-            sky.put(star.column, star.row, sign, self.scene.inks.black);
+            for (i, letters) in star.shape.letters(twinkles).into_iter().enumerate() {
+                sheet.write(star.column - wide / 2, star.row + i - tall / 2, letters, self.scene.inks.black);
+            }
         }
-        sky
     }
 
     fn let_it_fall(&self, sheet: &mut Sheet) {
