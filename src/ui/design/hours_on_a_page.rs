@@ -128,7 +128,7 @@ pub fn view(
     };
     let room_that_leaves_the_heads_uncovered = |y: f32| {
         let [above, below] = [Side::Above, Side::Below].map(|side| room_for_a_card(tall_of_the_card_beside(y, side)));
-        RoomForABubble { above: (y >= above).then_some(above), below }
+        RoomForABubble::below_the_title(y, above, below)
     };
     let grip = Grip {
         hours: hours

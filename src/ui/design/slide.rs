@@ -59,6 +59,13 @@ pub struct RoomForABubble {
     pub below: f32,
 }
 
+impl RoomForABubble {
+    pub fn below_the_title(from_the_first_row: f32, above: f32, below: f32) -> RoomForABubble {
+        let covers_no_title = from_the_first_row >= above;
+        RoomForABubble { above: covers_no_title.then_some(above), below }
+    }
+}
+
 pub fn height_that_cuts_no_number(
     least: f32,
     from: f32,

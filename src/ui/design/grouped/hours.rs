@@ -35,9 +35,12 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
     let card = card::Size::of_a_card(&look, report, hours);
     let line = rows.curve(hours, |hour| hour.temp);
     let room = room_for_a_card(card.tall);
-    let room = RoomForABubble { above: Some(room), below: room };
+    let place = |(hour, &y): (&Hour, &f32)| {
+        let room = RoomForABubble::below_the_title(y, room, room);
+        PlaceOfAnHour { time: hour.time, y, room }
+    };
     let grip = Grip {
-        hours: hours.iter().zip(&rows.hours).map(|(hour, &y)| PlaceOfAnHour { time: hour.time, y, room }).collect(),
+        hours: hours.iter().zip(&rows.hours).map(place).collect(),
         row: rows.tall,
         marks: Line {
             y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(),

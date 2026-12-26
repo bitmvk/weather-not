@@ -136,8 +136,11 @@ impl Hours<'_> {
         let points = temps.iter().map(point).collect();
         let line = Line { points, width, start_of_the_hours: sheet.start_of_the_hours };
 
-        let room = RoomForABubble { above: Some(BUBBLE_AND_GAP), below: BUBBLE_AND_GAP };
-        let place = |(i, hour): (usize, &Hour)| PlaceOfAnHour { time: hour.time, y: self.rows.y(i as f32), room };
+        let place = |(i, hour): (usize, &Hour)| {
+            let y = self.rows.y(i as f32);
+            let room = RoomForABubble::below_the_title(y - self.rows.top, BUBBLE_AND_GAP, BUBBLE_AND_GAP);
+            PlaceOfAnHour { time: hour.time, y, room }
+        };
         let grip = Grip {
             hours: self.hours.iter().enumerate().map(place).collect(),
             row: ROW,

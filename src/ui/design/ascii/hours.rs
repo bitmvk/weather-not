@@ -271,8 +271,8 @@ pub fn list(s: &State, paper: Paper, report: &Report, hours: &[Hour], screen: Sc
             let rows = hours.rows_of_the_card_beside(row, side, hours.rows_of_the_tallest_card);
             paper.tall(rows + card::SHADOW)
         });
-        let covers_no_title = y - paper.tall(hours.rows_of_the_heads) >= above;
-        PlaceOfAnHour { time: row.time, y, room: RoomForABubble { above: covers_no_title.then_some(above), below } }
+        let from_the_first_row = y - paper.tall(hours.rows_of_the_heads);
+        PlaceOfAnHour { time: row.time, y, room: RoomForABubble::below_the_title(from_the_first_row, above, below) }
     };
     let grip =
         Grip { hours: hours.rows.iter().map(place).collect(), row: paper.tall(tall), marks: hours.clone(), screen };
