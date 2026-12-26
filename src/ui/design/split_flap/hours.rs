@@ -38,7 +38,9 @@ pub fn table<'a>(report: &Report, hours: &'a [Hour], wide: usize, what_does_not_
         (0..wide).map(bar).collect()
     };
     let mut columns = vec![
-        Column::of_words("Time", 0, words(&|hour| report.name_of(hour))).written_from_the_left(),
+        Column::of_words("Time", 0, words(&|hour| report.name_of(hour)))
+            .or_in_short(words(&|hour| without_minutes(&report.name_of(hour))))
+            .written_from_the_left(),
         Column::of_words("Temp", 1, words(&|hour| units.temp(hour.temp))),
         Column::of_bars("Likely range", 2, Box::new(bars)),
     ];
@@ -54,6 +56,10 @@ pub fn table<'a>(report: &Report, hours: &'a [Hour], wide: usize, what_does_not_
         columns.insert(place, column);
     }
     Table::new(columns, wide, what_does_not_fit)
+}
+
+pub fn without_minutes(name: &str) -> String {
+    name.split([':', ' ']).next().unwrap_or_default().to_owned()
 }
 
 fn temperatures_of(hours: &[Hour]) -> Extent {

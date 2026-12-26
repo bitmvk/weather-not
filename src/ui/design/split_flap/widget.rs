@@ -307,6 +307,7 @@ fn barry(face: &Face, case: &mut Case) {
 fn forecast(face: &Face, case: &mut Case) {
     const FEWEST_LINES_WITH_THE_CHANCE: usize = 6;
     const LINES_OF_THE_NUMBER_BELOW_A_PICTURE: usize = 1;
+    const BETWEEN_TWO_HOURS: usize = 1;
     case.picture(face);
     let units = face.report.units;
     let left = case.lines_left();
@@ -314,7 +315,9 @@ fn forecast(face: &Face, case: &mut Case) {
     let lines_of_the_hours = if has_the_chance { 3 } else { 2 };
     let above = left.saturating_sub(lines_of_the_hours).max(LINES_OF_THE_NUMBER_BELOW_A_PICTURE);
     number_and_words(face, case, above);
-    let least = LEAST_WIDTH_OF_AN_HOUR.max(4.0 * case.grid.flap.wide());
+    let temperatures = face.report.ahead.iter().map(|hour| count_of_flaps(&units.temp(hour.temp)));
+    let widest = temperatures.max().unwrap_or(0) + BETWEEN_TWO_HOURS;
+    let least = LEAST_WIDTH_OF_AN_HOUR.max(widest as f32 * case.grid.flap.wide());
     let hours = face.every_third_hour_that_fits(case.grid.wide(), least);
     let edge = |i: usize| case.columns() * i / hours.len();
     let line = |say: &dyn Fn(&Part, usize) -> String, look: Look| -> Line {
@@ -325,8 +328,7 @@ fn forecast(face: &Face, case: &mut Case) {
         hours.iter().enumerate().flat_map(cell).collect()
     };
     let name = |hour: &Part, wide: usize| {
-        let only_the_hour = || hour.name.split([':', ' ']).next().unwrap_or_default().to_owned();
-        if count_of_flaps(&hour.name) < wide { hour.name.clone() } else { only_the_hour() }
+        if count_of_flaps(&hour.name) < wide { hour.name.clone() } else { hours::without_minutes(&hour.name) }
     };
     let mut lines = vec![
         line(&name, Look::USUAL.quietly()),

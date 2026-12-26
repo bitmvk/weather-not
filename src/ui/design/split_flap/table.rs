@@ -19,6 +19,7 @@ pub struct Column<'a> {
     pub rank: usize,
     pub cells: Cells<'a>,
     with_their_name: Option<Vec<String>>,
+    in_short: Option<Vec<String>>,
 }
 
 fn most_flaps(words: &[String]) -> usize {
@@ -32,11 +33,12 @@ impl<'a> Column<'a> {
             rank,
             cells: Cells::Words { words, side: Side::Right, is_quiet: false },
             with_their_name: None,
+            in_short: None,
         }
     }
 
     pub fn of_bars(name: impl Into<String>, rank: usize, paint: PaintBars<'a>) -> Column<'a> {
-        Column { name: name.into(), rank, cells: Cells::Bars(paint), with_their_name: None }
+        Column { name: name.into(), rank, cells: Cells::Bars(paint), with_their_name: None, in_short: None }
     }
 
     pub fn written_from_the_left(mut self) -> Column<'a> {
@@ -55,6 +57,16 @@ impl<'a> Column<'a> {
 
     pub fn that_can_stand_below(self, with_their_name: Vec<String>) -> Column<'a> {
         Column { with_their_name: Some(with_their_name), ..self }
+    }
+
+    pub fn or_in_short(self, words: Vec<String>) -> Column<'a> {
+        Column { in_short: Some(words), ..self }
+    }
+
+    fn shorten(&mut self) {
+        if let (Cells::Words { words, .. }, Some(in_short)) = (&mut self.cells, self.in_short.take()) {
+            *words = in_short;
+        }
     }
 
     fn flaps_with_its_name(&self) -> Option<usize> {
@@ -115,10 +127,12 @@ fn line_with_the_widest_bars(columns: &[Column], some: &[usize], wide: usize) ->
     let mut from = 0;
     let span = |&column: &usize| {
         let more = if takes_what_is_free == Some(column) { free } else { 0 };
+        let room_for_a_gap = wide.saturating_sub(from + columns[column].fewest_flaps());
+        let gap = BETWEEN_COLUMNS.min(room_for_a_gap);
         let (empty_before, wanted) = match columns[column].has_bars() {
             _ if from == 0 => (0, more),
-            true => (BETWEEN_COLUMNS.min(more), more),
-            false => (BETWEEN_COLUMNS, BETWEEN_COLUMNS + more),
+            true => (gap.min(more), more),
+            false => (gap, gap + more),
         };
         let to = (from + columns[column].fewest_flaps() + wanted).min(wide);
         let flaps = from.min(to)..to;
@@ -179,11 +193,17 @@ pub struct Table<'a> {
 }
 
 impl<'a> Table<'a> {
-    pub fn new(columns: Vec<Column<'a>>, wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'a> {
+    pub fn new(mut columns: Vec<Column<'a>>, wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'a> {
         let mut by_rank: Vec<usize> = (0..columns.len()).collect();
         by_rank.sort_by_key(|&i| columns[i].rank);
+        let the_two_that_matter_most = &by_rank[..by_rank.len().min(2)];
+        if fewest_flaps_of_a_line(&columns, the_two_that_matter_most) > wide {
+            the_two_that_matter_most.iter().for_each(|&i| columns[i].shorten());
+        }
+        let without_a_gap: usize = the_two_that_matter_most.iter().map(|&i| columns[i].fewest_flaps()).sum();
+        let least = if without_a_gap <= wide { the_two_that_matter_most.len() } else { 1 };
         let fits = |count: &usize| fewest_flaps_of_a_line(&columns, &by_rank[..*count]) <= wide;
-        let count = (1..=columns.len()).take_while(fits).last().unwrap_or(1);
+        let count = (1..=columns.len()).take_while(fits).last().unwrap_or(1).max(least);
         let (first, rest) = by_rank.split_at(count.min(columns.len()));
         let in_order = |some: &[usize]| {
             let mut some = some.to_vec();
@@ -299,6 +319,20 @@ mod tests {
     #[test]
     fn a_single_fact_below_says_its_name_itself() {
         assert_eq!(words(&table(21, WhatDoesNotFit::GoesBelow)), ["15:00  9° 5°       5%", "9 KM/H"]);
+    }
+
+    #[test]
+    fn names_grow_short_and_the_gap_goes_before_a_temperature_does() {
+        let names = |names: [&str; 2]| names.map(str::to_owned).to_vec();
+        let table = |wide| {
+            let temperatures = Column::of_words("Temp", 1, names(["10°", "−12°"]));
+            let times = Column::of_words("Time", 0, names(["Now", "15:00"])).written_from_the_left();
+            Table::new(vec![times.or_in_short(names(["Now", "15"])), temperatures], wide, WhatDoesNotFit::IsLeftOut)
+        };
+        let words = |wide| [0, 1].map(|row| words_on(&table(wide).row(row, Look::USUAL)[0]));
+        assert_eq!(words(12), ["NOW      10°", "15:00   −12°"]);
+        assert_eq!(words(7), ["NOW 10°", "15 −12°"]);
+        assert_eq!(words(6), ["NOW", "15"]);
     }
 
     #[test]

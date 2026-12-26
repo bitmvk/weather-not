@@ -22,9 +22,11 @@ pub fn table_of_the_week<'a>(report: &'a Report, wide: usize, what_does_not_fit:
         let lit = if row == 0 { Bar::Signal } else { Bar::Lit };
         (0..wide).map(|flap| if (low..=high).contains(&flap) { lit } else { Bar::Unlit }).collect()
     };
-    let names = (0..days.len()).map(|i| report.short_name(i).to_owned()).collect();
+    const LETTERS_IN_SHORT: usize = 3;
+    let names: Vec<String> = (0..days.len()).map(|i| report.short_name(i).to_owned()).collect();
+    let in_short = names.iter().map(|name| name.chars().take(LETTERS_IN_SHORT).collect()).collect();
     let columns = vec![
-        Column::of_words("Day", 0, names).written_from_the_left(),
+        Column::of_words("Day", 0, names).or_in_short(in_short).written_from_the_left(),
         Column::of_words(name_of_what_falls_on(days), 4, words(&|day| report.rain_on(day))).quietly(),
         Column::of_words("Low", 2, words(&|day| units.temp(day.low))).quietly(),
         Column::of_bars("", 3, Box::new(bars)),
