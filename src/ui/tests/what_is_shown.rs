@@ -123,7 +123,7 @@ fn a_heading_goes_with_the_facts_below_it() {
         let is_over_the_day = has(&rt, "The day");
         [is_over_the_cards.then_some("Right now"), is_over_the_day.then_some("The day")].into_iter().flatten().collect()
     };
-    for design in ["teletext", "pixel", "shadow-box"] {
+    for design in ["teletext", "pixel", "ascii", "shadow-box"] {
         assert_eq!(headings_when(design, FactsToShow::TheUsual), ["Right now", "The day"], "{design}");
         assert!(headings_when(design, FactsToShow::Chosen(Vec::new())).is_empty(), "{design}");
     }

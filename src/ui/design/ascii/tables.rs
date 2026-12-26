@@ -42,10 +42,10 @@ struct ColumnsOfAWeek {
 }
 
 impl ColumnsOfAWeek {
-    fn new(paper: &Paper, [name, low, high]: [usize; 3]) -> ColumnsOfAWeek {
+    fn new(paper: &Paper, [name, rain, low, high]: [usize; 4]) -> ColumnsOfAWeek {
         const NARROWEST_BAR: usize = 5;
         let sky = paper.first + name + 1;
-        let rain_ends = sky + COLUMNS_OF_A_SKY + 1 + COLUMNS_OF_THE_STROKES;
+        let rain_ends = sky + COLUMNS_OF_A_SKY + 1 + rain.max(COLUMNS_OF_THE_STROKES);
         let low_ends = rain_ends + 1 + low;
         let end_of_the_bar = paper.end.saturating_sub(high + 1);
         let is_stacked = end_of_the_bar < low_ends + 1 + NARROWEST_BAR;
@@ -67,17 +67,18 @@ impl ColumnsOfAWeek {
 pub fn week(roll: &mut Roll, paper: Paper, report: &Report) {
     let units = report.units;
     let temps = temperatures_of_days(&report.days);
-    let words = |(i, day): (usize, &Day)| [report.short_name(i).to_owned(), units.temp(day.low), units.temp(day.high)];
+    let words = |(i, day): (usize, &Day)| {
+        [report.short_name(i).to_owned(), report.rain_on(day), units.temp(day.low), units.temp(day.high)]
+    };
     let words: Vec<_> = report.days.iter().enumerate().map(words).collect();
-    let widest = [0, 1, 2].map(|column| words.iter().map(|words| count(&words[column])).max().unwrap_or(0));
+    let widest = [0, 1, 2, 3].map(|column| words.iter().map(|words| count(&words[column])).max().unwrap_or(0));
     let c = ColumnsOfAWeek::new(&paper, widest);
     let Inks { black, blue, .. } = paper.inks;
-    for (i, (day, [name, low, high])) in report.days.iter().zip(&words).enumerate() {
+    for (i, (day, [name, rain, low, high])) in report.days.iter().zip(&words).enumerate() {
         let mut block = Block::new(paper, c.rows_of_a_day());
         block.say([paper.first, 0], name, black);
         block.say_up_to([c.end, 0], high, black);
         block.draw_vignette(block.sign_at([c.sky, 0]), &Vignette::sky(day.sky, false, paper.inks));
-        let rain = report.rain_on(day);
         if c.is_stacked {
             block.say([paper.first, 2], format!("Low {low}"), black);
             block.say_up_to([c.end, 2], rain, blue);

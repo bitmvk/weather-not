@@ -1,10 +1,10 @@
+mod ascii;
 mod bubble;
 mod from_the_home_screen;
 mod grouped;
 mod large_letters;
 mod moving_pictures;
 mod moving_shaders;
-mod one_size_of_words;
 mod pages;
 mod pixel;
 mod teletext;

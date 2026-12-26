@@ -81,14 +81,20 @@ impl Hours {
         hours
     }
 
+    fn first_column_that_a_card_covers(&self) -> Column {
+        const BESIDE_THE_RANGE: usize = 1;
+        match self.columns.have_heads {
+            true => self.columns.across(Shows::Range)[0] - BESIDE_THE_RANGE,
+            false => self.paper.first,
+        }
+    }
+
     fn across_a_card(&self, column_of_the_line: Column) -> [Column; 2] {
         const WIDEST: usize = 30;
-        const BESIDE_THE_RANGE: usize = 1;
-        let end = self.paper.end - card::SHADOW;
+        let (from, end) = (self.first_column_that_a_card_covers(), self.paper.end - card::SHADOW);
         if !self.columns.have_heads {
-            return [self.paper.first, end];
+            return [from, end];
         }
-        let from = self.columns.across(Shows::Range)[0] - BESIDE_THE_RANGE;
         let wide = (end - from).min(WIDEST);
         let left = column_of_the_line.saturating_sub(wide / 2).clamp(from, end - wide);
         [left, left + wide]
@@ -174,8 +180,18 @@ impl Hours {
         }
     }
 
-    fn sun(&self, block: &mut Block, row: Row, words: &str) {
+    fn column_that_keeps_the_words_of_a_sun_clear_of_a_card(&self, words: &str) -> Column {
         const BEFORE_THE_WORDS: usize = 3;
+        let first = self.paper.first;
+        let usual = first + BEFORE_THE_WORDS;
+        if !self.columns.have_heads {
+            return usual;
+        }
+        let latest = self.first_column_that_a_card_covers().saturating_sub(count(words));
+        usual.min(latest).max(first)
+    }
+
+    fn sun(&self, block: &mut Block, row: Row, words: &str) {
         const COLUMNS_OF_THE_SUN: usize = 5;
         const AFTER_THE_SUN: usize = 3;
         let Paper { inks, first, end, .. } = self.paper;
@@ -184,7 +200,7 @@ impl Hours {
             let on_the_horizon = block.sign_at([from, row]).down(finer - 1);
             block.draw(on_the_horizon, &"~".repeat(to.saturating_sub(from) * finer), inks.red);
         };
-        let words_from = first + BEFORE_THE_WORDS;
+        let words_from = self.column_that_keeps_the_words_of_a_sun_clear_of_a_card(words);
         let after_the_words = words_from + count(words) + 1;
         wave(block, first, words_from - 1);
         block.say([words_from, row], words, inks.red);

@@ -33,12 +33,20 @@ fn facts(report: &Report, hour: &Hour, wide: usize) -> Vec<Fact> {
     let falls = if fits(&named) {
         vec![named]
     } else {
-        let amount = amount.map(|amount| (starting_with_a_capital(report.fall_in(hour).name()), amount));
+        let amount = amount.map(|amount| {
+            let whole = (starting_with_a_capital(report.fall_in(hour).name()), amount);
+            if fits(&whole) { whole } else { (String::new(), whole.1) }
+        });
         std::iter::once((sky.to_owned(), String::new())).chain(amount).collect()
     };
-    let facts = report.facts_of(hour).into_iter().map(|fact| {
+    let facts = report.facts_of(hour).into_iter().flat_map(|fact| {
         let whole = (fact.name.to_owned(), fact.value_with_unit());
-        if fits(&whole) { whole } else { (starting_with_a_capital(fact.name_in_short), fact.value) }
+        let in_short = (starting_with_a_capital(fact.name_in_short), fact.value);
+        match (fits(&whole), fits(&in_short)) {
+            (true, _) => vec![whole],
+            (false, true) => vec![in_short],
+            (false, false) => vec![(whole.0, String::new()), (String::new(), whole.1)],
+        }
     });
     let likely = report.likely_from_and_to(hour).map(|[least, most]| {
         let whole = ("Likely".to_owned(), format!("{least} to {most}"));
@@ -78,10 +86,10 @@ impl Card {
         for (i, (name, value)) in facts.iter().enumerate() {
             let below_the_rule = usize::from(has_a_rule && i > 0);
             let row = 1 + i + below_the_rule;
-            if value.is_empty() {
-                block.say([within[0], row], name, ink);
-            } else {
-                block.fact(row, within, name, value);
+            match (name.as_str(), value.as_str()) {
+                (name, "") => block.say([within[0], row], name, ink),
+                ("", value) => block.say_up_to([within[1], row], value, ink),
+                (name, value) => block.fact(row, within, name, value),
             }
         }
         if has_a_rule {
