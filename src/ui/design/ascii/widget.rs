@@ -462,7 +462,7 @@ struct ColumnsOfATable {
 }
 
 impl ColumnsOfATable {
-    fn new(area: Area, low: Option<usize>, high: usize, widest_fact: usize) -> ColumnsOfATable {
+    fn new(area: Area, low: Option<usize>, high: usize, widest_fact: Option<usize>) -> ColumnsOfATable {
         const NAME: usize = 5;
         const LEAST_COLUMNS_OF_A_FACT: usize = 4;
         const NARROWEST_BAR: usize = 4;
@@ -476,7 +476,7 @@ impl ColumnsOfATable {
         };
         let low = low.map_or(0, &mut take);
         let sky = take(COLUMNS_OF_A_SKY);
-        let fact = take(widest_fact.max(LEAST_COLUMNS_OF_A_FACT));
+        let fact = widest_fact.map_or(0, |widest| take(widest.max(LEAST_COLUMNS_OF_A_FACT)));
         let low_ends = names_end + sky + fact + low;
         let bar = [low_ends + 1, bar_ends];
         ColumnsOfATable {
@@ -511,8 +511,8 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>, least_width_of_a_par
     let high = widest(&|part| Some(part.high)).unwrap_or(0);
     let low = widest(&|part| part.low);
     let [in_full, in_short] = [f32::MAX, 0.0].map(|width_of_each| {
-        let facts = facts_as_wide_as(width_of_each, &parts, |fact| paper.wide(count(fact))).unwrap_or_default();
-        let widest = facts.iter().map(|fact| count(fact)).max().unwrap_or(0);
+        let facts = facts_as_wide_as(width_of_each, &parts, |fact| paper.wide(count(fact)));
+        let widest = facts.iter().flatten().map(|fact| count(fact)).max();
         (ColumnsOfATable::new(area, low, high, widest), facts)
     });
     let (columns, facts) = if in_full.0.fact_ends.is_some() { in_full } else { in_short };
@@ -526,8 +526,8 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>, least_width_of_a_par
             let draw = if has_two_rows_each { Vignette::sky } else { Vignette::sky_on_one_row };
             block.draw_vignette(block.sign_at([column, row]), &draw(part.sky, part.is_dark, inks));
         }
-        if let (Some(end), Some(fact)) = (columns.fact_ends, facts.get(i)) {
-            block.say_up_to([end, row], fact, blue);
+        if let (Some(end), Some(facts)) = (columns.fact_ends, &facts) {
+            block.say_up_to([end, row], &facts[i], blue);
         }
         if let (Some(end), Some(low)) = (columns.low_ends, part.low) {
             block.say_up_to([end, row], units.temp(low), quiet);
@@ -573,5 +573,24 @@ fn side_by_side(face: &Face, slip: &mut Slip, area: Area, parts: Vec<Part>) {
         }
         let end = if i == last { area.columns[1] } else { left + wide };
         slip.tap(Area { columns: [left, end], ..area }, part.tap, part.label);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fact_that_nothing_in_the_table_has_leaves_its_room_to_the_dots() {
+        let across = |low, widest_fact| {
+            let area = Area { columns: [2, 42], rows: [0, 12] };
+            let columns = ColumnsOfATable::new(area, low, 3, widest_fact);
+            (columns.fact_ends, columns.bar.expect("room for the dots"))
+        };
+        for low in [None, Some(3)] {
+            let (fact_ends, [with_a_fact, end]) = across(low, Some(5));
+            assert!(fact_ends.is_some());
+            assert_eq!(across(low, None), (None, [with_a_fact - 5 - 1, end]));
+        }
     }
 }
