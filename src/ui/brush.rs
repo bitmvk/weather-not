@@ -35,9 +35,12 @@ impl Brush {
         }
         el.shape_with(move |size, _| {
             let patch = Patch::new(self, chance, size);
-            let ground = ground.into_iter().map(|color| (vec![patch.outline()], color));
-            let edge = edge.into_iter().map(|(wide, color)| (patch.outlines_of_an_edge(wide).to_vec(), color));
-            ground.chain(edge).fold(Shape::new(), |shape, (outlines, color)| filled(shape, &outlines, color))
+            let Some((wide, line)) = edge else {
+                return ground.map_or(Shape::new(), |ground| filled(Shape::new(), &[patch.outline()], ground));
+            };
+            let to_the_middle_of_the_line = patch.outline_of_the_ground_under_an_edge(wide);
+            let under_the_line = |ground| filled(Shape::new(), &[to_the_middle_of_the_line], ground);
+            filled(ground.map_or(Shape::new(), under_the_line), &patch.outlines_of_an_edge(wide), line)
         })
     }
 
@@ -228,7 +231,6 @@ impl Patch {
 
     fn side(&self, side: Side, deeper: &dyn Fn(Side, f32) -> f32) -> Outline {
         const STEP: f32 = 9.0;
-        const BESIDE_A_CORNER: f32 = 1.4;
         let [wide, tall] = self.size;
         let long = self.long(side);
         let depth = |side: Side, along: f32| self.depth(side, along) + deeper(side, along);
@@ -250,9 +252,17 @@ impl Patch {
             }
         };
         let steps = (long / STEP).ceil();
-        let beside_a_corner = BESIDE_A_CORNER.min(long / 4.0);
-        let between = (1..steps as usize).map(|i| long * i as f32 / steps);
-        [0.0, beside_a_corner].into_iter().chain(between).chain([long - beside_a_corner]).map(point).collect()
+        let [start, end] = [self.roundness_of_the_corner(first, side), long - self.roundness_of_the_corner(last, side)];
+        let between = (1..steps as usize).map(|i| long * i as f32 / steps).filter(|along| (start..end).contains(along));
+        [start].into_iter().chain(between).chain([end]).map(point).collect()
+    }
+
+    fn roundness_of_the_corner(&self, one: Side, other: Side) -> f32 {
+        const SHARPEST_AND_ROUNDEST: [f32; 2] = [0.2, 1.7];
+        const MOST_OF_A_SIDE: ZeroToOne = 0.16;
+        let [sharpest, roundest] = SHARPEST_AND_ROUNDEST;
+        let corner = self.chance.another(30 + (1 << one as u32) + (1 << other as u32));
+        lerp(sharpest, roundest, corner.share(0)).min(MOST_OF_A_SIDE * self.size[0].min(self.size[1]))
     }
 
     fn right_side_with_gaps_left_by_dry_hairs(&self) -> Outline {
@@ -299,16 +309,24 @@ impl Patch {
         self.joined(self.right_side_with_gaps_left_by_dry_hairs(), &|_, _| 0.0)
     }
 
-    fn outlines_of_an_edge(&self, wide: f32) -> [Outline; 2] {
+    fn across_an_edge(&self, wide: f32, part: ZeroToOne) -> Outline {
         const PRESS: f32 = 46.0;
         let [thinnest, thickest] = THINNEST_AND_THICKEST_EDGE;
-        let thickness = |side: Side, along: f32| {
-            wide * lerp(thinnest, thickest, self.chance.another(20 + side as u32).wave(along / PRESS))
+        let deeper = |side: Side, along: f32| {
+            let press = self.chance.another(20 + side as u32).wave(along / PRESS);
+            part * wide * lerp(thinnest, thickest, press)
         };
-        let around = |deeper: &dyn Fn(Side, f32) -> f32| self.joined(self.side(Side::Right, deeper), deeper);
-        let mut inside = around(&thickness);
+        self.joined(self.side(Side::Right, &deeper), &deeper)
+    }
+
+    fn outlines_of_an_edge(&self, wide: f32) -> [Outline; 2] {
+        let mut inside = self.across_an_edge(wide, 1.0);
         inside.reverse();
-        [around(&|_, _| 0.0), inside]
+        [self.across_an_edge(wide, 0.0), inside]
+    }
+
+    fn outline_of_the_ground_under_an_edge(&self, wide: f32) -> Outline {
+        self.across_an_edge(wide, 0.5)
     }
 
     fn strips_around_it(&self) -> [Outline; 4] {
@@ -490,15 +508,46 @@ mod tests {
     #[test]
     fn dry_hairs_stay_out_of_the_words() {
         const LEAST_ABOVE_AND_BELOW_WORDS: f32 = 10.0;
-        let names = (0..200).map(|number| number.to_string());
-        let patches = names.map(|name| Patch::new(Brush::FULL_OF_INK, Chance::of(&name), [344.0, 130.0]));
-        let gaps =
-            patches.flat_map(|patch| patch.dry_hairs.iter().map(|hair| patch.gap_left_by(hair)).collect::<Vec<_>>());
-        let gaps: Outline = gaps.flatten().collect();
-        assert!(!gaps.is_empty());
-        for [x, y] in gaps {
-            assert!(y.min(130.0 - y) < LEAST_ABOVE_AND_BELOW_WORDS, "a dry hair at {x} {y} runs through the words");
+        const SIZES_WITH_DRY_HAIRS: [[f32; 2]; 3] = [[120.0, 52.0], [240.0, 60.0], [344.0, 130.0]];
+        for size in SIZES_WITH_DRY_HAIRS {
+            let names = (0..200).map(|number| number.to_string());
+            let patches = names.map(|name| Patch::new(Brush::FULL_OF_INK, Chance::of(&name), size));
+            let gaps = patches
+                .flat_map(|patch| patch.dry_hairs.iter().map(|hair| patch.gap_left_by(hair)).collect::<Vec<_>>());
+            let gaps: Outline = gaps.flatten().collect();
+            assert!(!gaps.is_empty());
+            for [x, y] in gaps {
+                assert!(
+                    y.min(size[1] - y) < LEAST_ABOVE_AND_BELOW_WORDS,
+                    "a dry hair at {x} {y} runs through the words"
+                );
+            }
         }
+    }
+
+    #[test]
+    fn the_ground_of_a_framed_box_ends_everywhere_under_its_line() {
+        for patch in patches(Brush::FULL_OF_INK) {
+            let [outside, mut inside] = patch.outlines_of_an_edge(1.5);
+            inside.reverse();
+            let ground = patch.outline_of_the_ground_under_an_edge(1.5);
+            assert_eq!([ground.len(), ground.len()], [outside.len(), inside.len()]);
+            for (point, sides) in ground.iter().zip(outside.iter().zip(&inside)) {
+                for axis in 0..2 {
+                    let middle = (sides.0[axis] + sides.1[axis]) / 2.0;
+                    assert!((point[axis] - middle).abs() < 0.05, "{point:?} is not between {sides:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_four_corners_of_a_box_are_not_all_alike() {
+        let patch = Patch::new(Brush::CALM, Chance::of("Rain"), [22.0, 22.0]);
+        let corners = [Side::Top, Side::Foot].map(|end| [Side::Left, Side::Right].map(|side| (end, side)));
+        let round = corners.as_flattened().iter().map(|&(end, side)| patch.roundness_of_the_corner(end, side));
+        let round: Vec<f32> = round.collect();
+        assert!((1..4).all(|i| round[..i].iter().all(|other| (other - round[i]).abs() > 0.01)), "{round:?}");
     }
 
     #[test]
