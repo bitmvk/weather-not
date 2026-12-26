@@ -53,7 +53,7 @@ pub fn hours(s: &State, look: Look, report: &Report, hours: &[Hour], screen: Scr
         el().absolute(0.0, item.top)
             .size(width, item.tall)
             .corners(corners)
-            .fill(inks.ground.into())
+            .fill(inks.ground.alpha(look.strength_of_a_ground))
             .children(look.group.line_above(i, look.padding))
     });
     let suns = rows.items.iter().filter_map(|item| {

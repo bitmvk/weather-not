@@ -1,5 +1,6 @@
 use super::look::{BODY, FULLY_ROUND, HEADLINE, LABEL, Roles, SECTION, TITLE, TITLE_LARGE};
 use super::shapes::cookie;
+use super::sky::{Colours, ground, shapes};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, Reading, number_beside_its_sky};
 use crate::ui::design::grouped::{Letters, OnIts, Pair, Size};
@@ -20,15 +21,21 @@ const HEADLINES: &[Size] = &[
 ];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
-    let roles = Roles::of(&widget.phone.appearance);
+    let sky = widget::sky_over(widget);
+    let roles = Roles::of(&widget.phone.appearance, &sky);
+    let colours = Colours::of(&widget.phone.appearance, &sky);
     let words_on = |OnIts { ground, ink }| Pair { ground, ink, quiet: ink };
     let look = widget::Look {
         letters: Letters { family: family::MATERIAL, times: 1.0 },
         ground: roles.page,
+        weather: &|size| {
+            let whole = |part: El| part.absolute(0.0, 0.0).size(size[0], size[1]);
+            whole(el()).child(ground(&colours)).child(whole(shapes(&sky, &colours, size)))
+        },
         inks: Pair { ground: roles.page, ink: roles.on_surface, quiet: roles.on_surface_variant },
         accent: roles.primary.ground,
         track: roles.secondary_container.ground.into(),
-        sky: SkyInks { cloud: roles.on_surface_variant, rain: roles.primary.ground, gold: roles.gold },
+        sky: roles.icons,
         warning: words_on(roles.error_container),
         now: Some(words_on(roles.primary_container)),
         headlines_from_the_largest: HEADLINES,

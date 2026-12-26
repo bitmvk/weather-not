@@ -1,9 +1,11 @@
+mod air;
 mod card;
 mod hours;
 mod letters;
 mod week;
 pub mod widget;
 
+pub use air::{Climate, FindTheWeather, WeatherBehindAPage, sky_over, weather_that_leaves_as_the_page_scrolls};
 pub use card::Marks;
 pub use hours::{hours, hours_and_what_their_card_may_reach_over};
 pub use letters::{Letters, Size};
@@ -86,12 +88,17 @@ pub struct Look {
     pub track: Rgb,
     pub sky: SkyInks,
     pub group: Group,
+    pub strength_of_a_ground: f32,
     pub hours: LookOfTheHours,
     pub card: Card,
     pub glide: Curve,
 }
 
 impl Look {
+    pub fn ground_of_a_block(&self) -> Color {
+        self.inks.ground.alpha(self.strength_of_a_ground)
+    }
+
     pub fn width_of_a_group(&self) -> f32 {
         (self.width - 2.0 * self.margin).max(1.0)
     }
@@ -109,7 +116,7 @@ impl Look {
             .gap(12.0)
             .items_center()
             .corners(self.group.corners([index, count], [0, 1]))
-            .fill(self.inks.ground.into())
+            .fill(self.ground_of_a_block())
             .children(self.group.line_above(index, self.padding))
     }
 
@@ -158,7 +165,7 @@ impl Look {
         let rows = details.len().div_ceil(columns);
         self.group(details.chunks(columns).enumerate().map(|(i, pair)| {
             let tiles = pair.iter().enumerate().map(|(k, detail)| {
-                self.tile(detail).corners(self.group.corners([i, rows], [k, pair.len()])).fill(self.inks.ground.into())
+                self.tile(detail).corners(self.group.corners([i, rows], [k, pair.len()])).fill(self.ground_of_a_block())
             });
             let line = self.group.line_above(i, self.padding);
             row().w_full().items_stretch().gap(self.group.gap).children(tiles).children(line)

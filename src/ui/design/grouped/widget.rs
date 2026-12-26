@@ -1,11 +1,12 @@
 use super::{LEAST_FOR_A_FINGER, Letters, Pair, Size};
-use crate::barry::read_aloud;
+use crate::barry::{Scene, read_aloud};
 use crate::interpolation::curve_past_hours;
 use crate::report::Headline;
 use crate::ui::design::chart::{likely_range, values_under_a_label};
 use crate::ui::face::{Face, Part, on_tap, sheet, temperatures_of};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{Icon, SkyInks, sky_icon_in};
+use crate::ui::sky;
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::units::{Celsius, Extent};
 use crate::weather::forecast::temperatures;
@@ -32,6 +33,7 @@ const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x16181C);
 pub struct Look<'a> {
     pub letters: Letters,
     pub ground: Rgb,
+    pub weather: &'a dyn Fn([f32; 2]) -> El,
     pub inks: Pair,
     pub accent: Rgb,
     pub track: Color,
@@ -137,14 +139,22 @@ fn whole() -> El {
     col().absolute(0.0, 0.0).w_full().h_full()
 }
 
-fn ground(look: Look) -> El {
-    whole().fill(look.ground.into())
+fn ground(look: Look, size: [f32; 2]) -> El {
+    whole().fill(look.ground.into()).child((look.weather)(size))
+}
+
+pub fn sky_over(widget: &Widget) -> sky::Look {
+    match (&widget.place, &widget.forecast) {
+        (Some(place), Some(forecast)) => sky::Look::over(place, forecast, widget.now),
+        _ => sky::Look::sample(Scene::Night),
+    }
 }
 
 fn without_a_forecast(widget: &Widget, [width, height]: [f32; 2], look: Look) -> El {
     let words = if widget.place.is_some() { widget.desk.script.head.join(" ") } else { "Tap to pick a place".into() };
     let room = [(width - 2.0 * SIDE).max(1.0), height - 2.0 * SIDE - HEIGHT_OF_A_NAME];
-    let page = on_tap(sheet(widget, [width, height], || ground(look)), Tap::Open, "weather not".into());
+    let page =
+        on_tap(sheet(widget, [width, height], || ground(look, [width, height])), Tap::Open, "weather not".into());
     page.child(
         whole().px(SIDE).py(SIDE).children(name(widget, look)).child(look.headline(&words, look.inks.ink, room).0),
     )
@@ -167,7 +177,7 @@ struct Page<'a> {
 
 impl Page<'_> {
     fn sheet(&self) -> El {
-        self.face.sheet_that_opens_the_app(|| ground(self.look))
+        self.face.sheet_that_opens_the_app(|| ground(self.look, self.face.size))
     }
 
     fn name(&self) -> (Option<El>, f32) {

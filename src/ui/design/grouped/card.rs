@@ -1,4 +1,4 @@
-use super::Look;
+use super::{Look, WeatherBehindAPage};
 use crate::interpolation::{lerp, neighbours_and_part_between};
 use crate::report::{Fall, MOST_FACTS_OF_AN_HOUR, Report};
 use crate::ui::app::State;
@@ -19,6 +19,8 @@ const WIDEST: f32 = 340.0;
 pub const DOT: f32 = 16.0;
 
 pub struct Marks {
+    pub weather_of_home: WeatherBehindAPage,
+    pub weather_of_the_day: WeatherBehindAPage,
     pub picked_row: Live<[f32; 2]>,
     pub dot: Live<[f32; 2]>,
     card_with_its_top_at_the_row: Live<[f32; 2]>,
@@ -29,6 +31,8 @@ impl Default for Marks {
     fn default() -> Marks {
         let live = || Live::new([0.0; 2]);
         Marks {
+            weather_of_home: WeatherBehindAPage::default(),
+            weather_of_the_day: WeatherBehindAPage::default(),
             picked_row: live(),
             dot: live(),
             card_with_its_top_at_the_row: live(),

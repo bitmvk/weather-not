@@ -50,26 +50,44 @@ fn sheet_of_snow(p: vec2<f32>, t: f32, cell: f32, size: f32, speed: f32, slant: 
     return (1.0 - smoothstep(radius * 0.6, radius * 1.3, distance(q, centre))) * step(a, 0.75);
 }
 
+fn colour(first: u32) -> vec3<f32> {
+    return vec3<f32>(rune_param(first), rune_param(first + 1u), rune_param(first + 2u));
+}
+
+fn colour_at(down: f32) -> vec3<f32> {
+    let top = colour(TOP);
+    let middle = colour(MIDDLE);
+    let upper = top + (middle - top) * smoothstep(0.0, 0.5, down);
+    return upper + (colour(FOOT) - middle) * smoothstep(0.35, 1.0, down);
+}
+
 @fragment
 fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let size = u_rune.size;
     let p = in.uv * size;
     let t = u_rune.time;
-    let base = vec3<f32>(rune_param(COLOR), rune_param(COLOR + 1u), rune_param(COLOR + 2u));
+    let in_sight = rune_param(SHARE_IN_SIGHT);
+    let softness = rune_param(SOFTNESS);
+    let base = colour_at(in.uv.y);
+    let beside_the_words = smoothstep(0.38, 0.47, abs(in.uv.x - 0.5));
+    let among_the_words = smoothstep(0.03, 0.14, in.uv.y) * (1.0 - beside_the_words) * softness;
+    let falling = in_sight * (1.0 - 0.72 * among_the_words);
     let slant = rune_param(SLANT);
     var c = base;
 
-    let sun = rune_param(SUN);
+    let sun = rune_param(SUN) * in_sight;
     if (sun > 0.0) {
         let centre = vec2<f32>(size.x * 0.86, 70.0 + 4.0 * sin(t * 0.4));
         let glow = pow(clamp(1.0 - distance(p, centre) / 340.0, 0.0, 1.0), 1.6);
         c = mix(c, vec3<f32>(1.0, 0.94, 0.76), glow * 0.72 * sun);
+        let soft_disc = 1.0 - smoothstep(24.0, 40.0, distance(p, centre));
+        c = mix(c, vec3<f32>(1.0, 0.97, 0.84), soft_disc * sun * softness);
         let heat = rune_param(HEAT);
         let low = pow(clamp(1.0 - distance(p, vec2<f32>(size.x * 0.1, size.y * 0.75)) / 320.0, 0.0, 1.0), 1.5);
         c = mix(c, vec3<f32>(0.84, 0.41, 0.27), low * 0.3 * heat);
     }
 
-    let stars = rune_param(STARS);
+    let stars = rune_param(STARS) * falling;
     if (stars > 0.0) {
         let i = floor(p / 26.0);
         let a = hash_alike_on_every_chip(i);
@@ -80,19 +98,32 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         c = mix(c, vec3<f32>(0.93, 0.95, 1.0), star * step(0.62, a) * twinkle * 0.85 * stars);
     }
 
-    let cloud = rune_param(CLOUD);
-    if (cloud > 0.0) {
-        let n = soft_noise(vec2<f32>(p.x * 0.006 + t * 0.018, p.y * 0.012));
-        c = mix(c, c + (n - 0.5) * 0.34, cloud);
+    let moon = rune_param(STARS) * in_sight * softness;
+    if (moon > 0.0) {
+        let centre = vec2<f32>(size.x * 0.82, 104.0);
+        let from_the_moon = distance(p, centre);
+        let halo = pow(clamp(1.0 - from_the_moon / 210.0, 0.0, 1.0), 2.0);
+        let shadow = 1.0 - smoothstep(25.0, 26.5, distance(p, centre + vec2<f32>(-13.0, -7.0)));
+        let disc = (1.0 - smoothstep(27.0, 28.5, from_the_moon)) * (1.0 - shadow);
+        c = mix(c, vec3<f32>(1.0, 0.96, 0.84), clamp(halo * 0.22 + disc, 0.0, 1.0) * moon);
     }
 
-    let fog = rune_param(FOG);
+    let cloud = rune_param(CLOUD) * in_sight;
+    if (cloud > 0.0) {
+        let n = soft_noise(vec2<f32>(p.x * 0.006 + t * 0.018, p.y * 0.012));
+        c = mix(c, c + (n - 0.5) * 0.34, cloud * (1.0 - softness));
+        let bank = soft_noise(vec2<f32>(p.x * 0.0045 + t * 0.012, p.y * 0.0085));
+        let lit = c + (vec3<f32>(1.0) - c) * 0.32;
+        c = mix(c, lit, smoothstep(0.42, 0.72, bank) * (1.0 - 0.8 * in.uv.y) * cloud * softness);
+    }
+
+    let fog = rune_param(FOG) * in_sight;
     if (fog > 0.0) {
         let n = soft_noise(vec2<f32>(p.x * 0.004 + t * 0.03, p.y * 0.016 - t * 0.008));
         c = mix(c, vec3<f32>(0.86, 0.89, 0.91), smoothstep(0.3, 0.8, n) * 0.22 * fog);
     }
 
-    let wind = rune_param(WIND);
+    let wind = rune_param(WIND) * in_sight;
     if (wind > 0.0) {
         let lane = floor(p.y / 34.0);
         let own = hash_alike_on_every_chip(vec2<f32>(lane, 4.0));
@@ -102,14 +133,14 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         c = mix(c, vec3<f32>(1.0), gust * (1.0 - smoothstep(0.3, 1.2, abs(p.y - y))) * 0.32 * wind);
     }
 
-    let rain = rune_param(RAIN);
+    let rain = rune_param(RAIN) * falling;
     if (rain > 0.0) {
         let near = sheet_of_rain(p, t, 21.0, 19.0, 640.0, slant, 1.0);
         let far = sheet_of_rain(p, t, 13.0, 12.0, 430.0, slant, 7.0);
         c = mix(c, RAIN_INK, clamp(near * 0.36 + far * 0.2, 0.0, 1.0) * rain);
     }
 
-    let snow = rune_param(SNOW);
+    let snow = rune_param(SNOW) * falling;
     if (snow > 0.0) {
         let near = sheet_of_snow(p, t, 62.0, 2.9, 46.0, slant, 2.0);
         let mid = sheet_of_snow(p, t, 40.0, 2.0, 31.0, slant, 11.0);
@@ -117,7 +148,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         c = mix(c, vec3<f32>(0.93, 0.96, 1.0), clamp(near * 0.8 + mid * 0.55 + far * 0.35, 0.0, 1.0) * snow);
     }
 
-    let lightning = rune_param(LIGHTNING);
+    let lightning = rune_param(LIGHTNING) * in_sight;
     if (lightning > 0.0) {
         let turn = floor(t / SECONDS_BETWEEN_FLASHES);
         let since = t - turn * SECONDS_BETWEEN_FLASHES - 1.0 - 3.0 * hash_alike_on_every_chip(vec2<f32>(turn, 2.0));

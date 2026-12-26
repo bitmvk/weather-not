@@ -1,3 +1,4 @@
+use super::sky::Colours;
 use crate::appearance::{Appearance, TonalPalette, Tone};
 use crate::ui::app::State;
 use crate::ui::design::grouped::{
@@ -5,6 +6,7 @@ use crate::ui::design::grouped::{
 };
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{SkyInks, family};
+use crate::ui::sky;
 use crate::ui::theme::Group;
 use rune::{Curve, Cx, Spring};
 
@@ -47,27 +49,42 @@ pub struct Roles {
     pub tertiary_container: OnIts,
     pub error_container: OnIts,
     pub gold: Rgb,
+    pub icons: SkyInks,
 }
 
 impl Roles {
-    pub fn of(appearance: &Appearance) -> Roles {
+    pub fn of(appearance: &Appearance, sky: &sky::Look) -> Roles {
+        const TINT_OF_AN_ITEM: f32 = 0.4;
+        let Colours { top, foot, shape, .. } = Colours::of(appearance, sky);
         let Appearance { is_dark, palettes: p } = appearance;
         let tone = |palette: &TonalPalette, light: Tone, dark: Tone| palette.at(if *is_dark { dark } else { light });
-        let container = |palette| OnIts { ground: tone(palette, 90.0, 30.0), ink: tone(palette, 10.0, 90.0) };
+        let with_the_weather = |color: Rgb| color.with_its_hue_nearer_to(shape);
+        let container = |palette| OnIts {
+            ground: with_the_weather(tone(palette, 90.0, 30.0)),
+            ink: with_the_weather(tone(palette, 10.0, 90.0)),
+        };
         let either = |light: u32, dark: u32| rgb(if *is_dark { dark } else { light });
         Roles {
-            page: tone(&p.neutral, 94.0, 12.0),
-            item: tone(&p.neutral, 98.0, 24.0),
-            sheet: tone(&p.neutral, 96.0, 10.0),
+            page: foot,
+            item: tone(&p.neutral, 99.0, 22.0).mix(top, if *is_dark { TINT_OF_AN_ITEM } else { TINT_OF_AN_ITEM / 3.0 }),
+            sheet: foot.mix(tone(&p.neutral, 98.0, 6.0), 0.4),
             on_surface: tone(&p.neutral, 10.0, 90.0),
-            on_surface_variant: tone(&p.neutral_variant, 30.0, 80.0),
+            on_surface_variant: tone(&p.neutral_variant, 20.0, 90.0),
             outline_variant: tone(&p.neutral_variant, 80.0, 30.0),
-            primary: OnIts { ground: tone(&p.primary, 40.0, 80.0), ink: tone(&p.primary, 100.0, 20.0) },
+            primary: OnIts {
+                ground: with_the_weather(tone(&p.primary, 40.0, 80.0)),
+                ink: with_the_weather(tone(&p.primary, 100.0, 20.0)),
+            },
             primary_container: container(&p.primary),
             secondary_container: container(&p.secondary),
             tertiary_container: container(&p.tertiary),
             error_container: OnIts { ground: either(0xF9DEDC, 0x8C1D18), ink: either(0x410E0B, 0xF9DEDC) },
             gold: either(0x8A5A00, 0xFFD27A),
+            icons: SkyInks {
+                cloud: either(0x4F6F94, 0xA9C4E4),
+                rain: either(0x0061C9, 0x7FC0FF),
+                gold: either(0xB26200, 0xFFD27A),
+            },
         }
     }
 }
@@ -75,18 +92,19 @@ impl Roles {
 #[derive(Clone, Copy)]
 pub struct Look {
     pub roles: Roles,
+    pub sky: Colours,
     pub grouped: grouped::Look,
 }
 
 impl Look {
-    pub fn new(s: &State, cx: &Cx<State>) -> Look {
+    pub fn new(s: &State, cx: &Cx<State>, sky: &sky::Look) -> Look {
         const DEFAULT_SPATIAL: [f32; 2] = [380.0, 0.8];
         let [stiffness, damping] = DEFAULT_SPATIAL;
         let critical = 2.0 * stiffness.sqrt();
-        let roles = Roles::of(&s.appearance);
+        let roles = Roles::of(&s.appearance, sky);
+        let colours = Colours::of(&s.appearance, sky);
         let on_an_item = Pair { ground: roles.item, ink: roles.on_surface, quiet: roles.on_surface_variant };
         let words_on = |OnIts { ground, ink }| Pair { ground, ink, quiet: ink };
-        let sky = SkyInks { cloud: roles.on_surface_variant, rain: roles.primary.ground, gold: roles.gold };
         let grouped = grouped::Look {
             letters: Letters { family: family::MATERIAL, times: times_the_letters(cx) },
             sizes: SIZES,
@@ -96,7 +114,8 @@ impl Look {
             inks: on_an_item,
             accent: roles.primary.ground,
             track: roles.secondary_container.ground,
-            sky,
+            sky: roles.icons,
+            strength_of_a_ground: 1.0,
             group: SEGMENTED,
             hours: LookOfTheHours {
                 now: words_on(roles.primary_container),
@@ -104,7 +123,7 @@ impl Look {
                 icon_of_the_sun: roles.tertiary_container.ink,
                 corner_of_the_sun: Some(FULLY_ROUND),
                 picked: roles.secondary_container.ground,
-                around_the_picked: roles.page,
+                around_the_picked: roles.item,
                 corner_when_picked: 16.0,
                 thickness_of_the_line: 8.0,
             },
@@ -115,6 +134,6 @@ impl Look {
             },
             glide: Curve::Spring(Spring::from_stiffness_damping(stiffness, damping * critical, 1.0)),
         };
-        Look { roles, grouped }
+        Look { roles, sky: colours, grouped }
     }
 }

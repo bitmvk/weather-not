@@ -3,7 +3,7 @@ mod pages;
 mod widget;
 
 use super::Design;
-use super::grouped::LEAST_FOR_A_FINGER;
+use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
 use crate::ui::app::State;
 use crate::ui::parts::family;
 use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -32,25 +32,20 @@ pub struct Own {
 }
 
 pub struct HowFarTheTopHasGone {
-    viewing_area: Live<f32>,
     height_of_the_viewing_area: Live<f32>,
     title_in_the_bar: Live<f32>,
 }
 
 impl Default for HowFarTheTopHasGone {
     fn default() -> Self {
-        HowFarTheTopHasGone {
-            viewing_area: Live::new(1.0),
-            height_of_the_viewing_area: Live::new(0.0),
-            title_in_the_bar: Live::new(0.0),
-        }
+        HowFarTheTopHasGone { height_of_the_viewing_area: Live::new(0.0), title_in_the_bar: Live::new(0.0) }
     }
 }
 
 const CORNER_OF_A_BUTTON: f32 = 18.0;
 
 fn theme(s: &State) -> Theme {
-    let colours = Colours::of(&s.appearance);
+    let colours = Colours::of(&s.appearance, &sky_over(s));
     Theme {
         page: colours.page,
         bar_and_cities: colours.page,

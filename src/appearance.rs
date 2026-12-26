@@ -1,5 +1,9 @@
 use crate::interpolation::neighbours_and_part_between;
+#[cfg(any(test, debug_assertions))]
+use crate::ui::palette::Lch;
 use crate::ui::palette::{Rgb, rgb};
+#[cfg(any(test, debug_assertions))]
+use std::f32::consts::PI;
 
 pub use platform::{of_the_phone, on_change};
 
@@ -60,6 +64,28 @@ pub const PALETTES_BEFORE_ANDROID_12: Palettes = Palettes {
         0x1D1A22, 0x000000,
     ]),
 };
+
+#[cfg(any(test, debug_assertions))]
+impl Palettes {
+    pub fn sample(wallpaper: Rgb) -> Palettes {
+        const HUE_OF_THE_TERTIARY: f32 = PI / 3.0;
+        let Lch { hue, chroma, .. } = Lch::from(wallpaper);
+        let palette = |share_of_the_chroma: f32, turn: f32| {
+            TonalPalette(TONES_ANDROID_GIVES.map(|tone| {
+                let lightness = if tone == 0.0 { 0.0 } else { (tone + 16.0) / 116.0 };
+                let room_for_chroma = (4.0 * lightness * (1.0 - lightness)).sqrt();
+                Lch { lightness, chroma: chroma * share_of_the_chroma * room_for_chroma, hue: hue + turn }.into()
+            }))
+        };
+        Palettes {
+            primary: palette(1.0, 0.0),
+            secondary: palette(0.35, 0.0),
+            tertiary: palette(0.6, HUE_OF_THE_TERTIARY),
+            neutral: palette(0.06, 0.0),
+            neutral_variant: palette(0.12, 0.0),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Appearance {

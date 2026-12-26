@@ -2,9 +2,9 @@ use super::look::{BODY, Colours, SMALL, SUB_HEADER, TITLE, TITLE_IN_THE_BAR, TIT
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, number_beside_its_sky};
 use crate::ui::design::grouped::{Letters, Pair, Size};
-use crate::ui::parts::{SkyInks, family};
+use crate::ui::parts::family;
 use crate::ui::widget::Widget;
-use rune::El;
+use rune::{El, Live};
 
 const HEADLINES: &[Size] = &[
     Size::new(52.0, 60.0, 600.0),
@@ -18,17 +18,19 @@ const HEADLINES: &[Size] = &[
 ];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
-    let colours = Colours::of(&widget.phone.appearance);
-    let Colours { block, ink, quiet, accent, .. } = colours;
-    let on_a_block = Pair { ground: block, ink, quiet };
+    let sky = widget::sky_over(widget);
+    let colours = Colours::of(&widget.phone.appearance, &sky);
+    let Colours { page, ink, quiet, accent, .. } = colours;
+    let on_the_sky = Pair { ground: page, ink, quiet };
     let look = widget::Look {
         letters: Letters { family: family::ONE_UI, times: 1.0 },
-        ground: block,
-        inks: on_a_block,
+        ground: page,
+        weather: &|_| sky.draw_in_soft_colours(colours.sky, &Live::new(1.0), false),
+        inks: on_the_sky,
         accent,
         track: colours.track.into(),
-        sky: SkyInks { cloud: quiet, rain: accent, gold: colours.gold },
-        warning: Pair { ground: block, ink: colours.warning, quiet },
+        sky: colours.icons,
+        warning: Pair { ground: page, ink: colours.warning, quiet },
         now: None,
         headlines_from_the_largest: HEADLINES,
         number: Size::new(52.0, 60.0, 400.0),

@@ -1,10 +1,11 @@
 mod look;
 mod pages;
 mod shapes;
+mod sky;
 mod widget;
 
 use super::Design;
-use super::grouped::LEAST_FOR_A_FINGER;
+use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
 use crate::ui::app::State;
 use crate::ui::parts::family;
 use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -28,7 +29,7 @@ pub const DESIGN: Design = Design {
 const SCALE_OF_CORNERS: &[f32] = &[0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 28.0, 32.0, 48.0];
 
 fn theme(s: &State) -> Theme {
-    let roles = Roles::of(&s.appearance);
+    let roles = Roles::of(&s.appearance, &sky_over(s));
     Theme {
         page: roles.page,
         bar_and_cities: roles.sheet,

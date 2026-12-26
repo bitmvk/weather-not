@@ -6,26 +6,27 @@ use crate::report::Report;
 use crate::units::{UnixSeconds, ZeroToOne};
 use crate::weather::sun::SunHeight;
 use crate::weather::{Day, Forecast, Hour, Sky};
-use rune::{Color, El, el};
+use rune::{Color, El, Live, el};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Look {
     pub mood: Mood,
     pub sky: Rgb,
-    effects: Effects,
+    pub sun: SunHeight,
+    pub effects: Effects,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Effects {
-    sun: ZeroToOne,
-    stars: ZeroToOne,
-    cloud: ZeroToOne,
-    rain: ZeroToOne,
-    snow: ZeroToOne,
-    fog: ZeroToOne,
-    wind: ZeroToOne,
-    lightning: ZeroToOne,
-    slant_of_the_rain: f32,
+pub struct Effects {
+    pub sun: ZeroToOne,
+    pub stars: ZeroToOne,
+    pub cloud: ZeroToOne,
+    pub rain: ZeroToOne,
+    pub snow: ZeroToOne,
+    pub fog: ZeroToOne,
+    pub wind: ZeroToOne,
+    pub lightning: ZeroToOne,
+    pub slant_of_the_rain: f32,
     heat: ZeroToOne,
 }
 
@@ -89,7 +90,7 @@ impl Look {
             (Scene::Snow | Scene::Ice, _) => Mood::Snow,
             (_, mood) => mood,
         };
-        Look { mood, sky: mood.sky(sun), effects: Effects::of(now, scene, mood, sun) }
+        Look { mood, sky: mood.sky(sun), sun, effects: Effects::of(now, scene, mood, sun) }
     }
 
     pub fn sample(scene: Scene) -> Look {
@@ -112,6 +113,12 @@ impl Look {
         Look::of(&now, scene, SunHeight { degrees: sun_height, is_climbing: true })
     }
 
+    #[cfg(test)]
+    pub fn sample_under(scene: Scene, sun: SunHeight) -> Look {
+        let Look { mood, effects, .. } = Look::sample(scene);
+        Look { mood, sky: mood.sky(sun), sun, effects }
+    }
+
     pub fn ink(&self) -> Rgb {
         self.mood.ink(self.sky)
     }
@@ -125,10 +132,29 @@ impl Look {
     }
 
     pub fn draw(&self, is_moving: bool) -> El {
+        let whole = |all: Parameters| all.with("SHARE_IN_SIGHT", &[1.0]);
+        self.draw_on([self.sky; 3], 0.0, whole, is_moving)
+    }
+
+    pub fn draw_in_soft_colours(&self, from_the_top: [Rgb; 3], share_in_sight: &Live<f32>, is_moving: bool) -> El {
+        let share = |all: Parameters| all.with_live("SHARE_IN_SIGHT", share_in_sight);
+        self.draw_on(from_the_top, 1.0, share, is_moving)
+    }
+
+    fn draw_on(
+        &self,
+        [top, middle, foot]: [Rgb; 3],
+        softness: ZeroToOne,
+        with_share_in_sight: impl FnOnce(Parameters) -> Parameters,
+        is_moving: bool,
+    ) -> El {
         static SOURCE: Source = Source::new(include_str!("sky.wgsl"), &[]);
         let effects = &self.effects;
-        let shader = Parameters::default()
-            .with("COLOR", &self.sky.0)
+        let shader = with_share_in_sight(Parameters::default())
+            .with("TOP", &top.0)
+            .with("MIDDLE", &middle.0)
+            .with("FOOT", &foot.0)
+            .with("SOFTNESS", &[softness])
             .with("SUN", &[effects.sun])
             .with("STARS", &[effects.stars])
             .with("CLOUD", &[effects.cloud])
@@ -141,7 +167,7 @@ impl Look {
             .with("HEAT", &[effects.heat])
             .of(&SOURCE);
         let shader = if is_moving { shader.with_clock() } else { shader };
-        el().key("sky").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(self.sky.into()).shader(shader)
+        el().key("sky").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(middle.into()).shader(shader)
     }
 }
 

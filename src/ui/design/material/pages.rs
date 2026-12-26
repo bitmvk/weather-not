@@ -1,10 +1,12 @@
 use super::look::{BODY, BODY_LARGE, DISPLAY, HEADLINE, LABEL, LABEL_LARGE, Look, MARGIN, SECTION, TITLE, TITLE_LARGE};
 use super::shapes::cookie;
+use super::sky::{HEIGHT_OF_THE_SHAPES, ground, shapes};
 use crate::barry::{Scene, Spoken, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
 use crate::ui::design::grouped::{
-    LEAST_FOR_A_FINGER, Letters, OnIts, Size, hours, hours_and_what_their_card_may_reach_over, week,
+    LEAST_FOR_A_FINGER, Letters, OnIts, Size, hours, hours_and_what_their_card_may_reach_over, sky_over,
+    weather_that_leaves_as_the_page_scrolls, week,
 };
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
@@ -13,8 +15,9 @@ use crate::ui::design::{
 };
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{FeltPress, Icon, SkyInks, always_in_its_place, sky_icon_in};
+use crate::ui::sky;
 use crate::weather::Sky;
-use rune::{Cx, El, ScrollSpec, col, el, row};
+use rune::{Cx, El, ScrollPos, ScrollSpec, Transition, col, el, row};
 
 const TOOLBAR: f32 = 64.0;
 const FROM_THE_EDGES: f32 = 16.0;
@@ -23,7 +26,11 @@ const AROUND_THE_TABS: f32 = 16.0;
 const EXTRA_LARGE_CORNER: f32 = 28.0;
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let look = Look::new(s, cx);
+    let sky = match home {
+        Home::Weather(report) => sky::Look::of_report(report),
+        Home::WaitingForAForecast(_) | Home::AdBreak(_) => sky::Look::sample(Scene::Night),
+    };
+    let look = Look::new(s, cx, &sky);
     let [top, _, bottom, _] = cx.safe_area();
     let (key, content) = match home {
         Home::Weather(report) => ("forecast", forecast(s, cx, look, report, is_covered)),
@@ -45,13 +52,32 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             ("break", page.child(el().w_full().px(MARGIN).child(sign)))
         }
     };
-    let content = content.w_full().pt(top + 24.0).pb(bottom + FROM_THE_EDGES + TOOLBAR + 24.0);
-    let behind_the_clock = el().pin(Some(0.0), Some(0.0), Some(0.0), None).h(top).fill(look.roles.page.alpha(0.92));
+    let content = col().w_full().child(weather(look, &sky)).child(content);
+    let content = content.pt(top + 8.0).pb(bottom + FROM_THE_EDGES + TOOLBAR + 24.0);
+    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default()).child(content);
     el().w_full()
         .h_full()
         .fill(look.roles.page.into())
-        .child(col().key(key).w_full().h_full().scroll(ScrollSpec::default()).child(content))
-        .child(behind_the_clock)
+        .child(ground(&look.sky))
+        .child(weather_that_leaves_as_the_page_scrolls(scroll, |s| &mut s.grouped.weather_of_home, share_in_sight))
+        .children(s.grouped.weather_of_home.is_gone.then(|| shade_behind_the_clock(look, top)))
+}
+
+fn share_in_sight(at: ScrollPos) -> f32 {
+    1.0 - at.offset[1] / HEIGHT_OF_THE_SHAPES
+}
+
+fn weather(look: Look, sky: &sky::Look) -> El {
+    let size = [look.grouped.width, HEIGHT_OF_THE_SHAPES];
+    shapes(sky, &look.sky, size).size(size[0], size[1]).mb(12.0)
+}
+
+fn shade_behind_the_clock(look: Look, top: f32) -> El {
+    el().key("shade")
+        .pin(Some(0.0), Some(0.0), Some(0.0), None)
+        .h(top)
+        .fill(look.sky.top.alpha(0.94))
+        .transition(Transition::opacity())
 }
 
 impl Look {
@@ -208,27 +234,28 @@ fn hero(look: Look, temperature: String, (sky, is_dark): (Sky, bool), title: &st
     row().w_full().px(MARGIN).pt(24.0).gaps(20.0, 16.0).items_center().flex_wrap().child(temperature).child(words)
 }
 
-pub fn line(s: &State, cx: &Cx<State>, _: Scene, spoken: &Spoken) -> El {
-    let look = Look::new(s, cx);
+pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
+    let sky = sky::Look::sample(scene);
+    let look = Look::new(s, cx, &sky);
     let words = barrys_line(look, &spoken.head, &spoken.tail);
-    col().w_full().h_full().fill(look.roles.page.into()).pt(cx.safe_area()[0] + 72.0).child(words)
+    let page = col().w_full().pt(cx.safe_area()[0] + 56.0).child(weather(look, &sky)).child(words);
+    el().w_full().h_full().child(ground(&look.sky)).child(page)
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
-    let look = Look::new(s, cx);
+    let sky = sky::Look::of_day(report.place, report.forecast, &report.days[index]);
+    let look = Look::new(s, cx, &sky);
     let [top, _, bottom, _] = cx.safe_area();
     let (day, units, roles) = (&report.days[index], report.units, look.roles);
     let facts = [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)];
-    let title = col()
-        .w_full()
-        .px(MARGIN)
-        .pt(16.0)
-        .child(look.tell_large(report.day_name(index), HEADLINE, roles.on_surface))
-        .child(look.tell(
-            format!("{}, {}", report.date_of(index), report.away(index)),
-            BODY_LARGE,
-            roles.on_surface_variant,
-        ));
+    let title =
+        col().w_full().px(MARGIN).child(look.tell_large(report.day_name(index), HEADLINE, roles.on_surface)).child(
+            look.tell(
+                format!("{}, {}", report.date_of(index), report.away(index)),
+                BODY_LARGE,
+                roles.on_surface_variant,
+            ),
+        );
     let low = format!("{}, low {}", day.sky.name(), units.temp(day.low));
     let screen = Screen {
         key: "day",
@@ -245,17 +272,18 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .key(format!("day{}", day.start))
         .w_full()
         .pb(bottom + 32.0)
+        .child(weather(look, &sky))
         .child(title)
         .child(hero(look, units.temp(day.high), (day.sky, false), &low, &facts))
         .child(look.heading("Hour by hour"))
         .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours));
-    col()
-        .key("day page")
+    let scroll = col().key("day").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(content);
+    let page = col().w_full().h_full().pt(top).child(back_and_days_to_step_between(look, report, index)).child(scroll);
+    el().key("day page")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .fill(roles.page.into())
-        .pt(top)
-        .child(back_and_days_to_step_between(look, report, index))
-        .child(col().key("day").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(content))
+        .child(ground(&look.sky))
+        .child(page)
 }
 
 fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> El {
@@ -294,7 +322,7 @@ fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> E
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     const LARGEST_SO_MOST_NAMES_FIT: f32 = 1.6;
-    let look = Look::new(s, cx);
+    let look = Look::new(s, cx, &sky_over(s));
     let toolbar = look.roles.primary_container;
     let name = name_of_the_city(s);
     let letters = look.grouped.letters;

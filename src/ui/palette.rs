@@ -3,6 +3,7 @@ use crate::units::Celsius;
 use crate::weather::sun::SunHeight;
 use crate::weather::{Hour, Sky};
 use rune::Color;
+use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rgb(pub [f32; 3]);
@@ -34,6 +35,19 @@ impl Rgb {
         r * 65536.0 + g * 256.0 + b
     }
 
+    pub fn with_its_hue_nearer_to(self, other: Rgb) -> Rgb {
+        const SHARE_OF_THE_WAY: f32 = 0.5;
+        const FARTHEST: f32 = 28.0 * PI / 180.0;
+        const LEAST_CHROMA_WITH_A_HUE: f32 = 0.02;
+        let (own, towards) = (Lch::from(self), Lch::from(other));
+        if own.chroma < LEAST_CHROMA_WITH_A_HUE || towards.chroma < LEAST_CHROMA_WITH_A_HUE {
+            return self;
+        }
+        let the_short_way = (towards.hue - own.hue + PI).rem_euclid(TAU) - PI;
+        let turn = (the_short_way * SHARE_OF_THE_WAY).clamp(-FARTHEST, FARTHEST);
+        Rgb::from(Lch { hue: own.hue + turn, ..own })
+    }
+
     fn luminance_of_wcag(self) -> f32 {
         let [r, g, b] = self.0.map(|v| if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
         0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -42,6 +56,46 @@ impl Rgb {
     pub fn contrast(self, other: Rgb) -> f32 {
         let (a, b) = (self.luminance_of_wcag() + 0.05, other.luminance_of_wcag() + 0.05);
         a.max(b) / a.min(b)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Lch {
+    pub lightness: f32,
+    pub chroma: f32,
+    pub hue: f32,
+}
+
+impl From<Rgb> for Lch {
+    fn from(color: Rgb) -> Lch {
+        let [r, g, b] = color.0.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+        let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+        let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+        let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+        let lightness = 0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s;
+        let from_green_to_red = 1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s;
+        let from_blue_to_yellow = 0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s;
+        Lch {
+            lightness,
+            chroma: from_green_to_red.hypot(from_blue_to_yellow),
+            hue: from_blue_to_yellow.atan2(from_green_to_red),
+        }
+    }
+}
+
+impl From<Lch> for Rgb {
+    fn from(Lch { lightness, chroma, hue }: Lch) -> Rgb {
+        let (from_green_to_red, from_blue_to_yellow) = (chroma * hue.cos(), chroma * hue.sin());
+        let l = (lightness + 0.396_337_78 * from_green_to_red + 0.215_803_76 * from_blue_to_yellow).powi(3);
+        let m = (lightness - 0.105_561_346 * from_green_to_red - 0.063_854_17 * from_blue_to_yellow).powi(3);
+        let s = (lightness - 0.089_484_18 * from_green_to_red - 1.291_485_5 * from_blue_to_yellow).powi(3);
+        let linear = [
+            4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
+            -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
+            -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
+        ];
+        let encoded = |v: f32| if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+        Rgb(linear.map(|v| encoded(v.clamp(0.0, 1.0))))
     }
 }
 
@@ -242,6 +296,17 @@ mod tests {
                 assert!((-30..50).all(|t| heat(t as f32).contrast(middle) > 3.0), "{mood:?} {height}");
             }
         }
+    }
+
+    #[test]
+    fn a_hue_moves_towards_another_and_the_lightness_stays() {
+        let (blue, purple, grey) = (rgb(0xA9D5FF), rgb(0x6750A4), rgb(0x808080));
+        let (before, after, goal) =
+            (Lch::from(blue), Lch::from(blue.with_its_hue_nearer_to(purple)), Lch::from(purple));
+        assert!((after.hue - goal.hue).abs() < (before.hue - goal.hue).abs());
+        assert!((after.lightness - before.lightness).abs() < 0.03);
+        assert_eq!(blue.with_its_hue_nearer_to(grey), blue);
+        assert_eq!(Rgb::from(Lch::from(purple)).bytes(), purple.bytes());
     }
 
     #[test]

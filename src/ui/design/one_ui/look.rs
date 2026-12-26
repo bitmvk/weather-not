@@ -1,10 +1,11 @@
 use crate::appearance::Appearance;
 use crate::ui::app::State;
 use crate::ui::design::grouped::{
-    self, Card, Letters, LookOfTheHours, OnIts, Pair, Shadow, Size, Sizes, times_the_letters,
+    self, Card, Climate, Letters, LookOfTheHours, OnIts, Pair, Shadow, Size, Sizes, times_the_letters,
 };
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{SkyInks, family};
+use crate::ui::sky;
 use crate::ui::theme::Group;
 use rune::{Curve, Cx, Easing};
 
@@ -26,6 +27,7 @@ pub const CORNER: f32 = 26.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Colours {
+    pub sky: [Rgb; 3],
     pub page: Rgb,
     pub block: Rgb,
     pub ink: Rgb,
@@ -39,43 +41,84 @@ pub struct Colours {
     pub advisory: Rgb,
     pub picked: Rgb,
     pub gold: Rgb,
+    pub icons: SkyInks,
 }
 
+pub const STRENGTH_OF_A_BLOCK: f32 = 0.8;
+
+const LIGHT_SKIES: Climate<3> = Climate {
+    clear: [0x62B2F7, 0xA5D3FA, 0xD8ECFC],
+    hot: [0xFBAA62, 0xFCC995, 0xFDE6CB],
+    grey: [0x82AEDB, 0xABC9E6, 0xD3E3F1],
+    fog: [0xA3BEC4, 0xC2D5D8, 0xDEE9EA],
+    snow: [0xA3BAE8, 0xC4D3F2, 0xE2EAFA],
+    storm: [0x9A9CCB, 0xB4B5DB, 0xD6D7EC],
+    sun_on_the_horizon: [0xA79CE0, 0xF4B09A, 0xFCDCC0],
+    night: [0x949EE6, 0xB3B9F0, 0xD6D8F8],
+};
+
+const DARK_SKIES: Climate<3> = Climate {
+    clear: [0x0F55AD, 0x133B6E, 0x0F2747],
+    hot: [0x93430F, 0x6B2E1C, 0x301712],
+    grey: [0x25527C, 0x1E3D5C, 0x101F30],
+    fog: [0x36555F, 0x294048, 0x17252A],
+    snow: [0x344F90, 0x263869, 0x151F3C],
+    storm: [0x3E3570, 0x2A2450, 0x131024],
+    sun_on_the_horizon: [0x382A70, 0x562937, 0x2E1826],
+    night: [0x0B1547, 0x121F5C, 0x0A1030],
+};
+
 const LIGHT: Colours = Colours {
+    sky: [WHITE; 3],
     page: rgb(0xF6F6F8),
     block: WHITE,
     ink: rgb(0x17171A),
-    quiet: rgb(0x65656B),
+    quiet: rgb(0x2B2F38),
     line: rgb(0xE6E6EA),
     track: rgb(0xD7E6F8),
     accent: rgb(0x0072DE),
     button: OnIts { ground: rgb(0x0072DE), ink: WHITE },
     card: WHITE,
-    warning: rgb(0xC62828),
-    advisory: rgb(0x8F5300),
+    warning: rgb(0xA31212),
+    advisory: rgb(0x6B3D00),
     picked: rgb(0xE9E9EE),
-    gold: rgb(0xB26A00),
+    gold: rgb(0xA35C00),
+    icons: SkyInks { cloud: rgb(0x4F6F94), rain: rgb(0x0068D0), gold: rgb(0xB26200) },
 };
 
 const DARK: Colours = Colours {
+    sky: [rgb(0); 3],
     page: rgb(0x000000),
     block: rgb(0x1C1C1E),
     ink: rgb(0xFAFAFA),
-    quiet: rgb(0xA6A6AC),
+    quiet: rgb(0xDDE3EC),
     line: rgb(0x343438),
     track: rgb(0x24384F),
-    accent: rgb(0x3E91FF),
+    accent: rgb(0x74B4FF),
     button: OnIts { ground: rgb(0x3E91FF), ink: rgb(0x000000) },
     card: rgb(0x36363B),
-    warning: rgb(0xFF8A80),
-    advisory: rgb(0xFFB74D),
+    warning: rgb(0xFFB4AB),
+    advisory: rgb(0xFFCB80),
     picked: rgb(0x323236),
     gold: rgb(0xFFD27A),
+    icons: SkyInks { cloud: rgb(0xDCE8F6), rain: rgb(0x8CCBFF), gold: rgb(0xFFD27A) },
 };
 
 impl Colours {
-    pub fn of(appearance: &Appearance) -> Colours {
-        if appearance.is_dark { DARK } else { LIGHT }
+    pub fn of(appearance: &Appearance, sky: &sky::Look) -> Colours {
+        let (skies, plain, white_in_a_block) =
+            if appearance.is_dark { (&DARK_SKIES, DARK, 0.1) } else { (&LIGHT_SKIES, LIGHT, 0.72) };
+        let sky @ [_, middle, foot] = skies.under(sky);
+        let block = middle.mix(WHITE, white_in_a_block);
+        Colours {
+            sky,
+            page: foot,
+            block,
+            line: block.mix(plain.ink, 0.12),
+            card: block.mix(WHITE, 0.06),
+            picked: block.mix(plain.accent, 0.16),
+            ..plain
+        }
     }
 
     pub fn group(&self) -> Group {
@@ -98,9 +141,9 @@ pub struct Look {
 }
 
 impl Look {
-    pub fn new(s: &State, cx: &Cx<State>) -> Look {
+    pub fn new(s: &State, cx: &Cx<State>, sky: &sky::Look) -> Look {
         const SECONDS: f32 = 0.4;
-        let colours = Colours::of(&s.appearance);
+        let colours = Colours::of(&s.appearance, sky);
         let Colours { block, ink, quiet, accent, .. } = colours;
         let in_a_block = Pair { ground: block, ink, quiet };
         let grouped = grouped::Look {
@@ -112,7 +155,8 @@ impl Look {
             inks: in_a_block,
             accent,
             track: colours.track,
-            sky: SkyInks { cloud: quiet, rain: accent, gold: colours.gold },
+            sky: colours.icons,
+            strength_of_a_ground: STRENGTH_OF_A_BLOCK,
             group: colours.group(),
             hours: LookOfTheHours {
                 now: in_a_block,
@@ -138,22 +182,40 @@ impl Look {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::appearance::PALETTES_BEFORE_ANDROID_12;
+    use crate::barry::Scene;
+    use crate::weather::sun::SunHeight;
 
     #[test]
-    fn words_meet_samsungs_contrast() {
+    fn words_meet_samsungs_contrast_under_every_sky() {
         const LEAST: f32 = 4.5;
-        for colours in [LIGHT, DARK] {
-            for ink in [colours.ink, colours.quiet] {
-                for ground in [colours.page, colours.block, colours.card, colours.picked] {
-                    assert!(ink.contrast(ground) >= LEAST, "{ink:?} on {ground:?}: {}", ink.contrast(ground));
+        const SKIES: [Scene; 7] =
+            [Scene::Sunny, Scene::Hot, Scene::Cloudy, Scene::Rain, Scene::Fog, Scene::Snow, Scene::Storm];
+        for is_dark in [false, true] {
+            let appearance = Appearance { is_dark, palettes: PALETTES_BEFORE_ANDROID_12 };
+            for (scene, degrees) in SKIES.into_iter().flat_map(|scene| (-20..50).step_by(2).map(move |d| (scene, d))) {
+                let sun = SunHeight { degrees: degrees as f32, is_climbing: true };
+                let colours = Colours::of(&appearance, &sky::Look::sample_under(scene, sun));
+                let what = format!("{scene:?} {degrees} dark {is_dark}");
+                let over_the_sky = colours.sky.map(|sky| sky.mix(colours.block, STRENGTH_OF_A_BLOCK));
+                let read = |ink: Rgb, ground: Rgb, least: f32| {
+                    assert!(ink.contrast(ground) >= least, "{what}: {ink:?} on {ground:?}: {}", ink.contrast(ground));
+                };
+                for ground in colours.sky.into_iter().chain(over_the_sky).chain([colours.card, colours.picked]) {
+                    read(colours.ink, ground, LEAST);
+                    read(colours.quiet, ground, LEAST);
                 }
+                for ground in over_the_sky {
+                    for ink in [colours.warning, colours.advisory] {
+                        read(ink, ground, LEAST);
+                    }
+                    for ink in [colours.accent, colours.icons.cloud, colours.icons.rain, colours.icons.gold] {
+                        const LEAST_FOR_AN_ICON: f32 = 3.0;
+                        read(ink, ground, LEAST_FOR_AN_ICON);
+                    }
+                }
+                read(colours.button.ink, colours.button.ground, LEAST);
             }
-            assert!(
-                [colours.accent, colours.warning, colours.advisory]
-                    .iter()
-                    .all(|ink| ink.contrast(colours.block) >= LEAST)
-            );
-            assert!(colours.button.ink.contrast(colours.button.ground) >= LEAST);
         }
     }
 }
