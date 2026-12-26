@@ -18,7 +18,7 @@ pub const SUNLIGHT: Rgb = rgb(0xDDA93F);
 const LAMPLIGHT: Rgb = rgb(0xE3B24A);
 const PENCIL: Rgb = rgb(0x85827A);
 const FAINT_PENCIL: Rgb = rgb(0x5B5954);
-const SKY_IN_MIST: Rgb = rgb(0xC0BEB9);
+const SKY_IN_MIST: Rgb = rgb(0xABAAA5);
 const SKY_IN_MIST_AT_NIGHT: Rgb = rgb(0x363638);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,16 +110,16 @@ fn spot(sight: &Sight) -> Rgb {
     }
     let by_day = match sight.weather {
         Weather::Clear | Weather::Partly => SUNLIGHT,
-        Weather::Cloudy => rgb(0xA3A79C),
-        Weather::Drizzle => rgb(0x9DB0B5),
-        Weather::Rain => rgb(0x8C9DA3),
+        Weather::Cloudy => rgb(0x91948B),
+        Weather::Drizzle => rgb(0x8C9CA1),
+        Weather::Rain => rgb(0x7C8B91),
         Weather::Storm => rgb(0x4C4C68),
-        Weather::Snow => rgb(0x8FA6B4),
-        Weather::Ice => rgb(0x8FB8B4),
+        Weather::Snow => rgb(0x7F93A0),
+        Weather::Ice => rgb(0x7FA4A0),
         Weather::Fog => rgb(0xD9B45E),
-        Weather::Wind => rgb(0x9DB08A),
+        Weather::Wind => rgb(0x8C9C7B),
         Weather::Hot => rgb(0xDE6F3C),
-        Weather::Cold => rgb(0xA8C4D0),
+        Weather::Cold => rgb(0x96AFBA),
     };
     by_day.mix(EVENING, sight.warmth_of_the_evening())
 }
@@ -243,4 +243,51 @@ pub fn view(sight: &Sight, window: Window) -> El {
     let has_something_that_moves = !matches!(weather, Weather::Clear | Weather::Hot | Weather::Cold);
     let shader = if is_moving && has_something_that_moves { shader.with_clock() } else { shader };
     el().size(wide, tall).image_filter(ImageFilter::Nearest).shader(shader)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EVERY_WEATHER: [Weather; 12] = [
+        Weather::Clear,
+        Weather::Partly,
+        Weather::Cloudy,
+        Weather::Drizzle,
+        Weather::Rain,
+        Weather::Storm,
+        Weather::Snow,
+        Weather::Ice,
+        Weather::Fog,
+        Weather::Wind,
+        Weather::Hot,
+        Weather::Cold,
+    ];
+
+    fn at_noon(weather: Weather) -> Sight {
+        Sight { weather, from_sunrise_to_sunset: 0.5, from_sunset_to_sunrise: 0.0, is_dark: false }
+    }
+
+    #[test]
+    fn the_temperature_is_readable_under_every_sky() {
+        let hours = [0.0, 0.02, 0.05, 0.1, 0.5, 0.9, 0.95, 0.98, 1.0];
+        for weather in EVERY_WEATHER {
+            for from_sunrise_to_sunset in hours {
+                for is_dark in [false, true] {
+                    let sight = Sight { from_sunrise_to_sunset, is_dark, ..at_noon(weather) };
+                    let contrast = ink_on_the_sky(&sight).contrast(sky(&sight));
+                    assert!(contrast >= 4.5, "{weather:?} at {from_sunrise_to_sunset}, dark {is_dark}: {contrast}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_paper_stands_out_from_every_sky() {
+        const LEAST: f32 = 1.45;
+        for weather in EVERY_WEATHER {
+            let contrast = PAPER.contrast(sky(&at_noon(weather)));
+            assert!(contrast >= LEAST, "{weather:?}: {contrast}");
+        }
+    }
 }

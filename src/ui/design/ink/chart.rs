@@ -16,7 +16,7 @@ static CHART: Source = Source::new(
 );
 
 const SAMPLES: usize = 1024;
-const RAIN_ON_PAPER: Rgb = rgb(0x7F929A);
+const RAIN_ON_PAPER: Rgb = rgb(0x6B7B82);
 const RAIN_ON_INK: Rgb = rgb(0x7E929A);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -77,5 +77,18 @@ impl Chart {
             .of(&CHART)
             .texture(pixels);
         el().size(self.width, self.tall).image_filter(ImageFilter::Nearest).shader(shader)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rain_can_be_seen_by_day_and_at_night() {
+        const LEAST_CONTRAST_OF_A_MARK: f32 = 3.0;
+        for (rain, ground) in [(RAIN_ON_PAPER, PAPER), (RAIN_ON_INK, INK)] {
+            assert!(rain.contrast(ground) >= LEAST_CONTRAST_OF_A_MARK, "{rain:?} on {ground:?}");
+        }
     }
 }

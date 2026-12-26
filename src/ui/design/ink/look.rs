@@ -6,8 +6,8 @@ use crate::ui::parts::family;
 use rune::{Cx, El, col};
 
 pub const INK: Rgb = rgb(0x101114);
-pub const PAPER: Rgb = rgb(0xF1EFE8);
-pub const QUIET_ON_INK: Rgb = rgb(0xD6D3CA);
+pub const PAPER: Rgb = rgb(0xD8D7D3);
+pub const QUIET_ON_INK: Rgb = rgb(0xC0BFBB);
 pub const WARNING: Rgb = rgb(0x9C3118);
 pub const MARGIN: f32 = 8.0;
 pub const PADDING: f32 = 14.0;
@@ -72,5 +72,19 @@ impl Look {
 
     pub fn note(&self, words: impl Into<String>) -> El {
         self.book.tell(words, CAPTION, QUIET_ON_INK)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_are_readable_on_everything_they_are_printed_on() {
+        const LEAST_CONTRAST_OF_WORDS: f32 = 4.5;
+        for (words, ground) in [(INK, PAPER), (PAPER, INK), (QUIET_ON_INK, INK), (PAPER, WARNING)] {
+            let contrast = words.contrast(ground);
+            assert!(contrast >= LEAST_CONTRAST_OF_WORDS, "{words:?} on {ground:?}: {contrast}");
+        }
     }
 }
