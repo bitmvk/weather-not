@@ -132,8 +132,10 @@ impl Chance {
     fn of(name: &str) -> Chance {
         const FNV_OFFSET: u32 = 2_166_136_261;
         const FNV_PRIME: u32 = 16_777_619;
+        const MIX_THAT_GIVES_EVERY_DAY_OF_A_WEEK_ITS_OWN_SHAPE: u32 = 1;
         let hash = name.bytes().fold(FNV_OFFSET, |all, byte| (all ^ u32::from(byte)).wrapping_mul(FNV_PRIME));
-        Chance(Chance(hash).another(0).0 % SHAPES_OF_ONE_SIZE_AS_THE_SCREEN_KEEPS_EVERY_OUTLINE)
+        let mixed = Chance(hash).another(MIX_THAT_GIVES_EVERY_DAY_OF_A_WEEK_ITS_OWN_SHAPE).0;
+        Chance(mixed % SHAPES_OF_ONE_SIZE_AS_THE_SCREEN_KEEPS_EVERY_OUTLINE)
     }
 
     fn another(self, number: u32) -> Chance {
@@ -470,11 +472,13 @@ mod tests {
     }
 
     #[test]
-    fn a_name_has_the_same_shape_every_time_and_the_day_after_has_another() {
-        const DAYS: [&str; 8] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"];
-        for pair in DAYS.windows(2) {
-            assert!(outline(pair[0]) == outline(pair[0]), "{pair:?}");
-            assert!(outline(pair[0]) != outline(pair[1]), "{pair:?}");
+    fn a_name_has_the_same_shape_every_time_and_every_day_of_a_week_has_its_own() {
+        const DAYS: [&str; 8] = ["Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        for (i, day) in DAYS.iter().enumerate() {
+            assert!(outline(day) == outline(day), "{day}");
+            for earlier in &DAYS[..i] {
+                assert!(outline(day) != outline(earlier), "{day} and {earlier}");
+            }
         }
     }
 

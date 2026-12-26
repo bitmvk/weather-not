@@ -12,7 +12,7 @@ pub const PAPER: Rgb = rgb(0xD8D7D3);
 pub const QUIET_ON_INK: Rgb = rgb(0xC0BFBB);
 pub const WARNING: Rgb = rgb(0x9C3118);
 pub const BRUSH: Brush = Brush::FULL_OF_INK;
-pub const CALM_BRUSH: Brush = Brush::CALM.without_dry_hairs();
+pub const CALM_BRUSH: Brush = Brush::CALM;
 pub const MARGIN: f32 = 8.0;
 pub const PADDING: f32 = 14.0;
 

@@ -108,7 +108,7 @@ fn slice_of_the_roofs(report: &Report, index: usize, roofs: &Pixels, slice: Slic
         temperature: None,
         is_moving: false,
     };
-    let around = CALM_BRUSH.page_around_a_picture(report.short_name(index), INK.into());
+    let around = CALM_BRUSH.without_dry_hairs().page_around_a_picture(report.short_name(index), INK.into());
     el().size(wide, tall).child(street::view(&sight, window)).child(around)
 }
 

@@ -42,7 +42,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         weight_of_a_name: 600.0,
         thickness_of_a_line: 3.0,
         roundness: 0.0,
-        brush: Some(CALM_BRUSH),
+        brush: Some(CALM_BRUSH.without_dry_hairs()),
         emblem: &|look, reading, room| emblem(look, &sight, reading, room),
     };
     widget::view(widget, size, look)
