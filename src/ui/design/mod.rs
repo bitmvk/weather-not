@@ -6,6 +6,7 @@ pub mod classic;
 mod floating_card;
 pub mod grouped;
 mod hours_on_a_page;
+pub mod ink;
 mod kept;
 mod letterpress;
 mod material;
@@ -67,6 +68,7 @@ pub static DESIGNS: &[Design] = &[
     one_ui::DESIGN,
     ascii::DESIGN,
     split_flap::DESIGN,
+    ink::DESIGN,
     shadow_box::DESIGN,
 ];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];

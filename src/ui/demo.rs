@@ -239,6 +239,7 @@ pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
     scenes_of_a_design!("one-ui" in_light_and_dark),
     scenes_of_a_design!("ascii" in_light_and_dark),
     scenes_of_a_design!("split-flap" always_dark),
+    scenes_of_a_design!("ink" always_dark),
     scenes_of_a_design!("shadow-box" in_light_and_dark),
     &[
         ("teletext", |s| teletext(s, |s| rain(s, 2))),

@@ -113,7 +113,7 @@ What is left out looks like Classic. A `theme` changes the colours, letters and 
 - The street map from [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). The satellite map from [VersaTiles](https://versatiles.org/sources/): Copernicus Sentinel-2, NASA Blue Marble and European mapping agencies.
 - Coasts, borders, lakes and the towns on the map from [Natural Earth](https://www.naturalearthdata.com/) (public domain), thinned out by [`tools/map.py`](tools/map.py).
 - Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), cut down to name, country, position and time zone.
-- Fonts: Archivo, Google Sans Flex, Inter, Cousine, Newsreader, Libre Franklin, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah, Protest Revolution and Jersey 10 (SIL Open Font License), Yellowtail (Apache License 2.0), and [Bedstead](https://bjh21.me.uk/bedstead/) (public domain). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
+- Fonts: Archivo, Google Sans Flex, Inter, Cousine, Newsreader, Libre Franklin, Nothing You Could Do, Just Me Again Down Here, Gloria Hallelujah, Protest Revolution, Jersey 10, League Gothic and Spectral (SIL Open Font License), Yellowtail (Apache License 2.0), and [Bedstead](https://bjh21.me.uk/bedstead/) (public domain). Their licences are in [`assets/fonts/licences`](assets/fonts/licences).
 
 ## Licence
 

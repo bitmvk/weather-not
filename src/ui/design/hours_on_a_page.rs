@@ -87,6 +87,7 @@ pub struct Hours<'a> {
 }
 
 pub struct Drawn<'a> {
+    pub columns: &'a Columns,
     pub rows: &'a Rows,
     pub line: Vec<[f32; 2]>,
     pub likely: Vec<[f32; 2]>,
@@ -170,7 +171,7 @@ pub fn view(
     };
     let likely = edge(&rows.likely_margins(hours));
     let line = line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect();
-    let behind = behind_the_hours(Drawn { rows: &rows, line, likely, above_the_rows });
+    let behind = behind_the_hours(Drawn { columns: &columns, rows: &rows, line, likely, above_the_rows });
     let picked =
         open_hour.map(|hour| floating_card::picked_row(s, (look.picked)([look.width, rows.tall], hour), look.glide));
     let heads = columns.heads(&look);
@@ -210,6 +211,7 @@ pub struct Columns {
     pub are_stacked: bool,
     pub line: [f32; 2],
     pub ends_of_the_rain_and_the_wind: [f32; 2],
+    pub widths_of_the_rain_and_the_wind: [f32; 2],
     end_of_the_temperature: f32,
     end_of_the_feeling: f32,
     temps: Extent,
@@ -244,6 +246,7 @@ impl Columns {
             are_stacked,
             line,
             ends_of_the_rain_and_the_wind: [end_of_the_rain, end_of_the_wind],
+            widths_of_the_rain_and_the_wind: [rain, wind],
             end_of_the_temperature,
             end_of_the_feeling,
             temps,

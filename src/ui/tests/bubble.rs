@@ -2,9 +2,9 @@ use super::*;
 use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
-pub const DESIGNS_WITH_A_BUBBLE: [&str; 7] =
-    ["classic", "pixel", "material", "one-ui", "ascii", "split-flap", "shadow-box"];
-const DESIGNS_WHOSE_BUBBLE_GLIDES: [&str; 5] = ["classic", "pixel", "material", "one-ui", "shadow-box"];
+pub const DESIGNS_WITH_A_BUBBLE: [&str; 8] =
+    ["classic", "pixel", "material", "one-ui", "ascii", "split-flap", "shadow-box", "ink"];
+const DESIGNS_WHOSE_BUBBLE_GLIDES: [&str; 6] = ["classic", "pixel", "material", "one-ui", "shadow-box", "ink"];
 const X_OF_THE_TIMES: f32 = 60.0;
 
 fn open_with_the_hours_at(design: &str, y: f32) -> Runtime<State> {
@@ -367,7 +367,7 @@ fn a_bubble_opens_and_follows_a_finger_on_the_page_of_a_day() {
 
 #[test]
 fn a_card_beside_the_hours_covers_no_time_no_temperature_and_no_name_of_a_column() {
-    for design in ["ascii", "split-flap", "shadow-box"] {
+    for design in ["ascii", "split-flap", "shadow-box", "ink"] {
         let mut rt = open_with_the_hours_at(design, 100.0);
         let is_a_time_or_a_temperature = |text: &str| {
             let is_a_number = |text: &str| text.parse::<u8>().is_ok();
@@ -405,7 +405,7 @@ fn a_card_beside_the_hours_covers_no_time_no_temperature_and_no_name_of_a_column
 
 #[test]
 fn a_card_of_shadow_box_and_ink_covers_whole_lines_in_large_letters() {
-    for design in ["shadow-box"] {
+    for design in ["shadow-box", "ink"] {
         let mut rt = open_in(design, "rain");
         rt.poll = Some(State::before_every_frame);
         rt.set_system_text_scale(2.0);

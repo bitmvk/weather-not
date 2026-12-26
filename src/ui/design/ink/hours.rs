@@ -1,0 +1,103 @@
+use super::chart::{Chart, Row};
+use super::look::{BODY, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
+use crate::report::Report;
+use crate::ui::app::State;
+use crate::ui::design::grouped::Size;
+use crate::ui::design::hours_on_a_page::{self, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard};
+use crate::ui::design::kept::Kept;
+use crate::ui::palette::Rgb;
+use crate::weather::Hour;
+use rune::{Curve, El, Pixels, Spring, el};
+
+const TEMPERATURE: Size = Size::new(30.0, 32.0, 400.0);
+const HEAD: Size = Size::new(14.0, 18.0, 500.0);
+const TITLE_OF_A_CARD: Size = Size::new(28.0, 32.0, 400.0);
+const LINE_OF_A_FRAME: f32 = 2.5;
+
+pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
+    const DOT: f32 = 22.0;
+    const BESIDE_THE_WORDS: f32 = 20.0;
+    let ground_and_ink = |hour: &Hour| if starts_in_the_dark(report, hour) { [INK, PAPER] } else { [PAPER, INK] };
+    let one_ink = |ink: Rgb| InksOfARow { ink, quiet: ink, rain: ink, wind: ink };
+    let framed = |ground: Rgb, ink: Rgb| el().fill(ground.into()).border(LINE_OF_A_FRAME, ink.into());
+    let book = |weight: f32| Print::new(look.book, BODY.weighing(weight));
+    let temperature = Print::new(look.poster, TEMPERATURE);
+    let look_of_the_hours = hours_on_a_page::Look {
+        width: look.width,
+        left: BESIDE_THE_WORDS,
+        right: BESIDE_THE_WORDS,
+        time: book(500.0),
+        temperature,
+        time_and_temperature_that_stand_out: [book(600.0), temperature],
+        small: book(500.0),
+        rain: book(600.0),
+        head: Print::new(look.caption, HEAD),
+        inks_of_the_heads: one_ink(QUIET_ON_INK),
+        inks: &|hour| one_ink(ground_and_ink(hour)[1]),
+        above_the_rows: look.caption.height(HEAD) + 6.0,
+        below_the_rows: 10.0,
+        glide: Curve::Spring(Spring::new(0.24, 0.0)),
+        picked: &|[wide, tall], hour| {
+            let frame = el().w_full().h_full().border(LINE_OF_A_FRAME, ground_and_ink(hour)[1].into());
+            el().size(wide, tall).px(MARGIN).child(frame)
+        },
+        dot: &|hour| {
+            let [ground, ink] = ground_and_ink(hour);
+            framed(ground, ink)
+        },
+        size_of_the_dot: DOT,
+        card: CardOfAnHour {
+            look: framed(PAPER, INK),
+            inks: [INK, INK],
+            words: WordsOfACard {
+                title: Print::new(look.poster, TITLE_OF_A_CARD),
+                name: book(500.0),
+                value: book(600.0),
+            },
+        },
+    };
+    let of_the_rows = hours.hours;
+    hours_on_a_page::view(s, look_of_the_hours, report, hours, |drawn| {
+        let above = drawn.above_the_rows;
+        let chart = chart(look, report, of_the_rows, drawn);
+        let pixels = kept.get(&chart, Chart::pixels);
+        el().pt(above).child(chart.view(&pixels))
+    })
+}
+
+fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
+    const AROUND_THE_WORDS: f32 = 3.0;
+    const AROUND_THE_RAIN: f32 = 6.0;
+    let Drawn { columns, rows, line, likely, .. } = drawn;
+    let ends = columns.ends_of_the_rain_and_the_wind;
+    let [chance, wind] = [0, 1].map(|i| {
+        let wide = columns.widths_of_the_rain_and_the_wind[i];
+        [ends[i] - wide - AROUND_THE_WORDS, ends[i] + AROUND_THE_WORDS]
+    });
+    let panel = [MARGIN, look.width - MARGIN];
+    let where_it_rains = if columns.are_stacked { [0.0; 2] } else { [chance[0] - AROUND_THE_RAIN, panel[1] - 4.0] };
+    let rows_with_the_suns_below_them = hours.iter().enumerate().flat_map(|(i, hour)| {
+        let is_dark = starts_in_the_dark(report, hour);
+        let foot = rows.hours[i] + rows.tall;
+        let next = rows.hours.get(i + 1).copied().unwrap_or(rows.height);
+        let rain = if hour.wetness() > 0.0 { hour.chance.unwrap_or(1.0) } else { 0.0 };
+        let sun = (next > foot).then_some(Row { until: next, is_dark, rain: 0.0 });
+        [Some(Row { until: foot, is_dark, rain }), sun].into_iter().flatten()
+    });
+    Chart {
+        width: look.width,
+        tall: rows.height,
+        tall_of_an_hour: rows.tall,
+        panel,
+        line,
+        likely,
+        rows: rows_with_the_suns_below_them.collect(),
+        where_it_rains,
+        chance,
+        wind,
+    }
+}
+
+fn starts_in_the_dark(report: &Report, hour: &Hour) -> bool {
+    report.place.sun_at(hour.time).is_down()
+}

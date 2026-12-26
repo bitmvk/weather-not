@@ -16,6 +16,9 @@ pub mod family {
     pub const LINE_PRINTER: &str = "Cousine";
     pub const NEWS: &str = "Newsreader";
     pub const NUMBER_IN_THE_NEWS: &str = "Newsreader Display";
+    pub const POSTER: &str = "League Gothic";
+    pub const BOOK: &str = "Spectral";
+    pub const BOOK_IN_ITALICS: &str = "Spectral Italic";
     pub const LABEL_IN_THE_NEWS: &str = "Libre Franklin";
 }
 

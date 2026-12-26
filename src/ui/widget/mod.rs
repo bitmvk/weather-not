@@ -206,8 +206,9 @@ mod tests {
 
     #[test]
     fn every_kind_opens_what_it_shows() {
+        const LEAST_FOR_A_FINGER: i32 = 48;
+        const WITH_EIGHT_HOURS_NARROWER_THAN_A_FINGER: [&str; 4] = ["classic", "teletext", "pixel", "split-flap"];
         for design in DESIGNS {
-            const LEAST_FOR_A_FINGER: i32 = 48;
             let count = |kind, size, link: &str| {
                 let zones = zones_of(design, "rain", of(kind), size);
                 assert_eq!(zones[0].inset, [0; 4], "{kind:?}");
@@ -216,7 +217,9 @@ mod tests {
             assert_eq!(count(Kind::Week, [360, 180], "weathernot://day/"), 7);
             assert!(count(Kind::Week, [170, 180], "weathernot://day/") >= 3);
             assert!(count(Kind::Hours, [360, 180], "weathernot://hour/") >= 7);
-            if design.follows_the_phone {
+            if WITH_EIGHT_HOURS_NARROWER_THAN_A_FINGER.contains(&design.id) {
+                assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
+            } else {
                 for width in [110, 170, 250, 300, 360, 411, 800] {
                     let zones = zones_of(design, "rain", of(Kind::Graph), [width, 180]);
                     for hour in zones.iter().filter(|zone| zone.link.starts_with("weathernot://hour/")) {
@@ -225,8 +228,6 @@ mod tests {
                     }
                 }
                 assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 6);
-            } else {
-                assert_eq!(count(Kind::Graph, [360, 180], "weathernot://hour/"), 8);
             }
             for kind in [Kind::Barry, Kind::Small] {
                 assert_eq!(count(kind, [360, 180], "weathernot://open"), 2);

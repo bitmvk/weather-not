@@ -7,7 +7,7 @@ fn asks_for_frames(rt: &mut Runtime<State>) -> bool {
 
 #[test]
 fn rain_falls_only_where_it_is_seen() {
-    for design in ["shadow-box"] {
+    for design in ["shadow-box", "ink"] {
         let mut rt = open_in(design, "rain");
         rt.poll = Some(State::before_every_frame);
         assert!(asks_for_frames(&mut rt), "{design}: it rains");

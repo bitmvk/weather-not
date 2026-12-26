@@ -14,7 +14,7 @@ mod street;
 mod style;
 mod tiles;
 mod weather;
-mod webp;
+pub mod webp;
 pub mod world;
 
 pub use colors::legend;

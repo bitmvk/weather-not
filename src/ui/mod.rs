@@ -48,6 +48,10 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/Newsreader.ttf"),
     include_bytes!("../../assets/fonts/NewsreaderDisplay.ttf"),
     include_bytes!("../../assets/fonts/LibreFranklin.ttf"),
+    include_bytes!("../../assets/fonts/LeagueGothic.ttf"),
+    include_bytes!("../../assets/fonts/Spectral-Medium.ttf"),
+    include_bytes!("../../assets/fonts/Spectral-SemiBold.ttf"),
+    include_bytes!("../../assets/fonts/Spectral-MediumItalic.ttf"),
 ];
 
 const ENOUGH_FRAMES_FOR_A_DRIFTING_SKY: f32 = 40.0;

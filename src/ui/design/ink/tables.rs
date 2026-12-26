@@ -1,0 +1,173 @@
+use super::look::{CAPTION, INK, Look, PAPER, QUIET_ON_INK};
+use super::pages::{GAP, Scenery};
+use super::street::{self, Window};
+use crate::report::{Detail, NextTwoHours, Report};
+use crate::ui::design::grouped::Size;
+use crate::ui::design::hours_on_a_page::Print;
+use crate::ui::design::row_that_opens_a_day;
+use crate::ui::design::sight::Sight;
+use crate::ui::design::two_hours::{bars_by_quarter, names_of_the_half_hours};
+use crate::ui::palette::{Rgb, rgb};
+use crate::units::ZeroToOne;
+use rune::{El, Pixels, col, el, row};
+
+const LINE_OVER_A_FACT: f32 = 1.5;
+const NAME: Size = Size::new(15.0, 18.0, 500.0);
+
+fn under_a_line(look: &Look, name: &str) -> El {
+    col()
+        .grow(1.0)
+        .flex_basis(0.0)
+        .child(el().w_full().h(LINE_OVER_A_FACT).fill(PAPER.into()))
+        .child(look.caption.tell(name, NAME, QUIET_ON_INK).pt(9.0))
+}
+
+fn in_columns(cells: Vec<El>, count: usize, gap: f32) -> El {
+    let mut cells = cells.into_iter().peekable();
+    let mut rows = Vec::new();
+    while cells.peek().is_some() {
+        let missing = |have: usize| (have..count).map(|_| el().grow(1.0).flex_basis(0.0));
+        let in_this_row: Vec<_> = cells.by_ref().take(count).collect();
+        let have = in_this_row.len();
+        rows.push(row().w_full().gap(GAP).children(in_this_row).children(missing(have)));
+    }
+    col().w_full().gap(gap).children(rows)
+}
+
+pub fn facts(look: &Look, facts: [(String, String); 4]) -> El {
+    const VALUE: Size = Size::new(44.0, 48.0, 400.0);
+    let widest = |print: Print, words: fn(&(String, String)) -> &String| print.widest(facts.iter().map(words).cloned());
+    let widest = widest(Print::new(look.poster, VALUE), |fact| &fact.1)
+        .max(widest(Print::new(look.caption, NAME), |fact| &fact.0));
+    let in_a_row = if 4.0 * (widest + GAP) <= look.inner() + GAP { 4 } else { 2 };
+    let facts = facts.iter().map(|(name, value)| under_a_line(look, name).child(look.poster.say(value, VALUE, PAPER)));
+    in_columns(facts.collect(), in_a_row, 10.0)
+}
+
+pub fn details(look: &Look, details: &[Detail]) -> El {
+    const VALUE: Size = Size::new(30.0, 34.0, 400.0);
+    let count = if look.has_large_letters() { 1 } else { 2 };
+    let within = (look.inner() - GAP * (count - 1) as f32) / count as f32;
+    let cells = details.iter().map(|Detail { subject, value, note, .. }| {
+        under_a_line(look, subject.name())
+            .child(look.poster.tell_within(within, value, VALUE, PAPER))
+            .children((!note.is_empty()).then(|| look.note(note)))
+    });
+    in_columns(cells.collect(), count, 16.0)
+}
+
+pub fn rain_soon(look: &Look, soon: &NextTwoHours) -> El {
+    const TALLEST: f32 = 46.0;
+    const LEAST: f32 = 7.0;
+    const WIDE: f32 = 13.0;
+    let bar = |share: ZeroToOne| {
+        if share > 0.0 {
+            el().size(WIDE, (share * TALLEST).max(LEAST)).fill(INK.into())
+        } else {
+            el().size(WIDE, LINE_OVER_A_FACT).fill(INK.into())
+        }
+    };
+    let within = look.within_a_card();
+    look.card()
+        .child(look.poster.tell_within(within, &soon.sentence, Size::new(28.0, 31.0, 400.0), INK))
+        .child(bars_by_quarter(soon, TALLEST, bar).mt(6.0))
+        .child(names_of_the_half_hours(soon, within, Print::new(look.caption, CAPTION), INK))
+}
+
+const DAY: Size = Size::new(15.0, 18.0, 500.0);
+const HIGH: Size = Size::new(31.0, 33.0, 400.0);
+const LOW: Size = Size::new(16.0, 18.0, 500.0);
+const RAIN: Size = Size::new(14.0, 18.0, 600.0);
+const SKY_IN_THE_WORDS: Rgb = rgb(0xA9BBC2);
+
+struct Slice {
+    left: f32,
+    wide: f32,
+    tall: f32,
+    zoom: f32,
+    unseen: f32,
+}
+
+fn slice_of_the_roofs(report: &Report, index: usize, roofs: &Pixels, slice: Slice) -> El {
+    const TIMES_THE_SUN: f32 = 0.5;
+    const TOP_OF_THE_SUN_S_SKY: f32 = 152.0;
+    let Slice { left, wide, tall, zoom, unseen } = slice;
+    let sight = Sight::of_day(report, &report.days[index]);
+    let window = Window {
+        size: [wide, tall],
+        zoom,
+        seen_from: [street::X_ABOVE_THE_ROAD - wide / zoom / 2.0, TOP_OF_THE_SUN_S_SKY + unseen * 0.4],
+        drawn_from: [left / zoom, unseen],
+        times_the_sun: TIMES_THE_SUN,
+        has_streaks: false,
+        drawing: roofs,
+        temperature: None,
+        is_moving: false,
+    };
+    street::view(&sight, window)
+}
+
+pub fn week(look: &Look, report: &Report, scenery: &Scenery) -> El {
+    const BETWEEN: f32 = 3.0;
+    const TALL: f32 = 226.0;
+    const TALLEST: f32 = 380.0;
+    const HILLS_IN_THE_DRAWING: f32 = 62.0;
+    let (days, units) = (&report.days, report.units);
+    let roofs = scenery.roofs();
+    let count = days.len() as f32;
+    let wide = (look.inner() - BETWEEN * (count - 1.0)) / count;
+    let names = look.caption.widest((0..days.len()).map(|i| report.short_name(i).to_owned()), DAY);
+    let highs = look.poster.widest(days.iter().map(|day| units.temp(day.high)), HIGH);
+    let rains = look.book.widest(days.iter().map(|day| report.rain_on(day)), RAIN);
+    let widest = names.max(highs).max(rains);
+    let zoom = look.inner() / (street::WIDE + 3.0);
+    if widest > wide {
+        return week_in_rows(look, report, &roofs, [names, rains, highs]);
+    }
+    let tall = (TALL * zoom).min(TALLEST);
+    let unseen = (street::TALL_OF_THE_ROOFS - tall / zoom).clamp(0.0, HILLS_IN_THE_DRAWING);
+    let days = days.iter().enumerate().map(|(i, day)| {
+        let slice = Slice { left: i as f32 * (wide + BETWEEN), wide, tall, zoom, unseen };
+        let words = [
+            look.caption.say(report.short_name(i), DAY, PAPER),
+            look.poster.say(units.temp(day.high), HIGH, PAPER),
+            look.book.say(units.temp(day.low), LOW, QUIET_ON_INK),
+            look.book.say(report.rain_on(day), RAIN, SKY_IN_THE_WORDS),
+        ];
+        let words = col().w_full().pt(5.0).items_center().children(words);
+        let column = col().w(wide).child(slice_of_the_roofs(report, i, &roofs, slice)).child(words);
+        row_that_opens_a_day(report, i).child(column)
+    });
+    row().w_full().justify_between().children(days.collect::<Vec<_>>())
+}
+
+fn week_in_rows(look: &Look, report: &Report, roofs: &Pixels, [names, rains, highs]: [f32; 3]) -> El {
+    const WIDEST_SLICE: f32 = 64.0;
+    const BETWEEN_WORDS: f32 = 10.0;
+    const ZOOM: f32 = 0.5;
+    let units = report.units;
+    let lows = look.book.widest(report.days.iter().map(|day| units.temp(day.low)), LOW);
+    let room = look.inner() - names.max(rains) - highs - lows - 3.0 * BETWEEN_WORDS;
+    let wide = room.min(WIDEST_SLICE);
+    let tall = (look.caption.height(DAY) + look.book.height(RAIN) + 12.0).max(64.0);
+    let days = report.days.iter().enumerate().map(|(i, day)| {
+        let step = (street::WIDE - wide / ZOOM) * ZOOM / report.days.len() as f32;
+        let slice = Slice { left: i as f32 * step, wide, tall, zoom: ZOOM, unseen: 0.0 };
+        let slice = (wide > 24.0).then(|| slice_of_the_roofs(report, i, roofs, slice));
+        let words = col().grow(1.0).child(look.caption.say(report.short_name(i), DAY, PAPER)).child(look.book.say(
+            report.rain_on(day),
+            RAIN,
+            SKY_IN_THE_WORDS,
+        ));
+        row_that_opens_a_day(report, i)
+            .w_full()
+            .h(tall)
+            .gap(BETWEEN_WORDS)
+            .items_center()
+            .children(slice)
+            .child(words)
+            .child(look.book.say(units.temp(day.low), LOW, QUIET_ON_INK))
+            .child(row().w(highs).justify_end().child(look.poster.say(units.temp(day.high), HIGH, PAPER)))
+    });
+    col().w_full().gap(3.0).children(days.collect::<Vec<_>>())
+}

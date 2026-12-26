@@ -21,6 +21,7 @@ AXES_OF_ONE_UI = {"opsz": 18, "wght": (400, 700)}
 AXES_OF_NEWS = {"opsz": 24, "wght": (400, 600)}
 AXES_OF_A_LARGE_NUMBER_IN_THE_NEWS = {"opsz": 72, "wght": 300}
 AXES_OF_LABELS_IN_THE_NEWS = {"wght": 500}
+AXES_OF_A_POSTER = {"wdth": 100}
 NO_AXES = {}
 RULES_THAT_PUT_LETTERS_TOGETHER = ("kern", "liga", "mark", "mkmk", "ccmp", "locl", "calt")
 ACCENTS_ARE_READY_MADE = ()
@@ -70,7 +71,7 @@ def main():
         description="Cuts the app's fonts down to what it draws with them, which makes them about seven times smaller."
     )
     fonts_and_where_from = (
-        f"Archivo, Cousine, Google Sans Flex, Inter, Jersey 10, Libre Franklin, Newsreader and the handwriting from {GOOGLE_FONTS}, "
+        f"Archivo, Cousine, Google Sans Flex, Inter, Jersey 10, League Gothic, Libre Franklin, Newsreader, Spectral and the handwriting from {GOOGLE_FONTS}, "
         f"Bedstead from {BEDSTEAD_FONTS}"
     )
     parser.add_argument("source", help=f"folder with the full fonts: {fonts_and_where_from}")
@@ -91,6 +92,10 @@ def main():
         saved_as="NewsreaderDisplay.ttf",
     )
     cut(paths, "LibreFranklin.ttf", PRINTED_LETTERS, family="Libre Franklin", axes=AXES_OF_LABELS_IN_THE_NEWS)
+    cut(paths, "LeagueGothic.ttf", PRINTED_LETTERS, family="League Gothic", axes=AXES_OF_A_POSTER)
+    cut(paths, "Spectral-Medium.ttf", PRINTED_LETTERS, family="Spectral")
+    cut(paths, "Spectral-SemiBold.ttf", PRINTED_LETTERS, family="Spectral")
+    cut(paths, "Spectral-MediumItalic.ttf", PRINTED_LETTERS, family="Spectral Italic")
     for name in HANDWRITING:
         cut(paths, f"{name}.ttf", LETTERS_BARRY_WRITES)
     for width in BEDSTEAD_WIDTHS:

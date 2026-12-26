@@ -6,8 +6,8 @@ use crate::ui::palette::{Rgb, rgb};
 use rune::ElementInfo;
 
 const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 4] = ["material", "one-ui", "ascii", "shadow-box"];
-const LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS: [(&str, f32); 4] =
-    [("material", 15.5), ("one-ui", 15.5), ("ascii", 15.5), ("shadow-box", 15.5)];
+const LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS: [(&str, f32); 5] =
+    [("material", 15.5), ("one-ui", 15.5), ("ascii", 15.5), ("shadow-box", 15.5), ("ink", 7.5)];
 const NARROW_AND_USUAL_PHONES: [f32; 2] = [320.0, 360.0];
 
 fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
@@ -86,7 +86,9 @@ fn the_onboarding_is_readable_over_its_night_in_every_design() {
 #[test]
 fn a_shared_page_has_readable_words_in_every_design() {
     const LEAST: f32 = 4.5;
-    for (design, is_dark) in DESIGNS_THAT_FOLLOW_THE_PHONE.into_iter().flat_map(|id| [(id, false), (id, true)]) {
+    for (design, is_dark) in
+        DESIGNS_THAT_FOLLOW_THE_PHONE.into_iter().chain(["ink"]).flat_map(|id| [(id, false), (id, true)])
+    {
         let mut rt = open_in(design, "rain");
         rt.update(move |s, _| s.appearance.is_dark = is_dark);
         let t = rt.state.theme();

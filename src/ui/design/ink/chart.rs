@@ -1,0 +1,81 @@
+use super::look::{INK, PAPER};
+use crate::ui::design::floating_card::x_of_the_line;
+use crate::ui::design::numbers_in_pixels::{CONSTANTS, Samples};
+use crate::ui::palette::{Rgb, rgb};
+use crate::ui::shader::{Parameters, Source};
+use crate::units::ZeroToOne;
+use rune::{El, ImageFilter, Pixels, el};
+
+static CHART: Source = Source::new(
+    concat!(
+        include_str!("../numbers_in_pixels.wgsl"),
+        include_str!("../edge_in_samples.wgsl"),
+        include_str!("chart.wgsl")
+    ),
+    &[("SAMPLES", SAMPLES as f32), CONSTANTS[0], CONSTANTS[1], CONSTANTS[2]],
+);
+
+const SAMPLES: usize = 1024;
+const RAIN_ON_PAPER: Rgb = rgb(0x7F929A);
+const RAIN_ON_INK: Rgb = rgb(0x7E929A);
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub until: f32,
+    pub is_dark: bool,
+    pub rain: ZeroToOne,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chart {
+    pub width: f32,
+    pub tall: f32,
+    pub tall_of_an_hour: f32,
+    pub panel: [f32; 2],
+    pub line: Vec<[f32; 2]>,
+    pub likely: Vec<[f32; 2]>,
+    pub rows: Vec<Row>,
+    pub where_it_rains: [f32; 2],
+    pub chance: [f32; 2],
+    pub wind: [f32; 2],
+}
+
+impl Chart {
+    fn samples(&self) -> Samples {
+        Samples { count: SAMPLES, tall: self.tall }
+    }
+
+    pub fn pixels(&self) -> Pixels {
+        let sampled = |edge: &[[f32; 2]]| self.samples().numbers(|y| x_of_the_line(edge, y));
+        let rows = (0..SAMPLES).flat_map(|i| {
+            let y = i as f32 * self.samples().between();
+            let at = self.rows.partition_point(|row| row.until <= y).min(self.rows.len() - 1);
+            let row = &self.rows[at];
+            let below = ((row.until - y) / self.tall_of_an_hour).clamp(0.0, 1.0);
+            let level = |share: ZeroToOne| (share * f32::from(u8::MAX)).round() as u8;
+            [if row.is_dark { u8::MAX } else { 0 }, level(row.rain), level(below), u8::MAX]
+        });
+        let of_the_rows: Vec<u8> = rows.collect();
+        let warm_edge = sampled(&self.likely);
+        let cold_edge = self.samples().numbers(|y| 2.0 * x_of_the_line(&self.line, y) - x_of_the_line(&self.likely, y));
+        Pixels::from_rgba(SAMPLES as u32, 4, [sampled(&self.line), warm_edge, cold_edge, of_the_rows].concat())
+    }
+
+    pub fn view(&self, pixels: &Pixels) -> El {
+        let shader = Parameters::default()
+            .with("BETWEEN", &[self.samples().between()])
+            .with("TALL_OF_AN_HOUR", &[self.tall_of_an_hour])
+            .with("PANEL", &self.panel)
+            .with("SINCE_AND_UNTIL", &[self.line[0][0], self.line[self.line.len() - 1][0]])
+            .with("WHERE_IT_RAINS", &self.where_it_rains)
+            .with("CHANCE", &self.chance)
+            .with("WIND", &self.wind)
+            .with("INK", &INK.0)
+            .with("PAPER", &PAPER.0)
+            .with("RAIN_ON_PAPER", &RAIN_ON_PAPER.0)
+            .with("RAIN_ON_INK", &RAIN_ON_INK.0)
+            .of(&CHART)
+            .texture(pixels);
+        el().size(self.width, self.tall).image_filter(ImageFilter::Nearest).shader(shader)
+    }
+}

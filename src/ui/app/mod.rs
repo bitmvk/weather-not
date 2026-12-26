@@ -9,7 +9,7 @@ pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
 use super::design::slide::Bubble;
-use super::design::{ascii, classic, grouped, one_ui, pixel, shadow_box, split_flap};
+use super::design::{ascii, classic, grouped, ink, one_ui, pixel, shadow_box, split_flap};
 use super::desk::{self, Desk};
 use super::failures::Failures;
 use super::hand::Hand;
@@ -82,6 +82,7 @@ pub struct State {
     pub pixel: pixel::Own,
     pub ascii: ascii::Own,
     pub split_flap: split_flap::Own,
+    pub ink: ink::Own,
     pub shadow_box: shadow_box::Own,
     pub grouped: grouped::WeatherBehindEveryPage,
     pub one_ui: one_ui::Own,
@@ -118,6 +119,7 @@ impl State {
             pixel: pixel::Own::default(),
             ascii: ascii::Own::default(),
             split_flap: split_flap::Own::default(),
+            ink: ink::Own::default(),
             shadow_box: shadow_box::Own::default(),
             grouped: grouped::WeatherBehindEveryPage::default(),
             one_ui: one_ui::Own::default(),
@@ -250,6 +252,7 @@ impl State {
         (self.hour, self.classic, self.pixel) = (None, classic::Own::new(), pixel::Own::default());
         self.ascii = ascii::Own::default();
         self.split_flap = split_flap::Own::default();
+        self.ink = ink::Own::default();
         self.shadow_box = shadow_box::Own::default();
     }
 
