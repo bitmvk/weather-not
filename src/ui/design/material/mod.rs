@@ -60,6 +60,7 @@ fn theme(s: &State) -> Theme {
         margin: look::MARGIN,
         arrow_back: Icon::Arrow,
         navigation_bar_on_every_main_page: Some(pages::NAVIGATION_BAR),
+        brush: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: roles.on_surface_variant,
             box_ground: roles.item,

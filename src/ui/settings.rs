@@ -3,7 +3,7 @@ use super::design::DESIGNS;
 use super::onboarding::units;
 use super::palette::{WHITE, rgb};
 use super::parts::{FeltPress, Icon};
-use super::theme::Theme;
+use super::theme::{Surface, Theme};
 use super::widget_page;
 use crate::barry::lines::{self, LevelBlocks, Sayings};
 use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
@@ -138,7 +138,8 @@ impl LinesPage<'_> {
     fn sayings(&self, sayings: Sayings) -> Vec<El> {
         let spoken = |saying: lines::Saying| saying.fill(&self.facts).expect("every fact has a made-up value");
         let row = |Spoken { head, tail }: Spoken| {
-            said(self.theme).child(line(self.theme, &head.join(" "), true)).child(line(self.theme, &tail, false))
+            let head = head.join(" ");
+            said(self.theme, &head).child(line(self.theme, &head, true)).child(line(self.theme, &tail, false))
         };
         sayings.at(self.level).map(spoken).map(row).collect()
     }
@@ -150,7 +151,7 @@ impl LinesPage<'_> {
     }
 
     fn comment(&self, words: &str) -> El {
-        said(self.theme).child(line(self.theme, words, false))
+        said(self.theme, words).child(line(self.theme, words, false))
     }
 }
 
@@ -165,8 +166,9 @@ fn group(t: &Theme, name: &str, count: usize) -> El {
     )
 }
 
-fn said(t: &Theme) -> El {
-    col().w_full().px(14.0).py(11.0).gap(2.0).radius(t.corner(14.0)).fill(t.tint(0.07))
+fn said(t: &Theme, words: &str) -> El {
+    let ground = col().w_full().px(14.0).py(11.0).gap(2.0).radius(t.corner(14.0));
+    t.painted(ground, words, Surface::filled(t.tint(0.07)))
 }
 
 fn line(t: &Theme, words: &str, strong: bool) -> El {

@@ -5,7 +5,7 @@ use crate::ui::app::State;
 use crate::ui::map::day_in_short;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{FeltPress, Icon};
-use crate::ui::theme::{AS_DESIGNED, Theme};
+use crate::ui::theme::{AS_DESIGNED, Surface, Theme};
 use crate::units::UnixSeconds;
 use crate::weather::{HOUR, MINUTE};
 use rune::{Drag, El, LineCap, Shape, Tx, canvas, el, row};
@@ -48,8 +48,11 @@ pub fn view(s: &State, t: &Theme, height: f32) -> El {
         latest: times.closest_to_now(s.now),
     };
     let t = &face.t;
-    let foot = el().absolute(0.0, height).size(WIDTH, HEIGHT_OF_PLAY).fill(t.tint(0.16));
-    let paper = face.all().clip_rounded(t.corner(ROUNDNESS)).fill(t.panel_over_the_map.into()).child(foot);
+    let Surface { ground, .. } = t.surface_over_the_map();
+    let foot = el().absolute(0.0, height).size(WIDTH, HEIGHT_OF_PLAY);
+    let foot = t.painted(foot, "foot of the clock", Surface::filled(t.tint(0.16)));
+    let paper = face.all().clip_rounded(t.corner(ROUNDNESS));
+    let paper = t.painted(paper, "clock", Surface { ground, edge: None }).child(foot);
     el().key("clock").size(WIDTH, height + HEIGHT_OF_PLAY).child(paper).child(face.times()).child(face.play_button())
 }
 
@@ -76,12 +79,16 @@ impl Face<'_> {
     }
 
     fn edge_over_the_tape_as_what_is_ahead_would_shine_through_its_corners(&self) -> El {
-        self.all().radius(self.t.corner(ROUNDNESS)).border(1.0, self.t.panel_edge())
+        let t = &self.t;
+        let Surface { edge, .. } = t.surface_over_the_map();
+        t.painted(self.all().radius(t.corner(ROUNDNESS)), "clock", Surface { ground: None, edge })
     }
 
     fn times(&self) -> El {
         let says = self.time_in_words();
-        let window = el().absolute(0.0, 0.0).size(WIDTH, self.height).clip_rounded(0.0).child(self.tape());
+        let beside = self.t.most_it_reaches_in(Surface { edge: None, ..self.t.surface_over_the_map() });
+        let tape = el().absolute(-beside, 0.0).size(WIDTH, self.height).child(self.tape());
+        let window = el().absolute(beside, 0.0).size(WIDTH - 2.0 * beside, self.height).clip_rounded(0.0).child(tape);
         let needle = el().pin(None, Some(self.height / 2.0 - 1.5), Some(0.0), None).size(16.0, 3.0);
         el().key("times")
             .absolute(0.0, 0.0)
@@ -187,8 +194,9 @@ impl Face<'_> {
             .px(9.0)
             .items_center()
             .radius(t.corner(12.0))
-            .fill(self.paper_of_the_label())
-            .shadow(2.0, 8.0, rgb(0).alpha(0.3))
+            .shadow(2.0, 8.0, rgb(0).alpha(0.3));
+        let label = t
+            .painted(label, "time", Surface::filled(self.paper_of_the_label()))
             .child(t.print(says, 13.0, 750.0, t.ink_on_picked_over_the_map()))
             .children(wind);
         let reaches_over_the_winds = storm.is_some();
@@ -214,12 +222,12 @@ impl Face<'_> {
             numbers.push(number.absolute(10.0 + length, y - 7.0));
         }
         let drawing = self.drawing(bars, WIDTH_OF_STORM_WINDS);
-        el().key("winds")
+        let winds = el()
+            .key("winds")
             .absolute(-WIDTH_OF_STORM_WINDS - 3.0, 0.0)
             .size(WIDTH_OF_STORM_WINDS, self.height)
-            .clip_rounded(t.corner_of_a_panel)
-            .fill(t.panel_over_the_map.into())
-            .border(1.0, t.panel_edge())
+            .clip_rounded(t.corner_of_a_panel);
+        t.painted(winds, "winds", t.surface_over_the_map())
             .child(self.rolling(WIDTH_OF_STORM_WINDS).child(drawing).children(numbers))
     }
 

@@ -65,6 +65,7 @@ fn theme(_: &State) -> Theme {
         margin: 20.0,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,
+        brush: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: CYAN,
             box_ground: BLUE,

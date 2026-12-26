@@ -40,6 +40,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         weight_of_a_name: 500.0,
         thickness_of_a_line: 5.0,
         roundness: 1.0,
+        brush: None,
         emblem: &|look, reading, room| {
             const LEAST_FOR_A_COOKIE: f32 = 64.0;
             let size = room[0].min(room[1]);

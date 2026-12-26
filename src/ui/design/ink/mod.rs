@@ -8,6 +8,7 @@ mod widget;
 
 use super::Design;
 use crate::ui::app::State;
+use crate::ui::brush::Brush;
 use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -64,6 +65,7 @@ fn theme(_: &State) -> Theme {
         margin: 16.0,
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,
+        brush: Some(Brush::CALM),
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: QUIET_ON_INK,
             box_ground: track,

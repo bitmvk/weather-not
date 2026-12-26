@@ -1,4 +1,5 @@
 use super::app::State;
+use super::brush::Brush;
 use super::design::{LETTERS_THIS_MUCH_LARGER_NEED_THE_WHOLE_WIDTH, small_pictures};
 use super::palette::{Rgb, rgb};
 use super::parts::{FeltPress, Icon, style};
@@ -27,6 +28,7 @@ pub struct Theme {
     pub arrow_back: Icon,
     pub navigation_bar_on_every_main_page: Option<f32>,
     pub colours_instead_of_shades: Option<WholeColours>,
+    pub brush: Option<Brush>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +54,30 @@ pub struct Button {
     pub corner: f32,
     pub letters: f32,
     pub weight: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Surface {
+    pub ground: Option<Color>,
+    pub edge: Option<(f32, Color)>,
+}
+
+impl Surface {
+    pub fn filled(ground: impl Into<Color>) -> Surface {
+        Surface { ground: Some(ground.into()), edge: None }
+    }
+
+    pub fn with_an_edge(self, wide: f32, color: impl Into<Color>) -> Surface {
+        Surface { edge: Some((wide, color.into())), ..self }
+    }
+
+    pub fn under(self, el: El, name: &str, brush: Option<Brush>) -> El {
+        if let Some(brush) = brush {
+            return brush.paint(el, name, self);
+        }
+        let el = if let Some(ground) = self.ground { el.fill(ground) } else { el };
+        if let Some((wide, color)) = self.edge { el.border(wide, color) } else { el }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -143,6 +169,10 @@ impl Theme {
 
     pub fn on_one_line_if_letters_are_small(&self, words: El) -> El {
         if self.has_letters_that_need_the_whole_width() { words.wrap() } else { words.truncate() }
+    }
+
+    pub fn painted(&self, el: El, name: &str, surface: Surface) -> El {
+        surface.under(el, name, self.brush)
     }
 
     fn padding_of_an_option(&self) -> f32 {
@@ -243,21 +273,10 @@ impl Theme {
     }
 
     pub fn button(&self, words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-        el().w_full()
-            .h(self.height_of_a_button())
-            .px(8.0)
-            .center()
-            .radius(self.button.corner)
-            .fill(self.picked.into())
-            .role("button")
-            .press_scale(0.97)
-            .tap(press)
-            .child(self.where_letters_cannot_wrap().print(
-                words,
-                self.button.letters,
-                self.button.weight,
-                self.ink_on_picked,
-            ))
+        let button = el().w_full().h(self.height_of_a_button()).px(8.0).center().radius(self.button.corner);
+        self.painted(button, words, Surface::filled(self.picked)).role("button").press_scale(0.97).tap(press).child(
+            self.where_letters_cannot_wrap().print(words, self.button.letters, self.button.weight, self.ink_on_picked),
+        )
     }
 
     fn title_and_about(&self, title: &str, about: &str) -> El {
@@ -272,11 +291,12 @@ impl Theme {
     fn mark_of_a_choice(&self, picked: bool) -> El {
         let on = self.control_that_is_on();
         let ring = if picked { on.into() } else { self.soft_ink(0.45) };
-        el().size(22.0, 22.0)
-            .radius(self.half_of_its_height(11.0))
-            .border(2.0, ring)
-            .center()
-            .children(picked.then(|| el().size(10.0, 10.0).radius(self.half_of_its_height(5.0)).fill(on.into())))
+        let dot = || {
+            let dot = el().size(10.0, 10.0).radius(self.half_of_its_height(5.0));
+            self.painted(dot, "dot of a choice", Surface::filled(on))
+        };
+        let mark = el().size(22.0, 22.0).radius(self.half_of_its_height(11.0)).center();
+        self.painted(mark, "mark of a choice", Surface::default().with_an_edge(2.0, ring)).children(picked.then(dot))
     }
 
     fn ground_of_a_choice(&self, picked: bool) -> Color {
@@ -284,11 +304,13 @@ impl Theme {
         self.colours_instead_of_shades.map_or(solid_even_over_a_sky, |whole| whole.box_ground).into()
     }
 
-    fn small_picture(&self, pixels: &Pixels, corner: f32) -> El {
+    fn small_picture(&self, pixels: &Pixels, name: &str, corner: f32) -> El {
+        let ground = self.ground_of_a_choice(false);
         el().aspect_ratio(small_pictures::WIDTH_BY_HEIGHT)
             .radius(self.corner(corner))
             .fill(self.tint(0.12))
             .pixels(pixels)
+            .children(self.uneven_edges_of_a_picture(name, ground))
     }
 
     pub fn choice_by_a_picture(
@@ -316,18 +338,16 @@ impl Theme {
             )
             .child(self.mark_of_a_choice(picked));
         let outline = if picked { self.control_that_is_on().into() } else { rgb(0).alpha(0.0) };
-        let view = half_of_a_row()
-            .py(PADDING_OF_HALF_A_ROW)
-            .gap(PADDING_OF_HALF_A_ROW)
-            .radius(self.corner(18.0))
-            .fill(self.ground_of_a_choice(picked))
-            .border(3.0, outline)
+        let view = half_of_a_row().py(PADDING_OF_HALF_A_ROW).gap(PADDING_OF_HALF_A_ROW).radius(self.corner(18.0));
+        let surface = Surface::filled(self.ground_of_a_choice(picked)).with_an_edge(3.0, outline);
+        let view = self
+            .painted(view, name, surface)
             .role("radio")
             .label(name)
             .checked(picked)
             .press_scale(0.98)
             .pick(press)
-            .child(self.small_picture(picture, 10.0).w_full())
+            .child(self.small_picture(picture, name, 10.0).w_full())
             .child(name_and_mark);
         Choice { view, is_picked: picked }
     }
@@ -364,14 +384,10 @@ impl Theme {
         picked: bool,
         press: impl Fn(&mut State, &mut Tx) + 'static,
     ) -> Choice {
-        let view = row()
-            .w_full()
-            .px(self.padding_of_an_option())
-            .py(13.0)
-            .gap(14.0)
-            .items_center()
-            .radius(self.corner(18.0))
-            .fill(self.ground_of_a_choice(picked))
+        let view =
+            row().w_full().px(self.padding_of_an_option()).py(13.0).gap(14.0).items_center().radius(self.corner(18.0));
+        let view = self
+            .painted(view, title, Surface::filled(self.ground_of_a_choice(picked)))
             .role("radio")
             .label(title)
             .checked(picked)
@@ -385,11 +401,8 @@ impl Theme {
     pub fn chip(&self, words: &str, picked: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         let (fill, ink) = if picked { (self.picked.into(), self.ink_on_picked) } else { (self.tint(0.12), self.ink) };
         let height = self.tall_enough(self.with_room_for(15.0, 44.0));
-        el().h(height)
-            .px(15.0)
-            .center()
-            .radius(self.half_of_its_height(height / 2.0))
-            .fill(fill)
+        let chip = el().h(height).px(15.0).center().radius(self.half_of_its_height(height / 2.0));
+        self.painted(chip, words, Surface::filled(fill))
             .role("radio")
             .checked(picked)
             .press_scale(0.95)
@@ -413,15 +426,15 @@ impl Theme {
     }
 
     pub fn link(&self, words: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-        row()
+        let link = row()
             .w_full()
             .min_h(54.0)
             .py(8.0)
             .px(self.padding_of_an_option())
             .items_center()
             .justify_between()
-            .radius(self.corner(18.0))
-            .fill(self.tint(0.07))
+            .radius(self.corner(18.0));
+        self.painted(link, words, Surface::filled(self.tint(0.07)))
             .role("button")
             .press_scale(0.98)
             .tap(press)
@@ -439,25 +452,19 @@ impl Theme {
         const WIDTH: f32 = 64.0;
         const PADDING: f32 = 12.0;
         let corner = self.group.map_or(self.corner(18.0), |group| group.corner_at_the_ends);
-        row()
-            .w_full()
-            .px(PADDING)
-            .py(PADDING)
-            .gap(14.0)
-            .items_center()
-            .radius(corner)
-            .fill(self.ground_of_a_choice(false))
+        let link = row().w_full().px(PADDING).py(PADDING).gap(14.0).items_center().radius(corner);
+        self.painted(link, title, Surface::filled(self.ground_of_a_choice(false)))
             .role("button")
             .label(label)
             .press_scale(0.98)
             .tap(press)
-            .child(self.small_picture(picture, 8.0).w(WIDTH))
+            .child(self.small_picture(picture, title, 8.0).w(WIDTH))
             .child(self.title_and_about(title, about))
             .child(Icon::Right.draw(18.0, self.ink))
     }
 
     pub fn field(&self, edit: &TextEdit, hint: &str, lens: impl Fn(&mut State) -> &mut TextEdit + 'static) -> El {
-        text_input(edit, style(self.font, 16.0 * self.times_the_letters, 400.0))
+        let field = text_input(edit, style(self.font, 16.0 * self.times_the_letters, 400.0))
             .key("field")
             .label(hint)
             .placeholder(hint, self.soft_ink(0.7))
@@ -467,8 +474,8 @@ impl Theme {
             .px(16.0)
             .py(14.0)
             .radius(self.corner(16.0))
-            .fill(self.tint(0.12))
-            .on_edit(lens)
+            .on_edit(lens);
+        self.painted(field, hint, Surface::filled(self.tint(0.12)))
     }
 
     pub fn page(&self, cx: &Cx<State>, title: &str, key: &str, content: El) -> El {
@@ -494,8 +501,30 @@ impl Theme {
             .child(col().key("scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body))
     }
 
-    pub fn panel(&self) -> El {
-        col().radius(self.corner_of_a_panel).fill(self.panel_over_the_map.into()).border(1.0, self.panel_edge())
+    pub fn surface_of_the_cities(&self) -> Surface {
+        const LINE_THAT_PARTS_INK_FROM_INK: f32 = 1.4;
+        let surface = Surface::filled(self.bar_and_cities);
+        if self.brush.is_some() {
+            surface.with_an_edge(LINE_THAT_PARTS_INK_FROM_INK, self.panel_edge())
+        } else {
+            surface
+        }
+    }
+
+    pub fn uneven_edges_of_a_picture(&self, name: &str, around: impl Into<Color>) -> Option<El> {
+        self.brush.map(|brush| brush.page_around_a_picture(name, around.into()))
+    }
+
+    pub fn most_it_reaches_in(&self, surface: Surface) -> f32 {
+        self.brush.map_or(0.0, |brush| brush.most_it_reaches_in(surface))
+    }
+
+    pub fn surface_over_the_map(&self) -> Surface {
+        Surface::filled(self.panel_over_the_map).with_an_edge(1.0, self.panel_edge())
+    }
+
+    pub fn panel(&self, name: &str) -> El {
+        self.painted(col().key(name.to_owned()).radius(self.corner_of_a_panel), name, self.surface_over_the_map())
     }
 
     pub fn smallest_print(&self, words: impl Into<String>) -> El {

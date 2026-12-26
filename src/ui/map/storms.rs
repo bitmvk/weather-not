@@ -4,7 +4,7 @@ use super::{Map, Panel, day_in_short};
 use crate::map::{Fix, Layer, Storm};
 use crate::ui::app::State;
 use crate::ui::parts::{FeltPress, Icon, Slides};
-use crate::ui::theme::Theme;
+use crate::ui::theme::{Surface, Theme};
 use crate::units::{Kilometres, UnixSeconds, compass};
 use rune::{Edge, El, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row};
 use std::ops::RangeInclusive;
@@ -69,9 +69,13 @@ pub fn button(s: &State, t: &Theme) -> Option<El> {
         .h(18.0)
         .px(if has_two_digits { 4.0 } else { 6.0 })
         .center()
-        .radius(t.corner(9.0))
-        .fill(t.picked.into())
-        .child(t.title(count.to_string(), 11.0, 800.0, t.ink_on_picked_over_the_map()));
+        .radius(t.corner(9.0));
+    let badge = t.painted(badge, "count of storms", Surface::filled(t.picked)).child(t.title(
+        count.to_string(),
+        11.0,
+        800.0,
+        t.ink_on_picked_over_the_map(),
+    ));
     let button = round_button(t, Icon::Storm, "Tropical systems", |s, _| s.toggle_panel(Panel::AllStorms));
     Some(button.child(badge).slides(Edge::Leading))
 }
@@ -140,9 +144,7 @@ pub fn card(s: &State, t: &Theme, width: f32) -> Option<El> {
         .children(away.map(|(far, city)| t.smallest_print(format!("{far} from {city}"))))
         .children(strongest)
         .child(lines);
-    Some(
-        t.panel().key("storm card").w(width.min(250.0 * t.times_the_letters.max(1.0))).child(head(t, name)).child(body),
-    )
+    Some(t.panel("storm card").w(width.min(250.0 * t.times_the_letters.max(1.0))).child(head(t, name)).child(body))
 }
 
 fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {
@@ -172,11 +174,11 @@ pub fn list(s: &State, t: &Theme, only: Option<&[Arc<str>]>, width: f32) -> El {
         let rows = storms.iter().map(|(storm, fix)| line(s, t, storm, fix, has_to_go_there));
         el().key("storms").w_full().h(height).scroll(ScrollSpec::default()).child(col().w_full().children(rows))
     };
-    t.panel()
-        .key("storm list")
-        .w(width)
-        .child(head(t, t.title(title, 14.5, 800.0, t.ink)))
-        .child(if storms.is_empty() { nothing() } else { rows() })
+    t.panel("storm list").w(width).child(head(t, t.title(title, 14.5, 800.0, t.ink))).child(if storms.is_empty() {
+        nothing()
+    } else {
+        rows()
+    })
 }
 
 fn line(s: &State, t: &Theme, storm: &Storm, fix: &Fix, has_to_go_there: bool) -> El {

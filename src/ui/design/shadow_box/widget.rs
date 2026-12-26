@@ -51,6 +51,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         weight_of_a_name: 500.0,
         thickness_of_a_line: 2.0,
         roundness: 1.0,
+        brush: None,
         emblem: &number_beside_its_sky,
     };
     widget::view(widget, size, look_of_the_widget)

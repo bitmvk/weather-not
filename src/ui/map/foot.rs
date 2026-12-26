@@ -5,8 +5,8 @@ use crate::net::Error;
 use crate::ui::app::State;
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{FeltPress, Icon, Slides, print};
-use crate::ui::theme::{AS_DESIGNED, ChoicesInARow, SizeAndWeight, Theme};
-use rune::{Edge, El, col, el, row};
+use crate::ui::theme::{AS_DESIGNED, ChoicesInARow, SizeAndWeight, Surface, Theme};
+use rune::{Color, Edge, El, col, el, row};
 
 const PADDING: f32 = 6.0;
 const HEIGHT_OF_A_TILE: f32 = 44.0;
@@ -69,7 +69,7 @@ pub fn view(s: &State, t: &Theme, width: f32) -> El {
         Some(Panel::StormsUnderAFinger(only)) => Some(storms::list(s, t, Some(only), beside_the_tape)),
         _ => None,
     };
-    let sheet = || t.panel().key("sheet").w(width).slides(Edge::Bottom).child(sheet(s, t, width - 2.0 * PADDING));
+    let sheet = || t.panel("sheet").w(width).slides(Edge::Bottom).child(sheet(s, t, width - 2.0 * PADDING));
     let room_for_the_storm_button = storms::has_button(s).then(|| el().h(height_for_a_thumb(t)));
     col()
         .key("foot")
@@ -88,8 +88,7 @@ fn failed(t: &Theme, error: &Error) -> El {
         Error::NotCovered => "It is not on the server.",
         Error::Offline(why) | Error::Bad(why) => why,
     };
-    t.panel()
-        .key("failed")
+    t.panel("failed")
         .max_w(230.0 * t.times_the_letters.max(1.0))
         .px(13.0)
         .py(10.0)
@@ -110,8 +109,8 @@ fn credit(style: Style, words: &str) -> El {
 fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
     let kind = s.map.kind;
     let icon = has_room_for_the_icon(width).then(|| topic_icon(kind.topic()).draw(ICON_OF_THE_TOPIC, t.ink));
-    let what_is_on = pill(t, row().px(FROM_THE_SIDES_OF_THE_BUTTON).gap(GAP_IN_THE_BUTTON), height_for_a_thumb(t))
-        .key("Maps and layers")
+    let content = row().px(FROM_THE_SIDES_OF_THE_BUTTON).gap(GAP_IN_THE_BUTTON);
+    let what_is_on = pill(t, "Maps and layers", content, height_for_a_thumb(t))
         .label("Maps and layers")
         .expanded(is_open)
         .press_scale(0.95)
@@ -180,7 +179,8 @@ fn bar(t: &Theme, name: &str, height_of_a_word: f32, radius: f32, words: Vec<El>
         ChoicesInARow::InATrough { corner_of_a_choice } => {
             let radius = corner_of_a_choice.map_or(radius, |corner| t.corner(corner + PADDING_OF_A_BAR));
             let height = height_of_a_word + 2.0 * PADDING_OF_A_BAR;
-            bar.h(height).px(PADDING_OF_A_BAR).radius(radius).fill(t.track()).children(words)
+            let bar = bar.h(height).px(PADDING_OF_A_BAR).radius(radius);
+            t.painted(bar, name, Surface::filled(t.track())).children(words)
         }
         ChoicesInARow::Apart { gap, .. } => bar.gap(gap).children(words),
     }
@@ -208,14 +208,15 @@ impl Word<'_> {
         let Word { icon, name, is_picked, place: [i, count] } = self;
         let (fill, ink) =
             if is_picked { (t.picked.into(), t.ink_on_picked_over_the_map()) } else { (t.ink.alpha(0.0), t.ink) };
+        let painted = |word: El, fill: Color| t.painted(word, name, Surface::filled(fill));
         let word = match t.choices_in_a_row {
-            ChoicesInARow::InATrough { corner_of_a_choice: Some(corner) } => word.radius(corner).fill(fill),
-            ChoicesInARow::InATrough { corner_of_a_choice: None } => word.fill(fill),
+            ChoicesInARow::InATrough { corner_of_a_choice: Some(corner) } => painted(word.radius(corner), fill),
+            ChoicesInARow::InATrough { corner_of_a_choice: None } => painted(word, fill),
             ChoicesInARow::Apart { corner_inside, .. } => {
                 let corner = |is_at_an_end: bool| if is_picked || is_at_an_end { height / 2.0 } else { corner_inside };
                 let (left, right) = (corner(i == 0), corner(i + 1 == count));
                 let fill = if is_picked { fill } else { t.tint(0.07) };
-                word.corners([left, right, right, left]).fill(fill)
+                painted(word.corners([left, right, right, left]), fill)
             }
         };
         word.key(name.to_owned())
@@ -252,14 +253,15 @@ fn switch(s: &State, t: &Theme, layer: Layer, width: f32) -> El {
         Layer::Wind => Some(row().gap(3.0).child(dot(lines != Lines::Off)).child(dot(lines == Lines::Moving))),
         _ => is_on.then(|| disc().child(Icon::Check.draw(8.0, t.panel_over_the_map))),
     };
-    col()
+    let tile = col()
         .key(format!("switch {}", layer.name()))
         .size(width, height_of_a_tile(t))
         .items_center()
         .justify_center()
         .gap(2.0)
-        .radius(t.corner(10.0))
-        .fill(if is_on { t.layer_that_is_on() } else { t.ink.alpha(0.05) })
+        .radius(t.corner(10.0));
+    let ground = if is_on { t.layer_that_is_on() } else { t.ink.alpha(0.05) };
+    t.painted(tile, layer.name(), Surface::filled(ground))
         .role("switch")
         .label(name)
         .checked(is_on)

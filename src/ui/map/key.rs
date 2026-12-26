@@ -1,6 +1,6 @@
 use super::Panel;
 use crate::map::scale::{heat_part, wind_part};
-use crate::map::{By, Element, Kind, Layer, Style, legend};
+use crate::map::{By, Element, Kind, Layer, legend};
 use crate::ui::app::State;
 use crate::ui::parts::{FeltPress, Icon, Slides};
 use crate::ui::theme::Theme;
@@ -37,7 +37,7 @@ pub fn view(s: &State, t: &Theme) -> El {
         .child(scale(s, t, width - LEFT - GAP - RIGHT - ICON))
         .child(if is_open { Icon::Close } else { Icon::Info }.draw(ICON, t.soft_ink(0.85)));
     let more = is_open.then(|| more(s, t).slides(Edge::Top));
-    t.panel().key("key").w(width).child(head).children(more)
+    t.panel("key").w(width).child(head).children(more)
 }
 
 fn how_it_is_known(s: &State) -> &'static str {
@@ -86,14 +86,14 @@ fn scale(s: &State, t: &Theme, width: f32) -> El {
     let end = |words: String| t.print(words, 11.0, 650.0, t.ink);
     let words = row().w_full().justify_between().items_center();
     let words = words.child(end(least)).child(t.smallest_print(how_it_is_known(s))).child(end(most));
-    col().w(width).gap(3.0).child(colors(s.map.kind, s.settings.map_style, parts, width)).child(words)
+    col().w(width).gap(3.0).child(colors(s, t, parts, width)).child(words)
 }
 
-fn colors(kind: Kind, style: Style, parts: Range<f32>, width: f32) -> El {
+fn colors(s: &State, t: &Theme, parts: Range<f32>, width: f32) -> El {
     const STEPS: usize = 48;
     const HEIGHT: f32 = 6.0;
     const OVERLAP_TO_LEAVE_NO_GAPS: f32 = 0.5;
-    let color = legend(kind, style);
+    let color = legend(s.map.kind, s.settings.map_style);
     let step = |shape: Shape, i: usize| {
         let [from, to] = [i, i + 1].map(|i| i as f32 / STEPS as f32);
         let color = color(parts.start + (parts.end - parts.start) * from);
@@ -101,7 +101,10 @@ fn colors(kind: Kind, style: Style, parts: Range<f32>, width: f32) -> El {
         shape.line([from * width, HEIGHT / 2.0], [end, HEIGHT / 2.0], HEIGHT, LineCap::Butt, color.into())
     };
     let shape = (0..STEPS).fold(Shape::new(), step);
-    el().size(width, HEIGHT).clip_rounded(HEIGHT / 2.0).child(canvas(shape).size(width, HEIGHT))
+    el().size(width, HEIGHT)
+        .clip_rounded(HEIGHT / 2.0)
+        .child(canvas(shape).size(width, HEIGHT))
+        .children(t.uneven_edges_of_a_picture("scale", t.panel_over_the_map))
 }
 
 fn map_in_words(kind: Kind) -> &'static str {

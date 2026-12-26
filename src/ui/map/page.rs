@@ -143,28 +143,21 @@ fn back_to_now(s: &State, t: &Theme) -> Option<El> {
     let now = map.times().closest_to_now(s.now);
     let is_away = !map.tape.is_playing() && map.tape.goal().unwrap_or(map.time_shown(s.now)) != now;
     is_away.then(|| {
-        pill(t, el().w(tape::WIDTH).center().press_scale(0.9), height_of_a_small_button(t))
-            .key("Now")
+        pill(t, "Now", el().w(tape::WIDTH).center().press_scale(0.9), height_of_a_small_button(t))
             .label("Back to now")
             .tap(move |s, tx| s.glide_to(now, tx))
             .child(t.print("Now", 13.0, 700.0, t.ink))
     })
 }
 
-pub fn pill(t: &Theme, content: El, height: f32) -> El {
-    content
-        .h(height)
-        .items_center()
-        .radius(t.half_of_its_height(height / 2.0))
-        .fill(t.panel_over_the_map.into())
-        .border(1.0, t.panel_edge())
-        .role("button")
+pub fn pill(t: &Theme, name: &str, content: El, height: f32) -> El {
+    let pill = content.key(name.to_owned()).h(height).items_center().radius(t.half_of_its_height(height / 2.0));
+    t.painted(pill, name, t.surface_over_the_map()).role("button")
 }
 
 pub fn round_button(t: &Theme, icon: Icon, label: &str, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
     let height = height_for_a_thumb(t);
-    pill(t, el().w(height).center().press_scale(0.9), height)
-        .key(label.to_owned())
+    pill(t, label, el().w(height).center().press_scale(0.9), height)
         .label(label)
         .tap(press)
         .child(icon.draw(20.0, t.ink))

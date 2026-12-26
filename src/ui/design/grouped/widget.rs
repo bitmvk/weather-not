@@ -2,11 +2,13 @@ use super::{LEAST_FOR_A_FINGER, Letters, Pair, Size};
 use crate::barry::{Scene, read_aloud};
 use crate::interpolation::curve_past_hours;
 use crate::report::Headline;
+use crate::ui::brush::Brush;
 use crate::ui::design::chart::{likely_range, values_under_a_label};
 use crate::ui::face::{Face, Part, on_tap, sheet, temperatures_of};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{Icon, SkyInks, sky_icon_in};
 use crate::ui::sky;
+use crate::ui::theme::Surface;
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::units::{Celsius, Extent, ZeroToOne};
 use crate::weather::forecast::temperatures;
@@ -49,6 +51,7 @@ pub struct Look<'a> {
     pub weight_of_a_name: f32,
     pub thickness_of_a_line: f32,
     pub roundness: ZeroToOne,
+    pub brush: Option<Brush>,
     pub emblem: &'a dyn Fn(&Look, Reading, [f32; 2]) -> El,
 }
 
@@ -74,6 +77,10 @@ impl<'a> Look<'a> {
             emblem: &number_beside_its_sky,
             ..self
         }
+    }
+
+    fn painted(&self, el: El, name: &str, ground: impl Into<Color>) -> El {
+        Surface::filled(ground).under(el, name, self.brush)
     }
 
     fn height_of_a_headline(&self, words: &str, size: Size, width: f32) -> f32 {
@@ -222,7 +229,8 @@ impl Page<'_> {
         let padding = if is_a_sign { PADDING_OF_A_SIGN } else { 0.0 };
         let room = [(width - 2.0 * padding).max(1.0), (height - 2.0 * padding).max(1.0)];
         let part = col().w(width).h(height).gap(GAP_ABOVE_A_REMARK).px(padding).py(padding);
-        let part = if is_a_sign { part.radius(16.0 * look.roundness).fill(inks.ground.into()) } else { part };
+        let part =
+            if is_a_sign { look.painted(part.radius(16.0 * look.roundness), "warning", inks.ground) } else { part };
         let part = if is_a_sign || self.is_mostly_words() { part.justify_center() } else { part };
         on_tap(part, tap, label).children(look.headline_and_remark([&words, remark], inks, room))
     }
@@ -401,9 +409,10 @@ impl Page<'_> {
         let range = el()
             .absolute(0.0, from.min(tall - WIDE))
             .size(WIDE, (to - from).max(WIDE))
-            .radius(WIDE / 2.0 * self.look.roundness)
-            .fill(self.look.accent.into());
-        el().py(3.0).child(el().size(WIDE, tall).radius(WIDE / 2.0 * self.look.roundness).fill(track).child(range))
+            .radius(WIDE / 2.0 * self.look.roundness);
+        let range = self.look.painted(range, &format!("from {low} to {high}"), self.look.accent);
+        let whole = el().size(WIDE, tall).radius(WIDE / 2.0 * self.look.roundness);
+        el().py(3.0).child(self.look.painted(whole, "track", track).child(range))
     }
 
     fn graph(&self) -> El {
@@ -436,9 +445,15 @@ impl Page<'_> {
         let (temps, margins) = (hourly(|hour| hour.temp), hourly(|hour| hour.margin.unwrap_or(0.0)));
         let spot = |[x, temp]: [f32; 2]| [x, y(temp)];
         let band = Shape::new().triangles(likely_range(&temps, &margins, spot), [look.track]);
-        let line = temps.windows(2).fold(Shape::new(), |shape, pair| {
-            shape.line(spot(pair[0]), spot(pair[1]), look.thickness_of_a_line, LineCap::Round, look.accent.into())
-        });
+        let line = match look.brush {
+            Some(brush) => {
+                let spots: Vec<[f32; 2]> = temps.iter().map(|&temp| spot(temp)).collect();
+                brush.line_through(&spots, look.thickness_of_a_line, look.accent.into())
+            }
+            None => temps.windows(2).fold(Shape::new(), |shape, pair| {
+                shape.line(spot(pair[0]), spot(pair[1]), look.thickness_of_a_line, LineCap::Round, look.accent.into())
+            }),
+        };
         let mut ends_at = 0;
         let nights = hours.chunk_by(|a, b| face.report.is_dark(a) == face.report.is_dark(b)).filter_map(|part| {
             const HOURS_OF_TWILIGHT: f32 = 1.5;
@@ -454,7 +469,8 @@ impl Page<'_> {
             const STRENGTH: f32 = 0.35;
             let tall = (height - foot - top) * 0.5 * hour.chance.filter(|_| hour.wetness() > 0.0)?;
             let bar = el().absolute((i as f32 + 0.2) * wide, height - foot - tall).size(wide * 0.6, tall);
-            Some(bar.radius(wide * 0.2 * look.roundness).fill(look.accent.alpha(STRENGTH)))
+            let bar = bar.radius(wide * 0.2 * look.roundness);
+            Some(look.painted(bar, &face.report.name_of(hour), look.accent.alpha(STRENGTH)))
         });
         let left_and_right_of = |words: &str, size: Size, x: f32| {
             let wide = look.letters.width(words, size).ceil();
@@ -475,10 +491,8 @@ impl Page<'_> {
             let tag = (!face.widget.choice.see_through).then(|| {
                 const BESIDE_THE_WORDS: f32 = 4.0;
                 let wide = right - left + 2.0 * BESIDE_THE_WORDS;
-                el().absolute(left - BESIDE_THE_WORDS, top)
-                    .size(wide, HEIGHT_OF_A_LABEL)
-                    .radius(2.0 * look.roundness)
-                    .fill(look.ground.into())
+                let tag = el().absolute(left - BESIDE_THE_WORDS, top).size(wide, HEIGHT_OF_A_LABEL);
+                look.painted(tag.radius(2.0 * look.roundness), &words, look.ground)
             });
             el().absolute(0.0, 0.0).children(tag).child(label(words, size, look.inks.ink, x, top))
         });

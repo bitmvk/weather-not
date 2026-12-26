@@ -1,5 +1,6 @@
 pub mod app;
 mod bar;
+mod brush;
 mod demo;
 mod design;
 mod desk;

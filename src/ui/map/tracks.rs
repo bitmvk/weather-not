@@ -183,8 +183,7 @@ impl Tag<'_> {
         let words = |words: &str| print(words, 12.0, 700.0, t.ink);
         let (name, arrow) = (words(&self.storm.name), words(way.arrow()));
         let [first, last] = if let Way::Right = way { [name, arrow] } else { [arrow, name] };
-        pill(t, row().px(9.0).gap(5.0), HEIGHT_OF_A_TAG)
-            .key(format!("tag {id}"))
+        pill(t, &format!("tag {id}"), row().px(9.0).gap(5.0), HEIGHT_OF_A_TAG)
             .label(format!("Go to {}", self.storm.name))
             .press_scale(0.94)
             .tap(move |s, tx| s.go_to_storm(id.clone(), tx))

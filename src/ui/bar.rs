@@ -56,15 +56,19 @@ pub fn cities(s: &State, cx: &Cx<State>) -> Vec<El> {
         .label("Close the city list")
         .tap(|s, _| s.close_cities());
     let list = if s.search.is_typing() { found(s, t, State::add_place) } else { saved(s, t) };
+    let past_the_page = t.most_it_reaches_in(t.surface_of_the_cities());
     let sheet = col()
         .key("cities")
-        .pin(Some(0.0), None, Some(0.0), Some(0.0))
+        .pin(Some(-past_the_page), None, Some(-past_the_page), Some(-past_the_page))
         .max_h(cx.window_size().1 - top - 24.0)
-        .radius(t.corner(28.0))
-        .fill(t.bar_and_cities.into())
-        .px(20.0)
+        .radius(t.corner(28.0));
+    let sheet = t
+        .painted(sheet, "cities", t.surface_of_the_cities())
+        .px(20.0 + past_the_page)
         .pt(20.0)
-        .pb((bottom + t.navigation_bar_on_every_main_page.unwrap_or(0.0)).max(cx.keyboard_inset()) + 14.0)
+        .pb((bottom + t.navigation_bar_on_every_main_page.unwrap_or(0.0)).max(cx.keyboard_inset())
+            + 14.0
+            + past_the_page)
         .gap(10.0)
         .transition(Transition::move_edge(Edge::Bottom))
         .on_press(keep_taps_from_the_veil)
