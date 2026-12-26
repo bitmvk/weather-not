@@ -20,7 +20,7 @@ use super::{Design, Seconds};
 use crate::barry::Conditions;
 use crate::ui::app::State;
 use crate::ui::palette::rgb;
-use crate::ui::parts::family;
+use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
 use dots::Album;
 use lettering::Typist;
@@ -100,6 +100,7 @@ fn theme(s: &State) -> Theme {
         least_for_a_finger: 0.0,
         least_letters: 0.0,
         margin: 20.0,
+        arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: colors.quiet(),

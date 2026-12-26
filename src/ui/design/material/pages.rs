@@ -202,7 +202,7 @@ fn empty_sky(look: Look, cx: &Cx<State>) -> (El, RoomAroundTheReading) {
 }
 
 fn barrys_line(look: Look, head: &[String], tail: &str) -> El {
-    let on_it = look.roles.primary_container;
+    let on_it = look.roles.barry;
     let card = look
         .card(on_it)
         .px(PADDING_OF_A_HEADLINE)
@@ -287,12 +287,13 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
     let roles = look.roles;
     let words = match report.headline() {
         Headline::Warning { title, remark: advice } => {
-            let ink = roles.error_container.ink;
+            let ink = roles.warning.ink;
             beside_the_edges(
-                severe_sign_that_opens_the_warnings(look.card(roles.error_container), title, advice)
+                severe_sign_that_opens_the_warnings(look.card(roles.warning), title, advice)
                     .px(PADDING_OF_A_HEADLINE)
                     .py(PADDING_OF_A_HEADLINE)
                     .gap(8.0)
+                    .child(Icon::Warning.draw(28.0, ink))
                     .child(look.tell_large(title, HEADLINE, ink))
                     .child(look.tell(advice, BODY_LARGE, ink)),
             )

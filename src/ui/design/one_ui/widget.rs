@@ -21,7 +21,7 @@ const HEADLINES: &[Size] = &[
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let sky = widget::sky_over(widget);
     let colours = Colours::of(&widget.phone.appearance, &sky);
-    let Colours { page, ink, quiet, accent, .. } = colours;
+    let Colours { page, ink, quiet, .. } = colours;
     let on_the_sky = Pair { ground: page, ink, quiet };
     let look = widget::Look {
         letters: Letters { family: family::ONE_UI, times: 1.0 },
@@ -33,7 +33,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
             )
         },
         inks: on_the_sky,
-        accent,
+        accent: colours.rain_in_words,
         track: colours.track.into(),
         sky: colours.icons,
         warning: Pair { ground: page, ink: colours.warning, quiet },

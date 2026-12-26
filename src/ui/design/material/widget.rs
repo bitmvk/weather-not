@@ -30,7 +30,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         accent: roles.primary.ground,
         track: roles.secondary_container.ground.into(),
         sky: roles.icons,
-        warning: words_on(roles.error_container),
+        warning: words_on(roles.warning),
         now: Some(words_on(roles.primary_container)),
         headlines_from_the_largest: HEADLINES,
         number: Size::new(36.0, 44.0, 700.0),

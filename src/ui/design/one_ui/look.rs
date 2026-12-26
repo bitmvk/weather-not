@@ -38,9 +38,11 @@ pub struct Colours {
     pub line: Rgb,
     pub track: Rgb,
     pub accent: Rgb,
+    pub rain_in_words: Rgb,
     pub button: OnIts,
     pub card: Rgb,
     pub warning: Rgb,
+    pub ground_of_a_warning: Rgb,
     pub advisory: Rgb,
     pub picked: Rgb,
     pub gold: Rgb,
@@ -73,7 +75,7 @@ const LIGHT: Colours = Colours {
     sky: [WHITE; 3],
     page: rgb(0xF6F6F8),
     block: WHITE,
-    strength_of_a_block: 0.56,
+    strength_of_a_block: 0.7,
     plain_block: WHITE,
     pill: WHITE,
     ink: rgb(0x17171A),
@@ -81,13 +83,15 @@ const LIGHT: Colours = Colours {
     line: rgb(0xE6E6EA),
     track: rgb(0xD7E6F8),
     accent: rgb(0x0072DE),
+    rain_in_words: rgb(0x00438A),
     button: OnIts { ground: rgb(0x0072DE), ink: WHITE },
     card: WHITE,
     warning: rgb(0xA31212),
+    ground_of_a_warning: rgb(0xFBDAD7),
     advisory: rgb(0x6B3D00),
     picked: rgb(0xE9E9EE),
     gold: rgb(0xA35C00),
-    icons: SkyInks { cloud: rgb(0x4F6F94), rain: rgb(0x0068D0), gold: rgb(0xB26200) },
+    icons: SkyInks { cloud: rgb(0x4F6F94), rain: rgb(0x0068D0), gold: rgb(0x9E5600) },
 };
 
 const DARK: Colours = Colours {
@@ -102,9 +106,11 @@ const DARK: Colours = Colours {
     line: rgb(0x343438),
     track: rgb(0x24384F),
     accent: rgb(0x74B4FF),
+    rain_in_words: rgb(0x9CCBFF),
     button: OnIts { ground: rgb(0x3E91FF), ink: rgb(0x000000) },
     card: rgb(0x36363B),
     warning: rgb(0xFFB4AB),
+    ground_of_a_warning: rgb(0x5C1A18),
     advisory: rgb(0xFFCB80),
     picked: rgb(0x323236),
     gold: rgb(0xFFD27A),
@@ -117,7 +123,7 @@ impl Colours {
             if appearance.is_dark { (&DARK_SKIES, DARK, 0.1) } else { (&LIGHT_SKIES, LIGHT, 0.72) };
         let sky @ [_, middle, foot] = skies.under(sky);
         let plain_block = middle.mix(WHITE, white_in_a_block);
-        let block = if appearance.is_dark { foot.mix(rgb(0), 0.5) } else { WHITE };
+        let block = if appearance.is_dark { foot.mix(rgb(0), 0.5) } else { middle.mix(WHITE, 0.6) };
         Colours {
             sky,
             page: foot,
@@ -225,6 +231,11 @@ mod tests {
                         const LEAST_FOR_AN_ICON: f32 = 3.0;
                         read(ink, ground, LEAST_FOR_AN_ICON);
                     }
+                }
+                read(colours.warning, colours.ground_of_a_warning, LEAST);
+                read(colours.ink, colours.ground_of_a_warning, LEAST);
+                for ground in &colours.sky[1..] {
+                    read(colours.rain_in_words, *ground, LEAST);
                 }
                 read(colours.button.ink, colours.button.ground, LEAST);
             }

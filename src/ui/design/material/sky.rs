@@ -1,5 +1,6 @@
 use super::shapes::Outline;
 use crate::appearance::Appearance;
+use crate::ui::design::chart::mesh_as_a_fill_leaves_notches_in_a_tall_curve;
 use crate::ui::design::grouped::Climate;
 use crate::ui::palette::{Mood, Rgb, rgb};
 use crate::ui::sky;
@@ -102,11 +103,12 @@ fn crescent(shape: Shape, [x, y]: [f32; 2], across: f32, color: Rgb) -> Shape {
     let horn_on_the_bite = ((1.0 - away * away - BITE * BITE) / (2.0 * away * BITE)).acos();
     let arc = |from: f32, i: usize| from + (TAU - 2.0 * from) * i as f32 / STEPS as f32 + TOWARDS_THE_BITE;
     let outside = (0..=STEPS).map(|i| arc(horn_on_the_moon, i)).map(|turn| [turn.cos(), turn.sin()]);
-    let inside = (0..=STEPS).rev().map(|i| arc(horn_on_the_bite, i)).map(|turn| {
+    let inside = (0..=STEPS).map(|i| arc(horn_on_the_bite, i)).map(|turn| {
         [away * TOWARDS_THE_BITE.cos() + BITE * turn.cos(), away * TOWARDS_THE_BITE.sin() + BITE * turn.sin()]
     });
-    let points: Vec<_> = outside.chain(inside).map(|[dx, dy]| [x + dx * radius, y + dy * radius]).collect();
-    shape.fill(points, color.into())
+    let place = |[dx, dy]: [f32; 2]| [x + dx * radius, y + dy * radius];
+    let [outside, inside] = [outside.map(place).collect::<Vec<_>>(), inside.map(place).collect()];
+    shape.triangles(mesh_as_a_fill_leaves_notches_in_a_tall_curve(&outside, &inside, |_| true), [color.into()])
 }
 
 fn bolt(shape: Shape, [x, y]: [f32; 2], tall: f32, color: Rgb) -> Shape {
@@ -148,7 +150,8 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
     };
     let middle_of_the_sun = [width - 6.0, top_of_the_reading + 48.0];
     let mut shape = Shape::new();
-    if effects.sun > 0.0 {
+    let is_overcast = !matches!(look.mood, Mood::Clear | Mood::Hot);
+    if effects.sun > 0.0 && !look.sun.is_down() {
         shape = RINGS_AROUND_THE_SUN.iter().fold(shape, |shape, &across| {
             shape.fill(Outline::COOKIE_OF_TWELVE.around(middle_of_the_sun, across), colours.ring)
         });
@@ -162,26 +165,24 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
                 .into_iter()
                 .fold(shape, |shape, spot| sparkle(shape, spot, across * size_at_a_side, falling))
         });
-        shape = crescent(shape, [width - 104.0, top_of_the_reading - 46.0], 62.0, bright);
+    }
+    if effects.stars > 0.0 || (look.sun.is_down() && !is_overcast) {
+        const MOON: Rgb = rgb(0xFFE9A8);
+        shape = crescent(shape, [width - 104.0, top_of_the_reading - 46.0], 62.0, MOON);
     }
     if look.mood == Mood::Fog {
         const BANDS: [[f32; 2]; 5] = [[0.9, 0.05], [0.55, 0.22], [1.0, 0.42], [0.6, 0.62], [0.85, 0.82]];
-        return BANDS
-            .iter()
-            .enumerate()
-            .fold(Some(shape), |shape, (i, &[reach, down])| {
-                let color = if i.is_multiple_of(2) { plain } else { bright };
-                let thick = 18.0 * size_at_a_side;
-                let stripes = both_sides(&[[reach, down]]);
-                stripes.into_iter().fold(shape, |shape, [x, y]| {
-                    let (edge, x) =
-                        if x < width / 2.0 { (-20.0, x - thick / 2.0) } else { (width + 20.0, x + thick / 2.0) };
-                    shape.map(|shape| shape.line([edge, y], [x, y], thick, LineCap::Round, color.into()))
-                })
-            })
-            .map_or_else(el, on_the_whole_top);
+        let thick = 18.0 * size_at_a_side;
+        for (i, &band) in BANDS.iter().enumerate() {
+            let color = if i.is_multiple_of(2) { plain } else { bright };
+            for [x, y] in both_sides(&[band]) {
+                let (edge, x) =
+                    if x < width / 2.0 { (-20.0, x - thick / 2.0) } else { (width + 20.0, x + thick / 2.0) };
+                shape = shape.line([edge, y], [x, y], thick, LineCap::Round, color.into());
+            }
+        }
+        return on_the_whole_top(shape);
     }
-    let is_overcast = !matches!(look.mood, Mood::Clear | Mood::Hot);
     if is_overcast {
         let wide = (side * 1.5).min(130.0);
         let mut clouds = vec![([0.3, 0.2], 0.9, colours.far_cloud), ([-0.3, 0.12], 1.0, pale)];
@@ -273,7 +274,8 @@ mod tests {
                     roles.secondary_container,
                     roles.tertiary_container,
                     roles.sun_container,
-                    roles.error_container,
+                    roles.barry,
+                    roles.warning,
                 ];
                 for OnIts { ground, ink } in containers {
                     assert!(ink.contrast(ground) >= LEAST, "{what}: {ink:?} on {ground:?} {}", ink.contrast(ground));

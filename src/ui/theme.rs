@@ -21,6 +21,7 @@ pub struct Theme {
     pub least_for_a_finger: f32,
     pub least_letters: f32,
     pub margin: f32,
+    pub arrow_back: Icon,
     pub navigation_bar_on_every_main_page: Option<f32>,
     pub colours_instead_of_shades: Option<WholeColours>,
 }
@@ -313,7 +314,7 @@ impl Theme {
 
     pub fn page(&self, cx: &Cx<State>, title: &str, key: &str, content: El) -> El {
         let [top, _, bottom, _] = cx.safe_area();
-        let back = self.icon_button(Icon::Back, "Back", |s, _| {
+        let back = self.icon_button(self.arrow_back, "Back", |s, _| {
             s.back();
         });
         let (size, weight) = self.titles.of_a_page;

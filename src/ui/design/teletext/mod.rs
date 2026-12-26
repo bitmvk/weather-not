@@ -9,7 +9,7 @@ mod widget_table;
 use super::Design;
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, rgb};
-use crate::ui::parts::{family, style};
+use crate::ui::parts::{Icon, family, style};
 use crate::ui::theme::{Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
 use rune::tok::TextStyle;
 use rune::{El, col, el, row, text};
@@ -61,6 +61,7 @@ fn theme(_: &State) -> Theme {
         least_for_a_finger: 0.0,
         least_letters: 0.0,
         margin: 20.0,
+        arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: CYAN,

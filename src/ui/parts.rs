@@ -73,7 +73,7 @@ fn felt(el: El, haptic: Haptic, press: impl Fn(&mut State, &mut Tx) + 'static) -
 
 const GRID: f32 = 24.0;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Icon {
     Sliders,
     Globe,

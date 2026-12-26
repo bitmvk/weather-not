@@ -49,7 +49,8 @@ pub struct Roles {
     pub secondary_container: OnIts,
     pub tertiary_container: OnIts,
     pub sun_container: OnIts,
-    pub error_container: OnIts,
+    pub barry: OnIts,
+    pub warning: OnIts,
     pub gold: Rgb,
     pub icons: SkyInks,
 }
@@ -73,7 +74,7 @@ impl Roles {
         Roles {
             page: foot,
             item: tone(&p.neutral, 99.0, 22.0).mix(top, if *is_dark { TINT_OF_AN_ITEM } else { TINT_OF_AN_ITEM / 3.0 }),
-            card: tone(&p.neutral, 99.0, 9.0).mix(foot, if *is_dark { 0.3 } else { 0.06 }),
+            card: tone(&p.neutral, 99.0, 14.0).mix(foot, if *is_dark { 0.3 } else { 0.06 }),
             sheet: foot.mix(tone(&p.neutral, 98.0, 6.0), 0.4),
             on_surface: tone(&p.neutral, 10.0, 90.0),
             on_surface_variant: tone(&p.neutral_variant, 20.0, 90.0),
@@ -87,7 +88,11 @@ impl Roles {
             secondary_container: container(&p.secondary),
             tertiary_container: container(&p.tertiary),
             sun_container: OnIts { ground: either(0xFFE08A, 0x574400), ink: either(0x2E2200, 0xFFE08A) },
-            error_container: OnIts { ground: either(0xF9DEDC, 0x8C1D18), ink: either(0x410E0B, 0xF9DEDC) },
+            barry: OnIts {
+                ground: with_the_weather(tone(&p.primary, 80.0, 30.0)),
+                ink: with_the_weather(tone(&p.primary, 10.0, 90.0)),
+            },
+            warning: OnIts { ground: either(0xA8201A, 0x8C1D18), ink: either(0xFFFFFF, 0xF9DEDC) },
             gold: either(0x8A5A00, 0xFFD27A),
             icons: SkyInks {
                 cloud: either(0x4F6F94, 0xA9C4E4),
@@ -122,7 +127,7 @@ impl Look {
             padding: PADDING,
             inks: on_a_card,
             accent: roles.primary.ground,
-            track: roles.secondary_container.ground,
+            track: roles.card.mix(roles.primary.ground, 0.24),
             sky: roles.icons,
             strength_of_a_ground: 1.0,
             corner: 28.0,

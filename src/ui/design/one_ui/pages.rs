@@ -84,7 +84,7 @@ impl Look {
         let solid_from = (HEIGHT_OF_A_FADE / height).min(1.0);
         el().pin(Some(0.0), None, Some(0.0), Some(0.0))
             .h(height)
-            .linear_gradient(PI, [(0.0, foot.alpha(0.0)), (solid_from, foot.alpha(0.94)), (1.0, foot.into())])
+            .linear_gradient(PI, [(0.0, foot.alpha(0.0)), (solid_from, foot.into()), (1.0, foot.into())])
     }
 }
 
@@ -112,7 +112,7 @@ fn page_over_the_sky(look: Look, cx: &Cx<State>, shown: Shown, reading: El, bloc
     let fade = el()
         .pin(Some(0.0), Some(0.0), Some(0.0), None)
         .h(top + APP_BAR + 8.0)
-        .linear_gradient(PI, [(0.0, upper.into()), (0.5, upper.alpha(0.8)), (1.0, upper.alpha(0.0))])
+        .linear_gradient(PI, [(0.0, upper.into()), (0.45, upper.into()), (1.0, upper.alpha(0.0))])
         .live_opacity(&weather.share_of_the_bar_over_the_page);
     let title = look.letters_in_a_bar().say(title, TITLE_IN_THE_BAR, look.colours.ink).truncate();
     let title = row().px(PADDING).items_center().child(title.shrink());
@@ -278,7 +278,9 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
     let words = match report.headline() {
         Headline::Warning { title, remark: advice } => beside_the_edges(
             severe_sign_that_opens_the_warnings(look.block(), title, advice)
+                .fill(colours.ground_of_a_warning.into())
                 .gap(4.0)
+                .child(Icon::Warning.draw(24.0, colours.warning))
                 .child(look.tell_large(title, TITLE_OF_THE_PAGE, colours.warning))
                 .child(look.tell(advice, BODY, colours.ink)),
         ),

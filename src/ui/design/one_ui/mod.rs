@@ -5,7 +5,7 @@ mod widget;
 use super::Design;
 use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
 use crate::ui::app::State;
-use crate::ui::parts::family;
+use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Colours, MARGIN, SUB_HEADER, TITLE_IN_THE_BAR};
 
@@ -56,6 +56,7 @@ fn theme(s: &State) -> Theme {
         least_for_a_finger: LEAST_FOR_A_FINGER,
         least_letters: 11.0,
         margin: MARGIN,
+        arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,
         colours_instead_of_shades: Some(WholeColours {
             quiet_words: colours.quiet,
