@@ -427,9 +427,14 @@ impl Page<'_> {
         let line = temps.windows(2).fold(Shape::new(), |shape, pair| {
             shape.line(spot(pair[0]), spot(pair[1]), look.thickness_of_a_line, LineCap::Round, look.accent.into())
         });
-        let nights = hours.iter().enumerate().filter(|(_, hour)| face.report.is_dark(hour)).map(|(i, _)| {
+        let mut ends_at = 0;
+        let nights = hours.chunk_by(|a, b| face.report.is_dark(a) == face.report.is_dark(b)).filter_map(|part| {
             const STRENGTH: f32 = 0.06;
-            el().absolute(i as f32 * wide, top).size(wide, height - top).fill(look.inks.ink.alpha(STRENGTH))
+            const CORNER: f32 = 12.0;
+            ends_at += part.len();
+            let left = (ends_at - part.len()) as f32 * wide;
+            let night = el().absolute(left, top).size(part.len() as f32 * wide, height - foot - top);
+            face.report.is_dark(&part[0]).then(|| night.radius(CORNER).fill(look.inks.ink.alpha(STRENGTH)))
         });
         let rain = hours.iter().enumerate().filter_map(|(i, hour)| {
             const STRENGTH: f32 = 0.35;

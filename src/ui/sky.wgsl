@@ -68,6 +68,20 @@ fn away_from_a_stroke(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
     return distance(p, mix(a, b, along));
 }
 
+fn round_cloud(p: vec2<f32>) -> f32 {
+    let puffs = min(min(distance(p, vec2<f32>(-28.0, 2.0)) - 21.0, distance(p, vec2<f32>(4.0, -10.0)) - 32.0), distance(p, vec2<f32>(36.0, 4.0)) - 20.0);
+    let foot = away_from_a_stroke(p, vec2<f32>(-36.0, 13.0), vec2<f32>(44.0, 13.0)) - 14.0;
+    return 1.0 - smoothstep(-3.0, 4.0, min(puffs, foot));
+}
+
+fn banks_of_fog(p: vec2<f32>, t: f32) -> f32 {
+    let drift = vec2<f32>(5.0 * sin(t * 0.3), 0.0);
+    let upper = away_from_a_stroke(p - drift, vec2<f32>(-34.0, -26.0), vec2<f32>(26.0, -26.0));
+    let middle = away_from_a_stroke(p + drift, vec2<f32>(-22.0, 0.0), vec2<f32>(46.0, 0.0));
+    let lower = away_from_a_stroke(p - drift, vec2<f32>(-40.0, 26.0), vec2<f32>(18.0, 26.0));
+    return 1.0 - smoothstep(4.0, 9.0, min(min(upper, middle), lower));
+}
+
 fn lightning_bolt(p: vec2<f32>) -> f32 {
     var bends = array<vec2<f32>, 6>(vec2<f32>(6.0, 0.0), vec2<f32>(-12.0, 38.0), vec2<f32>(4.0, 50.0), vec2<f32>(-16.0, 92.0), vec2<f32>(-2.0, 102.0), vec2<f32>(-20.0, 146.0));
     var away = 1000.0;
@@ -120,7 +134,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         c = mix(c, vec3<f32>(0.93, 0.95, 1.0), star * step(0.62, a) * twinkle * 0.85 * stars);
     }
 
-    let moon = rune_param(STARS) * in_sight * softness;
+    let moon = rune_param(MOON) * in_sight * softness;
     if (moon > 0.0) {
         let centre = beside_the_reading;
         let from_the_moon = distance(p, centre);
@@ -145,6 +159,19 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         c = mix(c, vec3<f32>(0.86, 0.89, 0.91), smoothstep(0.3, 0.8, n) * mix(0.22, mix(0.1, 0.22, is_a_light_sky), softness) * fog);
     }
 
+    let falls_or_flashes = max(max(rune_param(RAIN), rune_param(SNOW)), rune_param(LIGHTNING));
+    let middle_of_the_cloud = beside_the_reading - vec2<f32>(0.0, 34.0 * step(0.01, falls_or_flashes));
+    var before_what_falls = 0.0;
+    if (softness > 0.0) {
+        let q = p - middle_of_the_cloud;
+        before_what_falls = round_cloud(q) * smoothstep(0.35, 0.8, rune_param(CLOUD)) * (1.0 - step(0.01, fog)) * in_sight;
+        let lit_from_above = smoothstep(34.0, -44.0, q.y);
+        let strength = mix(0.2 + 0.28 * lit_from_above, 0.5 + 0.38 * lit_from_above, is_a_light_sky);
+        c = mix(c, vec3<f32>(0.95, 0.97, 1.0), before_what_falls * strength);
+        c = mix(c, vec3<f32>(0.95, 0.97, 1.0), banks_of_fog(q, t) * mix(0.4, 0.7, is_a_light_sky) * fog);
+    }
+    let falling_below_the_cloud = falling * (1.0 - before_what_falls);
+
     let wind = rune_param(WIND) * in_sight;
     if (wind > 0.0) {
         let lane = floor(p.y / 34.0);
@@ -155,14 +182,14 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         c = mix(c, vec3<f32>(1.0), gust * (1.0 - smoothstep(0.3, 1.2, abs(p.y - y))) * 0.32 * wind);
     }
 
-    let rain = rune_param(RAIN) * falling;
+    let rain = rune_param(RAIN) * falling_below_the_cloud;
     if (rain > 0.0) {
         let near = sheet_of_rain(p, t, 21.0, 19.0, 640.0, slant, 1.0);
         let far = sheet_of_rain(p, t, 13.0, 12.0, 430.0, slant, 7.0);
         c = mix(c, RAIN_INK, clamp(near * 0.36 + far * 0.2, 0.0, 1.0) * rain);
     }
 
-    let snow = rune_param(SNOW) * falling;
+    let snow = rune_param(SNOW) * falling_below_the_cloud;
     if (snow > 0.0) {
         let near = sheet_of_snow(p, t, 62.0, 2.9, 46.0, slant, 2.0);
         let mid = sheet_of_snow(p, t, 40.0, 2.0, 31.0, slant, 11.0);
@@ -176,7 +203,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         let since = t - turn * SECONDS_BETWEEN_FLASHES - 1.0 - 3.0 * hash_alike_on_every_chip(vec2<f32>(turn, 2.0));
         let dim_slow_flash = smoothstep(0.0, 0.08, since) * exp(-max(since, 0.0) * 4.0);
         c = mix(c, vec3<f32>(0.86, 0.88, 1.0), dim_slow_flash * 0.3 * lightning * (1.0 - in.uv.y * 0.6) * (1.0 - softness));
-        let bolt = lightning_bolt((p - beside_the_reading + vec2<f32>(0.0, 66.0)) * 1.25);
+        let bolt = lightning_bolt((p - beside_the_reading + vec2<f32>(0.0, 14.0)) * 1.55) * (1.0 - before_what_falls);
         c = mix(c, vec3<f32>(1.0, 0.93, 0.7), bolt * lightning * softness);
     }
 

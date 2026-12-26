@@ -166,7 +166,7 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
                 .fold(shape, |shape, spot| sparkle(shape, spot, across * size_at_a_side, falling))
         });
     }
-    if effects.stars > 0.0 || (look.sun.is_down() && !is_overcast) {
+    if look.has_the_moon_out() {
         const MOON: Rgb = rgb(0xFFE9A8);
         shape = crescent(shape, [width - 104.0, top_of_the_reading - 46.0], 62.0, MOON);
     }

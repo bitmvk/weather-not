@@ -125,6 +125,10 @@ impl Look {
         Look { mood, sky: mood.sky(sun), sun, effects }
     }
 
+    pub fn has_the_moon_out(&self) -> bool {
+        self.effects.stars > 0.0 || (self.sun.is_down() && matches!(self.mood, Mood::Clear | Mood::Hot))
+    }
+
     pub fn ink(&self) -> Rgb {
         self.mood.ink(self.sky)
     }
@@ -166,6 +170,7 @@ impl Look {
             .with("SOFTNESS", &[softness])
             .with("SUN", &[effects.sun])
             .with("STARS", &[effects.stars])
+            .with("MOON", &[one_if(self.has_the_moon_out())])
             .with("CLOUD", &[effects.cloud])
             .with("RAIN", &[effects.rain])
             .with("SNOW", &[effects.snow])
