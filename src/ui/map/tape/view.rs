@@ -48,17 +48,9 @@ pub fn view(s: &State, t: &Theme, height: f32) -> El {
         latest: times.closest_to_now(s.now),
     };
     let t = &face.t;
-    let all = || el().absolute(0.0, 0.0).size(WIDTH, height + HEIGHT_OF_PLAY);
     let foot = el().absolute(0.0, height).size(WIDTH, HEIGHT_OF_PLAY).fill(t.tint(0.16));
-    let paper = all().clip_rounded(t.corner(ROUNDNESS)).fill(t.panel_over_the_map.into()).child(foot);
-    let edge_over_the_paper_as_what_is_ahead_would_shine_through_its_corners =
-        all().radius(t.corner(ROUNDNESS)).border(1.0, t.panel_edge());
-    el().key("clock")
-        .size(WIDTH, height + HEIGHT_OF_PLAY)
-        .child(paper)
-        .child(face.times())
-        .child(edge_over_the_paper_as_what_is_ahead_would_shine_through_its_corners)
-        .child(face.play_button())
+    let paper = face.all().clip_rounded(t.corner(ROUNDNESS)).fill(t.panel_over_the_map.into()).child(foot);
+    el().key("clock").size(WIDTH, height + HEIGHT_OF_PLAY).child(paper).child(face.times()).child(face.play_button())
 }
 
 impl Face<'_> {
@@ -79,6 +71,14 @@ impl Face<'_> {
         canvas(shape).absolute(0.0, 0.0).size(width, self.y(self.last).max(1.0))
     }
 
+    fn all(&self) -> El {
+        el().absolute(0.0, 0.0).size(WIDTH, self.height + HEIGHT_OF_PLAY)
+    }
+
+    fn edge_over_the_tape_as_what_is_ahead_would_shine_through_its_corners(&self) -> El {
+        self.all().radius(self.t.corner(ROUNDNESS)).border(1.0, self.t.panel_edge())
+    }
+
     fn times(&self) -> El {
         let says = self.time_in_words();
         let window = el().absolute(0.0, 0.0).size(WIDTH, self.height).clip_rounded(0.0).child(self.tape());
@@ -92,6 +92,7 @@ impl Face<'_> {
             .child(window)
             .children(self.s.map.storm_on_card().map(|storm| self.winds(storm)))
             .child(needle.fill(self.paper_of_the_label()))
+            .child(self.edge_over_the_tape_as_what_is_ahead_would_shine_through_its_corners())
             .child(self.label(&says))
     }
 
