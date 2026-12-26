@@ -1,6 +1,6 @@
 use super::plate::{Letters, Plate, Side, Tone, Words};
 use super::stack::{Sizes, rows_that_fit};
-use crate::report::{MOST_FACTS_OF_AN_HOUR, Report};
+use crate::report::Report;
 use crate::ui::design::button_that_closes_the_details;
 use crate::weather::Hour;
 use rune::El;
@@ -12,7 +12,6 @@ const SENTENCE: f32 = 20.0;
 const FACT: f32 = 19.0;
 const BESIDE_THE_HINGE: f32 = 9.0;
 const BETWEEN_TWO_FACTS: f32 = 26.0;
-const THE_LIKELY_RANGE: usize = 1;
 
 fn sentences(sizes: &Sizes, report: &Report, hour: &Hour) -> Vec<String> {
     let fall = report.fall_in(hour);
@@ -48,7 +47,7 @@ fn facts_in_a_row(sizes: &Sizes) -> usize {
 
 pub fn tall(sizes: &Sizes, report: &Report, hour: &Hour) -> f32 {
     let above = ABOVE + (TITLE + SENTENCE * sentences(sizes, report, hour).len() as f32) * sizes.times;
-    let rows = (MOST_FACTS_OF_AN_HOUR + THE_LIKELY_RANGE).div_ceil(facts_in_a_row(sizes)) as f32;
+    let rows = facts(report, hour).len().div_ceil(facts_in_a_row(sizes)) as f32;
     let below = BESIDE_THE_HINGE + rows * FACT * sizes.times;
     2.0 * (above.max(below) + BESIDE_THE_HINGE)
 }

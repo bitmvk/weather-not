@@ -20,13 +20,24 @@ fn inside(paper: &Paper) -> [Column; 2] {
     [paper.first + INSIDE_THE_BORDER, paper.end - INSIDE_THE_BORDER]
 }
 
+fn margin_beside_the_temperature(paper: &Paper, report: &Report, hour: &Hour) -> Option<String> {
+    let [from, to] = inside(paper);
+    let large = LARGE * (count(&report.name_of(hour)) + count(&report.units.temp(hour.temp)));
+    let margin = report.units.margin(hour.margin?);
+    (from + large + count(&margin) + 2 <= to).then_some(margin)
+}
+
 fn sentences(paper: &Paper, report: &Report, hour: &Hour) -> Vec<String> {
     let fall = report.fall_in(hour);
-    let chance = fall.chance.as_ref().map_or(String::new(), |chance| format!(", {chance} chance"));
-    let sky = format!("{}, feels like {}", hour.sky.name(), report.units.temp(hour.feels));
-    let fall = format!("{} of {}{chance}", fall.amount_with_unit, fall.name());
+    let chance = fall.chance.as_ref().map_or(String::new(), |chance| format!(" {chance}"));
+    let falls = format!("{}{chance}, {}", starting_with_a_capital(fall.name()), fall.amount_with_unit);
+    let feels = format!("feels like {}", report.units.temp(hour.feels));
+    let is_said_already = hour.sky.name().to_lowercase() == fall.name();
+    let sky = if is_said_already { starting_with_a_capital(&feels) } else { format!("{}, {feels}", hour.sky.name()) };
+    let margin = hour.margin.filter(|_| margin_beside_the_temperature(paper, report, hour).is_none());
+    let likely = margin.map(|margin| format!("Likely {}", report.units.margin_in_words(margin)));
     let [from, to] = inside(paper);
-    [sky, fall].iter().flat_map(|words| wrap(words, to - from)).collect()
+    [falls, sky].iter().chain(&likely).flat_map(|words| wrap(words, to - from)).collect()
 }
 
 fn facts_in_a_row(paper: &Paper) -> usize {
@@ -54,11 +65,7 @@ pub fn card(paper: &Paper, report: &Report, hour: &Hour, line: Column, side: Sid
     }
     let name = report.name_of(hour);
     let temperature = report.units.temp(hour.temp);
-    let margin = hour.margin.map(|margin| report.units.margin(margin));
-    let margin = margin.filter(|margin| {
-        let [name, temperature] = [2 * count(&name), 2 * count(&temperature)];
-        from + name + temperature + count(margin) + 2 <= to
-    });
+    let margin = margin_beside_the_temperature(paper, report, hour);
     let end_of_the_temperature = to - margin.as_deref().map_or(0, |margin| count(margin) + 1);
     block.say_large([from, 1], name, ink);
     block.say_large_degrees_up_to([end_of_the_temperature, 1], &temperature, ink);

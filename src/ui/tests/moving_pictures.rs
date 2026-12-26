@@ -57,9 +57,14 @@ fn pictures_move_only_where_they_are_seen() {
         wait(&mut rt, 10);
         let pictures = pictures_in_a_second(&mut rt);
         assert!(in_a_second_of_rain.contains(&pictures), "{design}: {pictures} pictures in a second");
-        rt.update(|s, _| s.open(Page::Settings));
-        assert_eq!(pictures_in_a_second(&mut rt), 0, "{design}: under the settings");
-        rt.update(|s, _| assert!(s.back()));
+        let tomorrow = rt.state.report().expect("a report").days[1].start;
+        for page in [Page::Settings, Page::Day(tomorrow)] {
+            let name = format!("{page:?}");
+            rt.update(|s, _| s.open(page));
+            wait(&mut rt, 90);
+            assert_eq!(pictures_in_a_second(&mut rt), 0, "{design}: under {name}");
+            rt.update(|s, _| assert!(s.back()));
+        }
         assert!(pictures_in_a_second(&mut rt) > 0, "{design}: never starts again");
         for _ in 0..3 {
             swipe(&mut rt, 180.0, 700.0, 100.0);

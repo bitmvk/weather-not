@@ -84,7 +84,12 @@ fn letters_of(sizes: &Sizes, column: usize) -> Letters {
 }
 
 impl Hours {
-    fn new(sizes: Sizes, report: &Report, hours: &[Hour], top: f32) -> Hours {
+    fn start_at(&mut self, top: f32) {
+        self.rows.iter_mut().for_each(|row| row.y += top - self.top);
+        self.top = top;
+    }
+
+    fn new(sizes: Sizes, report: &Report, hours: &[Hour]) -> Hours {
         let units = report.units;
         let words = |hour: &Hour| {
             [
@@ -100,7 +105,7 @@ impl Hours {
             all.iter().map(|words| letters_of(&sizes, column).width_of(&words[column])).fold(0.0, f32::max)
         });
         let columns = Columns::new(&sizes, widest);
-        let mut y = top;
+        let mut y = 0.0;
         let rows = hours.iter().zip(all).map(|(hour, words)| {
             let suns: Vec<_> =
                 report.suns(hour.time, hour.time + HOUR).iter().map(|sun| report.words_of(sun)).collect();
@@ -117,7 +122,7 @@ impl Hours {
         let least_height_of_a_card = hours.iter().map(|hour| card::tall(&sizes, report, hour)).fold(0.0, f32::max);
         let falls = report.what_falls_in(hours).unwrap_or("Rain");
         let unit_of_the_wind = units.wind_unit();
-        Hours { sizes, columns, rows, temperatures, top, least_height_of_a_card, falls, unit_of_the_wind }
+        Hours { sizes, columns, rows, temperatures, top: 0.0, least_height_of_a_card, falls, unit_of_the_wind }
     }
 
     fn flaps_of_the_strip(&self) -> usize {
@@ -267,12 +272,13 @@ pub fn list(
     turning: Option<&'static Pace>,
 ) -> El {
     let sizes = stack.sizes;
-    let without_names = Hours::new(sizes, report, hours, stack.y);
-    if !without_names.columns.is_stacked {
-        names_of_the_columns(stack, &without_names);
+    let mut hours = Hours::new(sizes, report, hours);
+    if !hours.columns.is_stacked {
+        names_of_the_columns(stack, &hours);
     }
     let top = stack.y;
-    let hours = Rc::new(Hours::new(sizes, report, hours, top));
+    hours.start_at(top);
+    let hours = Rc::new(hours);
     let tall = hours.columns.tall_of_an_hour();
     let place = |row: &RowOfAnHour| {
         let y = row.y - top;

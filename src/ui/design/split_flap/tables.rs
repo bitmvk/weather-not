@@ -131,6 +131,7 @@ pub fn rain_soon(stack: &mut Stack, soon: &NextTwoHours) {
     const TALL: f32 = 11.0;
     const FLAPS_IN_A_QUARTER: usize = 3;
     const BETWEEN: f32 = 1.0;
+    const BETWEEN_TWO_NAMES: f32 = 14.0;
     let sizes = stack.sizes;
     let rates = &soon.millimetres_per_hour_by_quarter;
     let most = soon.rate_that_fills_the_height();
@@ -151,7 +152,7 @@ pub fn rain_soon(stack: &mut Stack, soon: &NextTwoHours) {
     let quarter = sizes.inner() / NextTwoHours::HALF_HOURS.len() as f32;
     let line = [stack.y + BETWEEN_PLATES, 18.0 * sizes.times];
     for (i, name) in NextTwoHours::HALF_HOURS.into_iter().enumerate() {
-        let letters = letters_that_fit(letters, name, quarter - 4.0);
+        let letters = letters_that_fit(letters, name, quarter - BETWEEN_TWO_NAMES);
         stack.label(name, letters, sizes.margin + i as f32 * quarter, line);
     }
     stack.skip(BETWEEN_PLATES + line[1]);

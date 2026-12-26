@@ -312,7 +312,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let turning = turning(s, cx, &own.day, &CHANGING);
     let mut stack = Stack::new(Sizes::new(cx, LARGEST_TIMES_THE_LETTERS), 2.0);
     let sizes = stack.sizes;
-    let motion = turning.map_or(Motion::Still, Motion::RipplesFirst);
+    let motion = turning.map_or(Motion::Still, Motion::RipplesOnly);
     name_and_sky(&mut stack, [&format!("{}, {}", report.date_of(index), report.away(index)), day.sky.name()]);
     let sight = Sight::of_day(report, day);
     wall(&mut stack, cx, &own.wall_of_the_day, &sight, motion, SHARE_OF_THE_WALL_OF_HOME);

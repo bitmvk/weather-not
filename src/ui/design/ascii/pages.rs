@@ -245,10 +245,18 @@ fn facts(roll: &mut Roll, paper: Paper, report: &Report) {
     let values_from = paper.first + VALUES_FROM;
     let second = (values_from + count(&sky).max(count(&feels)) + BETWEEN).max(24);
     let fits_twice = second + count("High") + LEAST_DOTS + 2 + count(&high).max(count(&low)) <= paper.end;
+    let speed = units.wind_with_unit(now.wind);
+    let from = wind.strip_prefix(&speed).map(str::trim_start).unwrap_or_default();
     if fits_twice {
-        let mut block = Block::new(paper, 3);
-        let wind = if values_from + count(&wind) <= paper.end { wind } else { units.wind_with_unit(now.wind) };
-        for (row, (name, value)) in [("Sky", &sky), ("Feels like", &feels), ("Wind", &wind)].into_iter().enumerate() {
+        let fits = values_from + count(&wind) <= paper.end;
+        let mut block = Block::new(paper, if fits { 3 } else { 4 });
+        let wind = if fits {
+            &wind
+        } else {
+            block.say([values_from, 3], from, paper.inks.black);
+            &speed
+        };
+        for (row, (name, value)) in [("Sky", &sky), ("Feels like", &feels), ("Wind", wind)].into_iter().enumerate() {
             block.fact(row, [paper.first, values_from + count(value)], name, value);
         }
         for (row, (name, value)) in [("High", &high), ("Low", &low)].into_iter().enumerate() {
@@ -256,8 +264,6 @@ fn facts(roll: &mut Roll, paper: Paper, report: &Report) {
         }
         return roll.print(block);
     }
-    let speed = units.wind_with_unit(now.wind);
-    let from = wind.strip_prefix(&speed).map(str::trim_start).unwrap_or_default();
     let fits_in_a_row = paper.first + count("Wind") + LEAST_DOTS + 2 + count(&wind) <= paper.end;
     let wind_from = (!fits_in_a_row).then_some(from);
     let wind = if fits_in_a_row { &wind } else { &speed };
@@ -389,13 +395,17 @@ fn header_of_a_day(own: &super::Own, paper: Paper, report: &Report, index: usize
     let mut block = Block::new(paper, rows);
     block.draw([paper.first, 0], BACK, red);
     let left = paper.first + BACK.len() + 1;
-    let times = if left + 2 * count(name) <= paper.end { 2 } else { 1 };
-    block.say_in_letters_of([left, 2 - times], name, times, black);
-    let date = format!("{}, {}", report.date_of(index), report.away(index));
-    let after_the_name = left + times * count(name) + 1;
-    let fitting = [date, report.date_of(index)].into_iter().find(|date| after_the_name + count(date) <= paper.end);
-    if let Some(date) = fitting {
-        block.say([after_the_name, 1], date, black);
+    let date = report.date_of(index);
+    let dates = [format!("{date}, {}", report.away(index)), date];
+    let ends = |from: usize, date: &String| from + count(date) <= paper.end;
+    let after_a_large_name = left + 2 * count(name) + 1;
+    if let Some(date) = dates.iter().find(|date| ends(after_a_large_name, date)) {
+        block.say_large([left, 0], name, black);
+        block.say([after_a_large_name, 1], date, black);
+    } else {
+        block.say([left, 0], name, black);
+        let date = dates.iter().find(|date| ends(left, date)).unwrap_or(&dates[1]);
+        block.say([left, 1], date, black);
     }
     let wide = paper.x(left).max(48.0);
     let back = button_that_leaves_the_day(el()).absolute(0.0, 0.0).size(wide, paper.tall(rows).max(48.0));

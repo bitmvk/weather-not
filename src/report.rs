@@ -440,11 +440,15 @@ impl<'a> Report<'a> {
 }
 
 pub fn name_of_what_falls_on(days: &[Day]) -> &'static str {
-    if days.iter().any(Day::is_snowy) { "Snow" } else { "Rain" }
+    snow_or_rain(days.iter().any(Day::is_snowy))
 }
 
 pub fn name_of_what_falls(hours: &[Hour]) -> &'static str {
-    if hours.iter().any(Hour::is_snowy) { "Snow" } else { "Rain" }
+    snow_or_rain(hours.iter().any(Hour::is_snowy))
+}
+
+fn snow_or_rain(is_snowy: bool) -> &'static str {
+    if is_snowy { "Snow" } else { "Rain" }
 }
 
 pub fn greatest_chance_in(hours: &[Hour]) -> Option<String> {

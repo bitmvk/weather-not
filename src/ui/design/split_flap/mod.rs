@@ -61,7 +61,7 @@ impl Own {
 
     #[cfg(test)]
     pub fn beats(&self) -> u32 {
-        self.wall.borrow().beats
+        self.wall.borrow().beats + self.wall_of_the_day.borrow().beats
     }
 
     #[cfg(test)]

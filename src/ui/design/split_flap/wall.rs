@@ -20,6 +20,7 @@ pub enum Motion {
     Still,
     Moves,
     RipplesFirst(&'static Pace),
+    RipplesOnly(&'static Pace),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -38,6 +39,7 @@ pub struct Wall {
     from: Vec<Tip>,
     to: Vec<Tip>,
     is_moving: bool,
+    goes_on_moving: bool,
     ripple: Option<&'static Pace>,
     beat: i32,
     flaps: Pixels,
@@ -53,6 +55,7 @@ impl Wall {
         let flaps_across = (wide / (tall / FLAPS_DOWN as f32 / TALL_PER_WIDE)).round().max(1.0) as usize;
         let is_the_first = self.picture.is_none() || self.flaps_across != flaps_across;
         self.is_moving = !matches!(motion, Motion::Still);
+        self.goes_on_moving = matches!(motion, Motion::Moves | Motion::RipplesFirst(_));
         if is_the_first {
             self.to = vec![Tip::default(); flaps_across * FLAPS_DOWN];
             self.flaps_across = flaps_across;
@@ -60,7 +63,10 @@ impl Wall {
         if is_the_first || self.picture != Some(picture) {
             self.picture_before = self.picture.replace(picture);
             self.beat = 0;
-            let ripple = if let Motion::RipplesFirst(pace) = motion { Some(pace) } else { None };
+            let ripple = match motion {
+                Motion::RipplesFirst(pace) | Motion::RipplesOnly(pace) => Some(pace),
+                Motion::Still | Motion::Moves => None,
+            };
             self.swing_to_the_next_tips(ripple);
             self.changes = self.changes.wrapping_add(1);
             if ripple.is_none() {
@@ -144,7 +150,9 @@ impl Wall {
             }
             self.finish_the_swing();
         }
-        let Some(picture) = self.picture.filter(|picture| picture.moves()) else { return has_rippled };
+        let Some(picture) = self.picture.filter(|picture| self.goes_on_moving && picture.moves()) else {
+            return has_rippled;
+        };
         let beat = seconds_of_a_beat(picture.weather);
         if has_rippled {
             self.next_beat_is_due = clock + beat;
