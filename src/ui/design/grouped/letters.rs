@@ -57,6 +57,23 @@ impl Letters {
         Size { letters: size.letters * times, line: size.line * times, ..size }
     }
 
+    pub fn tell_in_even_lines(self, width: f32, words: &str, size: Size, ink: impl Into<Color>) -> El {
+        let size = self.so_that_words_fit(words, size, width);
+        self.tell(words, size, ink).max_w(self.width_of_even_lines(words, size, width))
+    }
+
+    fn width_of_even_lines(self, words: &str, size: Size, width: f32) -> f32 {
+        const STEPS: usize = 8;
+        let height = |width: f32| measure(words, &[], self.style(size), Some(width)).1;
+        let least = height(width);
+        let (mut too_narrow, mut wide_enough) = (0.0, width);
+        for _ in 0..STEPS {
+            let middle = (too_narrow + wide_enough) / 2.0;
+            if height(middle) > least { too_narrow = middle } else { wide_enough = middle }
+        }
+        wide_enough.ceil()
+    }
+
     pub fn tell_within(self, width: f32, words: impl Into<String>, size: Size, ink: impl Into<Color>) -> El {
         let words = words.into();
         let size = self.so_that_words_fit(&words, size, width);

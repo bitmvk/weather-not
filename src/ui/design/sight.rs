@@ -1,10 +1,13 @@
 use crate::barry::{Conditions, Scene};
+use crate::interpolation::smoothstep;
 use crate::place::{Place, Zone};
 use crate::report::Report;
+use crate::ui::app::State;
 use crate::ui::tide::Tide;
-use crate::units::UnixSeconds;
+use crate::units::{UnixSeconds, ZeroToOne};
 use crate::weather::sun::Daylight;
 use crate::weather::{DAY as SECONDS_IN_A_DAY, Day, Hour, Sky};
+use std::f32::consts::PI;
 
 const AT_NOON: f32 = 0.45;
 
@@ -69,6 +72,13 @@ impl Sight {
         Sight::at(place, &place.zone(), conditions.time, weather)
     }
 
+    pub fn on_screen(s: &State) -> Sight {
+        match (s.place(), s.forecast(), &s.ad) {
+            (Some(place), Some(forecast), None) => Sight::under(&Conditions::over(place, forecast, s.now), place),
+            _ => Sight::sample(Scene::Night),
+        }
+    }
+
     pub fn of_report(report: &Report) -> Sight {
         let weather = Weather::of_what_barry_talks_about(&report.now, report.scene);
         Sight::at(report.place, &report.zone, report.time, weather)
@@ -106,6 +116,22 @@ impl Sight {
         };
         let is_dark = place.sun_at(time).degrees < DEGREES_BELOW_WHICH_THE_COLORS_ARE_THOSE_OF_THE_NIGHT;
         Sight { weather, from_sunrise_to_sunset, from_sunset_to_sunrise, is_dark }
+    }
+
+    pub fn height_of_the_sun(&self) -> ZeroToOne {
+        (self.from_sunrise_to_sunset.clamp(0.0, 1.0) * PI).sin().max(0.0).sqrt()
+    }
+
+    pub fn warmth_of_the_evening(&self) -> ZeroToOne {
+        const SHARE_OF_THE_DAY: f32 = 0.14;
+        const THROUGH_CLOUDS: f32 = 0.25;
+        let from_the_horizon = self.from_sunrise_to_sunset.min(1.0 - self.from_sunrise_to_sunset).max(0.0);
+        let warmth = 1.0 - smoothstep((from_the_horizon / SHARE_OF_THE_DAY).min(1.0));
+        match self.weather {
+            _ if self.is_dark => 0.0,
+            Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold | Weather::Wind => warmth,
+            _ => warmth * THROUGH_CLOUDS,
+        }
     }
 
     pub fn sample(scene: Scene) -> Sight {

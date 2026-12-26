@@ -25,6 +25,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let on_the_sky = Pair { ground: page, ink, quiet };
     let look = widget::Look {
         letters: Letters { family: family::ONE_UI, times: 1.0 },
+        letters_of_a_headline: Letters { family: family::ONE_UI, times: 1.0 },
         ground: page,
         weather: &|_| {
             sky.draw_in_soft_colours(
@@ -44,6 +45,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         small: SMALL,
         weight_of_a_name: 600.0,
         thickness_of_a_line: 3.0,
+        roundness: 1.0,
         emblem: &number_beside_its_sky,
     };
     widget::view(widget, size, look)

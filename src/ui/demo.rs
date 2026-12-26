@@ -56,6 +56,11 @@ macro_rules! scenes_of_a_design {
             "-stormy-night" => |s| one_sky_all_day(s, (Sky::Thunder, 23), 18.0),
             "-snowy-night" => |s| one_sky_all_day(s, (Sky::Snow, 23), -2.0),
             "-foggy-night" => |s| one_sky_all_day(s, (Sky::Fog, 23), 9.0),
+            "-drizzle-night" => |s| one_sky_all_day(s, (Sky::Drizzle, 23), 12.0),
+            "-icy-night" => |s| one_sky_all_day(s, (Sky::Ice, 23), 0.0),
+            "-windy-night" => |s| one_sky_and_wind_all_day(s, (Sky::Cloudy, 23), 12.0, 62.0),
+            "-hot-night" => |s| one_sky_all_day(s, (Sky::Clear, 23), 32.0),
+            "-cold-night" => |s| one_sky_all_day(s, (Sky::Clear, 23), -12.0),
             "-warning" => |s| {
                 snow(s, 4);
                 warn(s, true);
@@ -234,6 +239,7 @@ pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
     scenes_of_a_design!("one-ui" in_light_and_dark),
     scenes_of_a_design!("ascii" in_light_and_dark),
     scenes_of_a_design!("split-flap" always_dark),
+    scenes_of_a_design!("shadow-box" in_light_and_dark),
     &[
         ("teletext", |s| teletext(s, |s| rain(s, 2))),
         ("teletext-hour", |s| {

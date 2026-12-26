@@ -1,18 +1,26 @@
 mod album;
 pub mod ascii;
+mod bars;
 mod chart;
 pub mod classic;
+mod floating_card;
 pub mod grouped;
+mod hours_on_a_page;
+mod kept;
 mod letterpress;
 mod material;
 mod noise;
+mod numbers_in_pixels;
 pub mod one_ui;
 pub mod pixel;
 mod rhythm;
+mod rows_of_hours;
+pub mod shadow_box;
 mod sight;
 pub mod slide;
 pub mod split_flap;
 mod teletext;
+mod two_hours;
 mod typist;
 mod wrapping;
 
@@ -59,6 +67,7 @@ pub static DESIGNS: &[Design] = &[
     one_ui::DESIGN,
     ascii::DESIGN,
     split_flap::DESIGN,
+    shadow_box::DESIGN,
 ];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];
 

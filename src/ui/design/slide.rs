@@ -1,4 +1,4 @@
-use super::row_of_an_hour;
+use super::{floating_card, row_of_an_hour};
 use crate::ui::app::State;
 use crate::ui::parts::FeltPress;
 use crate::ui::tide::Side;
@@ -13,6 +13,7 @@ pub struct Bubble {
     pub side_of_the_row: Side,
     pub is_held: bool,
     pub details: RetainedRegion,
+    pub marks: floating_card::Marks,
     y_of_the_hours_on_screen: HashMap<&'static str, f32>,
 }
 

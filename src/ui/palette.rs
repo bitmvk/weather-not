@@ -53,6 +53,15 @@ impl Rgb {
         0.2126 * r + 0.7152 * g + 0.0722 * b
     }
 
+    pub fn linear(self) -> [f32; 3] {
+        self.0.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) })
+    }
+
+    pub fn from_linear(light: [f32; 3]) -> Rgb {
+        let encoded = |v: f32| if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+        Rgb(light.map(|v| encoded(v.clamp(0.0, 1.0))))
+    }
+
     pub fn contrast(self, other: Rgb) -> f32 {
         let (a, b) = (self.luminance_of_wcag() + 0.05, other.luminance_of_wcag() + 0.05);
         a.max(b) / a.min(b)
@@ -68,7 +77,7 @@ pub struct Lch {
 
 impl From<Rgb> for Lch {
     fn from(color: Rgb) -> Lch {
-        let [r, g, b] = color.0.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+        let [r, g, b] = color.linear();
         let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
         let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
         let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
@@ -94,8 +103,7 @@ impl From<Lch> for Rgb {
             -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
             -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
         ];
-        let encoded = |v: f32| if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
-        Rgb(linear.map(|v| encoded(v.clamp(0.0, 1.0))))
+        Rgb::from_linear(linear)
     }
 }
 

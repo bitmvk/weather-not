@@ -45,6 +45,9 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/GoogleSansFlex.ttf"),
     fonts::INTER,
     fonts::COUSINE,
+    include_bytes!("../../assets/fonts/Newsreader.ttf"),
+    include_bytes!("../../assets/fonts/NewsreaderDisplay.ttf"),
+    include_bytes!("../../assets/fonts/LibreFranklin.ttf"),
 ];
 
 const ENOUGH_FRAMES_FOR_A_DRIFTING_SKY: f32 = 40.0;

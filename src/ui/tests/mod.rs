@@ -2,6 +2,7 @@ mod bubble;
 mod from_the_home_screen;
 mod grouped;
 mod moving_pictures;
+mod moving_shaders;
 mod pages;
 mod pixel;
 mod teletext;

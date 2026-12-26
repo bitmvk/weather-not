@@ -2,8 +2,9 @@ use super::*;
 use crate::ui::tide::Side;
 use rune::{Haptic, ImpactStrength};
 
-pub const DESIGNS_WITH_A_BUBBLE: [&str; 6] = ["classic", "pixel", "material", "one-ui", "ascii", "split-flap"];
-const DESIGNS_WHOSE_BUBBLE_GLIDES: [&str; 4] = ["classic", "pixel", "material", "one-ui"];
+pub const DESIGNS_WITH_A_BUBBLE: [&str; 7] =
+    ["classic", "pixel", "material", "one-ui", "ascii", "split-flap", "shadow-box"];
+const DESIGNS_WHOSE_BUBBLE_GLIDES: [&str; 5] = ["classic", "pixel", "material", "one-ui", "shadow-box"];
 const X_OF_THE_TIMES: f32 = 60.0;
 
 fn open_with_the_hours_at(design: &str, y: f32) -> Runtime<State> {
@@ -365,12 +366,14 @@ fn a_bubble_opens_and_follows_a_finger_on_the_page_of_a_day() {
 }
 
 #[test]
-fn a_card_of_ascii_and_split_flap_covers_no_time_no_temperature_and_no_name_of_a_column() {
-    for design in ["ascii", "split-flap"] {
+fn a_card_beside_the_hours_covers_no_time_no_temperature_and_no_name_of_a_column() {
+    for design in ["ascii", "split-flap", "shadow-box"] {
         let mut rt = open_with_the_hours_at(design, 100.0);
         let is_a_time_or_a_temperature = |text: &str| {
-            text.trim_end_matches('°').trim_start_matches('−').split(':').all(|part| part.parse::<u8>().is_ok())
-                && text.contains(['°', ':'])
+            let is_a_number = |text: &str| text.parse::<u8>().is_ok();
+            text.starts_with("Sun")
+                || text.contains(['°', ':'])
+                    && text.trim_end_matches('°').trim_start_matches('−').split(':').all(is_a_number)
         };
         let mut sides = Vec::new();
         for (time, y) in starts_and_middles_of_visible_hours(&rt) {
@@ -383,12 +386,45 @@ fn a_card_of_ascii_and_split_flap_covers_no_time_no_temperature_and_no_name_of_a
             let first_hour = tops(&rt, &format!("hour{}", rt.state.now / HOUR * HOUR))[0];
             assert!(top >= first_hour, "{design}: the card of {time} covers the names of the columns");
             let is_beside_the_card = |e: &&rune::ElementInfo| {
-                !e.path.contains("/marks/") && e.rect[1] < top + tall && e.rect[1] + e.rect[3] > top
+                !e.path.contains("/marks/")
+                    && !e.path.contains("/bubble/")
+                    && e.rect[1] < top + tall
+                    && e.rect[1] + e.rect[3] > top
             };
             let temperatures =
                 elements.iter().filter(is_beside_the_card).filter_map(|e| Some((e.text.as_ref()?, e.rect)));
             for (text, [x, _, wide, _]) in temperatures.filter(|(text, _)| is_a_time_or_a_temperature(text)) {
                 assert!(x + wide <= left + 0.5, "{design}: the card of {time} covers {text}");
+            }
+            tap(&mut rt, X_OF_THE_TIMES, y);
+            wait(&mut rt, 60);
+        }
+        assert!(sides.contains(&Side::Above) && sides.contains(&Side::Below), "{design}: {sides:?}");
+    }
+}
+
+#[test]
+fn a_card_of_shadow_box_and_ink_covers_whole_lines_in_large_letters() {
+    for design in ["shadow-box"] {
+        let mut rt = open_in(design, "rain");
+        rt.poll = Some(State::before_every_frame);
+        rt.set_system_text_scale(2.0);
+        wait(&mut rt, 2);
+        put_the_hours_at(&mut rt, 60.0);
+        let mut sides = Vec::new();
+        for (time, y) in starts_and_middles_of_visible_hours(&rt) {
+            tap(&mut rt, X_OF_THE_TIMES, y);
+            wait(&mut rt, 60);
+            sides.push(rt.state.bubble.side_of_the_row);
+            let elements = rt.elements();
+            let is_the_card = |e: &&rune::ElementInfo| e.key.as_deref() == Some("bubble");
+            let [left, top, wide, tall] = elements.iter().find(is_the_card).expect("a card").rect;
+            let in_the_hours = elements.iter().filter(|e| e.path.contains("/strip/") && e.text.is_some());
+            for line in in_the_hours {
+                let [x, y, w, h] = line.rect;
+                let is_beside_it = y + h <= top + 0.5 || y >= top + tall - 0.5;
+                let is_under_it = y >= top - 0.5 && y + h <= top + tall + 0.5 && x >= left && x + w <= left + wide;
+                assert!(is_beside_it || is_under_it, "{design}: the card of {time} cuts {:?}", line.text);
             }
             tap(&mut rt, X_OF_THE_TIMES, y);
             wait(&mut rt, 60);

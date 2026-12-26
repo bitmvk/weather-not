@@ -14,6 +14,9 @@ pub mod family {
     pub const MATERIAL: &str = "Google Sans Flex";
     pub const ONE_UI: &str = "Inter";
     pub const LINE_PRINTER: &str = "Cousine";
+    pub const NEWS: &str = "Newsreader";
+    pub const NUMBER_IN_THE_NEWS: &str = "Newsreader Display";
+    pub const LABEL_IN_THE_NEWS: &str = "Libre Franklin";
 }
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {

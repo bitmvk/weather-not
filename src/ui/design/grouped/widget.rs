@@ -8,7 +8,7 @@ use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{Icon, SkyInks, sky_icon_in};
 use crate::ui::sky;
 use crate::ui::widget::{Kind, Tap, Widget};
-use crate::units::{Celsius, Extent};
+use crate::units::{Celsius, Extent, ZeroToOne};
 use crate::weather::forecast::temperatures;
 use crate::weather::{Hour, Sky};
 use rune::text::measure;
@@ -33,6 +33,7 @@ const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x16181C);
 #[derive(Clone, Copy)]
 pub struct Look<'a> {
     pub letters: Letters,
+    pub letters_of_a_headline: Letters,
     pub ground: Rgb,
     pub weather: &'a dyn Fn([f32; 2]) -> El,
     pub inks: Pair,
@@ -47,6 +48,7 @@ pub struct Look<'a> {
     pub small: Size,
     pub weight_of_a_name: f32,
     pub thickness_of_a_line: f32,
+    pub roundness: ZeroToOne,
     pub emblem: &'a dyn Fn(&Look, Reading, [f32; 2]) -> El,
 }
 
@@ -74,34 +76,41 @@ impl<'a> Look<'a> {
         }
     }
 
-    fn height_of_words(&self, words: &str, size: Size, width: f32) -> f32 {
-        measure(words, &[], self.letters.style(size), Some(width.max(1.0))).1
+    fn height_of_a_headline(&self, words: &str, size: Size, width: f32) -> f32 {
+        height_of_words(self.letters_of_a_headline, words, size, width)
     }
 
     fn fits(&self, words: &str, size: Size, [width, height]: [f32; 2]) -> bool {
-        let width_of = |word: &str| measure(word, &[], self.letters.style(size), None).0;
-        words.split(' ').all(|word| width_of(word) <= width) && self.height_of_words(words, size, width) <= height
+        let width_of = |word: &str| measure(word, &[], self.letters_of_a_headline.style(size), None).0;
+        words.split(' ').all(|word| width_of(word) <= width) && self.height_of_a_headline(words, size, width) <= height
     }
 
     fn headline(&self, words: &str, ink: Rgb, room: [f32; 2]) -> (El, f32) {
         let sizes = self.headlines_from_the_largest;
         let size = *sizes.iter().find(|size| self.fits(words, **size, room)).unwrap_or(&sizes[sizes.len() - 1]);
-        let lines = (room[1] / self.letters.height(size)).floor().max(1.0);
-        let tall = self.height_of_words(words, size, room[0]).min(lines * self.letters.height(size));
-        (self.letters.tell(words, size, ink).max_lines(lines as usize), tall)
+        let lines = (room[1] / self.letters_of_a_headline.height(size)).floor().max(1.0);
+        let tall = self.height_of_a_headline(words, size, room[0]).min(lines * self.letters_of_a_headline.height(size));
+        (self.letters_of_a_headline.tell(words, size, ink).max_lines(lines as usize), tall)
     }
 
     fn headline_and_remark(&self, [words, remark]: [&str; 2], inks: Pair, room: [f32; 2]) -> Vec<El> {
         let sizes = self.headlines_from_the_largest;
-        let above_the_remark = room[1] - GAP_ABOVE_A_REMARK - self.height_of_words(remark, self.body, room[0]);
+        let above_the_remark = room[1] - GAP_ABOVE_A_REMARK - height_of_words(self.letters, remark, self.body, room[0]);
         let size_with_a_remark = sizes.iter().find(|size| self.fits(words, **size, [room[0], above_the_remark]));
         match size_with_a_remark {
             Some(&size) => {
-                vec![self.letters.tell(words, size, inks.ink), self.letters.tell(remark, self.body, inks.quiet)]
+                vec![
+                    self.letters_of_a_headline.tell(words, size, inks.ink),
+                    self.letters.tell(remark, self.body, inks.quiet),
+                ]
             }
             None => vec![self.headline(words, inks.ink, room).0],
         }
     }
+}
+
+fn height_of_words(letters: Letters, words: &str, size: Size, width: f32) -> f32 {
+    measure(words, &[], letters.style(size), Some(width.max(1.0))).1
 }
 
 pub fn number_beside_its_sky(
@@ -113,9 +122,10 @@ pub fn number_beside_its_sky(
     const ICON_PER_LETTER: f32 = 0.65;
     let of = |letters: f32| Size::new(letters, letters * 1.15, look.number.weight);
     let as_high_as_the_room = look.number.letters.min(height * 0.85);
-    let wide = look.letters.width(&temperature, of(as_high_as_the_room)) + ICON_PER_LETTER * as_high_as_the_room;
+    let wide =
+        look.letters_of_a_headline.width(&temperature, of(as_high_as_the_room)) + ICON_PER_LETTER * as_high_as_the_room;
     let letters = as_high_as_the_room * ((width - GAP) / wide).clamp(0.0, 1.0);
-    let number = look.letters.say(temperature, of(letters), look.inks.ink);
+    let number = look.letters_of_a_headline.say(temperature, of(letters), look.inks.ink);
     row().gap(GAP).items_center().child(number).child(sky_icon_in(look.sky, sky, is_dark, letters * ICON_PER_LETTER))
 }
 
@@ -212,7 +222,7 @@ impl Page<'_> {
         let padding = if is_a_sign { PADDING_OF_A_SIGN } else { 0.0 };
         let room = [(width - 2.0 * padding).max(1.0), (height - 2.0 * padding).max(1.0)];
         let part = col().w(width).h(height).gap(GAP_ABOVE_A_REMARK).px(padding).py(padding);
-        let part = if is_a_sign { part.radius(16.0).fill(inks.ground.into()) } else { part };
+        let part = if is_a_sign { part.radius(16.0 * look.roundness).fill(inks.ground.into()) } else { part };
         let part = if is_a_sign || self.is_mostly_words() { part.justify_center() } else { part };
         on_tap(part, tap, label).children(look.headline_and_remark([&words, remark], inks, room))
     }
@@ -232,7 +242,7 @@ impl Page<'_> {
     fn height_of_a_whole_warning(&self, title: &str, width: f32) -> f32 {
         let sizes = self.look.headlines_from_the_largest;
         let padding = if self.warnings_have_their_own_ground() { 2.0 * PADDING_OF_A_SIGN } else { 0.0 };
-        let words = self.look.height_of_words(title, sizes[sizes.len() - 1], width - padding);
+        let words = self.look.height_of_a_headline(title, sizes[sizes.len() - 1], width - padding);
         (words + padding).max(LEAST_FOR_A_FINGER)
     }
 
@@ -316,7 +326,8 @@ impl Page<'_> {
             }
             (None, Some(comment)) if has_room_for_a_comment => {
                 const PART_OF_THE_HEIGHT: f32 = 0.2;
-                let tall = (face.size[1] * PART_OF_THE_HEIGHT).max(2.0 * look.letters.height(look.body));
+                let two_lines = 2.0 * look.letters_of_a_headline.height(look.body);
+                let tall = (face.size[1] * PART_OF_THE_HEIGHT).max(two_lines);
                 Some(look.headline(comment, look.inks.ink, [room, tall]))
             }
             _ => None,
@@ -371,7 +382,7 @@ impl Page<'_> {
                 .children(low)
                 .children(rain);
             let words = match look.now.filter(|_| i == 0) {
-                Some(now) => words.radius(16.0).fill(now.ground.into()),
+                Some(now) => words.radius(16.0 * look.roundness).fill(now.ground.into()),
                 None => words,
             };
             let column =
@@ -390,9 +401,9 @@ impl Page<'_> {
         let range = el()
             .absolute(0.0, from.min(tall - WIDE))
             .size(WIDE, (to - from).max(WIDE))
-            .radius(WIDE / 2.0)
+            .radius(WIDE / 2.0 * self.look.roundness)
             .fill(self.look.accent.into());
-        el().py(3.0).child(el().size(WIDE, tall).radius(WIDE / 2.0).fill(track).child(range))
+        el().py(3.0).child(el().size(WIDE, tall).radius(WIDE / 2.0 * self.look.roundness).fill(track).child(range))
     }
 
     fn graph(&self) -> El {
@@ -443,7 +454,7 @@ impl Page<'_> {
             const STRENGTH: f32 = 0.35;
             let tall = (height - foot - top) * 0.5 * hour.chance.filter(|_| hour.wetness() > 0.0)?;
             let bar = el().absolute((i as f32 + 0.2) * wide, height - foot - tall).size(wide * 0.6, tall);
-            Some(bar.radius(wide * 0.2).fill(look.accent.alpha(STRENGTH)))
+            Some(bar.radius(wide * 0.2 * look.roundness).fill(look.accent.alpha(STRENGTH)))
         });
         let left_and_right_of = |words: &str, size: Size, x: f32| {
             let wide = look.letters.width(words, size).ceil();
@@ -464,8 +475,10 @@ impl Page<'_> {
             let tag = (!face.widget.choice.see_through).then(|| {
                 const BESIDE_THE_WORDS: f32 = 4.0;
                 let wide = right - left + 2.0 * BESIDE_THE_WORDS;
-                let tag = el().absolute(left - BESIDE_THE_WORDS, top).size(wide, HEIGHT_OF_A_LABEL).radius(2.0);
-                tag.fill(look.inks.ground.into())
+                el().absolute(left - BESIDE_THE_WORDS, top)
+                    .size(wide, HEIGHT_OF_A_LABEL)
+                    .radius(2.0 * look.roundness)
+                    .fill(look.ground.into())
             });
             el().absolute(0.0, 0.0).children(tag).child(label(words, size, look.inks.ink, x, top))
         });

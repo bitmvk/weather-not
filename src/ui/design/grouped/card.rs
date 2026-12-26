@@ -1,52 +1,17 @@
-use super::{Look, WeatherBehindAPage};
-use crate::interpolation::{lerp, neighbours_and_part_between};
+use super::Look;
 use crate::report::{FactOfAnHour, Fall, MOST_FACTS_OF_AN_HOUR, Report};
 use crate::ui::app::State;
-use crate::ui::design::{button_that_closes_the_details, slide};
+use crate::ui::design::floating_card::{self, Card};
 use crate::ui::parts::sky_icon_in;
-use crate::ui::tide::Side;
 use crate::weather::Hour;
-use rune::{Cx, El, Live, Transition, col, el, row};
-use std::rc::Rc;
+use rune::{El, col, el, row};
 
-const FROM_THE_ROW: f32 = 8.0;
 const PADDING: f32 = 16.0;
 const ICON: f32 = 32.0;
 const GAP: f32 = 12.0;
 const GAP_BETWEEN_FACTS: f32 = 8.0;
 const NARROWEST_FACT: f32 = 52.0;
 const WIDEST: f32 = 340.0;
-pub const DOT: f32 = 16.0;
-
-pub struct Marks {
-    pub weather_of_home: WeatherBehindAPage,
-    pub weather_of_the_day: WeatherBehindAPage,
-    pub picked_row: Live<[f32; 2]>,
-    pub dot: Live<[f32; 2]>,
-    card_with_its_top_at_the_row: Live<[f32; 2]>,
-    from_there_to_its_side_of_the_row: Live<[f32; 2]>,
-}
-
-impl Default for Marks {
-    fn default() -> Marks {
-        let live = || Live::new([0.0; 2]);
-        Marks {
-            weather_of_home: WeatherBehindAPage::default(),
-            weather_of_the_day: WeatherBehindAPage::default(),
-            picked_row: live(),
-            dot: live(),
-            card_with_its_top_at_the_row: live(),
-            from_there_to_its_side_of_the_row: live(),
-        }
-    }
-}
-
-#[derive(Clone)]
-pub struct Line {
-    pub y_and_x: Rc<[[f32; 2]]>,
-    pub row: f32,
-    pub card: Size,
-}
 
 #[derive(Clone, Copy)]
 pub struct Size {
@@ -68,67 +33,16 @@ impl Size {
         let facts = rows * (value + name) + (rows - 1.0) * GAP_BETWEEN_FACTS;
         Size { wide, tall: 2.0 * PADDING + sky_and_fall + GAP + facts, facts_in_a_row }
     }
-
-    pub fn room_it_takes(&self) -> f32 {
-        self.tall + FROM_THE_ROW
-    }
-}
-
-impl Line {
-    fn put(&self, marks: &Marks, y: f32, side: Side, move_to: fn(&Live<[f32; 2]>, [f32; 2]) -> bool) {
-        let top = y - self.row / 2.0;
-        move_to(&marks.picked_row, [0.0, top]);
-        move_to(&marks.dot, [slide::Marks::x_of_the_line(self, y) - DOT / 2.0, y - DOT / 2.0]);
-        move_to(&marks.card_with_its_top_at_the_row, [0.0, top]);
-        let from_the_row = match side {
-            Side::Above => -self.card.room_it_takes(),
-            Side::Below => self.row + FROM_THE_ROW,
-        };
-        marks.from_there_to_its_side_of_the_row.set([0.0, from_the_row]);
-    }
-}
-
-impl slide::Marks for Line {
-    fn x_of_the_line(&self, y: f32) -> f32 {
-        let (from, to, part) = neighbours_and_part_between(&self.y_and_x, |point| point[0], y);
-        lerp(from[1], to[1], part)
-    }
-
-    fn settle(&self, s: &State, y: f32) {
-        self.put(&s.grouped, y, s.bubble.side_of_the_row, Live::set);
-    }
-
-    fn grab(&self, s: &mut State, y: f32, _: bool) {
-        self.follow(s, y);
-    }
-
-    fn follow(&self, s: &State, y: f32) {
-        self.put(&s.grouped, y, s.bubble.side_of_the_row, Live::snap);
-    }
 }
 
 pub fn view(s: &State, look: Look, size: Size) -> El {
-    let marks = &s.grouped;
-    let details = s.bubble.details.view("details", move |s: &State, _: &mut Cx<State>| {
-        let Some(report) = s.report() else { return el() };
-        let hour = s.hour.and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
-        hour.map_or_else(el, |hour| words(&look, &report, hour, size))
-    });
     let shadow = look.card.shadow;
-    let card = button_that_closes_the_details()
-        .key("bubble")
-        .size(size.wide, size.tall)
-        .radius(look.card.corner)
-        .fill(look.card.inks.ground.into())
-        .shadow(shadow.down, shadow.blur, shadow.color)
-        .live_offset(marks.from_there_to_its_side_of_the_row.smooth_with(look.glide))
-        .child(details.absolute(0.0, 0.0).size(size.wide, size.tall));
-    el().key("place")
-        .absolute((look.width - size.wide) / 2.0, 0.0)
-        .size(size.wide, size.tall)
-        .live_offset(marks.card_with_its_top_at_the_row.smooth_with(look.glide))
-        .transition(Transition::scale(0.9).combined(Transition::opacity()))
-        .child(card)
+    let ground =
+        el().radius(look.card.corner).fill(look.card.inks.ground.into()).shadow(shadow.down, shadow.blur, shadow.color);
+    let left = (look.width - size.wide) / 2.0;
+    let card =
+        Card { look: ground, left, size: [size.wide, size.tall], more_away_from_the_row: [0.0; 2], glide: look.glide };
+    floating_card::card(s, card, move |report, hour| words(&look, report, hour, size))
 }
 
 fn words(look: &Look, report: &Report, hour: &Hour, size: Size) -> El {

@@ -1,15 +1,16 @@
-use super::card::{self, DOT, Line};
+use super::card;
 use super::{ARROW_OR_DROP, LEAST_FOR_A_FINGER, Look, Pair, Sizes};
-use crate::interpolation::curve_past_hours;
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::chart::{LEAST_DEGREES_IN_THE_HOURS, likely_range};
+use crate::ui::design::floating_card::{self, Line, room_for_a_card};
+use crate::ui::design::rows_of_hours::Rows;
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{sky_icon_in, sun_on_the_horizon_in};
 use crate::units::{Celsius, Extent};
 use crate::weather::{HOUR, Hour};
-use rune::{El, LineCap, Shape, Transition, canvas, col, el, row};
+use rune::{El, LineCap, Shape, canvas, col, el, row};
 
 const ICON: f32 = 24.0;
 const GAP: f32 = 10.0;
@@ -27,14 +28,20 @@ pub struct HoursInABlock<'a> {
 pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInABlock) -> El {
     let HoursInABlock { title, hours, after_the_block, screen } = block;
     let columns = Columns::of(look, report, hours);
-    let rows = Rows::new(&look, columns.words, report, hours);
+    let [tall, tall_for_the_sun] = heights_of_rows(&look, columns.words);
+    let rows = Rows::new(report, hours, tall, tall_for_the_sun);
     let card = card::Size::of_a_card(&look);
     let line = rows.curve(hours, |hour| hour.temp);
-    let room = RoomForABubble { above: Some(card.room_it_takes()), below: card.room_it_takes() };
+    let room = room_for_a_card(card.tall);
+    let room = RoomForABubble { above: Some(room), below: room };
     let grip = Grip {
         hours: hours.iter().zip(&rows.hours).map(|(hour, &y)| PlaceOfAnHour { time: hour.time, y, room }).collect(),
         row: rows.tall,
-        marks: Line { y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(), row: rows.tall, card },
+        marks: Line {
+            y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(),
+            row: rows.tall,
+            height_of_the_card: card.tall,
+        },
         screen,
     };
     grip.settle_unless_held(s);
@@ -49,7 +56,7 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
             look.letters.say(&sun.words, look.sizes.small.weighing(look.sizes.weight_of_a_name), look.inks.quiet);
         row()
             .absolute(look.padding, sun.top)
-            .h(sun.tall)
+            .h(tall_for_the_sun)
             .gap(GAP)
             .items_center()
             .child(el().w(look.icon(ICON)).center().child(icon))
@@ -70,13 +77,17 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
         .key("strip")
         .h(height + BELOW_THE_LAST_ROW)
         .children(now)
-        .child(
-            layer_that_stays_when_empty_so_nothing_after_it_moves("picked layer")
-                .size(width, height)
-                .children(is_open.then(|| picked(s, &look, rows.tall))),
-        )
+        .child(layer_that_stays_when_empty_so_nothing_after_it_moves("picked layer").size(width, height).children(
+            is_open.then(|| {
+                floating_card::picked_row(s, highlighted_row(&look, rows.tall, look.hours.picked), look.glide)
+            }),
+        ))
         .child(columns.temperatures(hours, &rows, &line).absolute(0.0, 0.0).size(width, height))
-        .child(layer_that_stays_when_empty_so_nothing_after_it_moves("marks").children(is_open.then(|| dot(s, &look))))
+        .child(layer_that_stays_when_empty_so_nothing_after_it_moves("marks").children(is_open.then(|| {
+            const DOT: f32 = 16.0;
+            let look_of_the_dot = el().fill(look.accent.into()).border(3.0, look.card.inks.ground.into());
+            floating_card::dot(s, look_of_the_dot, DOT, look.glide)
+        })))
         .children(suns)
         .children(words);
     let card = layer_that_stays_when_empty_so_nothing_after_it_moves("card")
@@ -96,70 +107,18 @@ fn highlighted_row(look: &Look, tall: f32, color: Rgb) -> El {
         .child(el().w_full().h_full().radius(look.hours.corner_of_a_row).fill(color.into()))
 }
 
-fn picked(s: &State, look: &Look, tall: f32) -> El {
-    highlighted_row(look, tall, look.hours.picked)
-        .key("picked")
-        .absolute(0.0, 0.0)
-        .live_offset(s.grouped.picked_row.smooth_with(look.glide))
-        .transition(Transition::opacity())
-}
-
-fn dot(s: &State, look: &Look) -> El {
-    el().key("dot")
-        .absolute(0.0, 0.0)
-        .size(DOT, DOT)
-        .radius(DOT / 2.0)
-        .fill(look.accent.into())
-        .border(3.0, look.card.inks.ground.into())
-        .live_offset(s.grouped.dot.smooth_with(look.glide))
-        .transition(Transition::scale(0.3).combined(Transition::opacity()))
-}
-
 fn feels_like(report: &Report, hour: &Hour) -> String {
     format!("Feels {}", report.units.temp(hour.feels))
 }
 
-struct Sun {
-    top: f32,
-    tall: f32,
-    words: String,
-}
-
-struct Rows {
-    suns: Vec<Sun>,
-    hours: Vec<f32>,
-    tall: f32,
-    height: f32,
-}
-
-impl Rows {
-    fn new(look: &Look, words: Words, report: &Report, hours: &[Hour]) -> Rows {
-        let height = |size| look.letters.height(size);
-        let lines_of_small_words = match words {
-            Words::BesideTheLine => 1.0,
-            Words::StackedSoLargeLettersFit => 2.0,
-        };
-        let lines = height(look.sizes.body) + lines_of_small_words * height(look.sizes.small);
-        let tall = (lines + SPACE_IN_A_ROW).max(LEAST_FOR_A_FINGER);
-        let tall_for_the_sun = height(look.sizes.small) + SPACE_IN_A_ROW;
-        let (mut suns, mut tops) = (Vec::new(), Vec::new());
-        let mut top = 0.0;
-        for hour in hours {
-            tops.push(top);
-            top += tall;
-            for sun in report.suns(hour.time, hour.time + HOUR) {
-                suns.push(Sun { top, tall: tall_for_the_sun, words: report.words_of(&sun) });
-                top += tall_for_the_sun;
-            }
-        }
-        Rows { suns, hours: tops, tall, height: top }
-    }
-
-    fn curve(&self, hours: &[Hour], value: fn(&Hour) -> f32) -> Vec<[f32; 2]> {
-        let points: Vec<_> =
-            self.hours.iter().zip(hours).map(|(top, hour)| [top + self.tall / 2.0, value(hour)]).collect();
-        curve_past_hours(&points, self.tall)
-    }
+fn heights_of_rows(look: &Look, words: Words) -> [f32; 2] {
+    let height = |size| look.letters.height(size);
+    let lines_of_small_words = match words {
+        Words::BesideTheLine => 1.0,
+        Words::StackedSoLargeLettersFit => 2.0,
+    };
+    let lines = height(look.sizes.body) + lines_of_small_words * height(look.sizes.small);
+    [(lines + SPACE_IN_A_ROW).max(LEAST_FOR_A_FINGER), height(look.sizes.small) + SPACE_IN_A_ROW]
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -210,7 +169,7 @@ impl Columns {
 
     fn temperatures(&self, hours: &[Hour], rows: &Rows, line: &[[f32; 2]]) -> El {
         let spot = |[y, temp]: [f32; 2]| [self.x(temp), y];
-        let margins = with_round_ends(rows.curve(hours, |hour| hour.margin.unwrap_or(0.0)));
+        let margins = with_round_ends(rows.likely_margins(hours));
         let points: Vec<_> = line.iter().map(|&point| spot(point)).collect();
         let shape = points.windows(2).fold(
             Shape::new().triangles(likely_range(line, &margins, spot), [self.look.track.into()]),

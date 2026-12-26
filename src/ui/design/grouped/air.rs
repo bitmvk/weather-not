@@ -57,6 +57,12 @@ impl Default for WeatherBehindAPage {
     }
 }
 
+#[derive(Default)]
+pub struct WeatherBehindEveryPage {
+    pub weather_of_home: WeatherBehindAPage,
+    pub weather_of_the_day: WeatherBehindAPage,
+}
+
 impl WeatherBehindAPage {
     pub fn moves(&self, cx: &Cx<State>, is_covered: bool) -> bool {
         !self.is_gone && !is_covered && !cx.is_reduced_motion()

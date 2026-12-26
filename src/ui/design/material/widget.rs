@@ -24,6 +24,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let words_on = |OnIts { ground, ink }| Pair { ground, ink, quiet: ink };
     let look = widget::Look {
         letters: Letters { family: family::MATERIAL, times: 1.0 },
+        letters_of_a_headline: Letters { family: family::MATERIAL, times: 1.0 },
         ground: roles.page,
         weather: &|[width, height]| el().absolute(0.0, 0.0).size(width, height).fill(roles.page.into()),
         inks: Pair { ground: roles.page, ink: roles.on_surface, quiet: roles.on_surface_variant },
@@ -38,6 +39,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         small: LABEL,
         weight_of_a_name: 500.0,
         thickness_of_a_line: 5.0,
+        roundness: 1.0,
         emblem: &|look, reading, room| {
             const LEAST_FOR_A_COOKIE: f32 = 64.0;
             let size = room[0].min(room[1]);

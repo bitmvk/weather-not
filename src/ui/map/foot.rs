@@ -132,7 +132,7 @@ fn bar(t: &Theme, name: &str, height_of_a_word: f32, radius: f32, words: Vec<El>
     let bar = row().key(name.to_owned()).w_full().items_center();
     match t.choices_in_a_row {
         ChoicesInARow::InATrough { corner_of_a_choice } => {
-            let radius = corner_of_a_choice.map_or(radius, |corner| corner + PADDING_OF_A_BAR);
+            let radius = corner_of_a_choice.map_or(radius, |corner| t.corner(corner + PADDING_OF_A_BAR));
             let height = height_of_a_word + 2.0 * PADDING_OF_A_BAR;
             bar.h(height).px(PADDING_OF_A_BAR).radius(radius).fill(t.track()).children(words)
         }

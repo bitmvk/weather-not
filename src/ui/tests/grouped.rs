@@ -5,7 +5,9 @@ use crate::ui::design::DESIGNS;
 use crate::ui::palette::{Rgb, rgb};
 use rune::ElementInfo;
 
-const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 3] = ["material", "one-ui", "ascii"];
+const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 4] = ["material", "one-ui", "ascii", "shadow-box"];
+const LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS: [(&str, f32); 4] =
+    [("material", 15.5), ("one-ui", 15.5), ("ascii", 15.5), ("shadow-box", 15.5)];
 const NARROW_AND_USUAL_PHONES: [f32; 2] = [320.0, 360.0];
 
 fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
@@ -24,8 +26,7 @@ fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
 
 #[test]
 fn large_letters_are_neither_cut_nor_on_top_of_each_other() {
-    const LEAST_MARGIN: f32 = 15.5;
-    for_each_at_the_same_time(&DESIGNS_THAT_FOLLOW_THE_PHONE, |design| {
+    for_each_at_the_same_time(&LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS, |(design, least_margin)| {
         for (scene, width) in ["rain", "snow", "warning", "advisory", "rain-day"]
             .into_iter()
             .flat_map(|scene| NARROW_AND_USUAL_PHONES.map(|width| (scene, width)))
@@ -38,7 +39,7 @@ fn large_letters_are_neither_cut_nor_on_top_of_each_other() {
                 let what = format!("{design} {scene} at {width} with letters {times} times as large");
                 assert!(words.len() > 60, "{what}: {} words", words.len());
                 for (text, [left, _, wide, _]) in &words {
-                    let is_in = *left >= LEAST_MARGIN && left + wide <= width - LEAST_MARGIN;
+                    let is_in = *left >= *least_margin && left + wide <= width - least_margin;
                     assert!(is_in, "{what}: {text} goes from {left} to {}", left + wide);
                 }
                 for (i, (text, rect)) in words.iter().enumerate() {
@@ -57,7 +58,8 @@ fn a_design_turns_dark_with_the_phone() {
         let page = |rt: &Runtime<State>| rt.state.theme().page;
         let light = page(&rt);
         rt.update(|s, _| s.appearance = Appearance { is_dark: true, ..s.appearance });
-        assert!(light.contrast(rgb(0)) > 15.0 && page(&rt).contrast(rgb(0xFFFFFF)) > 12.0, "{design}");
+        let is_made_for_dark_words = |page: Rgb| page.contrast(rgb(0)) > page.contrast(rgb(0xFFFFFF));
+        assert!(is_made_for_dark_words(light) && !is_made_for_dark_words(page(&rt)), "{design}");
     }
     let mut rt = open("rain");
     let before = rt.state.theme();

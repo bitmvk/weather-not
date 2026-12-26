@@ -60,8 +60,9 @@ impl Parameters {
     }
 
     pub fn of(self, source: &'static Source) -> ElementShader {
-        let compiled =
-            source.compiled.get_or_init(|| ShaderSpec::new(self.header(source.constants, source.kinds) + source.wgsl));
+        let compiled = source.compiled.get_or_init(|| {
+            ShaderSpec::new(self.header(source.constants, source.kinds) + include_str!("shared.wgsl") + source.wgsl)
+        });
         ElementShader::new(compiled).uniforms(self.values)
     }
 

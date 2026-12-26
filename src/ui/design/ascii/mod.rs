@@ -18,7 +18,6 @@ use super::rhythm::Rhythm;
 use super::sight::Sight;
 use super::typist::Typist;
 use super::{Design, Seconds};
-use crate::barry::{Conditions, Scene};
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -68,11 +67,7 @@ impl Own {
 }
 
 fn inks_on_screen(s: &State) -> Inks {
-    let sight = match (s.place(), s.forecast(), &s.ad) {
-        (Some(place), Some(forecast), None) => Sight::under(&Conditions::over(place, forecast, s.now), place),
-        _ => Sight::sample(Scene::Night),
-    };
-    Inks::under(&sight, s.appearance_on_screen().is_dark)
+    Inks::under(&Sight::on_screen(s), s.appearance_on_screen().is_dark)
 }
 
 const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;
