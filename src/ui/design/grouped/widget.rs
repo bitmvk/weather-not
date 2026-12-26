@@ -458,7 +458,16 @@ impl Page<'_> {
             let x = middle(hours.iter().position(|hour| hour.temp == temp).unwrap_or(0));
             let line = values_under_a_label(&temps, x);
             let top = if is_above { y(line.most) - HEIGHT_OF_A_LABEL - 2.0 } else { y(line.least) + 4.0 };
-            label(face.report.units.temp(temp), look.body.weighing(700.0), look.inks.ink, x, top)
+            let words = face.report.units.temp(temp);
+            let size = look.body.weighing(700.0);
+            let [left, right] = left_and_right_of(&words, size, x);
+            let tag = (!face.widget.choice.see_through).then(|| {
+                const BESIDE_THE_WORDS: f32 = 4.0;
+                let wide = right - left + 2.0 * BESIDE_THE_WORDS;
+                let tag = el().absolute(left - BESIDE_THE_WORDS, top).size(wide, HEIGHT_OF_A_LABEL).radius(2.0);
+                tag.fill(look.inks.ground.into())
+            });
+            el().absolute(0.0, 0.0).children(tag).child(label(words, size, look.inks.ink, x, top))
         });
         let every = if width < 330.0 { 6 } else { 4 };
         let mut free_from = 0.0;
