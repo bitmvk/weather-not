@@ -8,24 +8,22 @@ pub struct Pace {
     pub uneven: f32,
 }
 
-pub const CHANGING: Pace = Pace {
-    seconds_of_a_turn: 0.10,
-    shows_signs_in_between: true,
-    every_line_later: 0.016,
+pub const TURNING: Pace = Pace {
+    seconds_of_a_turn: 0.11,
+    shows_signs_in_between: false,
+    every_line_later: 0.045,
     latest_line: 0.30,
-    from_left_to_right: 0.09,
-    uneven: 0.06,
+    from_left_to_right: 0.05,
+    uneven: 0.07,
 };
 
-const ALL_AT_ONCE: Pace = Pace {
-    seconds_of_a_turn: 0.0,
+pub const CHANGING: Pace = Pace { shows_signs_in_between: true, ..TURNING };
+
+pub const BEATING: Pace = Pace {
+    seconds_of_a_turn: 0.16,
     shows_signs_in_between: false,
     every_line_later: 0.0,
     latest_line: 0.0,
     from_left_to_right: 0.0,
-    uneven: 0.0,
+    uneven: 0.05,
 };
-
-pub const SLIDING: Pace = Pace { seconds_of_a_turn: 0.12, ..ALL_AT_ONCE };
-
-pub const BEATING: Pace = Pace { seconds_of_a_turn: 0.16, uneven: 0.05, ..ALL_AT_ONCE };

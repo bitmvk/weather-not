@@ -275,7 +275,7 @@ fn texels_of_a_turn(flap: &Flap) -> [Texel; TEXELS_OF_A_TURN] {
 #[cfg(test)]
 mod tests {
     use super::super::face::{Look, Side, line_saying};
-    use super::super::pace::{CHANGING, SLIDING};
+    use super::super::pace::{CHANGING, TURNING};
     use super::*;
 
     const COLUMNS: usize = 10;
@@ -299,6 +299,10 @@ mod tests {
             flaps.filter(|(_, flap)| flap.turn.is_some()).map(|(place, _)| place).collect()
         }
 
+        fn turn_of_the_first_flap(&self) -> Turn {
+            self.board.flaps[0].turn.expect("a turning flap")
+        }
+
         fn wait(&mut self, seconds: f32) {
             self.board.now().snap(seconds);
         }
@@ -309,9 +313,9 @@ mod tests {
         let mut hall = Hall::default();
         hall.show(&["14:00 22°"], None);
         assert!(!hall.board.is_turning());
-        hall.show(&["15:00 22°"], Some(&SLIDING));
+        hall.show(&["15:00 22°"], Some(&TURNING));
         assert_eq!(hall.turning(), [1]);
-        hall.show(&["15:00 22°"], Some(&SLIDING));
+        hall.show(&["15:00 22°"], Some(&TURNING));
         assert_eq!(hall.turning(), [1], "building the page again starts nothing");
     }
 
@@ -336,32 +340,34 @@ mod tests {
     fn a_flap_changed_again_while_it_turns_brings_the_newest_face_in_the_same_turn() {
         let mut hall = Hall::default();
         hall.show(&["1"], None);
-        hall.show(&["2"], Some(&SLIDING));
+        hall.show(&["2"], Some(&TURNING));
+        let first = hall.turn_of_the_first_flap();
         hall.wait(0.04);
-        hall.show(&["3"], Some(&SLIDING));
-        let turn = hall.board.flaps[0].turn.expect("a turning flap");
+        hall.show(&["3"], Some(&TURNING));
+        let turn = hall.turn_of_the_first_flap();
         assert_eq!(Some(turn.before), line_saying("1", 1, Side::Left, Look::USUAL)[0]);
-        assert!((turn.starts + 0.04).abs() < 0.001, "started again at {}", turn.starts);
+        assert!((turn.starts - (first.starts - 0.04)).abs() < 0.001, "started again at {}", turn.starts);
     }
 
     #[test]
     fn a_flap_that_already_shows_its_face_turns_on_from_it() {
         let mut hall = Hall::default();
         hall.show(&["1"], None);
-        hall.show(&["2"], Some(&SLIDING));
+        hall.show(&["2"], Some(&TURNING));
+        let first = hall.turn_of_the_first_flap();
         hall.wait(0.11);
-        hall.show(&["3"], Some(&SLIDING));
-        let turn = hall.board.flaps[0].turn.expect("a turning flap");
+        hall.show(&["3"], Some(&TURNING));
+        let turn = hall.turn_of_the_first_flap();
         assert_eq!(Some(turn.before), line_saying("2", 1, Side::Left, Look::USUAL)[0]);
-        assert_eq!(turn.starts, 0.0);
+        assert!((turn.starts - first.starts).abs() < 0.001, "a new turn starts at {}", turn.starts);
     }
 
     #[test]
     fn a_flap_that_need_not_turn_after_all_stays() {
         let mut hall = Hall::default();
         hall.show(&["Now"], None);
-        hall.show(&["Not"], Some(&SLIDING));
-        hall.show(&["Now"], Some(&SLIDING));
+        hall.show(&["Not"], Some(&TURNING));
+        hall.show(&["Now"], Some(&TURNING));
         assert!(hall.turning().is_empty());
         assert!(!hall.board.is_turning());
     }

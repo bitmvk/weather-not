@@ -131,8 +131,18 @@ fn is_light(face: Face) -> bool {
     return face.foot.g > 0.6;
 }
 
+fn light_in_the_gap(ground: vec3<f32>) -> f32 {
+    const BRIGHTEST_WITH_A_DARK_GAP: f32 = 0.6;
+    const DARKEST_WITH_THE_SOFTEST_GAP: f32 = 0.9;
+    const SOFTEST: f32 = 0.55;
+    let brightest = max(ground.r, max(ground.g, ground.b));
+    return SOFTEST * smoothstep(BRIGHTEST_WITH_A_DARK_GAP, DARKEST_WITH_THE_SOFTEST_GAP, brightest);
+}
+
 fn seen(face: Face, at: vec2<f32>) -> vec4<f32> {
-    return vec4<f32>(plate(face, at), inside_the_flap(at));
+    let ground = select(face.foot, face.top, at.y < rune_param(WIDTH_OF_A_FLAP));
+    let covers = mix(light_in_the_gap(ground), 1.0, inside_the_flap(at));
+    return vec4<f32>(plate(face, at), covers);
 }
 
 fn turning(faces: Pair, turn: Turn, at: vec2<f32>) -> vec4<f32> {

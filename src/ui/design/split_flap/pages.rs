@@ -6,7 +6,7 @@ use super::face::{
 };
 use super::grid::{Grid, Stack};
 use super::hours;
-use super::pace::{CHANGING, SLIDING};
+use super::pace::{CHANGING, TURNING};
 use super::picture::{Picture, lines_of_a_whole_picture};
 use super::tables::{details, rain_soon, title, week};
 use super::wall::{Motion, Wall};
@@ -364,7 +364,7 @@ fn days_to_step_between(s: &State, cx: &Cx<State>, grid: &Grid, report: &Report,
     let lines = side_by_side(std::iter::once(margin(before)).chain(tabs).chain([margin(after)]));
     let lines: Vec<Line> = lines.into_iter().map(|line| line[..grid.columns].to_vec()).collect();
     let board = &s.split_flap.tabs;
-    let turning = (!cx.is_reduced_motion() && !board.borrow().is_blank()).then_some(&SLIDING);
+    let turning = (!cx.is_reduced_motion() && !board.borrow().is_blank()).then_some(&TURNING);
     let flaps = board_of_a_bar(s, grid, board, &lines, turning);
     let press = |i: usize| {
         let from = before + i * step;

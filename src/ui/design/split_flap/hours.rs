@@ -4,7 +4,7 @@ use super::face::{
     line_with_both, lines_saying,
 };
 use super::grid::{Grid, Stack};
-use super::pace::SLIDING;
+use super::pace::TURNING;
 use super::signs::Signs;
 use super::table::{Column, RANK_OF_A_CHOSEN_FACT, Table, WhatDoesNotFit};
 use crate::report::Report;
@@ -307,7 +307,7 @@ impl BoardOfHours {
         if !the_hours_are_the_same {
             self.when_closed.clone_from(&hours.lines);
         }
-        let turning = if the_hours_are_the_same { changing.map(|_| &SLIDING) } else { changing };
+        let turning = if the_hours_are_the_same { changing.map(|_| &TURNING) } else { changing };
         self.board.show(signs, lines, hours.grid.flap, turning)
     }
 }
