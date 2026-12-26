@@ -2,8 +2,8 @@ use super::block::{Block, SignAt, count};
 use super::paper::{Column, Paper, Row};
 use crate::report::Report;
 use crate::ui::design::album::Album;
+use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
 use crate::ui::design::wrapping::starting_with_a_capital;
-use crate::ui::design::{button_that_closes_the_details, details_read_aloud};
 use crate::ui::tide::Side;
 use crate::weather::Hour;
 use rune::{El, el};
@@ -111,11 +111,10 @@ impl Card {
         let in_the_shade = if shade.is_dark { shade.hole } else { shade.stripe };
         let shadow = ground([from, to + SHADOW], self.rows + SHADOW).fill(in_the_shade.into());
         let window = ground(self.across, self.rows);
-        let button = button_that_closes_the_details()
+        let button = button_that_closes_the_details_and_reads_them_aloud(report, hour)
             .key("bubble")
             .absolute(paper.x(from), 0.0)
-            .size(paper.wide(to - from), paper.tall(self.rows))
-            .child(details_read_aloud(report, hour));
+            .size(paper.wide(to - from), paper.tall(self.rows));
         el().absolute(0.0, paper.tall(self.top))
             .size(paper.width, paper.tall(self.rows + SHADOW))
             .child(shadow)

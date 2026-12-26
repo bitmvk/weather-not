@@ -1,4 +1,4 @@
-use super::{button_that_closes_the_details, details_read_aloud, slide};
+use super::{button_that_closes_the_details_and_reads_them_aloud, slide};
 use crate::interpolation::{lerp, neighbours_and_part_between};
 use crate::report::Report;
 use crate::ui::app::State;
@@ -107,13 +107,18 @@ pub fn card(s: &State, card: Card, words: impl Fn(&Report, &Hour) -> El + 'stati
     let details = s.bubble.details.view("details", move |s: &State, _: &mut Cx<State>| {
         let Some(report) = s.report() else { return el() };
         let hour = s.hour.and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
-        hour.map_or_else(el, |hour| words(&report, hour).child(details_read_aloud(&report, hour)))
+        hour.map_or_else(el, |hour| {
+            button_that_closes_the_details_and_reads_them_aloud(&report, hour)
+                .key("bubble")
+                .size(wide, whole)
+                .child(words(&report, hour).size(wide, tall))
+        })
     });
     let look = look
         .absolute(0.0, -more_above)
         .size(wide, whole)
         .live_offset(marks.from_there_to_its_side_of_the_row.smooth_with(glide))
-        .child(button_that_closes_the_details().key("bubble").size(wide, whole).child(details.size(wide, tall)));
+        .child(details.size(wide, whole));
     el().key("place")
         .absolute(left, 0.0)
         .size(wide, tall)

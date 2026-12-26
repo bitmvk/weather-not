@@ -10,9 +10,9 @@ use super::table::{Column, RANK_OF_A_CHOSEN_FACT, Table, WhatDoesNotFit};
 use crate::report::Report;
 use crate::shown::Fact;
 use crate::ui::app::State;
+use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
 use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen};
-use crate::ui::design::{button_that_closes_the_details, details_read_aloud};
 use crate::ui::tide::Side;
 use crate::units::{Celsius, Extent};
 use crate::weather::{HOUR, Hour};
@@ -288,7 +288,7 @@ impl Hours {
         let flaps = shown.borrow_mut().show(&s.split_flap.signs, self, &lines, changing);
         let button = report.zip(open).map(|(report, (row, lines))| {
             let button =
-                button_that_closes_the_details().key("bubble").child(details_read_aloud(&report, &self.rows[row].hour));
+                button_that_closes_the_details_and_reads_them_aloud(&report, &self.rows[row].hour).key("bubble");
             self.grid.place(button, 0..self.grid.columns, lines)
         });
         el().child(flaps.absolute(self.grid.left, 0.0)).children(button)

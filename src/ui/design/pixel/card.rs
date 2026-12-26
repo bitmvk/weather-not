@@ -5,8 +5,8 @@ use super::lettering::print;
 use super::look::Look;
 use super::sprite::Sprite;
 use crate::report::{FactOfAnHour, Report};
+use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
 use crate::ui::design::slide::RoomForABubble;
-use crate::ui::design::{button_that_closes_the_details, details_read_aloud};
 use crate::ui::palette::Rgb;
 use crate::ui::tide::Side;
 use crate::units::ZeroToOne;
@@ -137,7 +137,7 @@ pub fn words(look: Look, report: &Report, hour: &Hour, colors: Colors, side: Sid
     const SPACE_ON_TOP: f32 = 10.0;
     let raster = look.raster;
     let gap = 8.0 + raster.points(body - BODY);
-    button_that_closes_the_details()
+    button_that_closes_the_details_and_reads_them_aloud(report, hour)
         .key("bubble")
         .absolute(0.0, raster.points(Card::top_of_the_body(side, body)))
         .size(raster.points(WIDE), raster.points(body))
@@ -146,7 +146,6 @@ pub fn words(look: Look, report: &Report, hour: &Hour, colors: Colors, side: Sid
         .gap(gap)
         .child(sky_and_fall(look, report, hour, colors.ink()))
         .child(facts(look, report, hour, colors.ink()))
-        .child(details_read_aloud(report, hour))
 }
 
 fn label(words: impl Into<String>, ink: Rgb) -> El {

@@ -1,7 +1,7 @@
 use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
 use crate::report::{FactOfAnHour, Fall, Report};
 use crate::ui::app::State;
-use crate::ui::design::{button_that_closes_the_details, details_read_aloud};
+use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::print;
 use crate::ui::tide::{Card, RADIUS, Tide};
@@ -26,8 +26,7 @@ pub fn view(s: &State) -> El {
         .live_fill(&marks.arrow_color)
         .live_offset(marks.arrow_along_its_edge.smooth(GLIDE));
     let under_the_card_to_cast_its_shadow = Tide::Rain.color();
-    let bubble = button_that_closes_the_details()
-        .key("bubble")
+    let bubble = el()
         .size(SIZE[0], SIZE[1])
         .radius(RADIUS)
         .fill(under_the_card_to_cast_its_shadow.into())
@@ -63,7 +62,11 @@ fn details(s: &State, report: &Report, hour: &Hour, is_moving: bool) -> El {
         .gap(12.0)
         .child(fall_and_sky(report, hour, fall))
         .child(facts(report, hour));
-    el().size(SIZE[0], SIZE[1]).child(card.absolute(0.0, 0.0)).child(content).child(details_read_aloud(report, hour))
+    button_that_closes_the_details_and_reads_them_aloud(report, hour)
+        .key("bubble")
+        .size(SIZE[0], SIZE[1])
+        .child(card.absolute(0.0, 0.0))
+        .child(content)
 }
 
 fn quiet(words: impl Into<String>, size: f32) -> El {

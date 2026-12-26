@@ -135,12 +135,11 @@ fn row_of_an_hour(time: UnixSeconds, label: String, is_open: bool) -> El {
     row().key(format!("hour{time}")).role("button").label(label).expanded(is_open)
 }
 
-pub fn button_that_closes_the_details() -> El {
-    col().role("button").label("Close the details").tap(|s, _| s.hour = None)
-}
-
-pub fn details_read_aloud(report: &Report, hour: &Hour) -> El {
-    el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).inert().label(report.details_read_aloud(hour))
+pub fn button_that_closes_the_details_and_reads_them_aloud(report: &Report, hour: &Hour) -> El {
+    let everywhere = Some(0.0);
+    let details =
+        el().pin(everywhere, everywhere, everywhere, everywhere).inert().label(report.details_read_aloud(hour));
+    col().role("button").label("Close the details").tap(|s, _| s.hour = None).child(details)
 }
 
 pub fn row_that_opens_a_day(report: &Report, index: usize) -> El {

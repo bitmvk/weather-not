@@ -3,7 +3,7 @@ use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::report::{self, Detail, FactOfAnHour, Report};
 use crate::shown::Fact;
 use crate::ui::design::{
-    button_that_closes_the_details, details_read_aloud, row_that_opens_a_day, row_that_opens_an_hour,
+    button_that_closes_the_details_and_reads_them_aloud, row_that_opens_a_day, row_that_opens_an_hour,
 };
 use crate::ui::palette::Rgb;
 use crate::ui::parts::wind_arrow;
@@ -139,7 +139,7 @@ fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
     let fact = |fact: FactOfAnHour| {
         row().w(g.x(18.0)).gap(g.letter).child(g.say(fact.name_in_short, CYAN)).child(g.say(fact.value, WHITE))
     };
-    button_that_closes_the_details()
+    button_that_closes_the_details_and_reads_them_aloud(report, hour)
         .key("details")
         .w_full()
         .px(g.letter)
@@ -149,7 +149,6 @@ fn what_a_row_has_no_room_for(g: Grid, report: &Report, hour: &Hour) -> El {
         .child(g.say(sky, YELLOW))
         .child(g.say(fall, WHITE))
         .child(row().w_full().flex_wrap().gaps(g.letter, 4.0).children(report.facts_of(hour).into_iter().map(fact)))
-        .child(details_read_aloud(report, hour))
 }
 
 pub fn week(g: Grid, report: &Report) -> El {
