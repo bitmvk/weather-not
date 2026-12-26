@@ -123,7 +123,7 @@ mod tests {
     fn the_rough_edge_beside_the_hours_leaves_their_words_alone() {
         const FURTHEST_IN: f32 = 7.0;
         const CLEAR_OF_THE_WORDS: f32 = 4.0;
-        assert!(FURTHEST_IN + CLEAR_OF_THE_WORDS <= BESIDE_THE_WORDS - MARGIN);
+        const { assert!(FURTHEST_IN + CLEAR_OF_THE_WORDS <= BESIDE_THE_WORDS - MARGIN) };
         for wide in [304.0, 344.0, 396.0, 800.0] {
             for tall in (60..6000).step_by(7) {
                 let reach = BRUSH_NEAR_WORDS
