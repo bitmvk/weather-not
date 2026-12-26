@@ -1,6 +1,8 @@
 use super::*;
 use crate::appearance::Appearance;
-use crate::ui::palette::rgb;
+use crate::ui::app::Step;
+use crate::ui::design::DESIGNS;
+use crate::ui::palette::{Rgb, rgb};
 use rune::ElementInfo;
 
 const DESIGNS_THAT_FOLLOW_THE_PHONE: [&str; 3] = ["material", "one-ui", "ascii"];
@@ -61,6 +63,22 @@ fn a_design_turns_dark_with_the_phone() {
     let before = rt.state.theme();
     rt.update(|s, _| s.appearance.is_dark = true);
     assert_eq!(rt.state.theme(), before, "Classic looks the same day and night");
+}
+
+#[test]
+fn the_onboarding_is_readable_over_its_night_in_every_design() {
+    const LIGHTEST_PART_OF_THE_NIGHT: Rgb = rgb(0x1E2658);
+    for (design, is_dark) in DESIGNS.iter().flat_map(|design| [(design.id, false), (design.id, true)]) {
+        for step in [Step::Level, Step::Place, Step::Source] {
+            let mut rt = open_in(design, "rain");
+            rt.update(move |s, _| (s.appearance.is_dark, s.step) = (is_dark, Some(step)));
+            let t = rt.state.theme();
+            let quiet = t.colours_instead_of_shades.map_or(t.ink, |whole| whole.quiet_words);
+            for ink in [t.ink, quiet] {
+                assert!(ink.contrast(LIGHTEST_PART_OF_THE_NIGHT) >= 4.5, "{design} dark {is_dark}: {ink:?}");
+            }
+        }
+    }
 }
 
 #[test]

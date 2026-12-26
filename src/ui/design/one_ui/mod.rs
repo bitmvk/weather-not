@@ -32,7 +32,7 @@ pub struct Own {
 const CORNER_OF_A_BUTTON: f32 = 18.0;
 
 fn theme(s: &State) -> Theme {
-    let colours = Colours::of(&s.appearance, &sky_over(s));
+    let colours = Colours::of(&s.appearance_on_screen(), &sky_over(s));
     Theme {
         page: colours.page,
         bar_and_cities: colours.page,

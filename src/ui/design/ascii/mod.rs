@@ -72,8 +72,7 @@ fn inks_on_screen(s: &State) -> Inks {
         (Some(place), Some(forecast), None) => Sight::under(&Conditions::over(place, forecast, s.now), place),
         _ => Sight::sample(Scene::Night),
     };
-    let is_over_the_night_of_the_onboarding = s.step.is_some();
-    Inks::under(&sight, s.appearance.is_dark || is_over_the_night_of_the_onboarding)
+    Inks::under(&sight, s.appearance_on_screen().is_dark)
 }
 
 const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;

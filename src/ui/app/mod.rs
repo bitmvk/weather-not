@@ -256,6 +256,11 @@ impl State {
         self.brief();
     }
 
+    pub fn appearance_on_screen(&self) -> Appearance {
+        let is_over_the_night_of_the_onboarding = self.step.is_some();
+        Appearance { is_dark: self.appearance.is_dark || is_over_the_night_of_the_onboarding, ..self.appearance }
+    }
+
     pub fn finish_onboarding(&mut self) {
         self.step = None;
         self.settings.onboarded = true;
