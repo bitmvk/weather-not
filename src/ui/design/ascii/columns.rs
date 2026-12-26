@@ -197,14 +197,20 @@ impl Columns {
     }
 
     fn without_heads(paper: &Paper, name: usize, temperature: usize, facts: &[FactOfTheHours]) -> Columns {
-        let columns = [
-            (Shows::Time, Width::Columns(name)),
-            (Shows::Sky, Width::Columns(COLUMNS_OF_A_SKY)),
-            (Shows::Range, Width::WhatIsLeft { at_least: 1 }),
-            (Shows::Temperature, Width::Columns(temperature)),
-        ];
-        let past_the_edge_of_a_tiny_window = [paper.first, paper.end.max(paper.first + least_columns(&columns))];
-        let placed = side_by_side(&columns, past_the_edge_of_a_tiny_window).expect("room for the least");
+        const COLUMNS_OF_A_SKY_THAT_TOUCHES_THE_RANGE: usize = COLUMNS_OF_A_SKY - SPACE;
+        let columns_with = |sky: usize| {
+            [
+                (Shows::Time, Width::Columns(name)),
+                (Shows::Sky, Width::Columns(sky)),
+                (Shows::Range, Width::WhatIsLeft { at_least: 1 }),
+                (Shows::Temperature, Width::Columns(temperature)),
+            ]
+        };
+        let [apart, touching] = [COLUMNS_OF_A_SKY, COLUMNS_OF_A_SKY_THAT_TOUCHES_THE_RANGE].map(columns_with);
+        let past_the_edge_of_a_tiny_window = [paper.first, paper.end.max(paper.first + least_columns(&touching))];
+        let placed = side_by_side(&apart, [paper.first, paper.end])
+            .or_else(|| side_by_side(&touching, past_the_edge_of_a_tiny_window))
+            .expect("room for the least");
         Columns { placed, under_the_hour: in_pairs_where_they_fit(facts, paper.inside()), have_heads: false }
     }
 
@@ -282,6 +288,8 @@ mod tests {
         std::iter::once(fact("Feels", Stands::UnderTheTime, "−12°")).chain(others).collect()
     }
 
+    const NARROWEST_PHONE: usize = 320;
+
     fn assert_nothing_runs_into_the_next(paper: &Paper, columns: &Columns, facts: &[FactOfTheHours], what: &str) {
         assert!(columns.placed.windows(2).all(|pair| pair[0].across[1] < pair[1].across[0]), "{what}");
         let mut heads = columns.heads(facts);
@@ -299,7 +307,7 @@ mod tests {
             let the_next_starts = match columns.under_the_hour.iter().find(is_beside) {
                 _ if columns.have_heads => columns.across(Shows::Range)[0],
                 Some(other) => paper.end - facts[other.fact].columns_without_a_head(),
-                None => paper.end.max(ends) + 1,
+                None => paper.end + 1,
             };
             assert!(ends < the_next_starts, "{what}: {under:?}");
         }
@@ -307,14 +315,14 @@ mod tests {
 
     #[test]
     fn whatever_facts_are_shown_no_column_head_or_fact_runs_into_the_next() {
+        const STEP: usize = 7;
         let widest = [
             [("Rain", "100%"), ("km/h", "104"), ("Gusts", "104")],
             [("Hum", "100%"), ("hPa", "1012"), ("Likely", "±2.5°")],
             [("in", "0.42"), ("miles", "10"), ("Dew", "−12°")],
             [("", ""), ("UV", "11"), ("Cloud", "100%")],
         ];
-        const NARROWEST_PHONE: usize = 320;
-        for width in (1..=900).step_by(7) {
+        for width in (NARROWEST_PHONE % STEP..=900).step_by(STEP) {
             for times in [0.85, 1.0, 1.3, 2.0] {
                 for others in &widest {
                     let paper = paper(width as f32, times);
