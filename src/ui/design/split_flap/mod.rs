@@ -18,6 +18,7 @@ use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use board::Board;
+use face::{BLACK, SIGNAL, WHITE};
 use hours::BoardOfHours;
 use rune::Tx;
 use signs::Signs;
@@ -96,14 +97,14 @@ impl Own {
 
 fn theme(_: &State) -> Theme {
     const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (24.0, 600.0);
-    let (ink, quiet, plate) = (rgb(0xF4F4F2), rgb(0xC9C9C6), rgb(0x1D1D1F));
+    let (ink, quiet, plate) = (WHITE, rgb(0xC9C9C6), rgb(0x1D1D1F));
     Theme {
         page: BEHIND_THE_FLAPS,
         bar_and_cities: BEHIND_THE_FLAPS,
         panel_over_the_map: BEHIND_THE_FLAPS,
         ink,
         picked: ink,
-        ink_on_picked: rgb(0x101011),
+        ink_on_picked: BLACK,
         font: family::ONE_UI,
         titles: Titles {
             font: family::ONE_UI,
@@ -129,7 +130,7 @@ fn theme(_: &State) -> Theme {
             edge: rgb(0x3A3A3D),
             layer_that_is_on: plate,
             ink_on_a_layer: ink,
-            control_that_is_on: rgb(0xFF6A3D),
+            control_that_is_on: SIGNAL,
             track: rgb(0x2C2C2F),
         }),
     }

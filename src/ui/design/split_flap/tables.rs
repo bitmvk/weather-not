@@ -1,4 +1,4 @@
-use super::face::{Bar, Face, Line, Look, Side, count_of_flaps, line_with_a_value};
+use super::face::{Bar, Face, Line, Look, Side, fit_on_a_line, line_with_a_value};
 use super::grid::Stack;
 use super::hours::flap_of;
 use super::table::{Column, RANK_OF_A_CHOSEN_FACT, Table, WhatDoesNotFit};
@@ -60,7 +60,7 @@ pub fn details(stack: &mut Stack, title: &str, details: &[Detail]) {
     for detail in details {
         let subject = detail.subject.name();
         let with_the_note = format!("{subject}, {}", after_a_comma(&detail.note));
-        let has_room_for = |name: &str| count_of_flaps(name) + 1 + count_of_flaps(&detail.value) <= columns;
+        let has_room_for = |name: &str| fit_on_a_line(name, &detail.value, columns);
         let place = if !has_room_for(subject) {
             let from = stack.say(subject, Look::USUAL.quietly()).start;
             from..stack.lines([line_with_a_value("", &detail.value, columns, Look::USUAL)]).end

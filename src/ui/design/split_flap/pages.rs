@@ -1,13 +1,13 @@
 use super::BEHIND_THE_FLAPS;
 use super::board::{Board, Turning};
 use super::face::{
-    DARK, DETAIL, Drawing, Figure, Line, Look, Side, blank, count_of_flaps, in_capitals, large_number, line_saying,
-    line_with_a_value, sentence, side_by_side,
+    DARK, DETAIL, Drawing, Figure, Line, Look, Side, blank, count_of_flaps, fit_on_a_line, large_number, line_saying,
+    line_with_a_value, line_with_both, side_by_side,
 };
 use super::grid::{Grid, Stack};
 use super::hours;
 use super::pace::{CHANGING, SLIDING};
-use super::picture::{Picture, SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE};
+use super::picture::{Picture, lines_of_a_whole_picture};
 use super::tables::{details, rain_soon, title, week};
 use super::wall::{Motion, Wall};
 use crate::barry::{Scene, Spoken, read_aloud};
@@ -84,8 +84,10 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             "break"
         }
     };
-    let below = height_of_a_bar(&grid) + cx.safe_area()[2] + BELOW_THE_LAST_LINE;
-    stack.blank_lines_down_to(cx.window_size().1 - below);
+    let covered_by_the_bar = height_of_a_bar(&grid) + cx.safe_area()[2];
+    let top_of_the_bar = cx.window_size().1 - covered_by_the_bar;
+    let below = covered_by_the_bar + if stack.is_taller_than(top_of_the_bar) { BELOW_THE_LAST_LINE } else { 0.0 };
+    stack.blank_lines_down_to(top_of_the_bar);
     let content = stack.print(&own.home, &own.signs, below, turning);
     let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
     let scroll =
@@ -105,13 +107,11 @@ fn picture(
     const MOST_OF_THE_SCREEN: f32 = 0.42;
     const FEWEST_LINES: usize = 4;
     let grid = stack.grid;
-    let of_the_columns =
-        (grid.columns as f32 * SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE * share).round() as usize;
+    let of_the_columns = (lines_of_a_whole_picture(grid.columns) * share).round() as usize;
     let most = grid.lines_that_fit(cx.window_size().1 * MOST_OF_THE_SCREEN).max(FEWEST_LINES);
     let lines = of_the_columns.clamp(FEWEST_LINES, most);
-    let picture = Picture { weather: sight.weather, is_dark: sight.is_dark };
     let size = [grid.columns, lines];
-    let view = wall.borrow_mut().show(&s.split_flap.signs, picture, size, grid.flap, motion);
+    let view = wall.borrow_mut().show(&s.split_flap.signs, Picture::of(sight), size, grid.flap, motion);
     let place = stack.bare_lines(lines);
     stack.press(view, place);
 }
@@ -119,10 +119,8 @@ fn picture(
 fn name_and_sky(stack: &mut Stack, [name, sky]: [&str; 2], read_aloud: &str) {
     let columns = stack.grid.columns;
     let look = Look::USUAL;
-    let place = if count_of_flaps(name) + 1 + count_of_flaps(sky) <= columns {
-        let wide = count_of_flaps(sky);
-        let name = vec![line_saying(name, columns - wide, Side::Left, look)];
-        stack.lines(side_by_side([name, vec![line_saying(sky, wide, Side::Right, look)]]))
+    let place = if fit_on_a_line(name, sky, columns) {
+        stack.lines([line_with_both(name, sky, columns, look)])
     } else {
         let from = stack.say(name, look).start;
         from..stack.say(sky, look.quietly()).end
@@ -374,19 +372,13 @@ fn days_to_step_between(s: &State, cx: &Cx<State>, grid: &Grid, report: &Report,
     el().key("tabs").w_full().fill(BEHIND_THE_FLAPS.into()).child(flaps.children((0..days).map(press)))
 }
 
-fn name_that_fits(name: &str, columns: usize) -> String {
-    let first = sentence(name, columns).into_iter().next().unwrap_or_default();
-    if count_of_flaps(name) <= columns { in_capitals(name) } else { first }
-}
-
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let grid = Grid::of_the_window(cx);
     let for_a_button = columns_of_a_button(&grid);
     let for_the_name = grid.columns - 2 * for_a_button;
     let name = name_of_the_city(s);
     let clock = s.place().map_or(String::new(), |place| s.units().clock(place.zone().hour(s.now)));
-    let words = [&*name_that_fits(name, for_the_name), &*clock];
-    let words = lines_in_a_bar(words, for_the_name, Side::Middle, &grid);
+    let words = lines_in_a_bar([name, &clock], for_the_name, Side::Middle, &grid);
     let lines = side_by_side([icon(Icon::Sliders, &grid), words, icon(Icon::Globe, &grid)]);
     let board = &s.split_flap.bar;
     let looks = board_of_a_bar(s, &grid, board, &lines, turning(s, cx, board));

@@ -1,7 +1,7 @@
 use super::board::{Board, Turning};
 use super::face::{
-    Bar, DARK, Line, Look, Side as Edge, blank, count_of_flaps, line_saying, line_with_a_value, lines_saying,
-    side_by_side,
+    Bar, DARK, Line, Look, Side as Edge, blank, fit_on_a_line, line_saying, line_with_a_value, line_with_both,
+    lines_saying,
 };
 use super::grid::{Grid, Stack};
 use super::pace::SLIDING;
@@ -33,12 +33,11 @@ pub fn table<'a>(
     let temperatures = temperatures_of(hours);
     let bars = move |row: usize, wide: usize| {
         let hour = &hours[row];
-        let margin = hour.margin.unwrap_or(0.0);
-        let [least, here, most] =
-            [hour.temp - margin, hour.temp, hour.temp + margin].map(|temp| flap_of(temp, temperatures, wide));
-        let bar = |flap| match flap {
-            flap if flap == here => Bar::Signal,
-            flap if (least..=most).contains(&flap) => Bar::Likely,
+        let here = flap_of(hour.temp, temperatures, wide);
+        let margin = flaps_for(hour.margin.unwrap_or(0.0), temperatures, wide).round() as usize;
+        let bar = |flap: usize| match flap.abs_diff(here) {
+            0 => Bar::Signal,
+            away if away <= margin => Bar::Likely,
             _ => Bar::Unlit,
         };
         (0..wide).map(bar).collect()
@@ -48,7 +47,7 @@ pub fn table<'a>(
     const PLACE_BESIDE_THE_TEMPERATURE: usize = 2;
     let mut columns = vec![
         Column::of_words("Time", 0, words(&|hour| report.name_of(hour)))
-            .or_in_short(words(&|hour| without_minutes(&report.name_of(hour))))
+            .or_in_short(words(&|hour| hour_alone(&report.name_of(hour))))
             .written_from_the_left()
             .needed(),
         Column::of_words("Temp", 1, words(&|hour| units.temp(hour.temp))).needed(),
@@ -71,7 +70,13 @@ pub fn table<'a>(
     Table::new(columns, wide, what_does_not_fit)
 }
 
-pub fn without_minutes(name: &str) -> String {
+pub fn without_minutes_or_spaces(name: &str) -> String {
+    let (hour, rest) = name.split_once(':').unwrap_or((name, ""));
+    let half_of_the_day = rest.chars().filter(|letter| letter.is_alphabetic());
+    hour.chars().filter(|letter| !letter.is_whitespace()).chain(half_of_the_day).collect()
+}
+
+fn hour_alone(name: &str) -> String {
     name.split([':', ' ']).next().unwrap_or_default().to_owned()
 }
 
@@ -83,9 +88,11 @@ fn temperatures_of(hours: &[Hour]) -> Extent {
 }
 
 pub fn flap_of(celsius: Celsius, all: Extent, count: usize) -> usize {
-    let last = count.saturating_sub(1) as f32;
-    let share = (celsius - all.least) / all.length().max(1.0);
-    (share * last).round().clamp(0.0, last) as usize
+    flaps_for(celsius - all.least, all, count).round().clamp(0.0, count.saturating_sub(1) as f32) as usize
+}
+
+fn flaps_for(degrees: Celsius, all: Extent, count: usize) -> f32 {
+    degrees / all.length().max(1.0) * count.saturating_sub(1) as f32
 }
 
 struct NameAndValue {
@@ -95,16 +102,12 @@ struct NameAndValue {
 }
 
 impl NameAndValue {
-    fn has_room_for(&self, name: &str, columns: usize) -> bool {
-        count_of_flaps(name) + 1 + count_of_flaps(&self.value) <= columns
-    }
-
     fn fits(&self, columns: usize) -> bool {
-        [self.name, self.name_in_short].into_iter().any(|name| self.has_room_for(name, columns))
+        [self.name, self.name_in_short].into_iter().any(|name| fit_on_a_line(name, &self.value, columns))
     }
 
     fn line(&self, columns: usize) -> Line {
-        let name = if self.has_room_for(self.name, columns) { self.name } else { self.name_in_short };
+        let name = if fit_on_a_line(self.name, &self.value, columns) { self.name } else { self.name_in_short };
         line_with_a_value(name, &self.value, columns, Look::OF_A_DETAIL)
     }
 }
@@ -126,13 +129,7 @@ fn details_of(report: &Report, hour: &Hour, columns: usize) -> Vec<Line> {
     let look = Look::OF_A_DETAIL;
     let (sky, amount) = report.sky_and_amount(hour);
     let mut lines = match amount {
-        Some(amount) if count_of_flaps(sky) + 1 + count_of_flaps(&amount) <= columns => {
-            let wide = count_of_flaps(&amount);
-            side_by_side([
-                vec![line_saying(sky, columns - wide, Edge::Left, look)],
-                vec![line_saying(&amount, wide, Edge::Right, look)],
-            ])
-        }
+        Some(amount) if fit_on_a_line(sky, &amount, columns) => vec![line_with_both(sky, &amount, columns, look)],
         Some(amount) => {
             [lines_saying(sky, columns, look), vec![line_saying(&amount, columns, Edge::Right, look)]].concat()
         }
@@ -171,9 +168,15 @@ struct RowOfAnHour {
     when_picked: Vec<Line>,
 }
 
+struct RowOfTheSun {
+    words: String,
+    line: usize,
+}
+
 struct Hours {
     grid: Grid,
     rows: Vec<RowOfAnHour>,
+    suns: Vec<RowOfTheSun>,
     lines: Vec<Line>,
     lines_of_details: usize,
     temperatures: Extent,
@@ -184,6 +187,7 @@ impl Hours {
     fn new(grid: Grid, report: &Report, hours: &[Hour], table: &Table) -> Hours {
         let mut lines = Vec::new();
         let mut rows = Vec::with_capacity(hours.len());
+        let mut suns = Vec::new();
         for (i, hour) in hours.iter().enumerate() {
             let from = lines.len();
             lines.extend(table.row(i, Look::USUAL));
@@ -194,7 +198,10 @@ impl Hours {
                 when_picked: table.row(i, Look::PICKED),
             });
             for sun in report.suns(hour.time, hour.time + HOUR) {
-                lines.push(line_saying(&report.words_of(&sun), grid.columns, Edge::Left, Look::ADVICE));
+                let words = report.words_of(&sun);
+                let line = line_saying(&words, grid.columns, Edge::Left, Look::ADVICE);
+                suns.push(RowOfTheSun { words, line: lines.len() });
+                lines.push(line);
             }
         }
         let details = hours.iter().map(|hour| details_of(report, hour, grid.columns).len());
@@ -203,7 +210,7 @@ impl Hours {
         let least = enough_for_the_details_on_one_side_of_any_hour.max(lines.len());
         lines.resize(least, blank(grid.columns, DARK));
         let temperatures = temperatures_of(hours);
-        Hours { grid, rows, lines, lines_of_details, temperatures, bars: table.bars().unwrap_or(0..grid.columns) }
+        Hours { grid, rows, suns, lines, lines_of_details, temperatures, bars: table.bars().unwrap_or(0..grid.columns) }
     }
 
     fn lines_beside(&self, row: usize, side: Side) -> Option<Range<usize>> {
@@ -338,7 +345,11 @@ pub fn list(
             .child(grip.handle(i, "handle", [from, to]))
             .child(grip.thread(i, open.is_some()))
     });
-    let strip = el().key("strip").children(presses);
+    let suns = hours
+        .suns
+        .iter()
+        .map(|RowOfTheSun { words, line }| grid.place(el().label(words.clone()), 0..grid.columns, *line..line + 1));
+    let strip = el().key("strip").children(presses).children(suns);
     let lines = stack.bare_lines(hours.lines.len());
     stack.across_the_page(grip.watch_where_the_hours_are(strip), lines.clone());
     let view = move |s: &State| hours.view(s, shown(s), !screen.is_covered, changing);

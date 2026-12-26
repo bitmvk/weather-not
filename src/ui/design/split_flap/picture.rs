@@ -1,12 +1,16 @@
 use crate::ui::design::noise::grain;
-use crate::ui::design::sight::Weather;
+use crate::ui::design::sight::{Sight, Weather};
 use crate::units::ZeroToOne;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, TAU};
 
 const SPOTS_DOWN: f32 = 28.0;
 const SPOTS_ACROSS: f32 = 30.0;
 const TALL_PER_WIDE: f32 = 0.925;
-pub const SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE: f32 = SPOTS_DOWN * TALL_PER_WIDE / SPOTS_ACROSS / 2.0;
+
+pub fn lines_of_a_whole_picture(columns: usize) -> f32 {
+    const SHARE_OF_THE_COLUMNS: f32 = SPOTS_DOWN * TALL_PER_WIDE / SPOTS_ACROSS / 2.0;
+    columns as f32 * SHARE_OF_THE_COLUMNS
+}
 
 type Point = [f32; 2];
 
@@ -51,6 +55,10 @@ struct Leaf {
 }
 
 impl Picture {
+    pub fn of(sight: &Sight) -> Picture {
+        Picture { weather: sight.weather, is_dark: sight.is_dark }
+    }
+
     pub fn moves(self) -> bool {
         use Weather::*;
         matches!(self.weather, Drizzle | Rain | Storm | Snow | Ice | Fog | Wind)
@@ -214,7 +222,7 @@ fn from_a_line(p: Point, a: Point, b: Point) -> f32 {
 
 fn is_in_the_bolt(p: Point) -> bool {
     const BOLT: [Point; 7] =
-        [[17.4, 13.0], [11.4, 20.8], [15.2, 20.8], [12.4, 27.4], [20.6, 18.0], [16.6, 18.0], [20.2, 13.0]];
+        [[16.0, 13.0], [11.0, 21.0], [15.6, 21.0], [13.2, 28.0], [21.4, 18.2], [16.8, 18.2], [20.6, 13.0]];
     let edges = (0..BOLT.len()).map(|i| (BOLT[i], BOLT[(i + 1) % BOLT.len()]));
     let crossed = edges.filter(|&(a, b)| {
         let x = || (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0];

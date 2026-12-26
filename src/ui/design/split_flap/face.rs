@@ -184,6 +184,16 @@ pub fn line_saying(words: &str, columns: usize, side: Side, look: Look) -> Line 
     line
 }
 
+pub fn fit_on_a_line(words: &str, more: &str, columns: usize) -> bool {
+    count_of_flaps(words) + 1 + count_of_flaps(more) <= columns
+}
+
+pub fn line_with_both(words: &str, more: &str, columns: usize, look: Look) -> Line {
+    let mut line = line_with_a_value("", more, columns, look);
+    write(&mut line[..columns.saturating_sub(count_of_flaps(more))], words, Side::Left, look);
+    line
+}
+
 pub fn line_with_a_value(name: &str, value: &str, columns: usize, look: Look) -> Line {
     let mut line = blank(columns, look.ground);
     let wide = count_of_flaps(value).min(columns);

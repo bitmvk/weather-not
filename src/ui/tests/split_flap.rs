@@ -195,3 +195,12 @@ fn every_page_has_flaps_of_one_size() {
         }
     }
 }
+
+#[test]
+fn a_screen_reader_says_when_the_sun_sets_and_rises() {
+    let rt = open_the_board("rain");
+    let labels = labels(&rt);
+    for sun in ["Sunset 18:22", "Sunrise 07:46"] {
+        assert_eq!(labels.iter().filter(|label| *label == sun).count(), 1, "{sun} in {labels:?}");
+    }
+}

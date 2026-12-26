@@ -1,12 +1,12 @@
 use super::BEHIND_THE_FLAPS;
 use super::board::Board;
 use super::face::{
-    Bar, DARK, Drawing, Face as FaceOfAFlap, Figure, Line, Look, Side, bare, blank, count_of_flaps, large_number,
-    line_saying, line_with_a_value, lines_saying, sentence, side_by_side,
+    Bar, DARK, Drawing, Face as FaceOfAFlap, Figure, Line, Look, Side, bare, blank, count_of_flaps, fit_on_a_line,
+    large_number, line_saying, line_with_a_value, lines_saying, sentence, side_by_side,
 };
 use super::grid::Grid;
 use super::hours;
-use super::picture::{Picture, SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE};
+use super::picture::{Picture, lines_of_a_whole_picture};
 use super::signs::Signs;
 use super::table::{Column, Table, WhatDoesNotFit};
 use super::tables::table_of_the_week;
@@ -18,6 +18,7 @@ use crate::ui::design::chart::{LEAST_DEGREES_IN_A_GRAPH, curve_without_overshoot
 use crate::ui::design::sight::Sight;
 use crate::ui::face::{Face, LEAST_WIDTH_OF_AN_HOUR, Part, facts_as_wide_as, on_tap, sheet};
 use crate::ui::widget::{Kind, Tap, Widget};
+use crate::weather::Hour;
 use rune::{El, el};
 use std::cell::RefCell;
 use std::ops::Range;
@@ -134,10 +135,9 @@ impl Case {
         if self.lines_left() < FEWEST_LINES_WITH_A_PICTURE {
             return;
         }
-        let whole = self.columns() as f32 * SHARE_OF_THE_COLUMNS_FOR_THE_LINES_OF_A_WHOLE_PICTURE;
-        let lines = (self.lines_left() - LINES_BELOW_A_PICTURE).min((whole.round() as usize).max(1));
-        let sight = Sight::of_report(&face.report);
-        let picture = Picture { weather: sight.weather, is_dark: sight.is_dark };
+        let whole = lines_of_a_whole_picture(self.columns()).round() as usize;
+        let lines = (self.lines_left() - LINES_BELOW_A_PICTURE).min(whole.max(1));
+        let picture = Picture::of(&Sight::of_report(&face.report));
         let size = [self.columns(), lines];
         let view = Wall::default().show(&self.signs, picture, size, self.grid.flap, Motion::default());
         let place = self.add(vec![bare(self.columns()); lines]);
@@ -312,8 +312,8 @@ fn small(face: &Face, case: &mut Case) {
     let (lines, columns) = (case.lines_left(), case.columns());
     let fact = face.chosen_fact_beside_the_temperature();
     let fact = fact.map(|fact| {
-        let has_room_for_its_name = count_of_flaps(fact.name) + 1 + count_of_flaps(&fact.value) <= columns;
-        line_with_a_value(if has_room_for_its_name { fact.name } else { "" }, &fact.value, columns, Look::USUAL)
+        let name = if fit_on_a_line(fact.name, &fact.value, columns) { fact.name } else { "" };
+        line_with_a_value(name, &fact.value, columns, Look::USUAL)
     });
     let high_and_low = face.warning().is_none().then(|| high_and_low(face, columns));
     let below: Vec<Line> = [fact, high_and_low].into_iter().flatten().collect();
@@ -337,8 +337,9 @@ fn forecast(face: &Face, case: &mut Case) {
     case.picture(face);
     let (units, wide) = (face.report.units, case.grid.flap.wide());
     let width_of = |words: &str| count_of_flaps(words) as f32 * wide;
-    let temperatures = face.report.ahead.iter().map(|hour| count_of_flaps(&units.temp(hour.temp)));
-    let widest = temperatures.max().unwrap_or(0) + BETWEEN_TWO_HOURS;
+    let name_in_short = |hour: &Hour| hours::without_minutes_or_spaces(&face.report.name_of(hour));
+    let words = |hour: &Hour| [units.temp(hour.temp), name_in_short(hour)].map(|words| count_of_flaps(&words));
+    let widest = face.report.ahead.iter().flat_map(words).max().unwrap_or(0) + BETWEEN_TWO_HOURS;
     let least = LEAST_WIDTH_OF_AN_HOUR.max(widest as f32 * wide);
     let least = face.width_of_an_hour_with_the_chosen_fact(least, width_of);
     let in_whole_flaps = (least / wide).ceil() * wide;
@@ -361,7 +362,7 @@ fn forecast(face: &Face, case: &mut Case) {
     let every_name_fits = hours.iter().enumerate().all(|(i, hour)| count_of_flaps(&hour.name) < wide(i));
     let name = |i: usize| {
         let name = &hours[i].name;
-        if every_name_fits { name.clone() } else { hours::without_minutes(name) }
+        if every_name_fits { name.clone() } else { hours::without_minutes_or_spaces(name) }
     };
     let mut lines = vec![line(&name, Look::USUAL.quietly()), line(&|i| units.temp(hours[i].high), Look::USUAL)];
     lines.extend(facts.map(|facts| line(&|i| facts[i].clone(), Look::USUAL.quietly())));

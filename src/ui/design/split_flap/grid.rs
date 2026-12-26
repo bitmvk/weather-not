@@ -2,7 +2,7 @@ use super::board::{Board, FlapSize, Turning};
 use super::face::{DARK, Line, Look, QUIET, Side, bare, blank, lines_saying};
 use super::signs::Signs;
 use crate::ui::app::State;
-use crate::ui::design::PixelsPerPoint;
+use crate::ui::design::{PixelsPerPoint, times_the_letters};
 use crate::ui::parts::{family, style};
 use rune::tok::TextStyle;
 use rune::{Cx, El, el, text};
@@ -30,9 +30,7 @@ pub struct Grid {
 
 impl Grid {
     pub fn of_the_window(cx: &Cx<State>) -> Grid {
-        const SMALLEST: f32 = 0.85;
-        const LARGEST: f32 = 2.0;
-        Grid::new(cx.window_size().0, cx.env().scale, cx.system_text_scale().clamp(SMALLEST, LARGEST))
+        Grid::new(cx.window_size().0, cx.env().scale, times_the_letters(cx))
     }
 
     fn new(width: f32, pixels_per_point: PixelsPerPoint, times: f32) -> Grid {
@@ -124,6 +122,10 @@ impl Stack {
     pub fn blank_lines_down_to(&mut self, y: f32) {
         let free = self.grid.lines_that_fit(y - self.top).saturating_sub(self.next());
         self.lines(std::iter::repeat_n(blank(self.grid.columns, DARK), free));
+    }
+
+    pub fn is_taller_than(&self, y: f32) -> bool {
+        self.top + self.grid.tall(self.next()) > y
     }
 
     pub fn bare_lines(&mut self, count: usize) -> Range<usize> {

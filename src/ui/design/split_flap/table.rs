@@ -30,26 +30,16 @@ fn most_flaps(words: &[String]) -> usize {
 }
 
 impl<'a> Column<'a> {
+    fn of(name: String, rank: usize, cells: Cells<'a>) -> Column<'a> {
+        Column { name, rank, cells, with_their_name: None, in_short: None, is_needed: false }
+    }
+
     pub fn of_words(name: impl Into<String>, rank: usize, words: Vec<String>) -> Column<'a> {
-        Column {
-            name: name.into(),
-            rank,
-            cells: Cells::Words { words, side: Side::Right, is_quiet: false },
-            with_their_name: None,
-            in_short: None,
-            is_needed: false,
-        }
+        Column::of(name.into(), rank, Cells::Words { words, side: Side::Right, is_quiet: false })
     }
 
     pub fn of_bars(name: impl Into<String>, rank: usize, paint: PaintBars<'a>) -> Column<'a> {
-        Column {
-            name: name.into(),
-            rank,
-            cells: Cells::Bars(paint),
-            with_their_name: None,
-            in_short: None,
-            is_needed: false,
-        }
+        Column::of(name.into(), rank, Cells::Bars(paint))
     }
 
     pub fn written_from_the_left(mut self) -> Column<'a> {
@@ -195,12 +185,15 @@ fn lines_under_painted_names(columns: &[Column], some: &[usize], wide: usize) ->
             _ => lines.push(vec![column]),
         }
     }
-    let shared_equally = |line: Vec<usize>| {
+    let with_the_free_flaps_shared = |line: Vec<usize>| {
+        let needed: Vec<usize> = line.iter().map(|&column| columns[column].fewest_flaps()).collect();
+        let free = wide.saturating_sub(needed.iter().sum());
         let count = line.len();
-        let span = |(i, column)| Span { column, flaps: wide * i / count..wide * (i + 1) / count, empty_before: 0 };
+        let end = |i: usize| (needed[..i].iter().sum::<usize>() + free * i / count).min(wide);
+        let span = |(i, column)| Span { column, flaps: end(i)..end(i + 1), empty_before: 0 };
         LineOfARow { spans: line.into_iter().enumerate().map(span).collect(), says_the_names_itself: false }
     };
-    lines.into_iter().map(shared_equally).collect()
+    lines.into_iter().map(with_the_free_flaps_shared).collect()
 }
 
 fn lines_below(columns: &[Column], rest: &[usize], wide: usize) -> Vec<LineOfARow> {
@@ -224,11 +217,14 @@ impl<'a> Table<'a> {
         by_rank.sort_by_key(|&i| columns[i].rank);
         let needed: Vec<usize> = by_rank.iter().copied().filter(|&i| columns[i].is_needed).collect();
         let is_too_wide = |columns: &[Column]| fewest_flaps_of_a_line(columns, &needed) > wide;
-        for make_shorter in [Column::shorten, Column::write_the_unit_against_the_number] {
-            for &column in &needed {
-                if is_too_wide(&columns) {
-                    make_shorter(&mut columns[column]);
-                }
+        let shorten = |&column: &usize| (Column::shorten as fn(&mut Column<'a>), column);
+        let write_tightly =
+            |&column: &usize| (Column::write_the_unit_against_the_number as fn(&mut Column<'a>), column);
+        let (name_of_the_row, values) = needed.split_at(needed.len().min(1));
+        let ways = name_of_the_row.iter().map(shorten).chain(needed.iter().map(write_tightly));
+        for (make_shorter, column) in ways.chain(values.iter().map(shorten)) {
+            if is_too_wide(&columns) {
+                make_shorter(&mut columns[column]);
             }
         }
         const COLUMNS_THAT_MAY_TOUCH: usize = 2;
@@ -352,6 +348,21 @@ mod tests {
     #[test]
     fn a_single_fact_below_says_its_name_itself() {
         assert_eq!(words(&table(21, WhatDoesNotFit::GoesBelow)), ["15:00  9° 5°       5%", "9 KM/H"]);
+    }
+
+    #[test]
+    fn no_value_below_is_cut_when_one_is_wider_than_the_others() {
+        let fact = |rank, value: &str| {
+            let below = format!("{value} and more");
+            Column::of_words("Fact", rank, vec![value.to_owned()]).that_can_stand_below(vec![below])
+        };
+        let table = |facts: [&str; 4]| {
+            let facts = facts.iter().enumerate().map(|(i, value)| fact(i + 1, value));
+            let time = Column::of_words("Time", 0, vec!["15:00 and later".to_owned()]);
+            Table::new([time].into_iter().chain(facts).collect(), 14, WhatDoesNotFit::GoesBelow)
+        };
+        let said = words_on(&table(["6°", "28", "1013", "44"]).row(0, Look::USUAL)[1]);
+        assert_eq!(said, " 6° 28 1013 44");
     }
 
     #[test]
