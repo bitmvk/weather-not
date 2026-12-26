@@ -262,11 +262,16 @@ impl<'a> Report<'a> {
         }
     }
 
+    pub fn sunrise_to_sunset(&self, day: &Day) -> String {
+        match self.place.daylight(day.start) {
+            Daylight::Between { sunrise, sunset } => format!("{} to {}", self.clock(sunrise), self.clock(sunset)),
+            Daylight::AllDay | Daylight::Never => String::new(),
+        }
+    }
+
     pub fn sun_on(&self, day: &Day) -> String {
         match self.place.daylight(day.start) {
-            Daylight::Between { sunrise, sunset } => {
-                format!("Sun from {} to {}", self.clock(sunrise), self.clock(sunset))
-            }
+            Daylight::Between { .. } => format!("Sun from {}", self.sunrise_to_sunset(day)),
             Daylight::AllDay => "The sun never sets".to_owned(),
             Daylight::Never => "The sun never rises".to_owned(),
         }

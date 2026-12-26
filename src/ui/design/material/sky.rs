@@ -18,7 +18,7 @@ const LIGHT: Climate<5> = Climate {
 };
 
 const DARK: Climate<5> = Climate {
-    clear: [0x0B437E, 0x0C1E33, 0x1C6CB8, 0xFFC54A, 0xDCEEFF],
+    clear: [0x005590, 0x083A5E, 0x0A62A6, 0xFFC54A, 0xDCEEFF],
     hot: [0x742E0C, 0x28150C, 0xB5501A, 0xFFC54A, 0xFFE6D0],
     grey: [0x1F4263, 0x0F1D2A, 0x3F78AD, 0x9CC3E8, 0x8CCBFF],
     fog: [0x2F4643, 0x131D1C, 0x55807A, 0xA9CCC6, 0xCFE6E2],
@@ -126,7 +126,7 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
     const FROM_THE_READING: f32 = 12.0;
     const RINGS_AROUND_THE_SUN: [f32; 2] = [430.0, 300.0];
     const NARROWEST_SIDE: f32 = 18.0;
-    const FALLING: [[f32; 2]; 6] = [[0.5, 0.1], [0.12, 0.28], [0.86, 0.38], [0.4, 0.52], [0.78, 0.7], [0.14, 0.82]];
+    const FALLING: [[f32; 2]; 6] = [[0.62, 0.38], [0.2, 0.46], [0.88, 0.56], [0.42, 0.66], [0.74, 0.8], [0.14, 0.86]];
     const STARS: [[f32; 3]; 5] =
         [[0.3, 0.02, 14.0], [0.7, 0.2, 22.0], [0.16, 0.44, 24.0], [0.62, 0.66, 14.0], [0.3, 0.9, 18.0]];
     const MOST_CLOUD_THAT_THE_SUN_SHINES_THROUGH: f32 = 0.12;
@@ -188,20 +188,25 @@ pub fn shapes(look: &sky::Look, colours: &Colours, room: RoomAroundTheReading, t
     }
     let is_overcast = !matches!(look.mood, Mood::Clear | Mood::Hot);
     if is_overcast {
-        shape = cloud(shape, [width - 176.0, top_of_the_reading - 78.0], 150.0, colours.far_cloud);
-        shape = cloud(shape, [width - 62.0, top_of_the_reading - 62.0], 210.0, pale);
-        let lower = side * 1.5;
-        if !has_something_falling(look) && is_there_room_at_the_sides {
-            shape = cloud(shape, [side * 0.28, top_of_the_reading + 176.0], lower, pale);
-            shape = cloud(shape, [width - side * 0.3, top_of_the_reading + 116.0], lower * 0.9, colours.far_cloud);
+        let wide = (side * 1.5).min(130.0);
+        let mut clouds = vec![([0.3, 0.2], 0.9, colours.far_cloud), ([-0.3, 0.12], 1.0, pale)];
+        if !has_something_falling(look) {
+            clouds.extend([([0.28, 0.8], 1.0, pale), ([-0.3, 0.6], 0.9, colours.far_cloud)]);
+        }
+        if is_there_room_at_the_sides {
+            for ([from_the_edge, down], times, color) in clouds {
+                let from_the_left = (from_the_edge * side).rem_euclid(width);
+                let place = [from_the_left, top_of_the_reading + down * HEIGHT_OF_THE_READING];
+                shape = cloud(shape, place, wide * times, color);
+            }
         }
         if effects.lightning > 0.0 && is_there_room_at_the_sides {
-            let tall = (side * 1.7).min(118.0);
-            shape = bolt(shape, [width - side * 0.5, top_of_the_reading + 10.0 + tall / 2.0], tall, bright);
+            let tall = (side * 1.5).min(100.0);
+            shape = bolt(shape, [width - side * 0.5, top_of_the_reading + 52.0 + tall / 2.0], tall, bright);
         }
         let falls = both_sides(&FALLING);
         let is_clear_of_the_bolt =
-            |&[x, y]: &[f32; 2]| effects.lightning == 0.0 || x < width / 2.0 || y > top_of_the_reading + 146.0;
+            |&[x, y]: &[f32; 2]| effects.lightning == 0.0 || x < width / 2.0 || y > top_of_the_reading + 160.0;
         let falls = falls.into_iter().filter(is_clear_of_the_bolt);
         if effects.rain > 0.0 {
             let (long, slant) = (24.0 * size_at_a_side, 0.25 + effects.slant_of_the_rain);

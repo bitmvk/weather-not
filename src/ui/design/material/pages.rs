@@ -4,7 +4,7 @@ use super::look::{
 use super::shapes::{Outline, filled};
 use super::sky::{RoomAroundTheReading, ground, shapes};
 use crate::barry::{Scene, Spoken, read_aloud};
-use crate::report::{Detail, Headline, Report, problem};
+use crate::report::{Detail, Headline, Report, Subject, problem};
 use crate::ui::app::{Page, State};
 use crate::ui::design::grouped::{
     HoursInABlock, LEAST_FOR_A_FINGER, Letters, OnIts, Size, WeatherBehindAPage, hours_in_a_block, icon_of, sky_over,
@@ -80,7 +80,7 @@ struct AppBar<'a> {
 
 fn app_bar(look: Look, top: f32, weather: &WeatherBehindAPage, bar: AppBar) -> El {
     const FROM_THE_SIDE: f32 = 8.0;
-    const PICTURE_OF_THE_SKY_BESIDE_THE_TITLE: f32 = 72.0;
+    const PICTURE_OF_THE_SKY_BESIDE_THE_TITLE: f32 = 88.0;
     let AppBar { before_the_title, title, subtitle, after_the_title } = bar;
     let (letters, roles) = (look.letters_in_a_bar(), look.roles);
     let subtitle = subtitle.map(|words| letters.say(words, BODY, roles.on_surface_variant).truncate());
@@ -469,17 +469,16 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         sky: day.sky,
         is_dark: false,
         condition: day.sky.name(),
-        facts: vec![
-            high_and_low(report, day.high, day.low),
-            report.fall_on(day),
-            report.wind(day.wind, day.wind_from),
-            report.sun_on(day),
-        ],
+        facts: vec![high_and_low(report, day.high, day.low), report.fall_on(day), report.wind(day.wind, day.wind_from)],
     };
+    let mut details = report.details_of(day);
+    for detail in details.iter_mut().filter(|detail| detail.subject == Subject::Daylight && detail.note.is_empty()) {
+        detail.note = report.sunrise_to_sunset(day);
+    }
     let hours = HoursInABlock {
         title: look.title_of_a_card(Icon::Clock, "Hour by hour"),
         hours: report.forecast.hours_of(day),
-        after_the_block: col().w_full().pt(GAP).child(tiles(look, &report.details_of(day))),
+        after_the_block: col().w_full().pt(GAP).child(tiles(look, &details)),
         screen: Screen {
             key: "day",
             visible_from_top_to_bottom: [top + APP_BAR + 8.0, cx.window_size().1 - bottom - 8.0],

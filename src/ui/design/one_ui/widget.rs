@@ -28,7 +28,7 @@ pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
         ground: page,
         weather: &|_| {
             sky.draw_in_soft_colours(
-                SoftSky { from_the_top: colours.sky, share_in_sight: &Live::new(1.0), below_the_clock: 0.0 },
+                SoftSky { from_the_top: colours.sky, share_in_sight: &Live::new(0.0), below_the_clock: 0.0 },
                 false,
             )
         },
