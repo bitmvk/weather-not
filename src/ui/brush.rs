@@ -1,8 +1,10 @@
+use super::design::kept::LastUsed;
 use super::theme::Surface;
 use crate::interpolation::{lerp, smoothstep};
 use crate::units::ZeroToOne;
 use rune::shape::{DiagramPathSpec, PathBudget, PathCommand};
 use rune::{Color, El, Shape, el};
+use std::cell::RefCell;
 use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,63 +28,28 @@ impl Brush {
     }
 
     pub fn paint(self, el: El, name: &str, surface: Surface) -> El {
-        let chance = Chance::of(name);
         let is_seen = |color: &Color| color.a > 0.0;
         let ground = surface.ground.filter(is_seen);
         let edge = surface.edge.filter(|(_, color)| is_seen(color));
         if ground.is_none() && edge.is_none() {
             return el;
         }
-        el.shape_with(move |size, _| {
-            let patch = Patch::new(self, chance, size);
-            let Some((wide, line)) = edge else {
-                return ground.map_or(Shape::new(), |ground| filled(Shape::new(), &[patch.outline()], ground));
-            };
-            let to_the_middle_of_the_line = patch.outline_of_the_ground_under_an_edge(wide);
-            let under_the_line = |ground| filled(Shape::new(), &[to_the_middle_of_the_line], ground);
-            filled(ground.map_or(Shape::new(), under_the_line), &patch.outlines_of_an_edge(wide), line)
-        })
+        let surface = Surface { ground, edge };
+        Painting::Box { brush: self, chance: Chance::of(name), surface }.on(el)
     }
 
     pub fn page_around_a_picture(self, name: &str, page: Color) -> El {
-        let chance = Chance::of(name);
-        el().absolute(0.0, 0.0).w_full().h_full().inert().shape_with(move |size, _| {
-            let strips = Patch::new(self, chance, size).strips_around_it();
-            strips.into_iter().fold(Shape::new(), |shape, strip| filled(shape, &[strip], page))
-        })
+        let around = el().absolute(0.0, 0.0).w_full().h_full().inert();
+        Painting::PageAroundAPicture { brush: self, chance: Chance::of(name), page }.on(around)
     }
 
     pub fn rule(self, name: &str, color: Color) -> El {
         const ROOM: f32 = 1.5;
-        const WIDE: f32 = 3.4;
-        const TILT: f32 = 1.2;
-        const SHORTEST: ZeroToOne = 0.94;
-        let chance = Chance::of(name);
-        el().w_full().h(ROOM).shape_with(move |[long, tall], _| {
-            let tilt = TILT * (chance.share(0) - 0.5);
-            let stroke = Stroke {
-                from: [0.0, tall / 2.0 - tilt],
-                to: [long * lerp(SHORTEST, 1.0, chance.share(1)), tall / 2.0 + tilt],
-                wide: WIDE,
-                chance: chance.another(1),
-            };
-            let outlines = stroke.with_its_dry_end().into_iter();
-            outlines.fold(Shape::new(), |shape, outline| filled(shape, &[outline], color))
-        })
+        Painting::Rule { chance: Chance::of(name), color }.on(el().w_full().h(ROOM))
     }
 
     pub fn ring(self, el: El, ground: Color, color: Color) -> El {
-        el.shape_with(move |[wide, _], _| {
-            const STEPS: usize = 24;
-            let radius = |turn: f32| wide / 2.0 - 0.6 + 0.5 * (2.0 * turn + 0.6).sin();
-            let thickness = |turn: f32| 2.7 + 1.5 * (turn - 2.2).sin() + 0.3 * (3.0 * turn).sin();
-            let round = |radius: &dyn Fn(f32) -> f32| -> Outline {
-                let turns = (0..STEPS).map(|i| i as f32 / STEPS as f32 * TAU);
-                turns.map(|turn| [turn.cos(), turn.sin()].map(|way| wide / 2.0 + radius(turn) * way)).collect()
-            };
-            let shape = filled(Shape::new(), &[round(&radius)], color);
-            filled(shape, &[round(&|turn| radius(turn) - thickness(turn))], ground)
-        })
+        Painting::Ring { ground, color }.on(el)
     }
 
     pub fn line_through(self, points: &[[f32; 2]], thickness: f32, color: Color) -> Shape {
@@ -98,6 +65,70 @@ impl Brush {
         };
         filled(Shape::new(), &[side(1.0).chain(side(-1.0).rev()).collect()], color)
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Painting {
+    Box { brush: Brush, chance: Chance, surface: Surface },
+    PageAroundAPicture { brush: Brush, chance: Chance, page: Color },
+    Rule { chance: Chance, color: Color },
+    Ring { ground: Color, color: Color },
+}
+
+impl Painting {
+    fn on(self, el: El) -> El {
+        const MORE_THAN_ANY_PAGE_SHOWS: usize = 256;
+        thread_local!(static DRAWN: RefCell<LastUsed<(Painting, [f32; 2]), Shape>> =
+            const { RefCell::new(LastUsed::at_most(MORE_THAN_ANY_PAGE_SHOWS)) });
+        el.shape_with(move |size, _| DRAWN.with_borrow_mut(|drawn| drawn.get(&(self, size), |_| self.drawn(size))))
+    }
+
+    fn drawn(self, size: [f32; 2]) -> Shape {
+        match self {
+            Painting::Box { brush, chance, surface } => a_box(&Patch::new(brush, chance, size), surface),
+            Painting::PageAroundAPicture { brush, chance, page } => {
+                let strips = Patch::new(brush, chance, size).strips_around_it();
+                strips.into_iter().fold(Shape::new(), |shape, strip| filled(shape, &[strip], page))
+            }
+            Painting::Rule { chance, color } => a_rule(chance, size, color),
+            Painting::Ring { ground, color } => a_ring(size[0], ground, color),
+        }
+    }
+}
+
+fn a_box(patch: &Patch, Surface { ground, edge }: Surface) -> Shape {
+    let on_the_ground =
+        |outline: Outline| ground.map_or(Shape::new(), |ground| filled(Shape::new(), &[outline], ground));
+    let Some((wide, line)) = edge else { return on_the_ground(patch.outline()) };
+    let to_the_middle_of_the_line = patch.outline_of_the_ground_under_an_edge(wide);
+    filled(on_the_ground(to_the_middle_of_the_line), &patch.outlines_of_an_edge(wide), line)
+}
+
+fn a_rule(chance: Chance, [long, tall]: [f32; 2], color: Color) -> Shape {
+    const WIDE: f32 = 3.4;
+    const TILT: f32 = 1.2;
+    const SHORTEST: ZeroToOne = 0.94;
+    let tilt = TILT * (chance.share(0) - 0.5);
+    let stroke = Stroke {
+        from: [0.0, tall / 2.0 - tilt],
+        to: [long * lerp(SHORTEST, 1.0, chance.share(1)), tall / 2.0 + tilt],
+        wide: WIDE,
+        chance: chance.another(1),
+    };
+    let outlines = stroke.with_its_dry_end().into_iter();
+    outlines.fold(Shape::new(), |shape, outline| filled(shape, &[outline], color))
+}
+
+fn a_ring(wide: f32, ground: Color, color: Color) -> Shape {
+    const STEPS: usize = 24;
+    let radius = |turn: f32| wide / 2.0 - 0.6 + 0.5 * (2.0 * turn + 0.6).sin();
+    let thickness = |turn: f32| 2.7 + 1.5 * (turn - 2.2).sin() + 0.3 * (3.0 * turn).sin();
+    let round = |radius: &dyn Fn(f32) -> f32| -> Outline {
+        let turns = (0..STEPS).map(|i| i as f32 / STEPS as f32 * TAU);
+        turns.map(|turn| [turn.cos(), turn.sin()].map(|way| wide / 2.0 + radius(turn) * way)).collect()
+    };
+    let shape = filled(Shape::new(), &[round(&radius)], color);
+    filled(shape, &[round(&|turn| radius(turn) - thickness(turn))], ground)
 }
 
 const THINNEST_AND_THICKEST_EDGE: [f32; 2] = [0.6, 1.5];
@@ -125,7 +156,7 @@ fn smooth(outline: &Outline) -> Vec<PathCommand> {
     std::iter::once(start).chain(curves).chain([PathCommand::Close]).collect()
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Chance(u32);
 
 impl Chance {

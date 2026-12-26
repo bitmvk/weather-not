@@ -7,7 +7,7 @@ mod floating_card;
 pub mod grouped;
 mod hours_on_a_page;
 pub mod ink;
-mod kept;
+pub mod kept;
 mod letterpress;
 mod material;
 mod noise;
