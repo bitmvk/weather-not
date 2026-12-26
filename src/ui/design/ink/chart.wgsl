@@ -23,15 +23,14 @@ fn within(x: f32, from: u32) -> f32 {
 struct Turn {
     begins: f32,
     ends: f32,
-    end_of_the_words: f32,
     is_into_the_dark: bool,
 }
 
 const REACH_INTO_A_ROW: f32 = 7.0;
 
 fn turn(i: u32) -> Turn {
-    let first = TURNS + 4u * i;
-    return Turn(rune_param(first), rune_param(first + 1u), rune_param(first + 2u), rune_param(first + 3u) > 0.5);
+    let first = TURNS + 3u * i;
+    return Turn(rune_param(first), rune_param(first + 1u), rune_param(first + 2u) > 0.5);
 }
 
 fn dry_brush(p: vec2<f32>, turn: Turn) -> f32 {
@@ -39,9 +38,9 @@ fn dry_brush(p: vec2<f32>, turn: Turn) -> f32 {
     const HAIRS_IN_A_LOCK: f32 = 5.0;
     const BESIDE_THE_WORDS: f32 = 6.0;
     const FROM_DRY_TO_WET: f32 = 40.0;
-    let start = turn.end_of_the_words + 10.0;
+    let start = rune_param(END_OF_THE_WORDS) + 10.0;
     let part = (p.x - start) / max(rune_param(PANEL + 1u) - start, 1.0);
-    let clear_of_the_words = (p.x - turn.end_of_the_words - BESIDE_THE_WORDS) / FROM_DRY_TO_WET;
+    let clear_of_the_words = (p.x - rune_param(END_OF_THE_WORDS) - BESIDE_THE_WORDS) / FROM_DRY_TO_WET;
     let ink = select(0.68 - part, min(0.22 + part, clear_of_the_words), turn.is_into_the_dark);
     let y = p.y + 1.3 * sin(p.x / 53.0 + turn.begins) + 0.4 * sin(p.x / 17.0);
     let hair = floor(y / WIDTH_OF_A_HAIR);
@@ -62,21 +61,33 @@ fn share_of_the_night(p: vec2<f32>, turn: Turn) -> f32 {
     if (turn.is_into_the_dark) {
         return max(has_ended, stroke * has_begun);
     }
-    let behind_the_words = covered(turn.end_of_the_words + 8.0 - p.x);
+    let behind_the_words = covered(rune_param(END_OF_THE_WORDS) + 8.0 - p.x);
     return max(1.0 - has_begun, max(stroke, behind_the_words) * (1.0 - has_ended));
 }
 
 fn is_dark_beside_the_line(p: vec2<f32>, from_the_line: f32, turn: Turn) -> f32 {
     const SLANT: f32 = 1.3;
-    let words_give_way = smoothstep(turn.end_of_the_words, turn.end_of_the_words + 54.0, p.x);
+    let words_give_way = smoothstep(rune_param(END_OF_THE_WORDS), rune_param(END_OF_THE_WORDS) + 54.0, p.x);
     let middle = mix(turn.ends + 1.0, mix(turn.begins, turn.ends, 0.5), words_give_way);
     let is_past = covered(p.y + SLANT * from_the_line - middle);
     return select(1.0 - is_past, is_past, turn.is_into_the_dark);
 }
 
+fn is_clear_of_the_words(x: f32, in_the_row: f32) -> f32 {
+    const HALF_OF_A_WORD: f32 = 11.0;
+    const BESIDE_A_WORD: f32 = 3.0;
+    var is_clear = 1.0;
+    for (var i = 0u; i < u32(MOST_FACTS); i++) {
+        let words = WORDS_IN_THE_RAIN + 4u * i;
+        let from_the_middle = abs(in_the_row - 0.5 * (rune_param(words + 2u) + rune_param(words + 3u)));
+        let is_in_the_words = step(-BESIDE_A_WORD, within(x, words)) * step(from_the_middle, HALF_OF_A_WORD);
+        is_clear = min(is_clear, 1.0 - is_in_the_words);
+    }
+    return is_clear;
+}
+
 @fragment
 fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
-    const HALF_OF_A_WORD: f32 = 11.0;
     const HALO: f32 = 1.7;
     const OUT_TO_THE_EDGE: vec2<f32> = vec2<f32>(1.0, 0.55);
     let p = in.uv * u_rune.pixel_size / u_rune.scale;
@@ -96,9 +107,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let is_dark = night > 0.5;
     let ground = mix(three(PAPER), three(INK), night);
     let ink = select(three(INK), three(PAPER), is_dark);
-    let from_the_middle_of_the_hour = abs(row.b - 0.5) * rune_param(TALL_OF_AN_HOUR);
-    let is_clear_of_the_words = min(step(HALF_OF_A_WORD, from_the_middle_of_the_hour) + step(0.0, min(-within(p.x, CHANCE), -within(p.x, WIND))), 1.0);
-    let rain = stroke_of_rain(p, row.g) * step(0.0, within(p.x, WHERE_IT_RAINS)) * is_clear_of_the_words;
+    let rain = stroke_of_rain(p, row.g) * step(0.0, within(p.x, WHERE_IT_RAINS)) * is_clear_of_the_words(p.x, (1.0 - row.b) * rune_param(TALL_OF_AN_HOUR));
     var color = mix(ground, select(three(RAIN_ON_PAPER), three(RAIN_ON_INK), is_dark), rain);
     let from_the_edges = vec2<f32>(inside_the_edge(1, p), inside_the_edge(2, p));
     for (var i = 0; i < 2; i++) {

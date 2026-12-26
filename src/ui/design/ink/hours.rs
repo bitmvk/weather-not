@@ -3,9 +3,7 @@ use super::look::{BODY, BRUSH, CALM_BRUSH, INK, Look, MARGIN, PAPER, QUIET_ON_IN
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
-use crate::ui::design::hours_on_a_page::{
-    self, BESIDE_THE_SUN, CardOfAnHour, Drawn, Hours, InksOfARow, Print, SUN, WordsOfACard,
-};
+use crate::ui::design::hours_on_a_page::{self, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard};
 use crate::ui::design::kept::Kept;
 use crate::ui::palette::Rgb;
 use crate::ui::theme::Surface;
@@ -17,7 +15,6 @@ const HEAD: Size = Size::new(14.0, 18.0, 500.0);
 const TITLE_OF_A_CARD: Size = Size::new(28.0, 32.0, 400.0);
 const LINE_OF_A_FRAME: f32 = 2.5;
 const BESIDE_THE_WORDS: f32 = 20.0;
-const START_OF_THE_WORDS_OF_A_SUN: f32 = BESIDE_THE_WORDS + SUN + BESIDE_THE_SUN;
 
 pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
     const DOT: f32 = 22.0;
@@ -75,22 +72,13 @@ fn book(look: &Look, weight: f32) -> Print {
 }
 
 fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
-    const AROUND_THE_WORDS: f32 = 3.0;
-    const AROUND_THE_RAIN: f32 = 6.0;
-    let Drawn { columns, rows, line, likely, .. } = drawn;
-    let words: Vec<[f32; 2]> = columns
-        .at_the_right
-        .iter()
-        .map(|column| [column.ends_at - column.wide - AROUND_THE_WORDS, column.ends_at + AROUND_THE_WORDS])
-        .collect();
-    let from_the_first_to_the_last = |words: &[[f32; 2]]| match words {
-        [] => [0.0; 2],
-        [first, ..] => [first[0], words[words.len() - 1][1]],
-    };
-    let (nearest_the_line, others) = words.split_at(words.len().min(1));
-    let [chance, wind] = [nearest_the_line, others].map(from_the_first_to_the_last);
+    const AROUND_THE_RAIN: f32 = 9.0;
+    let Drawn { columns, rows, line, likely, end_of_the_suns, .. } = drawn;
     let panel = [MARGIN, look.width - MARGIN];
-    let where_it_rains = if words.is_empty() { [0.0; 2] } else { [chance[0] - AROUND_THE_RAIN, panel[1] - 4.0] };
+    let where_it_rains = columns
+        .at_the_right
+        .first()
+        .map_or([0.0; 2], |nearest| [nearest.ends_at - nearest.wide - AROUND_THE_RAIN, panel[1] - 4.0]);
     let rows_with_the_suns_below_them = hours.iter().enumerate().flat_map(|(i, hour)| {
         let is_dark = starts_in_the_dark(report, hour);
         let foot = rows.hours[i] + rows.tall;
@@ -102,9 +90,7 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
     let turns = hours.windows(2).enumerate().filter_map(|(i, pair)| {
         let [is_dark, will_be_dark] = [&pair[0], &pair[1]].map(|hour| starts_in_the_dark(report, hour));
         let (from, until) = (rows.hours[i] + rows.tall, rows.hours[i + 1]);
-        let words = rows.suns.iter().filter(|sun| (from..until).contains(&sun.top)).map(|sun| sun.words.clone());
-        let end_of_the_words = START_OF_THE_WORDS_OF_A_SUN + book(look, 500.0).widest(words);
-        (is_dark != will_be_dark).then_some(Turn { from, until, end_of_the_words, is_into_the_dark: will_be_dark })
+        (is_dark != will_be_dark).then_some(Turn { from, until, is_into_the_dark: will_be_dark })
     });
     Chart {
         width: look.width,
@@ -115,9 +101,9 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
         likely,
         rows: rows_with_the_suns_below_them.collect(),
         turns: turns.collect(),
+        end_of_the_words_of_a_turn: end_of_the_suns,
         where_it_rains,
-        chance,
-        wind,
+        words_in_the_rain: drawn.words_of_the_facts_in_a_row,
     }
 }
 

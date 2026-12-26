@@ -1,5 +1,7 @@
 use super::look::{INK, PAPER};
+use crate::shown::PlaceForFacts;
 use crate::ui::design::floating_card::x_of_the_line;
+use crate::ui::design::hours_on_a_page::WordsInARow;
 use crate::ui::design::numbers_in_pixels::{CONSTANTS, Samples};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::shader::{Parameters, Source};
@@ -16,6 +18,7 @@ static CHART: Source = Source::new(
     &[
         ("SAMPLES", SAMPLES as f32),
         ("MOST_TURNS", MOST_TURNS_IN_A_DAY as f32),
+        ("MOST_FACTS", MOST_FACTS as f32),
         CONSTANTS[0],
         CONSTANTS[1],
         CONSTANTS[2],
@@ -23,6 +26,7 @@ static CHART: Source = Source::new(
 );
 
 const SAMPLES: usize = 1024;
+const MOST_FACTS: usize = PlaceForFacts::TheHours.most();
 const MOST_TURNS_IN_A_DAY: usize = 4;
 const RAIN_ON_PAPER: Rgb = rgb(0x6B7B82);
 const RAIN_ON_INK: Rgb = rgb(0x7E929A);
@@ -38,7 +42,6 @@ pub struct Row {
 pub struct Turn {
     pub from: f32,
     pub until: f32,
-    pub end_of_the_words: f32,
     pub is_into_the_dark: bool,
 }
 
@@ -52,9 +55,9 @@ pub struct Chart {
     pub likely: Vec<[f32; 2]>,
     pub rows: Vec<Row>,
     pub turns: Vec<Turn>,
+    pub end_of_the_words_of_a_turn: f32,
     pub where_it_rains: [f32; 2],
-    pub chance: [f32; 2],
-    pub wind: [f32; 2],
+    pub words_in_the_rain: Vec<WordsInARow>,
 }
 
 impl Chart {
@@ -82,7 +85,10 @@ impl Chart {
         assert!(self.turns.len() <= MOST_TURNS_IN_A_DAY, "the sun rises and sets once a day");
         let mut turns = self.turns.clone();
         turns.resize(MOST_TURNS_IN_A_DAY, Turn::default());
-        let numbers = |turn: &Turn| [turn.from, turn.until, turn.end_of_the_words, turn.is_into_the_dark.into()];
+        let numbers = |turn: &Turn| [turn.from, turn.until, turn.is_into_the_dark.into()];
+        let sides = |words: &WordsInARow| [words.from_left_to_right, words.from_top_to_foot];
+        let mut words_in_the_rain: Vec<[[f32; 2]; 2]> = self.words_in_the_rain.iter().map(sides).collect();
+        words_in_the_rain.resize(MOST_FACTS, [[0.0; 2]; 2]);
         let turns: Vec<f32> = turns.iter().flat_map(numbers).collect();
         let shader = Parameters::default()
             .with("BETWEEN", &[self.samples().between()])
@@ -90,9 +96,9 @@ impl Chart {
             .with("PANEL", &self.panel)
             .with("SINCE_AND_UNTIL", &[self.line[0][0], self.line[self.line.len() - 1][0]])
             .with("TURNS", &turns)
+            .with("END_OF_THE_WORDS", &[self.end_of_the_words_of_a_turn])
             .with("WHERE_IT_RAINS", &self.where_it_rains)
-            .with("CHANCE", &self.chance)
-            .with("WIND", &self.wind)
+            .with("WORDS_IN_THE_RAIN", words_in_the_rain.as_flattened().as_flattened())
             .with("INK", &INK.0)
             .with("PAPER", &PAPER.0)
             .with("RAIN_ON_PAPER", &RAIN_ON_PAPER.0)

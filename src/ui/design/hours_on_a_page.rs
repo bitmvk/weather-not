@@ -94,6 +94,8 @@ pub struct Drawn<'a> {
     pub line: Vec<[f32; 2]>,
     pub likely: Vec<[f32; 2]>,
     pub above_the_rows: f32,
+    pub end_of_the_suns: f32,
+    pub words_of_the_facts_in_a_row: Vec<WordsInARow>,
 }
 
 pub fn view(
@@ -175,7 +177,15 @@ pub fn view(
     };
     let likely = edge(&rows.likely_margins(hours));
     let line = line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect();
-    let behind = behind_the_hours(Drawn { columns: &columns, rows: &rows, line, likely, above_the_rows });
+    let behind = behind_the_hours(Drawn {
+        columns: &columns,
+        rows: &rows,
+        line,
+        likely,
+        above_the_rows,
+        end_of_the_suns,
+        words_of_the_facts_in_a_row: columns.words_of_the_facts(&rows.top_and_bottom_of_the_lines_in_a_row(&lines)),
+    });
     let picked =
         open_hour.map(|hour| floating_card::picked_row(s, (look.picked)([look.width, rows.tall], hour), look.glide));
     let heads = columns.heads(&look);
@@ -211,6 +221,12 @@ pub fn view(
     col().w_full().child(el().h(above_the_rows)).child(hours_and_what_their_card_may_reach_over)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct WordsInARow {
+    pub from_left_to_right: [f32; 2],
+    pub from_top_to_foot: [f32; 2],
+}
+
 pub struct AtTheRight {
     pub column: report::Column,
     pub ends_at: f32,
@@ -230,6 +246,8 @@ pub struct Columns {
 struct FactsBelow {
     are_all: bool,
     facts: Vec<report::Column>,
+    widths: Vec<f32>,
+    from_left_to_right: [f32; 2],
     lines: Vec<Range<usize>>,
 }
 
@@ -298,7 +316,13 @@ impl Columns {
             line,
             feels,
             at_the_right,
-            below: FactsBelow { are_all: are_stacked, facts: below, lines },
+            below: FactsBelow {
+                are_all: are_stacked,
+                facts: below,
+                widths: widths.iter().map(|fact| fact.wide).collect(),
+                from_left_to_right: [look.left, look.left + room_below],
+                lines,
+            },
             end_of_the_temperature,
             end_of_the_feeling,
             temps,
@@ -307,6 +331,24 @@ impl Columns {
 
     fn are_stacked(&self) -> bool {
         self.below.are_all
+    }
+
+    fn words_of_the_facts(&self, lines_in_a_row: &[[f32; 2]]) -> Vec<WordsInARow> {
+        let below = &self.below;
+        let at_the_right = self.at_the_right.iter().map(|AtTheRight { ends_at, wide, .. }| WordsInARow {
+            from_left_to_right: [ends_at - wide, *ends_at],
+            from_top_to_foot: lines_in_a_row[0],
+        });
+        let words_below = below.lines.iter().zip(&lines_in_a_row[1..]).flat_map(|(line, &from_top_to_foot)| {
+            line.clone().map(move |i| {
+                let [left, right] = below.from_left_to_right;
+                let wide = below.widths[i];
+                let is_the_first = i == line.start;
+                let from_left_to_right = if is_the_first { [left, left + wide] } else { [right - wide, right] };
+                WordsInARow { from_left_to_right, from_top_to_foot }
+            })
+        });
+        at_the_right.chain(words_below).collect()
     }
 
     fn lines_of_facts_below(&self) -> impl Iterator<Item = &[report::Column]> {
@@ -418,8 +460,8 @@ fn ending_at(x: f32, words: El) -> El {
     row().absolute(0.0, 0.0).w(x.max(1.0)).h_full().justify_end().items_center().child(words)
 }
 
-pub const SUN: f32 = 18.0;
-pub const BESIDE_THE_SUN: f32 = 10.0;
+const SUN: f32 = 18.0;
+const BESIDE_THE_SUN: f32 = 10.0;
 const PADDING: f32 = 14.0;
 const BELOW_THE_TITLE: f32 = 6.0;
 

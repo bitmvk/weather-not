@@ -50,15 +50,20 @@ impl Rows {
         Rows { suns, hours: tops, tall, tall_for_a_sun, height: top }
     }
 
-    pub fn top_and_bottom_of_every_line(&self, lines: &[f32]) -> Vec<[f32; 2]> {
+    pub fn top_and_bottom_of_the_lines_in_a_row(&self, lines: &[f32]) -> Vec<[f32; 2]> {
         let around = (self.tall - lines.iter().sum::<f32>()) / 2.0;
-        let lines_of_an_hour = self.hours.iter().flat_map(|&top| {
-            lines.iter().scan(top + around, |top, tall| {
-                let line = [*top, *top + tall];
-                *top += tall;
-                Some(line)
-            })
+        let top_and_bottom = lines.iter().scan(around, |top, tall| {
+            let line = [*top, *top + tall];
+            *top += tall;
+            Some(line)
         });
+        top_and_bottom.collect()
+    }
+
+    pub fn top_and_bottom_of_every_line(&self, lines: &[f32]) -> Vec<[f32; 2]> {
+        let in_a_row = self.top_and_bottom_of_the_lines_in_a_row(lines);
+        let lines_of_an_hour =
+            self.hours.iter().flat_map(|&top| in_a_row.iter().map(move |line| line.map(|y| top + y)));
         let suns = self.suns.iter().map(|sun| [sun.top, sun.top + self.tall_for_a_sun]);
         lines_of_an_hour.chain(suns).collect()
     }

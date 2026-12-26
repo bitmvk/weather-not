@@ -32,7 +32,7 @@ impl PlaceForFacts {
     pub const ALL: [PlaceForFacts; 4] =
         [PlaceForFacts::TheHours, PlaceForFacts::AnOpenHour, PlaceForFacts::BelowTheWeek, PlaceForFacts::ADaysPage];
 
-    pub fn facts_from_the_most_usual_on(self) -> &'static [Fact] {
+    pub const fn facts_from_the_most_usual_on(self) -> &'static [Fact] {
         use Fact::*;
         match self {
             PlaceForFacts::TheHours => &[
@@ -79,7 +79,7 @@ impl PlaceForFacts {
         }
     }
 
-    pub fn most(self) -> usize {
+    pub const fn most(self) -> usize {
         match self {
             PlaceForFacts::TheHours => 4,
             PlaceForFacts::AnOpenHour => 6,
