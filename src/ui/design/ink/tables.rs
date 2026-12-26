@@ -12,6 +12,7 @@ use crate::ui::theme::Surface;
 use crate::units::ZeroToOne;
 use rune::{El, Pixels, col, el, row};
 
+const GAP_BELOW_A_TITLE: f32 = 10.0;
 const NAME: Size = Size::new(15.0, 18.0, 500.0);
 
 fn under_a_line(look: &Look, name: &str) -> El {
@@ -46,7 +47,10 @@ pub fn facts(look: &Look, facts: &[(String, String)]) -> El {
     in_columns(facts.collect(), in_a_row, 10.0)
 }
 
-pub fn details(look: &Look, details: &[Detail]) -> El {
+pub fn details(look: &Look, title: El, details: &[Detail]) -> El {
+    if details.is_empty() {
+        return el();
+    }
     const VALUE: Size = Size::new(30.0, 34.0, 400.0);
     let count = if look.has_large_letters() { 1 } else { 2 };
     let within = (look.inner() - GAP * (count - 1) as f32) / count as f32;
@@ -55,7 +59,7 @@ pub fn details(look: &Look, details: &[Detail]) -> El {
             .child(look.poster.tell_within(within, value, VALUE, PAPER))
             .children((!note.is_empty()).then(|| look.note(note)))
     });
-    in_columns(cells.collect(), count, 16.0)
+    col().w_full().gap(GAP_BELOW_A_TITLE).child(title).child(in_columns(cells.collect(), count, 16.0))
 }
 
 pub fn rain_soon(look: &Look, soon: &NextTwoHours) -> El {

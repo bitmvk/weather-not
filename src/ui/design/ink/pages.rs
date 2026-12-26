@@ -287,8 +287,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
             .gap(10.0)
             .child(look.title_and_remark("The week", report.about_week()))
             .child(week(look, report, scenery))
-            .child(look.poster.tell("Right now", TITLE, PAPER).pt(18.0))
-            .child(details(look, &report.details()))
+            .child(details(look, look.poster.tell("Right now", TITLE, PAPER).pt(18.0), &report.details()))
             .children(trouble)
             .child(button),
     );
@@ -343,13 +342,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         look.card(&date, PAPER).child(look.poster.tell_within(within, date.as_str(), TITLE, INK)).child(
             col().w_full().gap(4.0).children(facts.map(|fact| look.book.tell_in_even_lines(within, &fact, BODY, INK))),
         );
-    let after_the_hours = in_the_margins(
-        col()
-            .w_full()
-            .gap(10.0)
-            .child(look.poster.tell("The day", TITLE, PAPER).pt(8.0))
-            .child(details(&look, &report.details_of(day))),
-    );
+    let title_of_the_day = look.poster.tell("The day", TITLE, PAPER).pt(8.0);
+    let after_the_hours = in_the_margins(details(&look, title_of_the_day, &report.details_of(day)));
     let hours = Hours {
         hours: report.forecast.hours_of(day),
         after_the_hours,
