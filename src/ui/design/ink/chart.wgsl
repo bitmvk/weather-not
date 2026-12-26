@@ -107,6 +107,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
             color = mix(color, ink, fine * 0.85 * is_beside_the_line);
         }
     }
-    color = mix(color, ink, covered(half_wide - abs(from_the_line)) * is_beside_the_line);
+    let ink_of_the_line = mix(three(INK), three(PAPER), night);
+    color = mix(color, ink_of_the_line, covered(half_wide - abs(from_the_line)) * is_beside_the_line);
     return rune_from_srgb(vec4<f32>(color, covered(within(p.x, PANEL))));
 }

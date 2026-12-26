@@ -116,5 +116,5 @@ fn chart(look: &Look, report: &Report, hours: &[Hour], drawn: Drawn) -> Chart {
 }
 
 fn starts_in_the_dark(report: &Report, hour: &Hour) -> bool {
-    report.place.sun_at(hour.time).is_down()
+    report.is_between_sunset_and_sunrise(hour.time)
 }

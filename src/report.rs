@@ -200,6 +200,16 @@ impl<'a> Report<'a> {
         suns
     }
 
+    pub fn is_between_sunset_and_sunrise(&self, time: UnixSeconds) -> bool {
+        let today = self.zone.midnight(time);
+        let is_light = |midnight: UnixSeconds| match self.place.daylight(midnight) {
+            Daylight::Between { sunrise, sunset } => (sunrise..sunset).contains(&time),
+            Daylight::AllDay => midnight == today,
+            Daylight::Never => false,
+        };
+        ![today - DAY, today, today + DAY].into_iter().any(is_light)
+    }
+
     pub fn clock(&self, time: UnixSeconds) -> String {
         self.units.clock(self.zone.hour(time))
     }
@@ -569,17 +579,22 @@ mod tests {
     use super::*;
     use crate::weather::RainByQuarterHour;
 
-    fn raining(quarters: &[f32]) -> Option<String> {
-        let forecast = Forecast {
+    fn forecast_without_hours() -> Forecast {
+        Forecast {
             source: Source::OpenMeteo,
             fetched: 0,
             expires: None,
             hours: Vec::new(),
             current: None,
-            soon: Some(RainByQuarterHour { start: 0, amounts: quarters.to_vec() }),
+            soon: None,
             air: None,
             alerts: Vec::new(),
-        };
+        }
+    }
+
+    fn raining(quarters: &[f32]) -> Option<String> {
+        let quarters = Some(RainByQuarterHour { start: 0, amounts: quarters.to_vec() });
+        let forecast = Forecast { soon: quarters, ..forecast_without_hours() };
         soon(&forecast, &Hour { temp: 9.0, ..Hour::default() }, 60).map(|soon| soon.sentence)
     }
 
@@ -590,6 +605,34 @@ mod tests {
         assert_eq!(raining(&[0.5, 0.5, 0.5, 0.0, 0.0]).unwrap(), "Rain stops in about 45 minutes");
         assert_eq!(raining(&[0.2, 0.4, 0.9, 1.0, 1.0]).unwrap(), "Rain getting heavier");
         assert_eq!(raining(&[0.5; 9]).unwrap(), "Rain for the next two hours");
+    }
+
+    #[test]
+    fn where_the_sun_sets_every_day_night_begins_and_ends_in_an_hour_that_says_so() {
+        const LONDON_NEW_YORK_AND_SYDNEY: [(f64, f64, &str); 3] = [
+            (51.51, -0.13, "Europe/London"),
+            (40.71, -74.01, "America/New_York"),
+            (-33.87, 151.21, "Australia/Sydney"),
+        ];
+        const HOURS_IN_A_YEAR: i64 = 365 * 24;
+        const START_OF_2026: UnixSeconds = 1_767_225_600;
+        let hours = (0..48).map(|i| Hour { time: START_OF_2026 + i * HOUR, ..Hour::default() }).collect();
+        let forecast = Forecast { hours, ..forecast_without_hours() };
+        let script = Script::default();
+        for (lat, lon, zone_name) in LONDON_NEW_YORK_AND_SYDNEY {
+            let [name, area, country_code] = [const { String::new() }; 3];
+            let zone_name = zone_name.to_owned();
+            let place = Place { name, area, country_code, lat, lon, zone_name, follows_the_phone: false };
+            let report = Report::new(&place, &forecast, &script, Units::default(), START_OF_2026);
+            for time in (0..HOURS_IN_A_YEAR).map(|i| START_OF_2026 + i * HOUR) {
+                let [is_night, will_be_night] =
+                    [time, time + HOUR].map(|time| report.is_between_sunset_and_sunrise(time));
+                let suns = report.suns(time, time + HOUR);
+                let turns = suns.iter().map(|sun| sun.is_sunset);
+                let expected = (is_night != will_be_night).then_some(will_be_night);
+                assert!(turns.eq(expected), "{} at {time}: {is_night}, then {will_be_night}", place.zone_name);
+            }
+        }
     }
 
     #[test]
