@@ -91,7 +91,7 @@ fn page(s: &State, cx: &Cx<State>) -> El {
         .children(storm_button)
         .child(foot::view(s, t, layout.width_of_the_foot()).pin(side, None, None, bottom))
         .children(card_on_top)
-        .child(key::view(s, t).pin(None, Some(layout.top), side, None))
+        .child(key::view(s, t, layout.width_of_the_foot()).pin(None, Some(layout.top), side, None))
 }
 
 fn surface() -> El {

@@ -5,9 +5,13 @@ use crate::map::{Ground, Site, Source, TileId, Tiles};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::store::Settings;
 use crate::ui::design::DESIGNS;
-use crate::ui::tests::{FRAME, open, swipe, tap, tops, wait, what_a_stray_press_on_the_forecast_changes};
+use crate::ui::tests::{
+    FRAME, for_each_at_the_same_time, open, open_in_a_window, swipe, tap, tops, wait,
+    what_a_stray_press_on_the_forecast_changes,
+};
+use crate::units::{Clock, SetOfUnits, UnitOfWind, Units, UnitsChosenOneByOne};
 use crate::weather::{DAY, HOUR};
-use rune::{Haptic, Runtime, TouchPhase};
+use rune::{ElementInfo, Haptic, Runtime, TouchPhase};
 use std::time::{Duration, Instant};
 
 const WIDTH: f32 = 360.0;
@@ -327,6 +331,48 @@ fn the_map_plays_through_its_times() {
     assert!(!is_playing(&rt));
     let is_a_time_of_the_tape = rt.state.map.time_unless_latest.unwrap_or(0) % 600 == 0;
     assert!(is_a_time_of_the_tape);
+}
+
+fn words_of_the_scale(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
+    let elements = rt.elements();
+    let row = elements.iter().find(|e| e.key.as_deref() == Some("words of the scale")).expect("the words of the scale");
+    let is_in_it = |e: &&ElementInfo| e.path.strip_prefix(&row.path).is_some_and(|rest| rest.starts_with('/'));
+    elements.iter().filter(is_in_it).filter_map(|e| Some((e.text.clone()?, e.rect))).collect()
+}
+
+#[test]
+fn no_two_words_of_the_key_touch_in_any_design() {
+    const LEAST_GAP: f32 = 8.0;
+    const KINDS: [Kind; 7] =
+        [Kind::Rain, Kind::Temperature, Kind::FeelsLike, Kind::Wind, Kind::Gusts, Kind::Humidity, Kind::DewPoint];
+    let of_a_sailor = Units { wind: UnitOfWind::Knots, clock: Clock::OfTwelveHours, ..SetOfUnits::Metric.units() };
+    let units = SetOfUnits::ALL.map(SetOfUnits::units).into_iter().chain([of_a_sailor]).collect::<Vec<_>>();
+    for_each_at_the_same_time(DESIGNS, |design| {
+        for (width, shows_every_word) in [(200.0, false), (320.0, true), (360.0, true)] {
+            for times_the_letters in [1.0, 2.0] {
+                let mut rt = open_in_a_window(design.id, "map", (width, HEIGHT));
+                rt.set_system_text_scale(times_the_letters);
+                for (kind, units) in KINDS.iter().flat_map(|kind| units.iter().map(move |units| (*kind, units))) {
+                    for hours_from_now in [-30, 30] {
+                        rt.update(|s, tx| {
+                            s.settings.units_chosen_one_by_one =
+                                UnitsChosenOneByOne::that_turn(s.settings.set_of_units, *units);
+                            s.pick_kind(kind, tx);
+                            s.map.time_unless_latest = Some(s.now + hours_from_now * HOUR);
+                        });
+                        wait(&mut rt, 2);
+                        let words = words_of_the_scale(&rt);
+                        let what = format!("{} {kind:?} at {width}, letters times {times_the_letters}", design.id);
+                        assert!(words.len() == 3 || !shows_every_word, "{what}: {words:?}");
+                        for pair in words.windows(2) {
+                            let [(_, [left, _, wide, _]), (_, [next, ..])] = pair else { unreachable!("a pair") };
+                            assert!(next - (left + wide) >= LEAST_GAP, "{what}: {pair:?}");
+                        }
+                    }
+                }
+            }
+        }
+    });
 }
 
 #[test]

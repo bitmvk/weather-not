@@ -110,7 +110,7 @@ pub fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
     share(ax, aw, bx, bw) > SPACE_AROUND_LETTERS && share(ay, ah, by, bh) > SPACE_AROUND_LETTERS
 }
 
-fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) {
+pub fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) {
     std::thread::scope(|scope| {
         for one in all {
             scope.spawn(|| check(one));

@@ -9,19 +9,26 @@ use crate::weather::HOUR;
 use rune::{Edge, El, LineCap, Shape, canvas, col, el, row};
 use std::ops::Range;
 
-const WIDTH: f32 = 176.0;
+const LEAST_WIDTH: f32 = 176.0;
+const LEAST_WIDTH_WHEN_OPEN: f32 = 252.0;
+const LEFT: f32 = 12.0;
+const RIGHT: f32 = 9.0;
+const GAP: f32 = 9.0;
+const ICON: f32 = 18.0;
+const BETWEEN_WORDS: f32 = 9.0;
+const SIZE_OF_AN_END: f32 = 11.0;
+const WEIGHT_OF_AN_END: f32 = 650.0;
 
 pub fn height(t: &Theme) -> f32 {
     t.tall_enough(t.with_room_for(11.0, 40.0))
 }
 
-pub fn view(s: &State, t: &Theme) -> El {
-    const LEFT: f32 = 12.0;
-    const RIGHT: f32 = 9.0;
-    const GAP: f32 = 9.0;
-    const ICON: f32 = 18.0;
+pub fn view(s: &State, t: &Theme, most_width: f32) -> El {
     let is_open = s.map.open == Some(Panel::Key);
-    let width = if is_open { 252.0 } else { WIDTH } * t.times_the_letters.max(1.0);
+    let scale = Scale::of(s.map.kind, s.units());
+    let around_the_scale = LEFT + GAP + ICON + RIGHT;
+    let least = if is_open { LEAST_WIDTH_WHEN_OPEN } else { LEAST_WIDTH } * t.times_the_letters.max(1.0);
+    let width = least.max(around_the_scale + scale.width_of_its_words(t)).min(most_width);
     let head = row()
         .key("Key and sources")
         .w_full()
@@ -34,21 +41,42 @@ pub fn view(s: &State, t: &Theme) -> El {
         .label("Key and sources")
         .expanded(is_open)
         .tap(|s, _| s.toggle_panel(Panel::Key))
-        .child(scale(s, t, width - LEFT - GAP - RIGHT - ICON))
+        .child(scale.draw(s, t, width - around_the_scale))
         .child(if is_open { Icon::Close } else { Icon::Info }.draw(ICON, t.soft_ink(0.85)));
     let more = is_open.then(|| more(s, t).slides(Edge::Top));
     t.panel("key").w(width).child(head).children(more)
 }
 
-fn how_it_is_known(s: &State) -> &'static str {
-    let map = &s.map;
-    let time = map.time_shown(s.now);
-    let is_ready = map.tape.is_playing() || map.is_picture_of_the_time_shown(s.map_choice());
-    match map.times().last_seen {
-        _ if !is_ready => "Loading",
-        Some(last) if time <= last => "Satellite",
-        None if time < s.now - HOUR => "Estimate",
-        _ => "Forecast",
+#[derive(Clone, Copy)]
+enum Known {
+    NotYet,
+    FromSatellites,
+    AsAnEstimate,
+    AsAForecast,
+}
+
+impl Known {
+    const WAYS: [Known; 4] = [Known::NotYet, Known::FromSatellites, Known::AsAnEstimate, Known::AsAForecast];
+
+    fn of(s: &State) -> Known {
+        let map = &s.map;
+        let time = map.time_shown(s.now);
+        let is_ready = map.tape.is_playing() || map.is_picture_of_the_time_shown(s.map_choice());
+        match map.times().last_seen {
+            _ if !is_ready => Known::NotYet,
+            Some(last) if time <= last => Known::FromSatellites,
+            None if time < s.now - HOUR => Known::AsAnEstimate,
+            _ => Known::AsAForecast,
+        }
+    }
+
+    fn in_a_word(self) -> &'static str {
+        match self {
+            Known::NotYet => "Loading",
+            Known::FromSatellites => "Satellite",
+            Known::AsAnEstimate => "Estimate",
+            Known::AsAForecast => "Forecast",
+        }
     }
 }
 
@@ -79,14 +107,21 @@ impl Scale {
             Kind::Humidity => Scale { parts: 0.2..1.0, least: "20%".into(), most: "100%".into() },
         }
     }
-}
 
-fn scale(s: &State, t: &Theme, width: f32) -> El {
-    let Scale { parts, least, most } = Scale::of(s.map.kind, s.units());
-    let end = |words: String| t.print(words, 11.0, 650.0, t.ink);
-    let words = row().w_full().justify_between().items_center();
-    let words = words.child(end(least)).child(t.smallest_print(how_it_is_known(s))).child(end(most));
-    col().w(width).gap(3.0).child(colors(s, t, parts, width)).child(words)
+    fn width_of_its_words(&self, t: &Theme) -> f32 {
+        let ends = [&self.least, &self.most].map(|words| t.width_of(words, SIZE_OF_AN_END, WEIGHT_OF_AN_END));
+        let widths = Known::WAYS.map(|known| t.width_of_the_smallest_print(known.in_a_word()));
+        ends.iter().sum::<f32>() + widths.into_iter().fold(0.0, f32::max) + 2.0 * BETWEEN_WORDS
+    }
+
+    fn draw(self, s: &State, t: &Theme, width: f32) -> El {
+        let has_room_for_every_word = self.width_of_its_words(t) <= width;
+        let known = has_room_for_every_word.then(|| t.smallest_print(Known::of(s).in_a_word()));
+        let end = |words: String| t.print(words, SIZE_OF_AN_END, WEIGHT_OF_AN_END, t.ink);
+        let words = row().w_full().justify_between().items_center();
+        let words = words.child(end(self.least)).children(known).child(end(self.most));
+        col().w(width).gap(3.0).child(colors(s, t, self.parts, width)).child(words.key("words of the scale"))
+    }
 }
 
 fn colors(s: &State, t: &Theme, parts: Range<f32>, width: f32) -> El {

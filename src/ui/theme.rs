@@ -45,6 +45,7 @@ pub type SizeAndWeight = (f32, f32);
 pub const AS_DESIGNED: f32 = 1.0;
 const LARGEST_TIMES_THE_LETTERS_WHERE_THEY_CANNOT_WRAP: f32 = 1.25;
 const HEIGHT_OF_A_LINE: f32 = 1.3;
+const SMALLEST_PRINT: SizeAndWeight = (11.0, 500.0);
 
 pub const LARGE_AND_HEAVY: SizeAndWeight = (22.0, 800.0);
 
@@ -603,6 +604,12 @@ impl Theme {
     }
 
     pub fn smallest_print(&self, words: impl Into<String>) -> El {
-        self.print(words, 11.0, 500.0, self.soft_ink(0.82))
+        let (size, weight) = SMALLEST_PRINT;
+        self.print(words, size, weight, self.soft_ink(0.82))
+    }
+
+    pub fn width_of_the_smallest_print(&self, words: &str) -> f32 {
+        let (size, weight) = SMALLEST_PRINT;
+        self.width_of(words, size, weight)
     }
 }
