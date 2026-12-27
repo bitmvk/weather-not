@@ -133,11 +133,18 @@ impl Group {
 pub struct Choice {
     view: El,
     is_picked: bool,
+    is_held: bool,
+}
+
+impl Choice {
+    pub fn held(view: El) -> Choice {
+        Choice { is_held: true, ..Choice::from(view) }
+    }
 }
 
 impl From<El> for Choice {
     fn from(view: El) -> Choice {
-        Choice { view, is_picked: false }
+        Choice { view, is_picked: false, is_held: false }
     }
 }
 
@@ -146,6 +153,7 @@ pub struct Tick<'a> {
     pub value: &'a str,
     pub is_on: bool,
     pub has_room: bool,
+    pub is_held: bool,
 }
 
 const GAP_IN_A_SECTION: f32 = 8.0;
@@ -200,7 +208,10 @@ impl Theme {
         let options: Vec<Choice> = options.into_iter().map(Into::into).collect();
         let Some(group) = self.group else { return options.into_iter().map(|option| option.view).collect() };
         let count = options.len();
-        let joined = options.into_iter().enumerate().map(|(i, Choice { view, is_picked })| {
+        let joined = options.into_iter().enumerate().map(|(i, Choice { view, is_picked, is_held })| {
+            if is_held {
+                return view.radius(group.corner_at_the_ends);
+            }
             let corners = match group.corner_when_picked.filter(|_| is_picked) {
                 Some(corner) => [corner; 4],
                 None => group.corners([i, count], [0, 1]),
@@ -358,7 +369,7 @@ impl Theme {
             .pick(press)
             .child(self.small_picture(picture, name, 10.0).w_full())
             .child(name_and_mark);
-        Choice { view, is_picked: picked }
+        Choice { is_picked: picked, ..Choice::from(view) }
     }
 
     pub fn options_in_two_columns(&self, options: impl IntoIterator<Item = Choice>) -> El {
@@ -370,7 +381,7 @@ impl Theme {
         let mut options: Vec<Choice> = options.into_iter().collect();
         let rows = options.len().div_ceil(COLUMNS);
         options.resize_with(rows * COLUMNS, || Choice::from(empty()));
-        let mut cells = options.into_iter().enumerate().map(|(i, Choice { view, is_picked })| {
+        let mut cells = options.into_iter().enumerate().map(|(i, Choice { view, is_picked, .. })| {
             let Some(group) = self.group else { return view };
             view.corners(if is_picked {
                 [group.corner_when_picked.unwrap_or(group.corner_at_the_ends); 4]
@@ -404,7 +415,7 @@ impl Theme {
             .pick(press)
             .child(self.title_and_about(title, about))
             .child(self.mark_of_a_choice(picked));
-        Choice { view, is_picked: picked }
+        Choice { is_picked: picked, ..Choice::from(view) }
     }
 
     fn mark_of_a_tick(&self, title: &str, is_on: bool, has_room: bool) -> El {
@@ -424,7 +435,7 @@ impl Theme {
 
     pub fn row_to_tick(
         &self,
-        Tick { title, value, is_on, has_room }: Tick,
+        Tick { title, value, is_on, has_room, is_held }: Tick,
         handle: Option<El>,
         press: impl Fn(&mut State, &mut Tx) + 'static,
     ) -> El {
@@ -458,7 +469,9 @@ impl Theme {
             .child(self.mark_of_a_tick(title, is_on, has_room))
             .child(title_and_value);
         let row_of_a_tick = row().w_full().items_stretch().radius(self.corner(18.0));
-        self.painted(row_of_a_tick, title, Surface::filled(self.ground_of_a_choice(false))).child(tick).children(handle)
+        let ground = Surface::filled(self.ground_of_a_choice(false));
+        let surface = if is_held { ground.with_an_edge(2.0, self.picked) } else { ground };
+        self.painted(row_of_a_tick, title, surface).child(tick).children(handle)
     }
 
     pub fn between_options(&self) -> f32 {

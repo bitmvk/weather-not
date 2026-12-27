@@ -85,6 +85,113 @@ fn a_drag_that_comes_back_or_is_cancelled_chooses_nothing() {
     }
 }
 
+struct Finger {
+    at: [f32; 2],
+    frames: usize,
+}
+
+impl Finger {
+    fn on_the_handle(rt: &mut Runtime<State>, label: &str) -> Finger {
+        let handle = rt.elements().into_iter().rfind(|e| e.label.as_deref() == Some(label)).unwrap();
+        let [x, y, wide, tall] = handle.rect;
+        let finger = Finger { at: [x + wide / 2.0, y + tall / 2.0], frames: 0 };
+        rt.touch(1, TouchPhase::Started, finger.at[0], finger.at[1], 0.0);
+        rt.frame(FRAME);
+        finger
+    }
+
+    fn feel(&mut self, rt: &mut Runtime<State>, phase: TouchPhase, down_by: f32) {
+        self.at[1] += down_by;
+        self.frames += 1;
+        rt.touch(1, phase, self.at[0], self.at[1], self.frames as f64 * FRAME);
+        rt.frame(FRAME);
+    }
+}
+
+fn top_on_screen(rt: &Runtime<State>, fact: Fact) -> f32 {
+    let key = format!("{fact:?}");
+    rt.elements().into_iter().rfind(|e| e.key.as_deref() == Some(&key)).unwrap().rect[1]
+}
+
+#[test]
+fn a_held_fact_stays_under_the_finger_and_no_other_jumps_out_of_its_way() {
+    const FURTHEST_IN_A_FRAME: f32 = 20.0;
+    const MOVES_THAT_MAY_STILL_BE_A_TAP: usize = 4;
+    for design in ["classic", "ink", "material", "one-ui"] {
+        let mut rt = open_in_a_window(design, "classic-choose-hours", TALL_ENOUGH_FOR_EVERY_ROW);
+        let (rain, wind) = (top_on_screen(&rt, Fact::ChanceOfRain), top_on_screen(&rt, Fact::Wind));
+        let mut finger = Finger::on_the_handle(&mut rt, "Move Wind up");
+        let mut rain_was_at = rain;
+        let there_and_back = [-3.0; 20].into_iter().chain([3.0; 20]);
+        for (i, step) in there_and_back.enumerate() {
+            finger.feel(&mut rt, TouchPhase::Moved, step);
+            let moved_by = -3.0 * if i < 20 { i as f32 + 1.0 } else { 39.0 - i as f32 };
+            let held_at = (wind + moved_by).max(rain - (wind - rain));
+            let wind_is_at = top_on_screen(&rt, Fact::Wind);
+            let is_where_the_finger_is = (wind_is_at - held_at).abs() < 1.0;
+            assert!(
+                is_where_the_finger_is || i < MOVES_THAT_MAY_STILL_BE_A_TAP,
+                "{design}, move {i}: Wind is at {wind_is_at}, not {held_at}"
+            );
+            let rain_is_at = top_on_screen(&rt, Fact::ChanceOfRain);
+            assert!((rain_is_at - rain_was_at).abs() < FURTHEST_IN_A_FRAME, "{design}: the rain jumped");
+            rain_was_at = rain_is_at;
+        }
+        finger.feel(&mut rt, TouchPhase::Ended, 0.0);
+        assert_eq!(in_the_hours(&rt), FactsToShow::TheUsual, "{design}");
+    }
+}
+
+#[test]
+fn a_dropped_fact_glides_to_its_place_and_nothing_else_moves() {
+    const FURTHEST_IN_A_FRAME: f32 = 12.0;
+    let mut rt = choosing_the_hours();
+    let (rain, wind) = (top_on_screen(&rt, Fact::ChanceOfRain), top_on_screen(&rt, Fact::Wind));
+    let mut finger = Finger::on_the_handle(&mut rt, "Move Wind up");
+    for _ in 0..45 {
+        finger.feel(&mut rt, TouchPhase::Moved, -1.0);
+    }
+    wait(&mut rt, 60);
+    let mut was_at = top_on_screen(&rt, Fact::Wind);
+    finger.feel(&mut rt, TouchPhase::Ended, 0.0);
+    for _ in 0..60 {
+        let is_at = top_on_screen(&rt, Fact::Wind);
+        assert!((is_at - was_at).abs() < FURTHEST_IN_A_FRAME, "Wind jumped from {was_at} to {is_at}");
+        assert!((top_on_screen(&rt, Fact::ChanceOfRain) - wind).abs() < 1.0, "the rain moved after the drop");
+        was_at = is_at;
+        rt.frame(FRAME);
+    }
+    assert!((was_at - rain).abs() < 1.0);
+    assert_eq!(in_the_hours(&rt), FactsToShow::Chosen([Fact::FeelsLike, Fact::Wind, Fact::ChanceOfRain].to_vec()));
+}
+
+#[test]
+fn a_finger_that_trembles_halfway_moves_a_fact_only_once() {
+    let mut rt = choosing_the_hours();
+    let apart = top_on_screen(&rt, Fact::Wind) - top_on_screen(&rt, Fact::ChanceOfRain);
+    let mut finger = Finger::on_the_handle(&mut rt, "Move Wind up");
+    finger.feel(&mut rt, TouchPhase::Moved, -0.62 * apart);
+    let moved = in_the_hours(&rt);
+    assert_ne!(moved, FactsToShow::TheUsual);
+    for tremble in [8.0, -8.0].repeat(10) {
+        finger.feel(&mut rt, TouchPhase::Moved, tremble);
+        assert_eq!(in_the_hours(&rt), moved);
+    }
+}
+
+#[test]
+fn a_page_that_closes_under_the_finger_lets_go_of_the_fact() {
+    let mut rt = choosing_the_hours();
+    let mut finger = Finger::on_the_handle(&mut rt, "Move Wind up");
+    finger.feel(&mut rt, TouchPhase::Moved, -50.0);
+    rt.update(|s, _| s.pages.clear());
+    wait(&mut rt, 60);
+    finger.feel(&mut rt, TouchPhase::Moved, -10.0);
+    finger.feel(&mut rt, TouchPhase::Ended, 0.0);
+    wait(&mut rt, 60);
+    assert!(rt.state.held_fact.is_none());
+}
+
 #[test]
 fn a_screen_reader_hears_the_value_of_a_fact_with_its_name() {
     let labels = labels(&choosing_the_hours());
