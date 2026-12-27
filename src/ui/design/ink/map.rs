@@ -86,8 +86,8 @@ fn draw(terrain: &Terrain) -> Drawing {
         }
         ink = ink.under(INK, width_of_a_line(far_inland, if is_close { 0.32 } else { 0.38 + 0.5 * press }, scale));
         let border = part(&terrain.borders, here);
-        let is_dash = (px + py).rem_euclid(9.0) < 5.6;
-        (ground, if is_dash { ink.under(INK, border) } else { ink })
+        let is_dash = || (px + py).rem_euclid(9.0) < 5.6;
+        (ground, if border > 0.0 && is_dash() { ink.under(INK, border) } else { ink })
     })
 }
 

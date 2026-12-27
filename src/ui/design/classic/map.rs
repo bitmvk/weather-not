@@ -83,8 +83,8 @@ fn draw(terrain: &Terrain) -> Drawing {
             chalk = chalk.under(CHALK, coast * press * strength_of_the_coast);
         }
         if !is_close && far_inland.abs() < REACH_OF_CHALK_FROM_THE_COAST + 2.0 * FURTHEST_THE_HAND_STRAYS {
-            let [aside, down] = [77.0, 117.0].map(|which| shake(px, py, which) * scale);
-            let drawn_again = width_of_a_line(inland.at(left + aside, top + down) - 1.1, 0.35, scale);
+            let strays_the_other_way = inland.at(left + (at_y - top), top + (at_x - left));
+            let drawn_again = width_of_a_line(strays_the_other_way - 1.1, 0.35, scale);
             chalk = chalk.under(CHALK, drawn_again * 0.32 * press);
         }
         let border = part(&terrain.borders, here);

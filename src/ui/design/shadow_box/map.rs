@@ -3,9 +3,11 @@ use crate::map::look::{Drawing, Edge, Lettering, Look, Paint, Smooth, StandsOut,
 use crate::ui::design::noise::{grain, noise};
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, WHITE, rgb};
+use crate::units::ZeroToOne;
 
 const SHEETS: usize = 5;
 const FLOOR: usize = 0;
+const FURTHEST_A_SHADOW_REACHES: f32 = 9.0;
 const LAND: usize = SHEETS - 1;
 
 struct Papers {
@@ -91,6 +93,27 @@ impl Sheets {
             _ => f32::INFINITY,
         }
     }
+
+    fn all_that_show(&self, at: [f32; 2], pixels_per_point: f32) -> Showing {
+        let mut from_the_edge = [f32::INFINITY; SHEETS];
+        let mut lowest = LAND;
+        loop {
+            from_the_edge[lowest] = self.points_from_the_edge(lowest, at);
+            if lowest == FLOOR || cover(from_the_edge[lowest], pixels_per_point) == 1.0 {
+                return Showing { lowest, from_the_edge };
+            }
+            lowest -= 1;
+        }
+    }
+}
+
+struct Showing {
+    lowest: usize,
+    from_the_edge: [f32; SHEETS],
+}
+
+fn cover(points_from_the_edge: f32, pixels_per_point: f32) -> ZeroToOne {
+    (points_from_the_edge * pixels_per_point + 0.5).clamp(0.0, 1.0)
 }
 
 fn draw(terrain: &Terrain, papers: &Papers) -> Drawing {
@@ -101,18 +124,19 @@ fn draw(terrain: &Terrain, papers: &Papers) -> Drawing {
         let at = [x as f32, y as f32];
         let [px, py] = terrain.points_in_the_world(at[0], at[1]);
         let here = terrain.pixel(x, y);
-        let cover_of = |sheet: usize| (sheets.points_from_the_edge(sheet, at) * scale + 0.5).clamp(0.0, 1.0);
-        let highest_that_hides_the_rest = (1..SHEETS).rev().find(|&sheet| cover_of(sheet) == 1.0).unwrap_or(FLOOR);
+        let Showing { lowest, from_the_edge } = sheets.all_that_show(at, scale);
 
         let mut color = papers.from_the_floor[FLOOR];
         let mut shadow = 0.0;
-        for sheet in highest_that_hides_the_rest..SHEETS {
-            let from_the_edge = sheets.points_from_the_edge(sheet, at);
-            let cover = (from_the_edge * scale + 0.5).clamp(0.0, 1.0);
-            if cover < 1.0 {
+        for (sheet, &from_the_edge) in from_the_edge.iter().enumerate().skip(lowest) {
+            let cover = cover(from_the_edge, scale);
+            if cover < 1.0 && from_the_edge > -FURTHEST_A_SHADOW_REACHES {
                 let shade = shade_under(&sheets, sheet, at, scale);
                 color = color.mix(SHADOW, shade * papers.strength_of_a_shadow * 0.45);
                 shadow = 1.0 - (1.0 - shadow) * (1.0 - shade * papers.strength_of_a_shadow * 0.55);
+            }
+            if cover == 0.0 {
+                continue;
             }
             let is_mossy = if sheet == LAND { moss_and_its_edge(terrain, at, here) } else { None };
             let paper = papers.from_the_floor[sheet];
@@ -132,7 +156,7 @@ fn draw(terrain: &Terrain, papers: &Papers) -> Drawing {
         let mut over = Paint::NONE.under(SHADOW, shadow).under(papers.crease, crease * 0.75);
         over = over.under(WHITE, crease_above * (1.0 - crease) * papers.light_beside_a_crease);
         if !terrain.is_close() {
-            let rim = rises(0.9, 0.0, sheets.points_from_the_edge(LAND, at).abs());
+            let rim = rises(0.9, 0.0, from_the_edge[LAND].abs());
             over = over.under(papers.crease, rim * 0.35);
         }
         (color, over)
@@ -140,10 +164,6 @@ fn draw(terrain: &Terrain, papers: &Papers) -> Drawing {
 }
 
 fn shade_under(sheets: &Sheets, sheet: usize, [x, y]: [f32; 2], scale: f32) -> f32 {
-    const FURTHER_THAN_ANY_SHADOW: f32 = -9.0;
-    if sheets.points_from_the_edge(sheet, [x, y]) < FURTHER_THAN_ANY_SHADOW {
-        return 0.0;
-    }
     let height = if sheet == LAND { 3.4 } else { 2.6 };
     let edge_towards_the_lamp = |share: f32| {
         let away = height * share * scale;
