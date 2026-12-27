@@ -8,7 +8,7 @@ pub const NAME_OF_THE_DARK_MAP: &str = "Dark";
 pub fn name_of(surface: Surface, s: &State) -> &'static str {
     match surface {
         Surface::Drawing => {
-            s.design_of_a_map_drawn_like(&s.settings.map_drawn_like).map_or(NAME_OF_THE_DARK_MAP, |design| design.name)
+            s.design_of_a_map_drawn_like(s.theme_of_the_map()).map_or(NAME_OF_THE_DARK_MAP, |design| design.name)
         }
         Surface::Street => "Map",
         Surface::Satellite => "Satellite",
@@ -16,13 +16,20 @@ pub fn name_of(surface: Surface, s: &State) -> &'static str {
 }
 
 impl State {
+    fn theme_of_the_map(&self) -> &DrawnLike {
+        match &self.settings.map_drawn_like {
+            DrawnLike::Always(id) if design::find(id).is_none() => &DrawnLike::TheDesign,
+            chosen => chosen,
+        }
+    }
+
     pub fn map_style(&self) -> Style {
         self.style_of_a_map_on(self.settings.map_surface)
     }
 
     pub fn style_of_a_map_on(&self, surface: Surface) -> Style {
         match surface {
-            Surface::Drawing => self.style_of_a_map_drawn_like(&self.settings.map_drawn_like),
+            Surface::Drawing => self.style_of_a_map_drawn_like(self.theme_of_the_map()),
             Surface::Street => Style::Street,
             Surface::Satellite => Style::Satellite,
         }
@@ -37,12 +44,12 @@ impl State {
         match like {
             DrawnLike::TheDesign => Some(self.design()),
             DrawnLike::Dark => None,
-            DrawnLike::Always(id) => Some(design::find(id).unwrap_or(self.design())),
+            DrawnLike::Always(id) => Some(design::find(id).expect("a design of this version")),
         }
     }
 
     pub fn is_map_drawn_like(&self, like: &DrawnLike) -> bool {
-        self.settings.map_surface == Surface::Drawing && self.settings.map_drawn_like == *like
+        self.settings.map_surface == Surface::Drawing && self.theme_of_the_map() == like
     }
 
     pub fn draw_the_map_like(&mut self, like: DrawnLike) {

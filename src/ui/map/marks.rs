@@ -19,19 +19,24 @@ pub const SHADOW_FALLS_BY: [f32; 2] = [0.6, 0.9];
 pub const WIDTH_OF_AN_OUTLINE: f32 = 1.6;
 
 pub fn write(letters: &Lettering, words: &str, size: f32, weight: f32) -> El {
-    stand_out(letters, words, unlined(letters, words, size, weight))
+    let font = fonts::that_has_every_letter_of(words, letters.font);
+    stand_out(letters, words, unlined(letters, words, font, size, weight))
 }
 
 pub fn write_a_name_and_a_number(letters: &Lettering, name: Option<&str>, number: Option<&str>) -> El {
     const WEIGHT_OF_A_NUMBER: f32 = 850.0;
+    let font = [name, number]
+        .into_iter()
+        .flatten()
+        .fold(letters.font, |font, words| fonts::that_has_every_letter_of(words, font));
     let words = [(name, WEIGHT_OF_A_NAME), (number, WEIGHT_OF_A_NUMBER)];
-    let words = words.into_iter().filter_map(|(words, weight)| Some(unlined(letters, words?, SIZE_OF_A_NAME, weight)));
+    let words =
+        words.into_iter().filter_map(|(words, weight)| Some(unlined(letters, words?, font, SIZE_OF_A_NAME, weight)));
     let shape = name.or(number).unwrap_or_default();
     stand_out(letters, shape, row().gap(4.0).children(words))
 }
 
-fn unlined(letters: &Lettering, words: &str, size: f32, weight: f32) -> El {
-    let font = fonts::that_has_every_letter_of(words, letters.font);
+fn unlined(letters: &Lettering, words: &str, font: &'static str, size: f32, weight: f32) -> El {
     let font = style(font, size * letters.times_the_size, weight.min(letters.heaviest));
     let words = |color: Color| text(words.to_owned()).font(font).color(color);
     match letters.stands_out {

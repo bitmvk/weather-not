@@ -501,6 +501,7 @@ fn a_theme_that_a_later_version_removed_becomes_the_one_of_the_design() {
     rt.update(|s, _| s.draw_the_map_like(DrawnLike::Always("a design that is gone".into())));
     let expected = rt.state.style_of_a_map_drawn_like(&DrawnLike::TheDesign);
     assert_eq!(rt.state.map_style(), expected);
+    assert!(rt.state.is_map_drawn_like(&DrawnLike::TheDesign), "the page shows what is drawn");
 }
 
 #[test]
