@@ -6,7 +6,8 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 GOOGLE_FONTS = "https://github.com/google/fonts"
 BEDSTEAD_FONTS = "https://bjh21.me.uk/bedstead"
-HANDWRITING = ("Yellowtail", "NothingYouCouldDo", "JustMeAgainDownHere", "GloriaHallelujah", "ProtestRevolution")
+NEATEST_HAND = "GloriaHallelujah"
+HANDWRITING = ("Yellowtail", "NothingYouCouldDo", "JustMeAgainDownHere", "ProtestRevolution")
 BEDSTEAD_WIDTHS = ("", " Condensed", " Ultra Condensed")
 
 LETTERS_BARRY_WRITES = [*range(0x20, 0x7F), *map(ord, "°−–—‘’“”…é")]
@@ -96,6 +97,7 @@ def main():
     cut(paths, "Spectral-Medium.ttf", PRINTED_LETTERS, family="Spectral")
     cut(paths, "Spectral-SemiBold.ttf", PRINTED_LETTERS, family="Spectral")
     cut(paths, "Spectral-MediumItalic.ttf", PRINTED_LETTERS, family="Spectral Italic")
+    cut(paths, f"{NEATEST_HAND}.ttf", PRINTED_LETTERS)
     for name in HANDWRITING:
         cut(paths, f"{name}.ttf", LETTERS_BARRY_WRITES)
     for width in BEDSTEAD_WIDTHS:

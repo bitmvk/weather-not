@@ -10,6 +10,7 @@ ABOUT_600_METRES_IN_DEGREES = 0.006
 LARGEST_LAKES = 6
 FEWEST_POINTS_OF_A_RING = 4
 FEWEST_POINTS_OF_A_LINE = 2
+LEFT_TO_RIGHT_MARK = "\u200e"
 
 
 def features(source, name):
@@ -92,6 +93,10 @@ def shapes(source):
     ]
 
 
+def without_marks_nobody_sees(name):
+    return name.replace(LEFT_TO_RIGHT_MARK, "")
+
+
 def towns_with_the_most_important_first(source):
     towns = [f["properties"] for f in features(source, "populated_places_simple")]
     return sorted(towns, key=lambda town: (town["scalerank"], -town["pop_max"]))
@@ -110,7 +115,7 @@ def main():
     with open(f"{paths.out}/towns.tsv", "w") as file:
         for town in towns:
             place = f"{town['longitude']:.3f}\t{town['latitude']:.3f}"
-            file.write(f"{town['name']}\t{place}\t{town['scalerank']}\n")
+            file.write(f"{without_marks_nobody_sees(town['name'])}\t{place}\t{town['scalerank']}\n")
     print(len(towns), "towns")
 
 
