@@ -12,8 +12,10 @@ mod names;
 mod night;
 mod page;
 mod painter;
+pub mod small;
 mod storms;
 mod tape;
+pub mod theme;
 mod tracks;
 
 pub use page::view;
@@ -82,10 +84,10 @@ fn day_in_short(zone: &Zone, time: UnixSeconds) -> &'static str {
 }
 
 impl Map {
-    pub fn new(style: Style) -> Map {
+    pub fn new() -> Map {
         let greenwich = world(0.0, 30.0);
         Map {
-            camera: Camera::new(greenwich, style.deepest_zoom()),
+            camera: Camera::new(greenwich, Style::Night.deepest_zoom()),
             kind: Kind::default(),
             open: None,
             time_unless_latest: None,
@@ -176,7 +178,7 @@ impl Map {
 
 impl State {
     fn map_choice(&self) -> Choice {
-        Choice { now: self.now, style: self.settings.map_style, layers: self.settings.map_layers }
+        Choice { now: self.now, style: self.map_style(), layers: self.settings.map_layers }
     }
 
     pub fn open_map(&mut self) {
@@ -200,11 +202,17 @@ impl State {
         }
     }
 
+    pub fn look_at_the_map_from(&mut self, zoom: f64) {
+        self.map.camera.jump(View { zoom, ..self.map.camera.view });
+        self.tend_map();
+    }
+
     pub fn tend_map(&mut self) -> bool {
         if !self.pages.contains(&Page::Map) {
             return false;
         }
         let choice = self.map_choice();
+        self.map.camera.set_deepest_zoom(choice.style.deepest_zoom());
         let map = &self.map;
         let is_settled = !map.fingers.are_zooming && !map.camera.is_moving() && map.camera.size[0] > 1.0;
         if is_settled && map.failed.is_none() {
@@ -221,6 +229,12 @@ impl State {
             map.night.clear();
         }
         is_page_new
+    }
+
+    pub fn is_map_incomplete(&self) -> bool {
+        let map = &self.map;
+        let can_be_completed = self.pages.last() == Some(&Page::Map) && map.failed.is_none();
+        can_be_completed && (map.picture.is_awaited() || map.atlas.is_awaited() || map.stock.awaits_a_download())
     }
 
     pub fn show_map(&mut self, kind: Kind) {
@@ -258,13 +272,6 @@ impl State {
     fn change_layers(&mut self, change: impl FnOnce(&mut Layers)) {
         change(&mut self.settings.map_layers);
         self.settings.save();
-        self.retry_map();
-    }
-
-    fn pick_style(&mut self, style: Style) {
-        self.settings.map_style = style;
-        self.settings.save();
-        self.map.camera.set_deepest_zoom(style.deepest_zoom());
         self.retry_map();
     }
 

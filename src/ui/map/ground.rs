@@ -1,6 +1,6 @@
 use super::camera::Camera;
 use super::grid::Grid;
-use super::marks::{Inks, dot, pinned};
+use super::marks::{Inks, dot, pinned, write};
 use super::names::Signpost;
 use super::page::Layout;
 use super::painter::Painted;
@@ -113,6 +113,7 @@ impl Ground<'_> {
             camera: self.camera(),
             city: self.city.map(|city| self.camera().place_on_page(city)),
             are_named,
+            letters: self.inks.on_ground,
             temp: &|town| self.temp(town.at),
             left_edge_of_the_tape: self.layout.width - tape::WIDTH - width_of_the_winds - 12.0,
             height_of_the_tape: self.layout.height_of_the_tape(),
@@ -126,7 +127,7 @@ impl Ground<'_> {
     }
 
     fn city(&self, at: Point) -> El {
-        let ink = self.inks.at(at);
+        let letters = self.inks.at(at);
         let what_the_map_is_about = self.painted.kind().and_then(|kind| self.painted.number(kind, at));
         let number = match what_the_map_is_about {
             Some(number) => Some(in_words(number, self.s.units())),
@@ -134,9 +135,9 @@ impl Ground<'_> {
         };
         pinned(self.camera(), at)
             .key("city")
-            .child(dot(24.0, ink.ink.alpha(0.28)))
-            .child(dot(13.0, ink.ink))
-            .child(dot(7.0, ink.around))
-            .children(number.map(|number| ink.words(&number, 19.0, 850.0).absolute(16.0, -12.0)))
+            .child(dot(24.0, letters.ink.alpha(0.28)))
+            .child(dot(13.0, letters.ink))
+            .child(dot(7.0, letters.around))
+            .children(number.map(|number| write(letters, &number, 19.0, 850.0).absolute(16.0, -12.0)))
     }
 }

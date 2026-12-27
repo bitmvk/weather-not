@@ -1,32 +1,66 @@
 use super::camera::Camera;
 use crate::map::dusk::is_night_at;
+use crate::map::look::{Edge, Lettering, StandsOut};
 use crate::map::world::Point;
-use crate::map::{DARK_SEA, Layer, Style};
+use crate::map::{LIGHT_LETTERS, Layer, Style};
 use crate::ui::app::State;
-use crate::ui::palette::{Rgb, WHITE};
-use crate::ui::parts::print;
+use crate::ui::brush::Brush;
+use crate::ui::fonts;
+use crate::ui::palette::rgb;
+use crate::ui::parts::style;
+use crate::ui::theme::Surface;
 use crate::weather::sun::Sun;
-use rune::{Color, El, el};
+use rune::{Color, El, el, row, text};
 
-#[derive(Clone, Copy)]
-pub struct Ink {
-    pub ink: Rgb,
-    pub around: Rgb,
+const WIDTH_OF_AN_OUTLINE: f32 = 1.6;
+
+pub fn write(letters: &Lettering, words: &str, size: f32, weight: f32) -> El {
+    stand_out(letters, words, unlined(letters, words, size, weight))
 }
 
-impl Ink {
-    const LIGHT: Ink = Ink { ink: WHITE, around: DARK_SEA };
-    const DARK: Ink = Ink { ink: DARK_SEA, around: WHITE };
+pub fn write_a_name_and_a_number(letters: &Lettering, name: Option<&str>, number: Option<&str>, size: f32) -> El {
+    const WEIGHT_OF_A_NAME: f32 = 600.0;
+    const WEIGHT_OF_A_NUMBER: f32 = 850.0;
+    let words = [(name, WEIGHT_OF_A_NAME), (number, WEIGHT_OF_A_NUMBER)];
+    let words = words.into_iter().filter_map(|(words, weight)| Some(unlined(letters, words?, size, weight)));
+    let shape = name.or(number).unwrap_or_default();
+    stand_out(letters, shape, row().gap(4.0).children(words))
+}
 
-    fn on(style: Style) -> Ink {
-        if style.is_light() { Ink::DARK } else { Ink::LIGHT }
+fn unlined(letters: &Lettering, words: &str, size: f32, weight: f32) -> El {
+    let font = fonts::that_has_every_letter_of(words, letters.font);
+    let font = style(font, size * letters.times_the_size, weight.min(letters.heaviest));
+    let words = |color: Color| text(words.to_owned()).font(font).color(color);
+    match letters.stands_out {
+        StandsOut::ByItsShadow => {
+            let shadow = words(letters.around.alpha(0.85)).absolute(0.6, 0.9);
+            el().child(shadow).child(words(letters.ink.into()))
+        }
+        StandsOut::ByItsOutline => {
+            words(letters.ink.into()).text_stroke(WIDTH_OF_AN_OUTLINE, letters.around.alpha(0.9))
+        }
+        StandsOut::OnAPlate { .. } => words(letters.ink.into()),
     }
+}
 
-    pub fn words(self, words: &str, size: f32, weight: f32) -> El {
-        let words = |color: Color| print(words, size, weight, color);
-        let shadow = words(self.around.alpha(0.85)).absolute(0.6, 0.9);
-        el().child(shadow).child(words(self.ink.into()))
-    }
+fn stand_out(letters: &Lettering, name: &str, words: El) -> El {
+    let StandsOut::OnAPlate { edge, corner, padding, is_lifted } = letters.stands_out else { return words };
+    const WIDTH_OF_AN_EDGE: f32 = 1.0;
+    let ground = Surface::filled(letters.around);
+    let (surface, brush) = match edge {
+        Edge::None => (ground, None),
+        Edge::Line(color) => (ground.with_an_edge(WIDTH_OF_AN_EDGE, color), None),
+        Edge::DrawnWithABrush(color) => (ground.with_an_edge(WIDTH_OF_AN_EDGE, color), Some(Brush::CALM)),
+    };
+    let plate = surface.under(el().px(padding).radius(corner).child(words), one_of_a_few_plates(name), brush);
+    if is_lifted { plate.shadow(2.0, 4.0, rgb(0).alpha(0.4)) } else { plate }
+}
+
+fn one_of_a_few_plates(name: &str) -> &'static str {
+    const PLATES_WHOSE_EDGES_ARE_DRAWN_ONCE: [&str; 8] =
+        ["plate 1", "plate 2", "plate 3", "plate 4", "plate 5", "plate 6", "plate 7", "plate 8"];
+    let sum_of_its_letters = name.bytes().map(usize::from).sum::<usize>();
+    PLATES_WHOSE_EDGES_ARE_DRAWN_ONCE[sum_of_its_letters % PLATES_WHOSE_EDGES_ARE_DRAWN_ONCE.len()]
 }
 
 pub fn dot(size: f32, color: impl Into<Color>) -> El {
@@ -40,18 +74,22 @@ pub fn pinned(camera: &Camera, at: Point) -> El {
 }
 
 pub struct Inks {
-    pub on_ground: Ink,
-    sun_if_night_is_drawn: Option<Sun>,
+    pub on_ground: &'static Lettering,
+    sun_if_night_darkens_the_ground_of_the_letters: Option<Sun>,
 }
 
 impl Inks {
     pub fn now(s: &State, style: Style) -> Inks {
+        let on_ground = style.lettering();
         let has_night = s.settings.map_layers.has(Layer::Night, s.map.kind.topic());
-        Inks { on_ground: Ink::on(style), sun_if_night_is_drawn: has_night.then(|| Sun::at(s.map.head(s.now))) }
+        let lies_on_the_bare_map = on_ground.stands_out == StandsOut::ByItsShadow;
+        let sun = (has_night && lies_on_the_bare_map).then(|| Sun::at(s.map.head(s.now)));
+        Inks { on_ground, sun_if_night_darkens_the_ground_of_the_letters: sun }
     }
 
-    pub fn at(&self, at: Point) -> Ink {
-        let lies_in_the_night = self.sun_if_night_is_drawn.as_ref().is_some_and(|sun| is_night_at(sun, at));
-        if lies_in_the_night { Ink::LIGHT } else { self.on_ground }
+    pub fn at(&self, at: Point) -> &'static Lettering {
+        let sun = self.sun_if_night_darkens_the_ground_of_the_letters.as_ref();
+        let lies_in_the_night = sun.is_some_and(|sun| is_night_at(sun, at));
+        if lies_in_the_night { &LIGHT_LETTERS } else { self.on_ground }
     }
 }

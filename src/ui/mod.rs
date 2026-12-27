@@ -6,6 +6,7 @@ mod design;
 mod desk;
 mod face;
 mod failures;
+pub mod fonts;
 mod hand;
 mod map;
 mod offscreen;
@@ -21,46 +22,21 @@ mod what_is_shown;
 pub mod widget;
 mod widget_page;
 
+pub use map::small as small_map;
+
 use crate::appearance;
 use crate::store::Settings;
 use crate::units::UnixSeconds;
 use app::{Page, State};
 use rune::{App, AppSpec, Cx, El, el};
-
-mod fonts {
-    pub const ARCHIVO: &[u8] = include_bytes!("../../assets/fonts/Archivo.ttf");
-    pub const COUSINE: &[u8] = include_bytes!("../../assets/fonts/Cousine-Bold.ttf");
-    pub const INTER: &[u8] = include_bytes!("../../assets/fonts/Inter.ttf");
-}
-
-const FONTS: &[&[u8]] = &[
-    fonts::ARCHIVO,
-    include_bytes!("../../assets/fonts/Yellowtail.ttf"),
-    include_bytes!("../../assets/fonts/NothingYouCouldDo.ttf"),
-    include_bytes!("../../assets/fonts/JustMeAgainDownHere.ttf"),
-    include_bytes!("../../assets/fonts/GloriaHallelujah.ttf"),
-    include_bytes!("../../assets/fonts/ProtestRevolution.ttf"),
-    include_bytes!("../../assets/fonts/Bedstead.otf"),
-    include_bytes!("../../assets/fonts/BedsteadCondensed.otf"),
-    include_bytes!("../../assets/fonts/BedsteadUltraCondensed.otf"),
-    include_bytes!("../../assets/fonts/Jersey10.ttf"),
-    include_bytes!("../../assets/fonts/GoogleSansFlex.ttf"),
-    fonts::INTER,
-    fonts::COUSINE,
-    include_bytes!("../../assets/fonts/Newsreader.ttf"),
-    include_bytes!("../../assets/fonts/NewsreaderDisplay.ttf"),
-    include_bytes!("../../assets/fonts/LibreFranklin.ttf"),
-    include_bytes!("../../assets/fonts/LeagueGothic.ttf"),
-    include_bytes!("../../assets/fonts/Spectral-Medium.ttf"),
-    include_bytes!("../../assets/fonts/Spectral-SemiBold.ttf"),
-    include_bytes!("../../assets/fonts/Spectral-MediumItalic.ttf"),
-];
+use std::time::Duration;
 
 const ENOUGH_FRAMES_FOR_A_DRIFTING_SKY: f32 = 40.0;
+const LONGEST_WAIT_FOR_A_COMPLETE_SNAPSHOT: Duration = Duration::from_secs(20);
 
 pub fn start() {
     let mut spec = AppSpec::without_init("weather not", (360.0, 800.0), view);
-    spec.fonts = FONTS;
+    spec.fonts = &fonts::FILES;
     spec.families = (parts::family::PRINT, "ui-monospace");
     spec.setup = Some(|s: &mut State, _| s.refresh(false));
     spec.poll = Some(State::before_every_frame);
@@ -74,11 +50,12 @@ pub fn start() {
     let for_the_widgets = handle.clone();
     widget::on_placed(move |placed| for_the_widgets.update(move |s: &mut State, _| s.widgets = placed));
     let for_the_colours = handle.clone();
-    appearance::on_change(move |new| for_the_colours.update(move |s: &mut State, _| s.appearance = new));
+    appearance::on_change(move |new| for_the_colours.update(move |s: &mut State, _| s.change_appearance(new)));
     app.init(move || State::new(Some(handle), Settings::load()))
         .on_visibility(State::on_visible)
         .on_network_change(State::on_network)
         .on_open_url(State::on_link)
+        .settle_ready(LONGEST_WAIT_FOR_A_COMPLETE_SNAPSHOT, State::has_every_picture)
         .ambient_fps(ENOUGH_FRAMES_FOR_A_DRIFTING_SKY)
         .run();
 }
@@ -99,6 +76,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             Page::Day(start) => day(s, cx, *start),
             Page::Settings => settings::view(s, cx),
             Page::Designs => settings::designs(s, cx),
+            Page::MapThemes => settings::map_themes(s, cx),
             Page::WhatIsShown(place) => what_is_shown::page(s, cx, *place),
             Page::Units => settings::each_unit(s, cx),
             Page::Lines => settings::all_lines(s, cx),

@@ -9,7 +9,7 @@ pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
 use super::design::slide::Bubble;
-use super::design::small_pictures::SmallPictures;
+use super::design::small_pictures::{SmallPictures, Subject};
 use super::design::{ascii, classic, grouped, ink, one_ui, pixel, shadow_box, split_flap};
 use super::desk::{self, Desk};
 use super::failures::Failures;
@@ -36,6 +36,7 @@ pub enum Page {
     Day(UnixSeconds),
     Settings,
     Designs,
+    MapThemes,
     WhatIsShown(PlaceForFacts),
     Units,
     Lines,
@@ -131,7 +132,7 @@ impl State {
             small_pictures: SmallPictures::default(),
             grouped: grouped::WeatherBehindEveryPage::default(),
             one_ui: one_ui::Own::default(),
-            map: Map::new(settings.map_style),
+            map: Map::new(),
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
@@ -263,6 +264,12 @@ impl State {
         self.split_flap = split_flap::Own::default();
         self.ink = ink::Own::default();
         self.shadow_box = shadow_box::Own::default();
+        self.tend_map();
+    }
+
+    pub fn change_appearance(&mut self, new: Appearance) {
+        self.appearance = new;
+        self.tend_map();
     }
 
     pub fn use_the_set_of_units(&mut self, set: SetOfUnits) {
@@ -296,17 +303,23 @@ impl State {
         self.hide_a_stale_forecast_behind_an_ad_break();
     }
 
+    pub fn has_every_picture(&self) -> bool {
+        !self.is_map_incomplete() && self.small_pictures.are_all_drawn()
+    }
+
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
         self.forget_small_pictures_out_of_sight();
         self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx)
     }
 
     fn forget_small_pictures_out_of_sight(&mut self) {
-        if self.pages.contains(&Page::Designs) {
-            return;
-        }
-        let shown_in_the_settings = self.pages.contains(&Page::Settings).then(|| self.design());
-        self.small_pictures.forget_all_but(shown_in_the_settings);
+        let is_open = [Page::Settings, Page::Designs, Page::MapThemes].map(|page| self.pages.contains(&page));
+        let [shows_the_settings, shows_every_design, shows_every_map] = is_open;
+        let (design, map) = (self.design(), self.map_style());
+        self.small_pictures.forget_all_but(|subject| match subject {
+            Subject::Design { id, .. } => shows_every_design || (shows_the_settings && *id == design.id),
+            Subject::Map(style) => shows_every_map || (shows_the_settings && *style == map),
+        });
     }
 
     fn tick(&mut self, clock: f64, tx: &mut Tx) -> bool {

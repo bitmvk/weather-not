@@ -2,6 +2,7 @@ mod block;
 mod card;
 mod columns;
 mod hours;
+mod map;
 mod pages;
 mod paper;
 mod range;
@@ -45,6 +46,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/ascii.webp"),
         include_bytes!("../../../../assets/designs/ascii-dark.webp"),
     ]),
+    map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
 

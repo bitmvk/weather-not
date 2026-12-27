@@ -17,7 +17,7 @@ const STRUCK_OVER_EACH_OTHER: [&str; 16] =
 const COUNT_OF_SIGNS: usize = PLAIN_LETTERS + STRUCK_OVER_EACH_OTHER.len();
 const SIGNS_IN_A_ROW: usize = 16;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Sign(u8);
 
 impl Sign {
@@ -46,7 +46,7 @@ impl Sign {
     }
 }
 
-fn ink_of_a_sign(typeface: &Typeface, sign: Sign, [wide, tall]: [usize; 2]) -> Vec<u8> {
+pub fn ink_of_a_sign(typeface: &Typeface, sign: Sign, [wide, tall]: [usize; 2]) -> Vec<u8> {
     let size = wide as f32 / WIDTH_OF_A_LETTER_PER_SIZE;
     let baseline = tall as f32 * BASELINE;
     let mut ink = vec![0; wide * tall];

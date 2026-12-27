@@ -16,7 +16,7 @@ use super::desk::{self, Desk};
 use super::face::ROUND;
 use super::hand::Hand;
 use super::parts::family;
-use super::{FONTS, offscreen};
+use super::{fonts, offscreen};
 use crate::appearance::Appearance;
 use crate::place::Place;
 use crate::units::{Units, UnixSeconds};
@@ -108,7 +108,7 @@ impl Widget {
     ) -> Runtime<Rc<Widget>> {
         let mut runtime =
             Runtime::new(self.clone(), view, size.in_points().into(), Env::new(true, size.pixels_per_point));
-        for font in FONTS {
+        for font in fonts::FILES {
             runtime.add_static_font(font);
         }
         runtime.set_font_families(family::PRINT, "ui-monospace");

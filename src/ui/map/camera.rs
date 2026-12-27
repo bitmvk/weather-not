@@ -145,8 +145,10 @@ impl Camera {
     }
 
     pub fn set_deepest_zoom(&mut self, deepest: f64) {
-        self.deepest = deepest;
-        self.jump(self.view);
+        if self.deepest != deepest {
+            self.deepest = deepest;
+            self.jump(self.view);
+        }
     }
 
     pub fn is_at_the_deepest(&self) -> bool {

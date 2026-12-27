@@ -5,7 +5,7 @@ use crate::map::tiles::{TileId, street_depth};
 use crate::map::world::{Canvas, Square};
 use crate::ui::palette::{Rgb, rgb};
 use std::collections::BTreeSet;
-use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PixmapMut, Rect, Stroke, Transform};
+use tiny_skia::{Color, FillRule, IntSize, LineCap, LineJoin, Mask, Paint, Path, PixmapMut, Rect, Stroke, Transform};
 
 const EDGES_OF_A_ROAD: f32 = 1.2;
 
@@ -54,11 +54,14 @@ pub fn draw_from_the_coarsest(picture: &mut PixmapMut, canvas: &Canvas, tiles: &
     }
 }
 
+fn grounds(canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) -> impl Iterator<Item = Rect> {
+    let corners = tiles.iter().flat_map(|(id, _)| canvas.corner_pixels_of_copies(id.square()));
+    corners.filter_map(|[[x0, y0], [x1, y1]]| Rect::from_ltrb(x0.floor(), y0.floor(), x1.ceil(), y1.ceil()))
+}
+
 fn clear(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
-    for [[x0, y0], [x1, y1]] in tiles.iter().flat_map(|(id, _)| canvas.corner_pixels_of_copies(id.square())) {
-        if let Some(ground) = Rect::from_ltrb(x0.floor(), y0.floor(), x1.ceil(), y1.ceil()) {
-            picture.fill_rect(ground, &paint(Style::Street.land()), Transform::identity(), None);
-        }
+    for ground in grounds(canvas, tiles) {
+        picture.fill_rect(ground, &paint(Style::Street.land()), Transform::identity(), None);
     }
 }
 
@@ -93,11 +96,88 @@ fn draw(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)
     }
 }
 
-fn stroke(picture: &mut PixmapMut, canvas: &Canvas, paths: &[Path], width: f32, color: Rgb) {
+fn pen(canvas: &Canvas, width: f32) -> Stroke {
     let (line_cap, line_join) = (LineCap::Round, LineJoin::Round);
-    let stroke = Stroke { width: width * canvas.scale, line_cap, line_join, ..Stroke::default() };
+    Stroke { width: width * canvas.scale, line_cap, line_join, ..Stroke::default() }
+}
+
+fn stroke(picture: &mut PixmapMut, canvas: &Canvas, paths: &[Path], width: f32, color: Rgb) {
     for path in paths {
-        picture.stroke_path(path, &paint(color), &stroke, Transform::identity(), None);
+        picture.stroke_path(path, &paint(color), &pen(canvas, width), Transform::identity(), None);
+    }
+}
+
+pub struct Streets {
+    pub green: Vec<u8>,
+    pub built: Vec<u8>,
+    pub small: Vec<u8>,
+    pub side: Vec<u8>,
+    pub main: Vec<u8>,
+    pub motorway: Vec<u8>,
+}
+
+impl Streets {
+    pub fn on(canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: &mut Vec<u8>, borders: &mut Vec<u8>) -> Streets {
+        let nothing = || vec![0; land.len()];
+        let sheets = [
+            (land.iter().map(|land| u8::MAX - land).collect(), &[Feature::Water, Feature::River][..]),
+            (std::mem::take(borders), &[Feature::Border]),
+            (nothing(), &[Feature::Wood, Feature::Park, Feature::Grass]),
+            (nothing(), &[Feature::Town, Feature::Airport]),
+            (nothing(), &[Feature::Street]),
+            (nothing(), &[Feature::Side]),
+            (nothing(), &[Feature::Main]),
+            (nothing(), &[Feature::Motorway]),
+        ];
+        let [water, borders_now, green, built, small, side, main, motorway] = std::thread::scope(|scope| {
+            let drawn =
+                sheets.map(|(below, features)| scope.spawn(|| cover_from_the_coarsest(below, features, canvas, tiles)));
+            drawn.map(|sheet| sheet.join().expect("a sheet of the streets"))
+        });
+        land.iter_mut().zip(water).for_each(|(land, water)| *land = u8::MAX - water);
+        *borders = borders_now;
+        Streets { green, built, small, side, main, motorway }
+    }
+}
+
+fn cover_from_the_coarsest(
+    below: Vec<u8>,
+    features: &[Feature],
+    canvas: &Canvas,
+    tiles: &[(TileId, &StreetTile)],
+) -> Vec<u8> {
+    let [width, height] = canvas.pixels();
+    let size = IntSize::from_wh(width, height).expect("a map has a size");
+    let mut cover = Mask::from_vec(below, size).expect("a cover as large as the map");
+    let depth = street_depth(&canvas.view) as f32;
+    for tiles_of_one_depth in tiles.chunk_by(|(a, _), (b, _)| a.depth == b.depth) {
+        grounds(canvas, tiles_of_one_depth).for_each(|ground| uncover(&mut cover, ground));
+        for feature in features {
+            for (id, tile) in tiles_of_one_depth {
+                let Some(shapes) = tile.shapes.get(feature) else { continue };
+                let outline = |ends: Ends| outline(canvas, id.square(), shapes, ends);
+                let (path, rule) = match look(*feature, depth) {
+                    Look::Area(_) => (outline(Ends::Closed), FillRule::EvenOdd),
+                    Look::Line { width, .. } | Look::Road { width, .. } => {
+                        let line = outline(Ends::Open).and_then(|path| path.stroke(&pen(canvas, width), 1.0));
+                        (line, FillRule::Winding)
+                    }
+                };
+                if let Some(path) = path {
+                    cover.fill_path(&path, rule, true, Transform::identity());
+                }
+            }
+        }
+    }
+    cover.take()
+}
+
+fn uncover(cover: &mut Mask, ground: Rect) {
+    let (width, height) = (cover.width() as usize, cover.height() as usize);
+    let columns = (ground.left().max(0.0) as usize).min(width)..(ground.right().max(0.0) as usize).min(width);
+    let rows = (ground.top().max(0.0) as usize).min(height)..(ground.bottom().max(0.0) as usize).min(height);
+    for row in cover.data_mut().chunks_exact_mut(width).take(rows.end).skip(rows.start) {
+        row[columns.clone()].fill(0);
     }
 }
 

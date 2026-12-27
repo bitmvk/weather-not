@@ -1,7 +1,7 @@
 mod draw;
 mod protobuf;
 
-pub use draw::draw_from_the_coarsest;
+pub use draw::{Streets, draw_from_the_coarsest};
 
 use super::land::Town;
 use super::tiles::TileId;

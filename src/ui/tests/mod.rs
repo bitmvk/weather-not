@@ -32,7 +32,7 @@ pub fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<
     let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
     set(&mut state);
     let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
-    for font in FONTS {
+    for font in fonts::FILES {
         rt.add_static_font(font);
     }
     rt.core_mut().enable_motion_needs_cause();

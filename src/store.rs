@@ -1,5 +1,6 @@
 use crate::barry::Level;
-use crate::map::{Layers, Style};
+use crate::map::Layers;
+use crate::map_choice::{DrawnLike, Surface};
 use crate::net::Error;
 use crate::place::Place;
 use crate::shown::Shown;
@@ -35,7 +36,9 @@ pub struct Settings {
     pub shown: Shown,
     pub source: Source,
     pub open_meteo_server: String,
-    pub map_style: Style,
+    #[serde(rename = "map_style")]
+    pub map_surface: Surface,
+    pub map_drawn_like: DrawnLike,
     pub map_layers: Layers,
     pub places: Vec<Place>,
     pub current: usize,
@@ -55,7 +58,8 @@ impl Default for Settings {
             shown: Shown::default(),
             source: Source::default(),
             open_meteo_server: open_meteo::PUBLIC_SERVER.into(),
-            map_style: Style::default(),
+            map_surface: Surface::default(),
+            map_drawn_like: DrawnLike::default(),
             map_layers: Layers::default(),
             places: Vec::new(),
             current: 0,
@@ -277,6 +281,26 @@ mod tests {
         assert_eq!(settings.chosen(7), widget);
         assert_eq!(settings.chosen(8).level, Some(Level::OnAir), "one that nothing was chosen for");
         assert_eq!(settings.shown, Shown::default());
+    }
+
+    #[test]
+    fn the_dark_map_of_an_older_version_becomes_the_one_of_the_design_and_the_others_stay() {
+        for (saved, surface) in
+            [("Night", Surface::Drawing), ("Street", Surface::Street), ("Satellite", Surface::Satellite)]
+        {
+            let settings: Settings = serde_json::from_str(&format!(r#"{{"map_style": "{saved}"}}"#)).unwrap();
+            assert_eq!((settings.map_surface, &settings.map_drawn_like), (surface, &DrawnLike::TheDesign));
+            assert_eq!(serde_json::to_value(&settings).unwrap()["map_style"], saved, "for an older version");
+        }
+    }
+
+    #[test]
+    fn a_chosen_map_theme_is_kept() {
+        for map_drawn_like in [DrawnLike::TheDesign, DrawnLike::Dark, DrawnLike::Always("pixel".into())] {
+            let settings = Settings { map_drawn_like, ..Settings::default() };
+            let saved = serde_json::to_string(&settings).unwrap();
+            assert_eq!(serde_json::from_str::<Settings>(&saved).unwrap(), settings);
+        }
     }
 
     #[test]

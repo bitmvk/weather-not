@@ -8,7 +8,7 @@ pub mod grouped;
 mod hours_on_a_page;
 pub mod ink;
 pub mod kept;
-mod letterpress;
+pub mod letterpress;
 mod material;
 mod noise;
 mod numbers_in_pixels;
@@ -31,6 +31,7 @@ use super::parts::FeltPress;
 use super::theme::Theme;
 use super::widget::Widget;
 use crate::barry::{Scene, Spoken};
+use crate::map::look::Look;
 use crate::net::Error;
 use crate::report::Report;
 use crate::units::UnixSeconds;
@@ -51,12 +52,18 @@ pub struct Design {
     pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
     pub small_picture: SmallPicture,
+    pub map_by_day_and_by_night: [&'static Look; 2],
     pub is_handwritten: bool,
 }
 
 impl Design {
     pub fn follows_the_phone(&self) -> bool {
         matches!(self.small_picture, SmallPicture::LightAndDark(_))
+    }
+
+    pub fn map(&self, is_dark: bool) -> &'static Look {
+        let [by_day, by_night] = self.map_by_day_and_by_night;
+        if is_dark { by_night } else { by_day }
     }
 }
 
@@ -90,8 +97,12 @@ pub static DESIGNS: &[Design] = &[
 ];
 static DESIGN_EVERYONE_STARTS_WITH: &Design = &DESIGNS[0];
 
+pub fn find(id: &str) -> Option<&'static Design> {
+    DESIGNS.iter().find(|design| design.id == id)
+}
+
 pub fn find_or_first(id: &str) -> &'static Design {
-    DESIGNS.iter().find(|design| design.id == id).unwrap_or(DESIGN_EVERYONE_STARTS_WITH)
+    find(id).unwrap_or(DESIGN_EVERYONE_STARTS_WITH)
 }
 
 pub fn button_that_may_help(t: &Theme, error: &Error) -> El {

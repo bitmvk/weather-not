@@ -1,5 +1,6 @@
 use super::camera::Camera;
-use super::marks::{Ink, pinned};
+use super::marks::{pinned, write};
+use crate::map::look::Lettering;
 use crate::map::world::{EVERY_COPY_IN_REACH, Point, View, copy_nearest_to, world};
 use rune::{Color, El, LineCap, Shape};
 
@@ -67,7 +68,7 @@ impl Grid<'_> {
         shape
     }
 
-    pub fn figures(&self, ink: impl Fn(Point) -> Ink) -> Vec<El> {
+    pub fn figures(&self, letters: impl Fn(Point) -> &'static Lettering) -> Vec<El> {
         let corner = self.camera.point_on_screen([LEFT_OF_THE_FIGURES, self.top_of_the_figures]);
         let along_the_top = self.meridians().map(|(lon, x)| Figure {
             at: [copy_nearest_to(self.camera.base.center[0], x), corner[1]],
@@ -80,7 +81,7 @@ impl Grid<'_> {
         let down_the_side: Vec<Figure> =
             down_the_side.filter(|figure| self.is_on_screen(figure) && is_free(figure)).collect();
         let draw = |Figure { at, words }: &Figure| {
-            pinned(self.camera, *at).child(ink(*at).words(words, 11.0, 600.0).absolute(4.0, 1.0))
+            pinned(self.camera, *at).child(write(letters(*at), words, 11.0, 600.0).absolute(4.0, 1.0))
         };
         along_the_top.iter().chain(&down_the_side).map(draw).collect()
     }

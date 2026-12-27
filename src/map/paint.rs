@@ -1,24 +1,15 @@
+use super::bands::in_parallel_bands;
 use super::colors::{COVER, Ramp};
 use super::field::Moment;
-use super::ground::{Ground, Site};
+use super::ground::{Ground, OverTheWeather, Site};
 use super::world::Canvas;
 use super::{Element, Kind};
 use crate::interpolation::lerp;
+use crate::ui::palette::Rgb;
 
 const CLOUDS_LEFT_OVER_A_MAP_FULL_OF_COLOR: f32 = 0.7;
 const LATITUDE_THAT_IS_SURELY_OFF_THE_MAP: f32 = 85.6;
 const MOST_PIXELS_BETWEEN_VALUES: f32 = 4.0;
-
-fn in_parallel_bands<T: Send>(cells: &mut [T], width: usize, work: impl Fn(usize, &mut [T]) + Sync) {
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
-    let rows_each = (cells.len() / width).div_ceil(threads).max(1);
-    std::thread::scope(|scope| {
-        for (i, band) in cells.chunks_mut(rows_each * width).enumerate() {
-            let work = &work;
-            scope.spawn(move || work(i * rows_each, band));
-        }
-    });
-}
 
 impl Ground {
     pub fn paint(&self, map: Option<(Kind, &[&Moment])>, clouds: Option<&Moment>) -> Vec<u8> {
@@ -42,8 +33,6 @@ impl Ground {
     fn paint_sheets(&self, sheets_from_the_lowest: &[Sheet]) -> Vec<u8> {
         let Site { canvas, style, .. } = &self.site;
         let width = canvas.pixels()[0] as usize;
-        let (ink, strength) = style.coasts_and_borders();
-        let [ink_r, ink_g, ink_b] = ink.0.map(|v| v * 255.0);
         let mut picture = vec![[0; 4]; self.base.len()];
         in_parallel_bands(&mut picture, width, |first_row, band| {
             let (mut colors, mut values) = (vec![[0.0; 3]; width], Vec::new());
@@ -56,10 +45,20 @@ impl Ground {
                 let base = &self.base[y * width..][..width];
                 colors.iter_mut().zip(base).for_each(|(color, &[r, g, b, _])| *color = [r, g, b].map(f32::from));
                 sheets_from_the_lowest.iter().for_each(|sheet| sheet.lay_over_row(y, &mut colors, &mut values));
-                if let Some(outlines) = &self.outlines {
-                    let on_row = &outlines[y * width..][..width];
-                    for (color, &cover) in colors.iter_mut().zip(on_row).filter(|(_, cover)| **cover > 0) {
-                        lay_over(color, [ink_r, ink_g, ink_b, f32::from(cover) / 255.0 * strength]);
+                match &self.over_the_weather {
+                    OverTheWeather::Nothing => {}
+                    OverTheWeather::Lines { cover, color: Rgb(ink), strength } => {
+                        let [r, g, b] = ink.map(|v| v * 255.0);
+                        for (color, &cover) in
+                            colors.iter_mut().zip(&cover[y * width..]).filter(|(_, cover)| **cover > 0)
+                        {
+                            lay_over(color, [r, g, b, f32::from(cover) / 255.0 * strength]);
+                        }
+                    }
+                    OverTheWeather::Drawn(drawing) => {
+                        for (color, &[r, g, b, cover]) in colors.iter_mut().zip(&drawing[y * width..]) {
+                            lay_over(color, [f32::from(r), f32::from(g), f32::from(b), f32::from(cover) / 255.0]);
+                        }
                     }
                 }
                 line.iter_mut().zip(&colors).for_each(|(pixel, &color)| *pixel = opaque(color));
@@ -164,7 +163,7 @@ mod tests {
     use super::super::world::{Point, View, world};
     use super::*;
     use crate::map::Style;
-    use crate::ui::palette::{Rgb, rgb};
+    use crate::ui::palette::rgb;
     use std::sync::Arc;
 
     const GLASGOW: [f64; 2] = [-4.25, 55.86];
@@ -212,25 +211,11 @@ mod tests {
 
     #[test]
     fn there_is_space_past_the_poles() {
-        for style in Style::ALL {
+        for style in [Style::Night, Style::Street, Style::Satellite] {
             let north_pole_in_the_middle = [0.5, 0.0];
             let picture = ground(north_pole_in_the_middle, 360.0, style).paint(None, None);
             let is_space = |y: usize| is_near(&picture, [180, y], style.space_past_the_poles());
             assert!(is_space(20) && is_space(195) && !is_space(205), "{style:?}");
-        }
-    }
-
-    #[test]
-    fn every_row_is_worked_on_once() {
-        for height in [0, 1, 3, 9, 10] {
-            let mut cells = vec![0; 5 * height];
-            in_parallel_bands(&mut cells, 5, |first_row, band| {
-                for (i, row) in band.as_chunks_mut::<5>().0.iter_mut().enumerate() {
-                    row.iter_mut().for_each(|cell| *cell += first_row + i + 1);
-                }
-            });
-            let rows: Vec<usize> = cells.as_chunks::<5>().0.iter().map(|row| row[4]).collect();
-            assert_eq!(rows, (1..=height).collect::<Vec<_>>());
         }
     }
 }

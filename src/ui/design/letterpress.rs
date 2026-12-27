@@ -1,4 +1,4 @@
-use crate::ui::fonts;
+use crate::ui::fonts::{self, family};
 use rune_font::{F2Dot14, FontRef, GlyphScratch, OutlineSink, Tag, normalize_coords};
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Transform};
 
@@ -11,7 +11,7 @@ pub struct Typeface {
 
 impl Typeface {
     pub fn cousine() -> Typeface {
-        Typeface::read(fonts::COUSINE, &[])
+        Typeface::of(family::LINE_PRINTER, 700.0)
     }
 
     pub fn heaviest_archivo() -> Typeface {
@@ -19,22 +19,23 @@ impl Typeface {
     }
 
     pub fn archivo(weight: f32) -> Typeface {
-        Typeface::read(fonts::ARCHIVO, &[(Tag::new(*b"wght"), weight)])
+        Typeface::of(family::PRINT, weight)
     }
 
     pub fn inter(weight: f32) -> Typeface {
-        Typeface::read(fonts::INTER, &[(Tag::new(*b"wght"), weight)])
+        Typeface::of(family::ONE_UI, weight)
     }
 
-    fn read(data: &'static [u8], settings: &[(Tag, f32)]) -> Typeface {
+    pub fn of(family: &str, weight_if_it_has_several: f32) -> Typeface {
         const FAULTLESS: &str = "a font that the app brings along";
-        let font = FontRef::from_data(data).expect(FAULTLESS);
+        let font = FontRef::from_data(fonts::first_file_of(family)).expect(FAULTLESS);
         let units_per_size = f32::from(font.head().expect(FAULTLESS).units_per_em);
         let ascent_per_size = f32::from(font.hhea().expect(FAULTLESS).ascender) / units_per_size;
         let mut coordinates = Vec::new();
         if let Some(axes) = font.fvar().expect(FAULTLESS) {
             let avar = font.avar().expect(FAULTLESS);
-            normalize_coords(&axes, avar.as_ref(), settings, &mut coordinates).expect(FAULTLESS);
+            let weight = [(Tag::new(*b"wght"), weight_if_it_has_several)];
+            normalize_coords(&axes, avar.as_ref(), &weight, &mut coordinates).expect(FAULTLESS);
         }
         Typeface { font, coordinates, units_per_size, ascent_per_size }
     }

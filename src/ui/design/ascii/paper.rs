@@ -35,7 +35,7 @@ pub struct Inks {
     pub on_black: Rgb,
 }
 
-const ON_LIGHT_PAPER: Inks = Inks {
+pub const ON_LIGHT_PAPER: Inks = Inks {
     paper: rgb(0xFAF8EC),
     stripe: rgb(0xD9ECD2),
     hole: rgb(0x5A5E66),
@@ -51,7 +51,7 @@ const ON_LIGHT_PAPER: Inks = Inks {
     on_black: rgb(0xFBFAF0),
 };
 
-const ON_CARBON_PAPER: Inks = Inks {
+pub const ON_CARBON_PAPER: Inks = Inks {
     paper: rgb(0x141938),
     stripe: rgb(0x1B2149),
     hole: rgb(0x05070F),

@@ -1,26 +1,10 @@
 use super::app::State;
+pub use super::fonts::family;
 use super::palette::{Rgb, WHITE, rgb};
 use crate::units::DegreesFromNorth;
 use crate::weather::Sky;
 use rune::tok::{Family, TextStyle};
 use rune::{Color, Curve, Easing, Edge, El, Haptic, ImpactStrength, LineCap, Shape, Transition, Tx, canvas, col, text};
-
-pub mod family {
-    pub const PRINT: &str = "Archivo";
-    pub const TELETEXT: &str = "Bedstead";
-    pub const TELETEXT_NARROW: &str = "Bedstead Condensed";
-    pub const TELETEXT_TALL: &str = "Bedstead Ultra Condensed";
-    pub const PIXEL: &str = "Jersey 10";
-    pub const MATERIAL: &str = "Google Sans Flex";
-    pub const ONE_UI: &str = "Inter";
-    pub const LINE_PRINTER: &str = "Cousine";
-    pub const NEWS: &str = "Newsreader";
-    pub const NUMBER_IN_THE_NEWS: &str = "Newsreader Display";
-    pub const POSTER: &str = "League Gothic";
-    pub const BOOK: &str = "Spectral";
-    pub const BOOK_IN_ITALICS: &str = "Spectral Italic";
-    pub const LABEL_IN_THE_NEWS: &str = "Libre Franklin";
-}
 
 pub fn style(font: &'static str, size: f32, weight: f32) -> TextStyle {
     let spacing_like_a_caption_on_television = if font == family::PRINT { size * 0.012 } else { 0.0 };

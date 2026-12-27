@@ -35,6 +35,11 @@ impl Stock {
         Stock { pieces: Pieces::sample(&index), index, listed_at: Some(now), ..Stock::default() }
     }
 
+    pub fn awaits_a_download(&self) -> bool {
+        let OnTheWay { list, pieces, tiles } = &self.on_the_way;
+        *list || !pieces.is_empty() || !tiles.is_empty()
+    }
+
     pub fn count_if_covered(&self, elements: &[Element], time: UnixSeconds, canvas: &Canvas) -> Option<usize> {
         let frames: Vec<_> = elements.iter().flat_map(|&element| self.index.times(element).around(time)).collect();
         self.pieces.count_if_all_covered(&frames, canvas)
@@ -154,7 +159,7 @@ impl State {
                 "map tile",
                 move || id.fetch(),
                 move |s, tile, _| {
-                    let wanted = s.map.tiles_wanted(s.settings.map_style);
+                    let wanted = s.map.tiles_wanted(s.map_style());
                     let stock = &mut s.map.stock;
                     stock.on_the_way.tiles.remove(&id);
                     match tile {

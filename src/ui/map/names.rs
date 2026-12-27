@@ -1,7 +1,8 @@
 use super::camera::Camera;
-use super::marks::{Inks, dot, pinned};
+use super::marks::{Inks, dot, pinned, write_a_name_and_a_number};
+use crate::map::look::{Lettering, StandsOut};
 use crate::map::{Ground, Town, towns_from_the_largest};
-use rune::{El, Live, row};
+use rune::{El, Live};
 use std::ops::Range;
 
 pub const GROUPS: usize = 3;
@@ -71,6 +72,10 @@ impl Room {
     }
 }
 
+fn padding_of_a_plate(letters: &Lettering) -> f32 {
+    if let StandsOut::OnAPlate { padding, .. } = letters.stands_out { padding } else { 0.0 }
+}
+
 pub struct Sign<'a> {
     town: &'a Town,
     is_named: bool,
@@ -83,6 +88,7 @@ pub struct Signpost<'a> {
     pub camera: &'a Camera,
     pub city: Option<[f32; 2]>,
     pub are_named: bool,
+    pub letters: &'a Lettering,
     pub temp: &'a dyn Fn(&Town) -> Option<String>,
     pub left_edge_of_the_tape: f32,
     pub height_of_the_tape: Range<f32>,
@@ -111,7 +117,8 @@ impl<'a> Signpost<'a> {
         let temp = (self.temp)(town);
         let letters = if self.are_named { town.name.chars().count() } else { 0 };
         let width_of_the_temp = temp.as_ref().map_or(0.0, |temp| 4.0 + temp.chars().count() as f32 * WIDTH_OF_A_DIGIT);
-        let width = letters as f32 * WIDTH_OF_A_LETTER + width_of_the_temp + 11.0;
+        let width = (letters as f32 * WIDTH_OF_A_LETTER + width_of_the_temp) * self.letters.times_the_size;
+        let width = width + 2.0 * padding_of_a_plate(self.letters) + 11.0;
         let [x, y] = self.camera.place_on_page(town.at);
         let room = Room { left: x - 4.0, top: y - 8.0, width, height: 16.0 };
         Sign { town, is_named: self.are_named, temp, is_left_of_its_dot: false, room }
@@ -144,11 +151,9 @@ impl<'a> Signpost<'a> {
 impl Sign<'_> {
     pub fn draw(&self, camera: &Camera, inks: &Inks) -> El {
         const SIZE: f32 = 12.5;
-        let ink = inks.at(self.town.at);
-        let words = row()
-            .gap(4.0)
-            .children(self.is_named.then(|| ink.words(&self.town.name, SIZE, 600.0)))
-            .children(self.temp.as_ref().map(|temp| ink.words(temp, SIZE, 850.0)));
+        let letters = inks.at(self.town.at);
+        let name = self.is_named.then_some(&*self.town.name);
+        let words = write_a_name_and_a_number(letters, name, self.temp.as_deref(), SIZE);
         let words = if self.is_left_of_its_dot {
             words.pin(None, Some(-9.0), Some(8.0), None)
         } else {
@@ -156,8 +161,8 @@ impl Sign<'_> {
         };
         pinned(camera, self.town.at)
             .key(format!("town {} {:.4}", self.town.name, self.town.at[0]))
-            .child(dot(6.0, ink.around.alpha(0.5)))
-            .child(dot(4.0, ink.ink))
+            .child(dot(6.0, letters.around.alpha(0.5)))
+            .child(dot(4.0, letters.ink))
             .child(words)
     }
 }

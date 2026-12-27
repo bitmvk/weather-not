@@ -1,8 +1,9 @@
 use super::Design;
-use crate::map::webp;
+use crate::map::Style;
+use crate::map::webp::{self, Picture};
+use crate::ui::map::small;
 use rune::Pixels;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 pub const WIDTH_BY_HEIGHT: f32 = 360.0 / 450.0;
 
@@ -27,30 +28,56 @@ impl SmallPicture {
     }
 }
 
-type NameAndDarkness = (&'static str, bool);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Subject {
+    Design { id: &'static str, is_dark: bool },
+    Map(Style),
+}
 
 #[derive(Default)]
-pub struct SmallPictures(RefCell<HashMap<NameAndDarkness, Pixels>>);
+pub struct SmallPictures(RefCell<Vec<(Subject, Pixels)>>);
 
 impl SmallPictures {
     pub fn of(&self, design: &Design, is_dark: bool) -> Pixels {
-        let unpack = || unpacked_in_the_background(design.small_picture.file(is_dark));
-        self.0.borrow_mut().entry((design.id, is_dark)).or_insert_with(unpack).clone()
+        let file = design.small_picture.file(is_dark);
+        self.find_or_draw(Subject::Design { id: design.id, is_dark }, || unpack(file))
     }
 
-    pub fn forget_all_but(&mut self, design: Option<&Design>) {
-        self.0.get_mut().retain(|(id, _), _| design.is_some_and(|design| design.id == *id));
+    pub fn of_a_map(&self, style: Style) -> Pixels {
+        self.find_or_draw(Subject::Map(style), move || small::picture_of(style))
+    }
+
+    fn find_or_draw(&self, subject: Subject, draw: impl FnOnce() -> Picture + Send + 'static) -> Pixels {
+        let mut pictures = self.0.borrow_mut();
+        if let Some((_, pixels)) = pictures.iter().find(|(drawn, _)| *drawn == subject) {
+            return pixels.clone();
+        }
+        let pixels = drawn_in_the_background(draw);
+        pictures.push((subject, pixels.clone()));
+        pixels
+    }
+
+    pub fn are_all_drawn(&self) -> bool {
+        self.0.borrow().iter().all(|(_, pixels)| pixels.size() != (0, 0))
+    }
+
+    pub fn forget_all_but(&mut self, is_kept: impl Fn(&Subject) -> bool) {
+        self.0.get_mut().retain(|(subject, _)| is_kept(subject));
     }
 }
 
-fn unpacked_in_the_background(file: &'static [u8]) -> Pixels {
+pub fn unpack(file: &'static [u8]) -> Picture {
+    webp::unpack(file).expect("a picture that ships with the app")
+}
+
+fn drawn_in_the_background(draw: impl FnOnce() -> Picture + Send + 'static) -> Pixels {
     let pixels = Pixels::new();
     let shown = pixels.clone();
-    let unpack = move || {
-        let picture = webp::unpack(file).expect("a picture that ships with the app");
+    let draw = move || {
+        let picture = draw();
         shown.set(picture.width as u32, picture.height as u32, picture.into_rgba());
     };
-    if let Err(error) = rune::task::spawn("small picture", unpack) {
+    if let Err(error) = rune::task::spawn("small picture", draw) {
         eprintln!("small picture: {error}");
     }
     pixels
@@ -83,9 +110,9 @@ mod tests {
             pictures.of(design, false);
         }
         assert_eq!(pictures.0.borrow().len(), DESIGNS.len());
-        pictures.forget_all_but(Some(&DESIGNS[2]));
+        pictures.forget_all_but(|subject| matches!(subject, Subject::Design { id, .. } if *id == DESIGNS[2].id));
         assert_eq!(pictures.0.borrow().len(), 1);
-        pictures.forget_all_but(None);
+        pictures.forget_all_but(|_| false);
         assert!(pictures.0.borrow().is_empty());
     }
 }

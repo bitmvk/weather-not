@@ -6,6 +6,7 @@ mod lettering;
 mod light;
 mod loch;
 mod look;
+mod map;
 mod marks;
 mod number;
 mod pages;
@@ -45,6 +46,7 @@ pub const DESIGN: Design = Design {
     widget: widget::view,
     step: |s, clock, tx| s.pixel.step(clock, tx),
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/pixel.webp")),
+    map_by_day_and_by_night: [&map::LOOK, &map::LOOK],
     is_handwritten: false,
 };
 

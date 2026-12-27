@@ -2,6 +2,7 @@ mod board;
 mod face;
 mod grid;
 mod hours;
+mod map;
 mod pace;
 mod pages;
 mod picture;
@@ -41,6 +42,7 @@ pub const DESIGN: Design = Design {
         false
     },
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),
+    map_by_day_and_by_night: [&map::LOOK, &map::LOOK],
     is_handwritten: false,
 };
 

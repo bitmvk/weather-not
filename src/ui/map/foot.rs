@@ -1,6 +1,8 @@
 use super::page::{GAP, height_for_a_thumb, pill, round_button};
+use super::theme;
 use super::{Panel, storms, tape};
 use crate::map::{Kind, Layer, Lines, Style, Topic};
+use crate::map_choice::{DrawnLike, Surface as MapSurface};
 use crate::net::Error;
 use crate::ui::app::State;
 use crate::ui::palette::{WHITE, rgb};
@@ -77,7 +79,7 @@ pub fn view(s: &State, t: &Theme, width: f32) -> El {
         .gap(GAP)
         .children(s.map.failed.as_ref().map(|error| failed(t, error)))
         .children(card.map(|card| card.slides(Edge::Bottom)))
-        .children(s.settings.map_style.credit_owed_on_the_map().map(|words| credit(s.settings.map_style, words)))
+        .children(credit(s.map_style(), s.map.camera.base.zoom))
         .children(is_open.then(sheet))
         .children(room_for_the_storm_button)
         .child(buttons(s, t, width, is_open))
@@ -100,10 +102,11 @@ fn failed(t: &Theme, error: &Error) -> El {
         .child(t.print(why, 11.0, 400.0, t.soft_ink(0.8)).wrap().w_full())
 }
 
-fn credit(style: Style, words: &str) -> El {
+fn credit(style: Style, zoom: f64) -> Option<El> {
+    let words = style.source_of_tiles(zoom)?.credit_owed_on_the_map();
     let (ink, around) = if style.is_light() { (rgb(0x17263A), WHITE) } else { (WHITE, rgb(0x0B1420)) };
     let words = print(words, 9.5, 500.0, ink.alpha(0.9));
-    el().px(5.0).py(1.0).radius(5.0).fill(around.alpha(0.55)).child(words)
+    Some(el().px(5.0).py(1.0).radius(5.0).fill(around.alpha(0.55)).child(words))
 }
 
 fn buttons(s: &State, t: &Theme, width: f32, is_open: bool) -> El {
@@ -133,10 +136,11 @@ fn sheet(s: &State, t: &Theme, width: f32) -> El {
         let width = width_of_a_tile(width, layers.len());
         row().gap(BETWEEN_TILES).children(layers.iter().map(|&layer| switch(s, t, layer, width)))
     };
-    let grounds = Style::ALL.into_iter().enumerate().map(|(i, style)| {
-        let is_picked = style == s.settings.map_style;
-        let word = Word { icon: style_icon(style), name: style.name(), is_picked, place: [i, Style::ALL.len()] };
-        word.beside_its_icon(t).pick(move |s, _| s.pick_style(style))
+    let grounds = MapSurface::ALL.into_iter().enumerate().map(|(i, surface)| {
+        let is_picked = surface == s.settings.map_surface;
+        let (icon, name) = (icon_of_a_surface(surface, s), theme::name_of(surface, s));
+        let word = Word { icon, name, is_picked, place: [i, MapSurface::ALL.len()] };
+        word.beside_its_icon(t).pick(move |s, _| s.show_the_map_on(surface))
     });
     let types = kind.topic().types().iter().enumerate().map(|(i, &other)| {
         let name = other.type_name().expect("types have names");
@@ -303,10 +307,11 @@ fn type_icon(kind: Kind) -> Icon {
     }
 }
 
-fn style_icon(style: Style) -> Icon {
-    match style {
-        Style::Night => Icon::Dark,
-        Style::Street => Icon::Map,
-        Style::Satellite => Icon::Satellite,
+fn icon_of_a_surface(surface: MapSurface, s: &State) -> Icon {
+    match surface {
+        MapSurface::Drawing if s.settings.map_drawn_like == DrawnLike::Dark => Icon::Dark,
+        MapSurface::Drawing => Icon::Globe,
+        MapSurface::Street => Icon::Map,
+        MapSurface::Satellite => Icon::Satellite,
     }
 }

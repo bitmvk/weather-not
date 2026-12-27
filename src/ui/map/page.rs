@@ -84,7 +84,7 @@ fn page(s: &State, cx: &Cx<State>) -> El {
     let card_on_top =
         card_on_top.map(|card| card.slides(Edge::Leading).absolute(FROM_THE_SIDES, layout.under_the_key() + GAP));
     over_everything(el().key("map"))
-        .fill(s.settings.map_style.space_past_the_poles().into())
+        .fill(s.map_style().space_past_the_poles().into())
         .child(surface().child(ground::view(s, &layout)))
         .children(tracks::tags(s, t, &layout))
         .children(times)

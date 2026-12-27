@@ -1,5 +1,10 @@
 use super::*;
+use crate::appearance::Appearance;
+use crate::map::world::Canvas;
+use crate::map::{Ground, Site, TileId, Tiles};
+use crate::map_choice::{DrawnLike, Surface};
 use crate::store::Settings;
+use crate::ui::design::DESIGNS;
 use crate::ui::tests::{FRAME, open, swipe, tap, tops, wait, what_a_stray_press_on_the_forecast_changes};
 use crate::weather::{DAY, HOUR};
 use rune::{Haptic, Runtime, TouchPhase};
@@ -411,14 +416,59 @@ fn a_storm_shows_its_card() {
 #[test]
 fn the_map_changes_its_style() {
     let mut rt = open("map");
+    let deepest = |style: Style| style.deepest_zoom();
+    rt.update(|s, _| s.draw_the_map_like(DrawnLike::Dark));
     rt.state.map.camera.zoom(1e6, [180.0, 400.0]);
-    assert_eq!(rt.state.map.camera.view.zoom, Style::Night.deepest_zoom());
-    for (style, zoom) in [(Style::Street, 1.5e6), (Style::Night, Style::Night.deepest_zoom())] {
-        rt.update(|s, _| s.pick_style(style));
+    assert_eq!(rt.state.map.camera.view.zoom, deepest(Style::Night));
+    for (surface, style, zoom) in [(Surface::Street, Style::Street, 1.5e6), (Surface::Drawing, Style::Night, 1e5)] {
+        rt.update(|s, _| s.show_the_map_on(surface));
+        assert_eq!(rt.state.map_style(), style);
         rt.state.map.camera.zoom(15.0, [180.0, 400.0]);
         wait(&mut rt, 5);
         assert!((rt.state.map.camera.view.zoom / zoom - 1.0).abs() < 0.01, "{style:?}");
     }
+}
+
+#[test]
+fn photos_and_back_again_keep_the_theme() {
+    let mut rt = open("map");
+    for theme in [DrawnLike::TheDesign, DrawnLike::Dark, DrawnLike::Always("ink".into())] {
+        rt.update(|s, _| s.draw_the_map_like(theme.clone()));
+        let before = rt.state.map_style();
+        rt.update(|s, _| s.show_the_map_on(Surface::Satellite));
+        assert_eq!(rt.state.map_style(), Style::Satellite);
+        rt.update(|s, _| s.show_the_map_on(Surface::Drawing));
+        assert_eq!((rt.state.map_style(), &rt.state.settings.map_drawn_like), (before, &theme));
+    }
+}
+
+#[test]
+fn a_map_that_follows_the_design_changes_with_it_and_with_the_light() {
+    let mut rt = open("map");
+    for design in DESIGNS {
+        for is_dark in [false, true] {
+            rt.update(|s, _| {
+                s.change_appearance(Appearance { is_dark, ..s.appearance });
+                s.set_design(design.id);
+            });
+            assert_eq!(
+                rt.state.map.picture.painted.as_ref().unwrap().ground.site.style,
+                Style::Designed(design.map(is_dark))
+            );
+        }
+    }
+    rt.update(|s, _| s.draw_the_map_like(DrawnLike::Always("material".into())));
+    let kept = rt.state.map_style();
+    rt.update(|s, _| s.set_design("teletext"));
+    assert_eq!(rt.state.map_style(), kept);
+}
+
+#[test]
+fn a_theme_that_a_later_version_removed_becomes_the_one_of_the_design() {
+    let mut rt = open("map");
+    rt.update(|s, _| s.draw_the_map_like(DrawnLike::Always("a design that is gone".into())));
+    let expected = rt.state.style_of_a_map_drawn_like(&DrawnLike::TheDesign);
+    assert_eq!(rt.state.map_style(), expected);
 }
 
 #[test]
@@ -523,5 +573,105 @@ fn time_map() {
             step(&mut rt, 0.0),
             step(&mut rt, 0.2)
         );
+    }
+}
+
+fn median_of_the_time_it_takes(times: usize, mut work: impl FnMut()) -> Duration {
+    let mut taken: Vec<Duration> = (0..times)
+        .map(|_| {
+            let started = Instant::now();
+            work();
+            started.elapsed()
+        })
+        .collect();
+    taken.sort();
+    taken[times / 2]
+}
+
+struct MapToTime {
+    name: String,
+    surface: Surface,
+    drawn_like: DrawnLike,
+    is_dark: bool,
+}
+
+impl MapToTime {
+    fn put_up(&self, s: &mut State) {
+        s.appearance.is_dark = self.is_dark;
+        s.settings.map_surface = self.surface;
+        s.settings.map_drawn_like = self.drawn_like.clone();
+    }
+}
+
+fn every_map() -> Vec<MapToTime> {
+    let map = |name: &str, surface: Surface, drawn_like: DrawnLike, is_dark: bool| MapToTime {
+        name: format!("{name}{}", if is_dark { " dark" } else { "" }),
+        surface,
+        drawn_like,
+        is_dark,
+    };
+    let own = [
+        map("the dark map", Surface::Drawing, DrawnLike::Dark, false),
+        map("streets", Surface::Street, DrawnLike::Dark, false),
+    ];
+    let designed = DESIGNS.iter().flat_map(|design| {
+        let looks_the_same_at_night = design.map(false) == design.map(true);
+        let lights = if looks_the_same_at_night { &[true][..] } else { &[false, true][..] };
+        lights
+            .iter()
+            .map(move |&is_dark| map(design.id, Surface::Drawing, DrawnLike::Always(design.id.into()), is_dark))
+    });
+    own.into_iter().chain(designed).collect()
+}
+
+#[test]
+#[ignore = "downloads streets and prints how long a new area takes: cargo test --release time_every_ground -- --ignored --nocapture"]
+fn time_every_ground() {
+    let mut rt = open("map");
+    for (place, zoom) in [("continent", 2_600.0), ("country", 9_000.0), ("city", 900_000.0)] {
+        let view = View { center: world(-4.25, 55.86), zoom };
+        let canvas = Canvas { view, size: [540.0, 1040.0], scale: 2.0 };
+        for map in every_map() {
+            rt.update(|s, _| map.put_up(s));
+            let style = rt.state.map_style();
+            let wanted = TileId::covering(style, &canvas);
+            let mut tiles = Tiles::default();
+            wanted.iter().for_each(|&id| tiles.insert(id, id.fetch().expect("a network"), &wanted));
+            let tiles = tiles.best_from_the_coarsest(&wanted);
+            let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
+            let draw = || drop(Ground::new(Site { canvas, style, tiles: ids.clone(), has_outlines: true }, &tiles));
+            println!("{place};{};{:.1}", map.name, median_of_the_time_it_takes(7, draw).as_secs_f64() * 1e3);
+        }
+    }
+}
+
+#[test]
+#[ignore = "prints how long a frame takes under a finger: cargo test --release time_a_drag_on_every_map -- --ignored --nocapture"]
+fn time_a_drag_on_every_map() {
+    let mut rt = open("map-feels");
+    let maps = every_map();
+    for order in [maps.iter().collect::<Vec<_>>(), maps.iter().rev().collect()] {
+        for map in order {
+            rt.update(|s, _| {
+                s.map.picture = Print::default();
+                map.put_up(s);
+            });
+            let style = rt.state.map_style();
+            wait(&mut rt, 90);
+            let painted = rt.state.map.picture.painted.as_ref().expect("a painted map");
+            assert_eq!(painted.ground.site.style, style);
+            let mut goes_right = false;
+            let frame = || {
+                goes_right = !goes_right;
+                rt.update(|s, tx| {
+                    s.map.camera.pan([if goes_right { 0.4 } else { -0.4 }, 0.0]);
+                    s.tend_map();
+                    s.move_map(tx.clock(), tx);
+                    tx.live_only();
+                });
+                rt.frame(FRAME);
+            };
+            println!("{};{:.3}", map.name, median_of_the_time_it_takes(200, frame).as_secs_f64() * 1e3);
+        }
     }
 }

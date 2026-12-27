@@ -1,9 +1,10 @@
 use super::app::{Page, State, Step};
-use super::map::{Map, Panel};
+use super::map::Panel;
 use super::widget::{self, Placed};
 use crate::appearance::Palettes;
 use crate::barry::{Level, Scene};
-use crate::map::{Kind, Layers, Lines, Style};
+use crate::map::{Kind, Layers, Lines};
+use crate::map_choice::{DrawnLike, Surface};
 use crate::place::Place;
 use crate::shown::{Fact, FactsToShow, PlaceForFacts, Shown};
 use crate::ui::palette::rgb;
@@ -99,6 +100,24 @@ macro_rules! scenes_of_a_design {
                 rain(s, 2);
                 s.show_map(Kind::FeelsLike);
                 s.map.open = Some(Panel::Sheet);
+            },
+        }
+    };
+}
+
+macro_rules! live_maps {
+    ($design:literal $looks:ident) => {
+        $looks! { $design:
+            "-map-live" => |s| live_map(s, Surface::Drawing),
+            "-map-live-continent" => |s| {
+                const A_CONTINENT_FILLS_THE_SCREEN: f64 = 2_600.0;
+                live_map(s, Surface::Drawing);
+                s.look_at_the_map_from(A_CONTINENT_FILLS_THE_SCREEN);
+            },
+            "-map-live-city" => |s| {
+                const A_CITY_FILLS_THE_SCREEN: f64 = 900_000.0;
+                live_map(s, Surface::Drawing);
+                s.look_at_the_map_from(A_CITY_FILLS_THE_SCREEN);
             },
         }
     };
@@ -252,9 +271,18 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         mild_with_uneven_steps(s, 0);
         s.show_map(Kind::Wind);
     }),
-    ("map-live", |s| live_map(s, Style::Night)),
-    ("map-street", |s| live_map(s, Style::Street)),
-    ("map-satellite", |s| live_map(s, Style::Satellite)),
+    ("map-live", |s| live_map(s, Surface::Drawing)),
+    ("map-dark", |s| {
+        s.settings.map_drawn_like = DrawnLike::Dark;
+        live_map(s, Surface::Drawing);
+    }),
+    ("map-street", |s| live_map(s, Surface::Street)),
+    ("map-satellite", |s| live_map(s, Surface::Satellite)),
+    ("map-themes", |s| {
+        rain(s, 2);
+        s.open(Page::Settings);
+        s.open(Page::MapThemes);
+    }),
     ("settings", |s| {
         rain(s, 2);
         s.open(Page::Settings);
@@ -318,6 +346,15 @@ pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
     few_and_many_facts!("split-flap" always_dark),
     few_and_many_facts!("ink" always_dark),
     few_and_many_facts!("shadow-box" in_light_and_dark),
+    live_maps!("classic" always_dark),
+    live_maps!("teletext" always_dark),
+    live_maps!("pixel" always_dark),
+    live_maps!("material" in_light_and_dark),
+    live_maps!("one-ui" in_light_and_dark),
+    live_maps!("ascii" in_light_and_dark),
+    live_maps!("split-flap" always_dark),
+    live_maps!("ink" always_dark),
+    live_maps!("shadow-box" in_light_and_dark),
     scenes_of_a_design!("material" in_light_and_dark),
     in_light_and_dark! { "material":
         "-green" => |s| clear_with_colors_from(s, 0x3E7D32),
@@ -542,12 +579,11 @@ fn open_day(s: &mut State, days_ahead: i64) {
     s.open_day(zone.midnight(s.now + days_ahead * DAY));
 }
 
-fn live_map(s: &mut State, style: Style) {
+fn live_map(s: &mut State, surface: Surface) {
     rain(s, 2);
     s.now = jiff::Timestamp::now().as_second();
     s.frozen = false;
-    s.settings.map_style = style;
-    s.map = Map::new(style);
+    s.settings.map_surface = surface;
     s.open_map();
 }
 

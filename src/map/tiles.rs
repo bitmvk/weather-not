@@ -26,6 +26,15 @@ pub enum Source {
     Photos,
 }
 
+impl Source {
+    pub fn credit_owed_on_the_map(self) -> &'static str {
+        match self {
+            Source::Streets => "OpenFreeMap © OpenMapTiles, data from OpenStreetMap",
+            Source::Photos => "VersaTiles, Copernicus Sentinel-2, NASA",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TileId {
     pub source: Source,
@@ -51,12 +60,12 @@ impl TileId {
     }
 
     pub fn covering(style: Style, canvas: &Canvas) -> Vec<TileId> {
-        let (source, depth, deepest) = match style {
-            Style::Night => return Vec::new(),
-            Style::Street => (Source::Streets, street_depth(&canvas.view), 14.0),
-            Style::Satellite => {
+        let Some(source) = style.source_of_tiles(canvas.view.zoom) else { return Vec::new() };
+        let (depth, deepest) = match source {
+            Source::Streets => (street_depth(&canvas.view), 14.0),
+            Source::Photos => {
                 let points = PHOTO_SIDE as f64 / f64::from(canvas.scale) * PHOTO_IS_STRETCHED_BY;
-                (Source::Photos, (canvas.view.zoom / points).log2(), 12.0)
+                ((canvas.view.zoom / points).log2(), 12.0)
             }
         };
         let depth = depth.floor().clamp(0.0, deepest) as u8;

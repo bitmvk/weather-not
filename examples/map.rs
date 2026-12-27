@@ -1,25 +1,40 @@
 use std::time::Instant;
 use weather_not::map::world::{Canvas, View, world};
 use weather_not::map::{Fetched, Fields, Ground, Index, Kind, Pieces, Site, Style, TileId, Tiles, fetch_pieces};
+use weather_not::small_map;
 use weather_not::weather::DAY;
 
 const GLASGOW: [f64; 2] = [-4.25, 55.86];
-const USAGE: &str = "cargo run --example map -- [folder] [longitude latitude zoom]";
+const SMALL_PICTURES: &str = "--small-pictures";
+const USAGE: &str = "cargo run --example map -- [folder] [longitude latitude zoom]\n\
+                     cargo run --example map -- --small-pictures [folder]";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|first| first == SMALL_PICTURES) {
+        draw_small_pictures(args.get(1).map_or(".", String::as_str));
+        return;
+    }
     let folder = args.first().map_or(".", String::as_str);
     let number = |i: usize, default: f64| args.get(i).map_or(default, |v| v.parse().expect(USAGE));
     let center = world(number(1, GLASGOW[0]), number(2, GLASGOW[1]));
     let canvas = Canvas { view: View { center, zoom: number(3, 9000.0) }, size: [360.0, 800.0], scale: 2.0 };
     let index = Index::fetch().expect("a network");
-    for style in Style::ALL {
+    for style in [Style::Night, Style::Street, Style::Satellite] {
         let ground = download_ground(canvas, style);
         for kind in
             [Kind::Rain, Kind::Temperature, Kind::FeelsLike, Kind::Wind, Kind::Gusts, Kind::Humidity, Kind::DewPoint]
         {
             paint_now_and_tomorrow(folder, &index, &ground, kind);
         }
+    }
+}
+
+fn draw_small_pictures(folder: &str) {
+    for (name, style) in [("streets", Style::Street), ("satellite", Style::Satellite)] {
+        let picture = small_map::draw(&download_ground(small_map::canvas(), style));
+        let size = [picture.width as u32, picture.height as u32];
+        write_ppm(&format!("{folder}/{name}.ppm"), size, &picture.into_rgba());
     }
 }
 

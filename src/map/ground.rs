@@ -1,8 +1,10 @@
 use super::Style;
 use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
-use super::street;
+use super::look::Terrain;
+use super::street::{self, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
+use crate::ui::palette::Rgb;
 use tiny_skia::PixmapMut;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -17,50 +19,84 @@ pub struct Ground {
     pub site: Site,
     pub towns_of_tiles: Option<Vec<Town>>,
     pub(super) base: Vec<[u8; 4]>,
-    pub(super) outlines: Option<Vec<u8>>,
+    pub(super) over_the_weather: OverTheWeather,
+}
+
+pub(super) enum OverTheWeather {
+    Nothing,
+    Lines { cover: Vec<u8>, color: Rgb, strength: f32 },
+    Drawn(Vec<[u8; 4]>),
 }
 
 impl Ground {
     pub fn new(site: Site, tiles: &[Placed]) -> Ground {
         assert!(tiles.iter().map(|(id, _)| id).eq(&site.tiles), "a ground is drawn with the tiles of its site");
         let land = Land::on(&site.canvas);
-        let (water_color, land_color) = (site.style.water(), site.style.land());
-        let colors: [[u8; 4]; 256] = std::array::from_fn(|cover| {
-            let [r, g, b] = water_color.mix(land_color, cover as f32 / 255.0).0.map(|v| (v * 255.0) as u8);
-            [r, g, b, 255]
-        });
-        let mut base = land.cover().iter().map(|&cover| colors[usize::from(cover)]).collect::<Vec<_>>();
-        let mut towns_of_tiles = None;
-        match site.style {
-            Style::Night => {}
-            Style::Street => towns_of_tiles = draw_streets(&mut base, &site.canvas, tiles),
-            Style::Satellite => {
-                for (id, tile) in tiles {
-                    if let Tile::Photo(photo) = &**tile {
-                        draw_photo(&mut base, &site.canvas, id.square(), photo);
-                    }
-                }
+        let streets = street_tiles(tiles);
+        let towns_of_tiles = towns(&streets);
+        let (base, over_the_weather) = match site.style {
+            Style::Designed(look) if site.has_outlines => {
+                let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets));
+                (drawing.under_the_weather, OverTheWeather::Drawn(drawing.over_the_weather))
             }
-        }
-        let is_too_deep_for_our_coasts = site.canvas.view.zoom > DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
-        let has_finer_coasts = is_too_deep_for_our_coasts && (site.style == Style::Satellite || !site.tiles.is_empty());
-        let outlines = (site.has_outlines && !has_finer_coasts).then(|| land.coasts_and_borders());
-        Ground { site, towns_of_tiles, base, outlines }
+            style => {
+                let mut base = flat_ground(&land, style);
+                draw_streets(&mut base, &site.canvas, &streets);
+                draw_photos(&mut base, &site.canvas, tiles);
+                (base, coasts_and_borders(&land, &site))
+            }
+        };
+        Ground { site, towns_of_tiles, base, over_the_weather }
     }
 }
 
-fn draw_streets(base: &mut [[u8; 4]], canvas: &Canvas, tiles: &[Placed]) -> Option<Vec<Town>> {
-    let streets: Vec<_> = tiles
-        .iter()
-        .filter_map(|(id, tile)| if let Tile::Street(streets) = &**tile { Some((*id, streets)) } else { None })
-        .collect();
-    let [width, height] = canvas.pixels();
-    let mut picture = PixmapMut::from_bytes(base.as_flattened_mut(), width, height).expect("a map has a size");
-    street::draw_from_the_coarsest(&mut picture, canvas, &streets);
+fn flat_ground(land: &Land, style: Style) -> Vec<[u8; 4]> {
+    let (water_color, land_color) = (style.water(), style.land());
+    let colors: [[u8; 4]; 256] = std::array::from_fn(|cover| {
+        let [r, g, b] = water_color.mix(land_color, cover as f32 / 255.0).0.map(|v| (v * 255.0) as u8);
+        [r, g, b, 255]
+    });
+    land.cover().iter().map(|&cover| colors[usize::from(cover)]).collect()
+}
+
+fn coasts_and_borders(land: &Land, site: &Site) -> OverTheWeather {
+    let is_too_deep_for_our_coasts = site.canvas.view.zoom > DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
+    let has_finer_coasts = is_too_deep_for_our_coasts && (site.style == Style::Satellite || !site.tiles.is_empty());
+    match site.style.coasts_and_borders() {
+        Some((color, strength)) if site.has_outlines && !has_finer_coasts => {
+            OverTheWeather::Lines { cover: land.coasts_and_borders(), color, strength }
+        }
+        _ => OverTheWeather::Nothing,
+    }
+}
+
+fn street_tiles(tiles: &[Placed]) -> Vec<(TileId, &StreetTile)> {
+    let of_streets = tiles.iter().filter_map(|(id, tile)| match &**tile {
+        Tile::Street(streets) => Some((*id, streets)),
+        Tile::Photo(_) | Tile::NotThisDeep => None,
+    });
+    of_streets.collect()
+}
+
+fn towns(streets: &[(TileId, &StreetTile)]) -> Option<Vec<Town>> {
     let mut towns: Vec<Town> = streets.iter().flat_map(|(id, tile)| tile.towns(*id)).collect();
     towns.sort_by_key(|town| town.rank_from_largest);
     let has_towns_from_this_far = !towns.is_empty();
     has_towns_from_this_far.then_some(towns)
+}
+
+fn draw_streets(base: &mut [[u8; 4]], canvas: &Canvas, streets: &[(TileId, &StreetTile)]) {
+    let [width, height] = canvas.pixels();
+    let mut picture = PixmapMut::from_bytes(base.as_flattened_mut(), width, height).expect("a map has a size");
+    street::draw_from_the_coarsest(&mut picture, canvas, streets);
+}
+
+fn draw_photos(base: &mut [[u8; 4]], canvas: &Canvas, tiles: &[Placed]) {
+    for (id, tile) in tiles {
+        if let Tile::Photo(photo) = &**tile {
+            draw_photo(base, canvas, id.square(), photo);
+        }
+    }
 }
 
 struct Between {

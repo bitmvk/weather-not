@@ -1,4 +1,5 @@
 mod look;
+mod map;
 mod pages;
 mod shapes;
 mod sky;
@@ -28,6 +29,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/material.webp"),
         include_bytes!("../../../../assets/designs/material-dark.webp"),
     ]),
+    map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
 

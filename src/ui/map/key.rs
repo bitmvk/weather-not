@@ -93,7 +93,7 @@ fn colors(s: &State, t: &Theme, parts: Range<f32>, width: f32) -> El {
     const STEPS: usize = 48;
     const HEIGHT: f32 = 6.0;
     const OVERLAP_TO_LEAVE_NO_GAPS: f32 = 0.5;
-    let color = legend(s.map.kind, s.settings.map_style);
+    let color = legend(s.map.kind, s.map_style());
     let step = |shape: Shape, i: usize| {
         let [from, to] = [i, i + 1].map(|i| i as f32 / STEPS as f32);
         let color = color(parts.start + (parts.end - parts.start) * from);
@@ -164,11 +164,11 @@ fn more(s: &State, t: &Theme) -> El {
         ("Temp, wind, gusts, humidity", "ECMWF"),
         ("Storms until now", "NOAA"),
         ("Storms expected", "ECMWF"),
-        ("Dark map, its towns", "Natural Earth"),
-        ("Street map", "OpenStreetMap"),
+        ("Coasts, borders, towns", "Natural Earth"),
+        ("Streets, towns up close", "OpenStreetMap"),
         ("Satellite map", "VersaTiles"),
     ];
-    let (kind, style) = (s.map.kind, s.settings.map_style);
+    let (kind, style) = (s.map.kind, s.map_style());
     let dusk = || {
         let line = el().size(20.0, 2.0).fill(style.dusk().into());
         row().gap(8.0).items_center().child(line).child(t.smallest_print("Sunrise or sunset. Night is the dark side."))

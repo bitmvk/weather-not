@@ -59,6 +59,12 @@ pub struct Print {
     is_being_painted: bool,
 }
 
+impl Print {
+    pub fn is_awaited(&self) -> bool {
+        self.is_being_painted || self.painted.is_none()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum On {
     Picture,

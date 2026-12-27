@@ -23,9 +23,9 @@ pub const SMALLEST_HEADLINE: Size = Size::new(16.0, 20.0, 400.0);
 pub const NAME: Size = Size::new(14.0, 20.0, 500.0);
 pub const HEAD_OF_A_COLUMN: Size = Size::new(13.0, 18.0, 500.0);
 
-const DARK_INK: Rgb = rgb(0x0F1B21);
-const LIGHT_INK: Rgb = rgb(0xF6F3EA);
-const DARK: Rgb = rgb(0x05090C);
+pub const DARK_INK: Rgb = rgb(0x0F1B21);
+pub const LIGHT_INK: Rgb = rgb(0xF6F3EA);
+pub const DARK: Rgb = rgb(0x05090C);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Inks {

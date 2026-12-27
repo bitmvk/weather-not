@@ -1,6 +1,7 @@
 mod hole;
 mod hours;
 mod look;
+mod map;
 mod outline;
 mod pages;
 mod paper;
@@ -34,6 +35,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/shadow-box.webp"),
         include_bytes!("../../../../assets/designs/shadow-box-dark.webp"),
     ]),
+    map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
 

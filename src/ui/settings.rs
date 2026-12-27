@@ -1,12 +1,14 @@
 use super::app::{Page, State};
 use super::design::DESIGNS;
+use super::map::theme;
 use super::onboarding::units;
 use super::palette::{WHITE, rgb};
 use super::parts::{FeltPress, Icon};
-use super::theme::{Surface, Theme};
+use super::theme::{Surface as Ground, Theme};
 use super::{what_is_shown, widget_page};
 use crate::barry::lines::{self, LevelBlocks, Sayings};
 use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
+use crate::map_choice::{DrawnLike, Surface};
 use crate::units::{Clock, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units};
 use crate::weather::{Source, open_meteo};
 use rune::{Cx, El, col, el, row};
@@ -51,6 +53,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
             &format!("Design, {}", design.name),
             |s, _| s.open(Page::Designs),
         )))
+        .child(t.section("Map theme").child(row_of_the_map_theme(s, &t)))
         .child(what_is_shown::rows(s, &t))
         .child(t.section("How rude is Barry?").children(t.options(levels)))
         .child(widget_page::list(s, &t))
@@ -76,6 +79,50 @@ pub fn designs(s: &State, cx: &Cx<State>) -> El {
         t.choice_by_a_picture(&small_picture, design.name, is_picked, |s, _| s.set_design(design.id))
     });
     t.page(cx, "Design", "designs", t.options_in_two_columns(designs))
+}
+
+fn row_of_the_map_theme(s: &State, t: &Theme) -> El {
+    const FOLLOWS: &str = "Follow the design";
+    let name = theme::name_of(s.settings.map_surface, s);
+    let follows = s.is_map_drawn_like(&DrawnLike::TheDesign);
+    let about = match s.settings.map_surface {
+        Surface::Street => "Streets, wherever you are.".to_owned(),
+        Surface::Satellite => "Photographs from space.".to_owned(),
+        Surface::Drawing if follows => format!("Your map is drawn in {name}."),
+        Surface::Drawing => "Your map always looks like this.".to_owned(),
+    };
+    let title = if follows { FOLLOWS } else { name };
+    let small_picture = s.small_pictures.of_a_map(s.map_style());
+    t.link_with_a_picture(&small_picture, [title, &about], &format!("Map theme, {title}"), |s, _| {
+        s.open(Page::MapThemes)
+    })
+}
+
+pub fn map_themes(s: &State, cx: &Cx<State>) -> El {
+    let t = &s.theme(cx);
+    let about = format!("Now {}. Change the design and the map changes with it.", s.design().name);
+    let follows = s.is_map_drawn_like(&DrawnLike::TheDesign);
+    let follow = t.choice("Follow the design", &about, follows, |s, _| s.draw_the_map_like(DrawnLike::TheDesign));
+    let drawn = |name: &str, like: DrawnLike| {
+        let small_picture = s.small_pictures.of_a_map(s.style_of_a_map_drawn_like(&like));
+        let is_picked = s.is_map_drawn_like(&like);
+        t.choice_by_a_picture(&small_picture, name, is_picked, move |s, _| s.draw_the_map_like(like.clone()))
+    };
+    let designs = DESIGNS.iter().map(|design| drawn(design.name, DrawnLike::Always(design.id.to_owned())));
+    let dark = drawn(theme::NAME_OF_THE_DARK_MAP, DrawnLike::Dark);
+    let others = [Surface::Street, Surface::Satellite].map(|surface| {
+        let small_picture = s.small_pictures.of_a_map(s.style_of_a_map_on(surface));
+        let is_picked = s.settings.map_surface == surface;
+        t.choice_by_a_picture(&small_picture, theme::name_of(surface, s), is_picked, move |s, _| {
+            s.show_the_map_on(surface);
+        })
+    });
+    let content = col()
+        .gap(30.0)
+        .child(col().w_full().children(t.options([follow])))
+        .child(t.section("Always the same").child(t.options_in_two_columns(designs.chain([dark]))))
+        .child(t.section("Streets and satellite").child(t.options_in_two_columns(others)));
+    t.page(cx, "Map theme", "map themes", content)
 }
 
 pub fn each_unit(s: &State, cx: &Cx<State>) -> El {
@@ -209,7 +256,7 @@ fn group(t: &Theme, name: &str, count: usize) -> El {
 
 fn said(t: &Theme, words: &str) -> El {
     let ground = col().w_full().px(14.0).py(11.0).gap(2.0).radius(t.corner(14.0));
-    t.painted(ground, words, Surface::filled(t.tint(0.07)))
+    t.painted(ground, words, Ground::filled(t.tint(0.07)))
 }
 
 fn line(t: &Theme, words: &str, strong: bool) -> El {
@@ -308,8 +355,8 @@ pub fn about(s: &State, cx: &Cx<State>) -> El {
                 .child(t.note(
                     "The street map is OpenFreeMap's, \u{a9} OpenMapTiles, with data from OpenStreetMap's contributors. \
                      The satellite map is VersaTiles', from Copernicus Sentinel-2 and NASA's Blue Marble, and from national \
-                     mapping agencies in Europe. On the dark map, coasts, borders and towns are Natural Earth's, in the \
-                     public domain.",
+                     mapping agencies in Europe. Seen from afar, the coasts, borders and towns of every other map are \
+                     Natural Earth's, in the public domain. Seen up close, their streets are those of the street map.",
                 ))
                 .child(web("OpenStreetMap", "https://www.openstreetmap.org/copyright"))
                 .child(web("OpenFreeMap", "https://openfreemap.org/"))

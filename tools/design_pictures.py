@@ -12,6 +12,7 @@ from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 SMALL_PICTURES = ROOT / "assets/designs"
+SMALL_MAPS_FROM_THE_NETWORK = ROOT / "assets/maps"
 APP = ROOT / "target/debug/weather-not"
 WINDOW = "360x640"
 SIZE = (360, 450)
@@ -67,11 +68,26 @@ def stop_if_out_of_date() -> None:
         sys.exit("The small pictures no longer show the designs. Run tools/design_pictures.py.\n" + "\n".join(old))
 
 
+def draw_the_small_maps_from_the_network() -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        draw = ["cargo", "run", "--example", "map", "--", "--small-pictures", folder]
+        subprocess.run(draw, cwd=ROOT, check=True)
+        for drawn in sorted(Path(folder).glob("*.ppm")):
+            file = SMALL_MAPS_FROM_THE_NETWORK / f"{drawn.stem}.webp"
+            file.write_bytes(as_shipped(Image.open(drawn)))
+            print(file.name, file.stat().st_size)
+
+
 def main() -> None:
     arguments = argparse.ArgumentParser()
     arguments.add_argument("--only-check", action="store_true")
-    if arguments.parse_args().only_check:
+    arguments.add_argument("--maps", action="store_true", help="only draw the street and satellite maps, from the network")
+    chosen = arguments.parse_args()
+    if chosen.only_check:
         stop_if_out_of_date()
+        return
+    if chosen.maps:
+        draw_the_small_maps_from_the_network()
         return
     for file, now in drawn_now():
         file.write_bytes(now)

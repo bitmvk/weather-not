@@ -1,7 +1,8 @@
 use super::camera::Camera;
-use super::marks::{Ink, Inks, dot, pinned};
+use super::marks::{Inks, dot, pinned, write};
 use super::page::{FROM_THE_SIDES, Layout, pill};
 use super::{day_in_short, tape};
+use crate::map::look::Lettering;
 use crate::map::world::Point;
 use crate::map::{Fix, Layer, Storm};
 use crate::ui::app::State;
@@ -26,12 +27,12 @@ pub fn marks(s: &State, inks: &Inks) -> Vec<El> {
         let is_on_card = on_card == Some(&storm.id);
         let size = if is_on_card { 34.0 } else { 26.0 };
         let is_south = fix.lat < 0.0;
-        let ink = inks.at(fix.at());
+        let letters = inks.at(fix.at());
         pinned(&map.camera, fix.at())
             .key(format!("storm {}", storm.id))
-            .children(is_on_card.then(|| dot(44.0, ink.ink.alpha(0.2))))
-            .child(storm_mark(size, is_south, ink.ink, ink.around).absolute(-size / 2.0, -size / 2.0))
-            .children((!is_on_card).then(|| ink.words(&storm.name, 12.5, 750.0).absolute(13.0, -9.0)))
+            .children(is_on_card.then(|| dot(44.0, letters.ink.alpha(0.2))))
+            .child(storm_mark(size, is_south, letters.ink, letters.around).absolute(-size / 2.0, -size / 2.0))
+            .children((!is_on_card).then(|| write(letters, &storm.name, 12.5, 750.0).absolute(13.0, -9.0)))
     };
     map.storms(s.now).into_iter().map(mark).collect()
 }
@@ -39,7 +40,7 @@ pub fn marks(s: &State, inks: &Inks) -> Vec<El> {
 pub fn track(s: &State, layout: &Layout, storm: &Storm, inks: &Inks) -> El {
     let camera = &s.map.camera;
     let day =
-        |(at, day): (Point, &str)| pinned(camera, at).child(inks.at(at).words(day, 11.5, 700.0).absolute(9.0, -7.5));
+        |(at, day): (Point, &str)| pinned(camera, at).child(write(inks.at(at), day, 11.5, 700.0).absolute(9.0, -7.5));
     let line = canvas(line(camera, storm, inks.on_ground)).absolute(0.0, 0.0).size(layout.width, layout.height);
     layout.sheet().key("track").child(line).children(first_place_of_each_day_ahead(s, storm).into_iter().map(day))
 }
@@ -57,7 +58,7 @@ fn places_in_a_row_over_the_edge_of_the_world(camera: &Camera, storm: &Storm) ->
     storm.fixes().map(place).collect()
 }
 
-fn line(camera: &Camera, storm: &Storm, Ink { ink, around }: Ink) -> Shape {
+fn line(camera: &Camera, storm: &Storm, &Lettering { ink, around, .. }: &Lettering) -> Shape {
     let places = places_in_a_row_over_the_edge_of_the_world(camera, storm);
     let (mut unfinished, expected) = places.split_at(storm.seen.len());
     let seen = unfinished;

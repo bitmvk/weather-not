@@ -2,6 +2,7 @@ mod ad;
 mod bubble;
 mod day;
 mod home;
+mod map;
 mod marks;
 mod sheet;
 pub mod strip;
@@ -35,6 +36,7 @@ pub const DESIGN: Design = Design {
     widget: |widget, size, _| widget::view(widget, size),
     step: blend_the_card_without_building_the_page,
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/classic.webp")),
+    map_by_day_and_by_night: [&map::LOOK, &map::LOOK],
     is_handwritten: true,
 };
 

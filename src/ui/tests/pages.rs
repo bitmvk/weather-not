@@ -1,4 +1,6 @@
 use super::*;
+use crate::map::Style;
+use crate::map_choice::DrawnLike;
 use crate::weather::DAY;
 use rune::{Haptic, ImpactStrength};
 
@@ -91,7 +93,11 @@ fn swiping_the_forecast_presses_nothing() {
 }
 
 fn designs_to_choose(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
-    let is_a_choice = |e: &rune::ElementInfo| e.role == "radio" && e.path.contains("designs/");
+    choices_on(rt, "designs/")
+}
+
+fn choices_on(rt: &Runtime<State>, page: &str) -> Vec<(String, [f32; 4])> {
+    let is_a_choice = |e: &rune::ElementInfo| e.role == "radio" && e.path.contains(page);
     let choices = rt.elements().into_iter().filter(is_a_choice);
     choices.map(|e| (e.label.expect("a name"), e.rect)).collect()
 }
@@ -113,6 +119,28 @@ fn a_design_is_chosen_by_its_picture_and_the_page_stays_open() {
         rt.update(|s, _| assert!(s.back()));
         assert_eq!(rt.state.pages, [Page::Settings]);
     }
+}
+
+#[test]
+fn a_map_theme_is_chosen_by_its_picture_and_the_page_stays_open() {
+    let names = ["Follow the design"].into_iter().chain(DESIGNS.iter().map(|design| design.name));
+    let names: Vec<&str> = names.chain(["Dark", "Map", "Satellite"]).collect();
+    let mut rt = open_in_a_window("classic", "map-themes", (360.0, 2400.0));
+    let named = |choices: &[(String, [f32; 4])]| choices.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
+    assert_eq!(named(&choices_on(&rt, "map themes/")), names);
+    let mut chosen: Vec<Style> = Vec::new();
+    for (_, [x, y, wide, tall]) in choices_on(&rt, "map themes/").into_iter().skip(1) {
+        tap(&mut rt, x + wide / 2.0, y + tall / 2.0);
+        wait(&mut rt, 60);
+        let style = rt.state.map_style();
+        assert!(!chosen.contains(&style), "{style:?} twice");
+        chosen.push(style);
+        assert_eq!(rt.state.pages, [Page::Settings, Page::MapThemes]);
+    }
+    let (_, [x, y, wide, tall]) = choices_on(&rt, "map themes/").swap_remove(0);
+    tap(&mut rt, x + wide / 2.0, y + tall / 2.0);
+    wait(&mut rt, 60);
+    assert!(rt.state.is_map_drawn_like(&DrawnLike::TheDesign), "back to following the design");
 }
 
 #[test]
