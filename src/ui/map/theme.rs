@@ -92,7 +92,7 @@ mod tests {
         for look in looks() {
             let site = Site { canvas, style: Style::Designed(look), tiles: Vec::new(), has_outlines: true };
             let picture = Ground::new(site, &[]).paint(None, None);
-            let rows: Vec<&[u8]> = picture.chunks_exact(360 * 4).collect();
+            let (rows, _) = picture.as_chunks::<{ 360 * 4 }>();
             let (past_the_pole, world) = (&rows[..198], &rows[202..]);
             let space = past_the_pole[0];
             assert!(past_the_pole.iter().all(|row| *row == space), "something is drawn past the pole: {look:?}");

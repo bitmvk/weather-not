@@ -655,6 +655,7 @@ fn time_a_drag_on_every_map() {
             rt.update(|s, _| {
                 s.map.picture = Print::default();
                 map.put_up(s);
+                s.tend_map();
             });
             let style = rt.state.map_style();
             wait(&mut rt, 90);

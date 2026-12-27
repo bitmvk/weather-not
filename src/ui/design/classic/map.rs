@@ -68,10 +68,15 @@ fn draw(terrain: &Terrain) -> Drawing {
                 land = land.mix(CHALK, scribble * rises(0.34, 0.6, along) * 0.15);
             }
             if let Some(streets) = streets {
-                let across = (px - py * 0.7) / BETWEEN_GREEN_LINES + strokes.at(left, top) * 0.1;
-                let green_lines = stripe(across, BETWEEN_GREEN_LINES, 0.5, scale);
-                land = land.mix(GREEN_CHALK, part(&streets.green, here) * (0.10 + 0.32 * green_lines));
-                land = land.mix(BUILT_UP, part(&streets.built, here) * 0.16);
+                let (green, built) = (part(&streets.green, here), part(&streets.built, here));
+                if green > 0.0 {
+                    let across = (px - py * 0.7) / BETWEEN_GREEN_LINES + strokes.at(left, top) * 0.1;
+                    let green_lines = stripe(across, BETWEEN_GREEN_LINES, 0.5, scale);
+                    land = land.mix(GREEN_CHALK, green * (0.10 + 0.32 * green_lines));
+                }
+                if built > 0.0 {
+                    land = land.mix(BUILT_UP, built * 0.16);
+                }
             }
             ground = ground.mix(land, is_land);
         }

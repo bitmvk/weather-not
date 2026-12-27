@@ -117,7 +117,7 @@ pub struct Streets {
 }
 
 impl Streets {
-    pub fn on(canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: &mut Vec<u8>, borders: &mut Vec<u8>) -> Streets {
+    pub fn on(canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: &mut [u8], borders: &mut Vec<u8>) -> Streets {
         let nothing = || vec![0; land.len()];
         let sheets = [
             (land.iter().map(|land| u8::MAX - land).collect(), &[Feature::Water, Feature::River][..]),
