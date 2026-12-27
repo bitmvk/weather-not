@@ -3,7 +3,9 @@ use super::look::{BODY, BRUSH_NEAR_WORDS, CALM_BRUSH, INK, Look, MARGIN, PAPER, 
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
-use crate::ui::design::hours_on_a_page::{self, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard};
+use crate::ui::design::hours_on_a_page::{
+    self, BehindTheHours, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard,
+};
 use crate::ui::design::kept::Kept;
 use crate::ui::palette::Rgb;
 use crate::ui::theme::Surface;
@@ -22,7 +24,7 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
     let is_dark = |hour: &&Hour| report.is_between_sunset_and_sunrise(hour.time);
     let starts_of_dark_hours: Vec<_> = hours.hours.iter().filter(is_dark).map(|hour| hour.time).collect();
     let starts_in_the_dark = |hour: &Hour| starts_of_dark_hours.contains(&hour.time);
-    let ground_and_ink = |hour: &Hour| if starts_in_the_dark(hour) { [INK, PAPER] } else { [PAPER, INK] };
+    let ink_of_the_words = |hour: &Hour| if starts_in_the_dark(hour) { PAPER } else { INK };
     let one_ink = |ink: Rgb| InksOfARow { ink, quiet: ink, rain: ink, wind: ink };
     let temperature = Print::new(look.poster, TEMPERATURE);
     let look_of_the_hours = hours_on_a_page::Look {
@@ -36,19 +38,16 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         rain: book(look, 600.0),
         head: Print::new(look.caption, HEAD),
         inks_of_the_heads: one_ink(QUIET_ON_INK),
-        inks: &|hour| one_ink(ground_and_ink(hour)[1]),
+        inks: &|hour| one_ink(ink_of_the_words(hour)),
         above_the_rows: look.caption.height(HEAD) + 6.0,
         below_the_rows: 10.0,
         glide: Curve::Spring(Spring::new(0.24, 0.0)),
-        picked: &|[wide, tall], hour| {
-            let line = Surface::default().with_an_edge(LINE_OF_A_FRAME, ground_and_ink(hour)[1]);
+        picked: &|[wide, tall]| {
+            let line = Surface::default().with_an_edge(LINE_OF_A_FRAME, INK);
             let frame = CALM_BRUSH.paint(el().w_full().h_full(), "picked hour", line);
             el().size(wide, tall).px(MARGIN).child(frame)
         },
-        dot: &|hour| {
-            let [ground, ink] = ground_and_ink(hour);
-            CALM_BRUSH.ring(el(), ground.into(), ink.into())
-        },
+        dot: CALM_BRUSH.ring(el(), PAPER.into(), INK.into()),
         size_of_the_dot: DOT,
         card: CardOfAnHour {
             look: BRUSH_NEAR_WORDS.paint(
@@ -71,7 +70,10 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         let pixels = kept.get(&chart, Chart::pixels);
         let around = BRUSH_NEAR_WORDS.page_around_a_picture(PAPER_OF_THE_HOURS, INK.into());
         let around = el().absolute(MARGIN, above).size(look.inner(), chart.tall).child(around);
-        el().child(el().pt(above).child(chart.view(&pixels))).child(around)
+        BehindTheHours {
+            picture: el().child(el().pt(above).child(chart.view(&pixels))).child(around),
+            marks_on_it: Box::new(move |marks| chart.in_the_ink_of_the_ground_below(marks, &pixels)),
+        }
     })
 }
 

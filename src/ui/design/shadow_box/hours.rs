@@ -3,7 +3,9 @@ use super::look::{HEAD_OF_A_COLUMN, Look, MARGIN, NAME};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
-use crate::ui::design::hours_on_a_page::{self, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard};
+use crate::ui::design::hours_on_a_page::{
+    self, BehindTheHours, CardOfAnHour, Drawn, Hours, InksOfARow, Print, WordsOfACard,
+};
 use crate::ui::design::kept::Kept;
 use crate::ui::palette::{Rgb, rgb};
 use rune::{Curve, El, Pixels, Spring, el};
@@ -38,8 +40,8 @@ pub fn view(s: &State, look: Look, report: &Report, hours: Hours, kept: &Kept<Ho
         above_the_rows: ABOVE_THE_ROWS,
         below_the_rows: BELOW_THE_ROWS,
         glide: Curve::Spring(Spring::new(0.3, 0.0)),
-        picked: &|[wide, tall], _| el().size(wide, tall).fill(front.ink.alpha(0.05)),
-        dot: &|_| dot.clone(),
+        picked: &|[wide, tall]| el().size(wide, tall).fill(front.ink.alpha(0.05)),
+        dot,
         size_of_the_dot: DOT,
         card: CardOfAnHour {
             look: look.floating(),
@@ -54,7 +56,7 @@ pub fn view(s: &State, look: Look, report: &Report, hours: Hours, kept: &Kept<Ho
     hours_on_a_page::view(s, look_of_the_hours, report, hours, |drawn| {
         let hole = hole(look.width, drawn);
         let pixels = kept.get(&hole, Hole::pixels);
-        hole.view(&look, &pixels)
+        BehindTheHours { picture: hole.view(&look, &pixels), marks_on_it: Box::new(|marks| marks.el) }
     })
 }
 

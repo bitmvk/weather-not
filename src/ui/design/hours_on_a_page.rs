@@ -12,7 +12,7 @@ use crate::ui::parts::{Icon, sun_on_the_horizon_in};
 use crate::ui::tide::Side;
 use crate::units::{Celsius, Extent};
 use crate::weather::Hour;
-use rune::{Curve, El, col, el, row};
+use rune::{Curve, El, Transition, col, el, row};
 use std::ops::Range;
 
 #[derive(Clone, Copy)]
@@ -75,8 +75,8 @@ pub struct Look<'a> {
     pub above_the_rows: f32,
     pub below_the_rows: f32,
     pub glide: Curve,
-    pub picked: &'a dyn Fn([f32; 2], &Hour) -> El,
-    pub dot: &'a dyn Fn(&Hour) -> El,
+    pub picked: &'a dyn Fn([f32; 2]) -> El,
+    pub dot: El,
     pub size_of_the_dot: f32,
     pub card: CardOfAnHour,
 }
@@ -97,12 +97,23 @@ pub struct Drawn<'a> {
     pub words_of_the_facts_in_a_row: Vec<WordsInARow>,
 }
 
+pub struct BehindTheHours {
+    pub picture: El,
+    pub marks_on_it: Box<dyn Fn(Marks) -> El>,
+}
+
+pub struct Marks {
+    pub el: El,
+    pub left: f32,
+    pub are_on_the_line: bool,
+}
+
 pub fn view(
     s: &State,
     look: Look,
     report: &Report,
     Hours { hours, after_the_hours, screen }: Hours,
-    behind_the_hours: impl FnOnce(Drawn) -> El,
+    behind_the_hours: impl FnOnce(Drawn) -> BehindTheHours,
 ) -> El {
     const FROM_THE_HEADS_TO_THE_ROWS: f32 = 2.0;
     let columns = Columns::of(&look, report, hours);
@@ -150,7 +161,6 @@ pub fn view(
     grip.settle_unless_held(s);
     let open = grip.open_row(s);
     let is_open = open.is_some();
-    let open_hour = open.map(|i| &hours[i]);
     let layer_that_stays_when_empty_so_nothing_after_it_moves = |key: &str| el().key(key.to_owned()).absolute(0.0, 0.0);
     let words = hours.iter().enumerate().map(|(i, hour)| {
         let row = grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i));
@@ -178,8 +188,13 @@ pub fn view(
         points.map(|(&[y, temp], &[_, margin])| [y, columns.x(temp + margin)]).collect()
     };
     let likely = edge(&rows.likely_margins(hours));
-    let line = line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect();
-    let behind = behind_the_hours(Drawn {
+    let line: Vec<[f32; 2]> = line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect();
+    let left_and_right_of_a_dot_on_the_line = {
+        let xs = || line.iter().map(|&[_, x]| x);
+        let half = look.size_of_the_dot / 2.0;
+        [(xs().fold(f32::MAX, f32::min) - half).floor(), (xs().fold(f32::MIN, f32::max) + half).ceil()]
+    };
+    let BehindTheHours { picture, marks_on_it } = behind_the_hours(Drawn {
         columns: &columns,
         rows: &rows,
         line,
@@ -188,14 +203,22 @@ pub fn view(
         end_of_the_suns,
         words_of_the_facts_in_a_row: columns.words_of_the_facts(&rows.top_and_bottom_of_the_lines_in_a_row(&lines)),
     });
-    let picked =
-        open_hour.map(|hour| floating_card::picked_row(s, (look.picked)([look.width, rows.tall], hour), look.glide));
     let heads = columns.heads(&look);
-    let dot = open_hour.map(|hour| floating_card::dot(s, (look.dot)(hour), look.size_of_the_dot, look.glide));
+    let on_the_picture = |mark: El, [left, right]: [f32; 2], are_on_the_line: bool| {
+        open.map(|_| {
+            let part = el().key("on the picture").absolute(left, 0.0).size(right - left, rows.height).inert();
+            let el = part.child(el().absolute(-left, 0.0).child(mark));
+            marks_on_it(Marks { el, left, are_on_the_line }).transition(Transition::opacity())
+        })
+    };
+    let picked = floating_card::picked_row(s, (look.picked)([look.width, rows.tall]), look.glide);
+    let picked = on_the_picture(picked, [0.0, look.width], false);
+    let dot = floating_card::dot(s, look.dot, look.size_of_the_dot, look.glide);
+    let dot = on_the_picture(dot, left_and_right_of_a_dot_on_the_line, true);
     let strip = el()
         .key("strip")
         .size(look.width, rows.height)
-        .child(behind.absolute(0.0, -above_the_rows))
+        .child(picture.absolute(0.0, -above_the_rows))
         .child(heads.absolute(0.0, -height_of_the_heads))
         .child(layer_that_stays_when_empty_so_nothing_after_it_moves("picked layer").children(picked))
         .children(suns)

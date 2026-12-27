@@ -1,7 +1,7 @@
 use super::look::{INK, PAPER};
 use crate::shown::PlaceForFacts;
 use crate::ui::design::floating_card::x_of_the_line;
-use crate::ui::design::hours_on_a_page::WordsInARow;
+use crate::ui::design::hours_on_a_page::{Marks, WordsInARow};
 use crate::ui::design::numbers_in_pixels::{CONSTANTS, Samples};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::shader::{Parameters, Source};
@@ -13,12 +13,30 @@ static CHART: Source = Source::new(
         include_str!("../numbers_in_pixels.wgsl"),
         include_str!("../edge_in_samples.wgsl"),
         include_str!("hills_of_chance.wgsl"),
+        include_str!("night.wgsl"),
         include_str!("chart.wgsl")
     ),
     &[
         ("SAMPLES", SAMPLES as f32),
         ("MOST_TURNS", MOST_TURNS_IN_A_DAY as f32),
         ("MOST_FACTS", MOST_FACTS as f32),
+        CONSTANTS[0],
+        CONSTANTS[1],
+        CONSTANTS[2],
+    ],
+);
+
+static MARKS: Source = Source::new(
+    concat!(
+        include_str!("../numbers_in_pixels.wgsl"),
+        include_str!("../edge_in_samples.wgsl"),
+        include_str!("hills_of_chance.wgsl"),
+        include_str!("night.wgsl"),
+        include_str!("marks.wgsl")
+    ),
+    &[
+        ("SAMPLES", SAMPLES as f32),
+        ("MOST_TURNS", MOST_TURNS_IN_A_DAY as f32),
         CONSTANTS[0],
         CONSTANTS[1],
         CONSTANTS[2],
@@ -81,26 +99,42 @@ impl Chart {
         Pixels::from_rgba(SAMPLES as u32, 4, [sampled(&self.line), warm_edge, cold_edge, of_the_rows].concat())
     }
 
-    pub fn view(&self, pixels: &Pixels) -> El {
+    fn parameters_of_the_night(&self) -> Parameters {
         assert!(self.turns.len() <= MOST_TURNS_IN_A_DAY, "the sun rises and sets once a day");
         let mut turns = self.turns.clone();
         turns.resize(MOST_TURNS_IN_A_DAY, Turn::default());
         let numbers = |turn: &Turn| [turn.from, turn.until, turn.is_into_the_dark.into()];
+        let turns: Vec<f32> = turns.iter().flat_map(numbers).collect();
+        Parameters::default()
+            .with("BETWEEN", &[self.samples().between()])
+            .with("PANEL", &self.panel)
+            .with("TURNS", &turns)
+            .with("END_OF_THE_WORDS", &[self.end_of_the_words_of_a_turn])
+            .with("INK", &INK.0)
+            .with("PAPER", &PAPER.0)
+    }
+
+    pub fn in_the_ink_of_the_ground_below(&self, marks_in_ink_on_paper: Marks, pixels: &Pixels) -> El {
+        let Marks { el, left, are_on_the_line } = marks_in_ink_on_paper;
+        let shader = self
+            .parameters_of_the_night()
+            .with("LEFT_OF_THE_MARKS", &[left])
+            .with("IS_ON_THE_LINE", &[are_on_the_line.into()])
+            .of(&MARKS)
+            .texture(pixels);
+        el.image_filter(ImageFilter::Nearest).shader(shader)
+    }
+
+    pub fn view(&self, pixels: &Pixels) -> El {
         let sides = |words: &WordsInARow| [words.from_left_to_right, words.from_top_to_foot];
         let mut words_in_the_rain: Vec<[[f32; 2]; 2]> = self.words_in_the_rain.iter().map(sides).collect();
         words_in_the_rain.resize(MOST_FACTS, [[0.0; 2]; 2]);
-        let turns: Vec<f32> = turns.iter().flat_map(numbers).collect();
-        let shader = Parameters::default()
-            .with("BETWEEN", &[self.samples().between()])
+        let shader = self
+            .parameters_of_the_night()
             .with("TALL_OF_AN_HOUR", &[self.tall_of_an_hour])
-            .with("PANEL", &self.panel)
             .with("SINCE_AND_UNTIL", &[self.line[0][0], self.line[self.line.len() - 1][0]])
-            .with("TURNS", &turns)
-            .with("END_OF_THE_WORDS", &[self.end_of_the_words_of_a_turn])
             .with("WHERE_IT_RAINS", &self.where_it_rains)
             .with("WORDS_IN_THE_RAIN", words_in_the_rain.as_flattened().as_flattened())
-            .with("INK", &INK.0)
-            .with("PAPER", &PAPER.0)
             .with("RAIN_ON_PAPER", &RAIN_ON_PAPER.0)
             .with("RAIN_ON_INK", &RAIN_ON_INK.0)
             .of(&CHART)
