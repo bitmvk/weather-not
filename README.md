@@ -30,7 +30,7 @@ There are no ads, accounts, analytics or Google services.
 - The forecast source you picked receives your coordinates, rounded to about a kilometre.
 - With a widget on your home screen, the forecast is also downloaded in the background, about every two hours, or more often after a failure. Not while Battery Saver is on. Your location is only looked up while the app is open.
 - City searches go to Open-Meteo.
-- The map's weather comes from this project's own GitHub Pages, cut into pieces about 1,000 to 5,000 km wide, so GitHub can tell roughly which part of the world you look at. The street map asks OpenFreeMap and the satellite map asks VersaTiles for the places on screen. A map drawn like a design is built in too, and asks nobody until you zoom in to streets: once the screen shows less than about 200 km, it asks OpenFreeMap for the places on screen. The dark map is all built in and asks nobody, at any zoom.
+- The map's weather comes from this project's own GitHub Pages, cut into pieces about 1,000 to 5,000 km wide, so GitHub can tell roughly which part of the world you look at. The street map asks OpenFreeMap and the satellite map asks VersaTiles for the places on screen. A map drawn like a design is built in too, and asks nobody until you zoom in to streets: once a phone's screen shows less than about 300 km from side to side, or a larger screen somewhat more, it asks OpenFreeMap for the places on screen. The dark map is all built in and asks nobody, at any zoom.
 - Your cities and settings stay on the phone, and are left out of Android's cloud backup.
 
 ## Install

@@ -37,6 +37,15 @@ pub struct StreetTile {
     towns: Vec<TownOnTile>,
 }
 
+#[cfg(test)]
+impl StreetTile {
+    pub fn sample_with_water_in_the_east_and_a_road_down_the_west() -> StreetTile {
+        let water = vec![[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]];
+        let road = vec![[0.25, 0.0], [0.25, 1.0]];
+        StreetTile { shapes: [(Feature::Water, vec![water]), (Feature::Main, vec![road])].into(), towns: Vec::new() }
+    }
+}
+
 struct TownOnTile {
     name: String,
     at: [f32; 2],
@@ -298,5 +307,23 @@ mod tests {
         draw_from_the_coarsest(&mut alone.as_mut(), &canvas, &[(id(1), &fine)]);
         assert_eq!(picture.pixel(25, 25), alone.pixel(25, 25));
         assert_ne!(picture.pixel(75, 75), picture.pixel(25, 25), "the coarse one still shows beside it");
+    }
+
+    #[test]
+    fn a_tile_replaces_our_own_land_and_leaves_it_where_there_is_no_tile() {
+        let tile = StreetTile::sample_with_water_in_the_east_and_a_road_down_the_west();
+        let north_west_quarter = TileId { source: Source::Streets, depth: 1, x: 0, y: 0 };
+        let canvas = Canvas { view: View { center: [0.5; 2], zoom: 100.0 }, size: [100.0; 2], scale: 1.0 };
+        let (mut land, mut borders) = (vec![255; 100 * 100], vec![200; 100 * 100]);
+        let streets = Streets::on(&canvas, &[(north_west_quarter, &tile)], &mut land, &mut borders);
+        let at = |mask: &[u8], x: usize, y: usize| mask[y * 100 + x];
+        let (west_of_the_tile, its_road, its_water) = ((5, 25), (12, 25), (40, 25));
+        let outside = [(75, 25), (25, 75), (75, 75)];
+        assert_eq!([west_of_the_tile, its_road, its_water].map(|(x, y)| at(&land, x, y)), [255, 255, 0]);
+        assert!(at(&streets.main, its_road.0, its_road.1) > 0 && at(&streets.main, its_water.0, its_water.1) == 0);
+        assert_eq!(at(&borders, its_water.0, its_water.1), 0, "the tile has no border here");
+        for (x, y) in outside {
+            assert_eq!((at(&land, x, y), at(&borders, x, y), at(&streets.main, x, y)), (255, 200, 0), "{x} {y}");
+        }
     }
 }

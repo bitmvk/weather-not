@@ -12,15 +12,24 @@ const WIDTH_IN_POINTS: f32 = 4.0;
 const ROWS_OF_A_STRIPE: i64 = 3;
 const HIGH_GROUND: Rgb = rgb(0x39407A);
 
-pub static LIGHT: Look = look(&ON_LIGHT_PAPER, |terrain| draw(terrain, &ON_LIGHT_PAPER, WHITE));
-pub static DARK: Look =
-    look(&ON_CARBON_PAPER, |terrain| draw(terrain, &ON_CARBON_PAPER, ON_CARBON_PAPER.paper.mix(HIGH_GROUND, 0.55)));
+struct FromAfar {
+    land: Rgb,
+    water: Rgb,
+}
 
-const fn look(inks: &Inks, draw: fn(&Terrain) -> Drawing) -> Look {
+const LIGHT_PAPER_FROM_AFAR: FromAfar = FromAfar { land: rgb(0xEEEFED), water: rgb(0xE8F0E0) };
+const CARBON_PAPER_FROM_AFAR: FromAfar = FromAfar { land: rgb(0x323762), water: rgb(0x192043) };
+
+pub static LIGHT: Look = look(&ON_LIGHT_PAPER, LIGHT_PAPER_FROM_AFAR, |terrain| draw(terrain, &ON_LIGHT_PAPER, WHITE));
+pub static DARK: Look = look(&ON_CARBON_PAPER, CARBON_PAPER_FROM_AFAR, |terrain| {
+    draw(terrain, &ON_CARBON_PAPER, ON_CARBON_PAPER.paper.mix(HIGH_GROUND, 0.55))
+});
+
+const fn look(inks: &Inks, FromAfar { land, water }: FromAfar, draw: fn(&Terrain) -> Drawing) -> Look {
     Look {
         is_light: !inks.is_dark,
-        land: inks.paper,
-        water: inks.paper,
+        land,
+        water,
         space_past_the_poles: inks.stripe,
         lettering: Lettering {
             ink: inks.black,

@@ -1,5 +1,5 @@
 use super::camera::Camera;
-use super::marks::{Inks, dot, pinned, write_a_name_and_a_number};
+use super::marks::{FROM_A_TOWN_TO_ITS_NAME, Inks, dot, pinned, write_a_name_and_a_number};
 use crate::map::look::{Lettering, StandsOut};
 use crate::map::{Ground, Town, towns_from_the_largest};
 use rune::{El, Live};
@@ -150,14 +150,13 @@ impl<'a> Signpost<'a> {
 
 impl Sign<'_> {
     pub fn draw(&self, camera: &Camera, inks: &Inks) -> El {
-        const SIZE: f32 = 12.5;
         let letters = inks.at(self.town.at);
         let name = self.is_named.then_some(&*self.town.name);
-        let words = write_a_name_and_a_number(letters, name, self.temp.as_deref(), SIZE);
+        let words = write_a_name_and_a_number(letters, name, self.temp.as_deref());
         let words = if self.is_left_of_its_dot {
             words.pin(None, Some(-9.0), Some(8.0), None)
         } else {
-            words.absolute(7.0, -9.0)
+            words.absolute(FROM_A_TOWN_TO_ITS_NAME, -9.0)
         };
         pinned(camera, self.town.at)
             .key(format!("town {} {:.4}", self.town.name, self.town.at[0]))

@@ -82,20 +82,19 @@ impl Land<'_> {
     }
 
     pub fn coasts_and_borders(&self) -> Vec<u8> {
-        let [borders, disputed] = self.lines_between_countries();
-        self.traced(&[(self.coasts.as_ref(), u8::MAX), (borders.as_ref(), 150), (disputed.as_ref(), 70)])
+        self.traced([(self.coasts.clone(), u8::MAX)].into_iter().chain(self.borders_and_their_strengths()))
     }
 
     pub fn borders(&self) -> Vec<u8> {
-        let [borders, disputed] = self.lines_between_countries();
-        self.traced(&[(borders.as_ref(), 150), (disputed.as_ref(), 70)])
+        self.traced(self.borders_and_their_strengths())
     }
 
-    fn lines_between_countries(&self) -> [Option<Path>; 2] {
-        [&shapes().borders, &shapes().disputed_borders].map(|lines| outline(self.canvas, &[lines], Ends::Open))
+    fn borders_and_their_strengths(&self) -> [(Option<Path>, u8); 2] {
+        [(&shapes().borders, 150), (&shapes().disputed_borders, 70)]
+            .map(|(lines, strength)| (outline(self.canvas, &[lines], Ends::Open), strength))
     }
 
-    fn traced(&self, lines_and_strengths: &[(Option<&Path>, u8)]) -> Vec<u8> {
+    fn traced(&self, lines_and_strengths: impl IntoIterator<Item = (Option<Path>, u8)>) -> Vec<u8> {
         let one_point_wide = Stroke { width: self.canvas.scale, ..Stroke::default() };
         let mut strongest = self.mask();
         for (path, strength) in lines_and_strengths {
@@ -103,7 +102,7 @@ impl Land<'_> {
             let mut layer = self.mask();
             layer.fill_path(&line, FillRule::Winding, true, Transform::identity());
             for (strongest, &cover) in strongest.data_mut().iter_mut().zip(layer.data()) {
-                *strongest = (*strongest).max((u16::from(cover) * u16::from(*strength) / 255) as u8);
+                *strongest = (*strongest).max((u16::from(cover) * u16::from(strength) / 255) as u8);
             }
         }
         strongest.take()

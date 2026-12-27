@@ -1,7 +1,7 @@
 use super::Choice;
 use super::painter::ATLAS_CANVAS;
 use crate::map::world::Canvas;
-use crate::map::{Element, Fetched, Fields, Index, PieceId, Pieces, Style, TileId, Tiles, fetch_pieces};
+use crate::map::{Element, Fetched, Fields, Index, PieceId, Pieces, Style, Tile, TileId, Tiles, fetch_pieces};
 use crate::net::Error;
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
@@ -47,7 +47,7 @@ impl Stock {
 }
 
 impl super::Map {
-    fn tiles_wanted(&self, style: Style) -> Vec<TileId> {
+    pub(super) fn tiles_wanted(&self, style: Style) -> Vec<TileId> {
         let mut wanted = TileId::covering(style, &self.canvas_for_the_view());
         wanted.extend(TileId::covering(style, &ATLAS_CANVAS));
         wanted
@@ -63,6 +63,16 @@ impl super::Map {
             Some(Error::NotCovered) if is_probably_replaced => stock.listed_at = None,
             Some(error) => self.failed = Some(error),
             None => {}
+        }
+    }
+
+    pub(super) fn take_in(&mut self, id: TileId, tile: Result<Tile, Error>, style: Style) {
+        let wanted = self.tiles_wanted(style);
+        self.stock.on_the_way.tiles.remove(&id);
+        match tile {
+            Ok(tile) => self.stock.tiles.insert(id, tile, &wanted),
+            Err(error) if wanted.contains(&id) => self.failed = Some(error),
+            Err(_) => {}
         }
     }
 
@@ -158,15 +168,7 @@ impl State {
             let has_started = self.in_background_for_the_map(
                 "map tile",
                 move || id.fetch(),
-                move |s, tile, _| {
-                    let wanted = s.map.tiles_wanted(s.map_style());
-                    let stock = &mut s.map.stock;
-                    stock.on_the_way.tiles.remove(&id);
-                    match tile {
-                        Ok(tile) => stock.tiles.insert(id, tile, &wanted),
-                        Err(error) => s.map.failed = Some(error),
-                    }
-                },
+                move |s, tile, _| s.map.take_in(id, tile, s.map_style()),
             );
             if !has_started {
                 break;

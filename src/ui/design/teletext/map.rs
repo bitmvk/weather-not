@@ -1,11 +1,11 @@
 use super::{BLACK, BLUE, CYAN, GREEN, YELLOW};
 use crate::map::look::{Cell, Drawing, Edge, Grid, Lettering, Look, Paint, StandsOut, Terrain};
 use crate::ui::fonts::family;
-use crate::ui::palette::{Rgb, WHITE};
+use crate::ui::palette::{Rgb, WHITE, rgb};
 
 pub static LOOK: Look = Look {
     is_light: false,
-    land: BLACK,
+    land: BLACK_WITH_GREEN_POINTS_FROM_AFAR,
     water: BLACK,
     space_past_the_poles: BLACK,
     lettering: Lettering {
@@ -19,6 +19,7 @@ pub static LOOK: Look = Look {
     draw,
 };
 
+const BLACK_WITH_GREEN_POINTS_FROM_AFAR: Rgb = rgb(0x001B00);
 const BLOCK: [i64; 2] = [9, 10];
 
 #[derive(Clone, Copy)]
@@ -53,17 +54,7 @@ fn draw(terrain: &Terrain) -> Drawing {
     let grid = Grid::of(terrain, BLOCK);
     let has = |mask: &[u8], cell: Cell, least: f32| terrain.mean(mask, cell.corner, BLOCK) > least;
     let is_land = grid.fill(false, |cell| has(&terrain.land, cell, 0.5));
-    let [across, down] = grid.count();
-    let is_at_a_coast = |cell: Cell| {
-        let (column, row) = (cell.index % across, cell.index / across);
-        let beside = [
-            row * across + column.saturating_sub(1),
-            row * across + (column + 1).min(across - 1),
-            row.saturating_sub(1) * across + column,
-            (row + 1).min(down - 1) * across + column,
-        ];
-        beside.into_iter().any(|other| is_land[other] != is_land[cell.index])
-    };
+    let is_at_a_coast = |cell: Cell| grid.beside(cell).any(|other| is_land[other.index] != is_land[cell.index]);
     let blocks = grid.fill(Block::EMPTY, |cell| match (&terrain.streets, is_land[cell.index]) {
         (None, false) => Block::EMPTY,
         (None, true) if is_at_a_coast(cell) => Block::full(GREEN),

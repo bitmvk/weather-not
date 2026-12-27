@@ -12,17 +12,20 @@ use crate::ui::theme::Surface;
 use crate::weather::sun::Sun;
 use rune::{Color, El, el, row, text};
 
-const WIDTH_OF_AN_OUTLINE: f32 = 1.6;
+pub const SIZE_OF_A_NAME: f32 = 12.5;
+pub const WEIGHT_OF_A_NAME: f32 = 600.0;
+pub const FROM_A_TOWN_TO_ITS_NAME: f32 = 7.0;
+pub const SHADOW_FALLS_BY: [f32; 2] = [0.6, 0.9];
+pub const WIDTH_OF_AN_OUTLINE: f32 = 1.6;
 
 pub fn write(letters: &Lettering, words: &str, size: f32, weight: f32) -> El {
     stand_out(letters, words, unlined(letters, words, size, weight))
 }
 
-pub fn write_a_name_and_a_number(letters: &Lettering, name: Option<&str>, number: Option<&str>, size: f32) -> El {
-    const WEIGHT_OF_A_NAME: f32 = 600.0;
+pub fn write_a_name_and_a_number(letters: &Lettering, name: Option<&str>, number: Option<&str>) -> El {
     const WEIGHT_OF_A_NUMBER: f32 = 850.0;
     let words = [(name, WEIGHT_OF_A_NAME), (number, WEIGHT_OF_A_NUMBER)];
-    let words = words.into_iter().filter_map(|(words, weight)| Some(unlined(letters, words?, size, weight)));
+    let words = words.into_iter().filter_map(|(words, weight)| Some(unlined(letters, words?, SIZE_OF_A_NAME, weight)));
     let shape = name.or(number).unwrap_or_default();
     stand_out(letters, shape, row().gap(4.0).children(words))
 }
@@ -33,7 +36,8 @@ fn unlined(letters: &Lettering, words: &str, size: f32, weight: f32) -> El {
     let words = |color: Color| text(words.to_owned()).font(font).color(color);
     match letters.stands_out {
         StandsOut::ByItsShadow => {
-            let shadow = words(letters.around.alpha(0.85)).absolute(0.6, 0.9);
+            let [right, down] = SHADOW_FALLS_BY;
+            let shadow = words(letters.around.alpha(0.85)).absolute(right, down);
             el().child(shadow).child(words(letters.ink.into()))
         }
         StandsOut::ByItsOutline => {

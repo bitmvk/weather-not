@@ -1,7 +1,7 @@
 use super::*;
 use crate::appearance::Appearance;
 use crate::map::world::Canvas;
-use crate::map::{Ground, Site, TileId, Tiles};
+use crate::map::{Ground, Site, Source, TileId, Tiles};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::store::Settings;
 use crate::ui::design::DESIGNS;
@@ -440,6 +440,38 @@ fn photos_and_back_again_keep_the_theme() {
         rt.update(|s, _| s.show_the_map_on(Surface::Drawing));
         assert_eq!((rt.state.map_style(), &rt.state.settings.map_drawn_like), (before, &theme));
     }
+}
+
+#[test]
+fn the_makers_of_the_streets_are_named_while_their_streets_are_asked_for() {
+    let mut rt = open("map");
+    let credit = Some(Source::Streets.credit_owed_on_the_map());
+    let is_named = |rt: &Runtime<State>| rt.elements().iter().any(|e| e.text.as_deref() == credit);
+    for (theme, zoom, expected) in [
+        (DrawnLike::TheDesign, Camera::HOME_ZOOM, false),
+        (DrawnLike::TheDesign, 900_000.0, true),
+        (DrawnLike::Dark, 900_000.0, false),
+    ] {
+        rt.update(|s, _| {
+            s.draw_the_map_like(theme.clone());
+            s.look_at_the_map_from(zoom);
+        });
+        wait(&mut rt, 5);
+        assert_eq!(is_named(&rt), expected, "{theme:?} from {zoom}");
+    }
+}
+
+#[test]
+fn a_street_that_fails_to_come_matters_only_where_it_is_wanted() {
+    let mut rt = open("map");
+    rt.update(|s, _| s.look_at_the_map_from(900_000.0));
+    let streets_of_the_city = rt.state.map.tiles_wanted(Style::Street);
+    let map = &mut rt.state.map;
+    let offline = || Err(Error::Offline("no network".into()));
+    map.take_in(streets_of_the_city[0], offline(), Style::Night);
+    assert!(map.failed.is_none(), "the dark map wants no streets");
+    map.take_in(streets_of_the_city[0], offline(), Style::Street);
+    assert!(map.failed.is_some());
 }
 
 #[test]

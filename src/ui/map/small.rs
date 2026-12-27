@@ -1,4 +1,5 @@
 use super::camera::Camera;
+use super::marks::{FROM_A_TOWN_TO_ITS_NAME, SHADOW_FALLS_BY, SIZE_OF_A_NAME, WEIGHT_OF_A_NAME, WIDTH_OF_AN_OUTLINE};
 use super::names;
 use crate::map::look::{Edge, Lettering, StandsOut};
 use crate::map::webp::Picture;
@@ -55,21 +56,24 @@ pub fn draw(ground: &Ground) -> Picture {
 }
 
 fn write(picture: &mut PixmapMut, letters: &Lettering, name: &str, [x, y]: [f32; 2]) {
-    const SIZE: f32 = 12.5;
-    const RIGHT_OF_THE_TOWN: f32 = 7.0;
     const HALF_THE_HEIGHT_OF_A_LETTER: f32 = 0.35;
-    const WEIGHT: f32 = 600.0;
-    let size = SIZE * letters.times_the_size * PIXELS_TO_A_POINT;
-    let typeface = Typeface::of(fonts::that_has_every_letter_of(name, letters.font), WEIGHT.min(letters.heaviest));
-    let left = x + RIGHT_OF_THE_TOWN * PIXELS_TO_A_POINT;
-    let baseline = y + size * HALF_THE_HEIGHT_OF_A_LETTER;
-    let (Some(words), width) = typeface.write(name, size, [left, baseline]) else { return };
+    let size = SIZE_OF_A_NAME * letters.times_the_size * PIXELS_TO_A_POINT;
+    let font = fonts::that_has_every_letter_of(name, letters.font);
+    let typeface = Typeface::of(font, WEIGHT_OF_A_NAME.min(letters.heaviest));
+    let (Some(words), width) = typeface.write(name, size, [0.0, y + size * HALF_THE_HEIGHT_OF_A_LETTER]) else {
+        return;
+    };
+    let Some(left) = left_edge_of_a_name([x, y], [width, size], [picture.width(), picture.height()]) else { return };
+    let words = words.transform(Transform::from_translate(left, 0.0)).expect("a name that fits the picture");
     match letters.stands_out {
         StandsOut::ByItsShadow => {
-            let moved = Transform::from_translate(0.6 * PIXELS_TO_A_POINT, 0.9 * PIXELS_TO_A_POINT);
-            fill(picture, &words, letters.around, moved);
+            let [right, down] = SHADOW_FALLS_BY.map(|v| v * PIXELS_TO_A_POINT);
+            fill(picture, &words, letters.around, Transform::from_translate(right, down));
         }
-        StandsOut::ByItsOutline => outline(picture, &words, letters.around, 3.2 * PIXELS_TO_A_POINT),
+        StandsOut::ByItsOutline => {
+            let on_both_sides = 2.0 * WIDTH_OF_AN_OUTLINE * PIXELS_TO_A_POINT;
+            outline(picture, &words, letters.around, on_both_sides);
+        }
         StandsOut::OnAPlate { edge, padding, .. } => {
             let padding = padding * PIXELS_TO_A_POINT;
             let half = size * 0.65;
@@ -82,6 +86,14 @@ fn write(picture: &mut PixmapMut, letters: &Lettering, name: &str, [x, y]: [f32;
         }
     }
     fill(picture, &words, letters.ink, Transform::identity());
+}
+
+fn left_edge_of_a_name([x, y]: [f32; 2], [width, height]: [f32; 2], picture: [u32; 2]) -> Option<f32> {
+    let away = FROM_A_TOWN_TO_ITS_NAME * PIXELS_TO_A_POINT;
+    let [right_edge, bottom_edge] = picture.map(|v| v as f32);
+    let left = x + away;
+    let is_whole = left >= away && left + width + away <= right_edge && y >= height && y + height <= bottom_edge;
+    is_whole.then_some(left)
 }
 
 fn paint(Rgb([r, g, b]): Rgb) -> Paint<'static> {
@@ -97,4 +109,18 @@ fn fill(picture: &mut PixmapMut, path: &Path, color: Rgb, moved: Transform) {
 fn outline(picture: &mut PixmapMut, path: &Path, color: Rgb, width: f32) {
     let stroke = Stroke { width, line_join: LineJoin::Round, ..Stroke::default() };
     picture.stroke_path(path, &paint(color), &stroke, Transform::identity(), None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_that_does_not_fit_beside_its_town_is_left_out() {
+        let place = |x: f32, y: f32| left_edge_of_a_name([x, y], [100.0, 20.0], [400, 300]);
+        assert_eq!(place(200.0, 150.0), Some(214.0));
+        assert_eq!(place(350.0, 150.0), None);
+        assert_eq!(place(200.0, 295.0), None);
+        assert_eq!(place(-20.0, 150.0), None);
+    }
 }
