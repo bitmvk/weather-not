@@ -70,15 +70,15 @@ pub fn unpack(file: &'static [u8]) -> Picture {
     webp::unpack(file).expect("a picture that ships with the app")
 }
 
-fn drawn_in_the_background(draw: impl FnOnce() -> Picture + Send + 'static) -> Pixels {
+pub fn drawn_in_the_background(draw: impl FnOnce() -> Picture + Send + 'static) -> Pixels {
     let pixels = Pixels::new();
     let shown = pixels.clone();
     let draw = move || {
         let picture = draw();
         shown.set(picture.width as u32, picture.height as u32, picture.into_rgba());
     };
-    if let Err(error) = rune::task::spawn("small picture", draw) {
-        eprintln!("small picture: {error}");
+    if let Err(error) = rune::task::spawn("picture", draw) {
+        eprintln!("picture: {error}");
     }
     pixels
 }

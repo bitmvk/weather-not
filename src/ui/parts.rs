@@ -196,8 +196,12 @@ impl Icon {
     pub fn draw(self, size: f32, color: impl Into<Color>) -> El {
         let shape =
             Shape::new().stroke_svg(self.path(), self.thickness(), LineCap::Round, color.into()).view_box(GRID, GRID);
-        canvas(shape).size(size, size)
+        small_drawing(shape, [size, size])
     }
+}
+
+pub fn small_drawing(shape: Shape, [wide, tall]: [f32; 2]) -> El {
+    canvas(shape).size(wide, tall).cache()
 }
 
 pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
@@ -210,7 +214,7 @@ pub fn storm_mark(size: f32, is_south: bool, ink: Rgb, around: Rgb) -> El {
             shape = shape.stroke_with(points, part.closed, width, LineCap::Round, color);
         }
     }
-    canvas(shape.view_box(GRID, GRID)).size(size, size)
+    small_drawing(shape.view_box(GRID, GRID), [size, size])
 }
 
 pub fn sun_on_the_horizon(ink: Rgb) -> El {
@@ -223,7 +227,7 @@ pub fn sun_on_the_horizon_in(ink: Rgb, wide: f32) -> El {
         .fill_svg("M4 10A4 4 0 0 1 12 10Z", ink)
         .stroke_svg("M0.5 10.5H15.5M8 0.5V3M1.5 3.500L3 5M14.5 3.500L13 5", 1.5, LineCap::Round, ink)
         .view_box(16.0, 12.0);
-    canvas(shape).size(wide, wide * 0.75)
+    small_drawing(shape, [wide, wide * 0.75])
 }
 
 pub fn wind_arrow(from: DegreesFromNorth, color: Rgb) -> El {
@@ -231,7 +235,7 @@ pub fn wind_arrow(from: DegreesFromNorth, color: Rgb) -> El {
     let (sin, cos) = towards.to_radians().sin_cos();
     let turn = |[x, y]: [f32; 2]| [6.5 + x * cos - y * sin, 6.5 + x * sin + y * cos];
     let points = [[0.0, -6.0], [4.0, 5.0], [0.0, 2.5], [-4.0, 5.0]].map(turn).to_vec();
-    canvas(Shape::new().fill(points, color.into())).size(13.0, 13.0)
+    small_drawing(Shape::new().fill(points, color.into()), [13.0, 13.0])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -290,5 +294,5 @@ pub fn sky_icon_in(inks: SkyInks, sky: Sky, is_dark: bool, size: f32) -> El {
             shape.fill_svg(CLOUD, cloud).fill_svg("M10.5 11.5L6.500 16.500H9.500L8.500 19.800L13 14.500H10Z", gold)
         }
     };
-    canvas(shape.view_box(20.0, 20.0)).size(size, size)
+    small_drawing(shape.view_box(20.0, 20.0), [size, size])
 }

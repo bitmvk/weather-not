@@ -1,8 +1,8 @@
-use super::parts::{family, style};
+use super::parts::{family, small_drawing, style};
 use crate::barry::SplitMix64;
 use rune::text::measure;
 use rune::tok::TextStyle;
-use rune::{Color, Curve, Easing, Edge, El, LineCap, Shape, Transition, canvas, col, el, row, text};
+use rune::{Color, Curve, Easing, Edge, El, LineCap, Shape, Transition, col, el, row, text};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Flourish {
@@ -212,7 +212,7 @@ impl Hand {
             .size(width + 12.0, 50.0)
             .opacity(0.72)
             .child(text(guess).font(self.font(SIZE, 1.0)).color(ink))
-            .child(canvas(strokes).absolute(0.0, 4.0).size(width, 40.0));
+            .child(small_drawing(strokes, [width, 40.0]).absolute(0.0, 4.0));
         appears_as_if_being_written(guess, 0.0)
     }
 
@@ -224,7 +224,7 @@ impl Hand {
             Flourish::Scratch => ("M4 8L250 3L18 17L240 13L60 26", 5.0),
         };
         let stroke = Shape::new().stroke_svg(path, pen, LineCap::Round, ink).view_box(266.0, HEIGHT);
-        Some(canvas(stroke).size(width, HEIGHT))
+        Some(small_drawing(stroke, [width, HEIGHT]))
     }
 
     fn letters(&self, line: &str, size: f32, ink: Color, random: &mut SplitMix64) -> El {

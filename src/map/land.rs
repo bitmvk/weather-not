@@ -111,13 +111,12 @@ impl Land<'_> {
 
 fn outline(canvas: &Canvas, groups: &[&Vec<Line>], ends: Ends) -> Option<Path> {
     let Edges { left, top, right, bottom } = canvas.edges();
-    let [left, top, right, bottom] = [left, top, right, bottom].map(|v| v as f32);
     let mut outline = Outline::new(ends);
-    for turn in EVERY_COPY_IN_REACH.map(|turn| turn as f32) {
+    for turn in EVERY_COPY_IN_REACH {
         for line in groups.iter().copied().flatten() {
-            let ([x0, y0], [x1, y1]) = (line.least, line.most);
+            let [[x0, y0], [x1, y1]] = [line.least, line.most].map(|at| at.map(f64::from));
             if x1 + turn >= left && x0 + turn <= right && y1 >= top && y0 <= bottom {
-                outline.add(line.points.iter().map(|[x, y]| canvas.pixel([f64::from(x + turn), f64::from(*y)])));
+                outline.add(line.points.iter().map(|[x, y]| canvas.exact_pixel([f64::from(*x) + turn, f64::from(*y)])));
             }
         }
     }

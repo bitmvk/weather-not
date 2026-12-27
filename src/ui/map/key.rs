@@ -2,11 +2,11 @@ use super::Panel;
 use crate::map::scale::{heat_part, wind_part};
 use crate::map::{By, Element, Kind, Layer, legend};
 use crate::ui::app::State;
-use crate::ui::parts::{FeltPress, Icon, Slides};
+use crate::ui::parts::{FeltPress, Icon, Slides, small_drawing};
 use crate::ui::theme::Theme;
 use crate::units::{Celsius, KilometresPerHour, Units, UnixSeconds};
 use crate::weather::HOUR;
-use rune::{Edge, El, LineCap, Shape, canvas, col, el, row};
+use rune::{Edge, El, LineCap, Shape, col, el, row};
 use std::ops::Range;
 
 const LEAST_WIDTH: f32 = 176.0;
@@ -138,7 +138,7 @@ fn colors(s: &State, t: &Theme, parts: Range<f32>, width: f32) -> El {
     let shape = (0..STEPS).fold(Shape::new(), step);
     el().size(width, HEIGHT)
         .clip_rounded(HEIGHT / 2.0)
-        .child(canvas(shape).size(width, HEIGHT))
+        .child(small_drawing(shape, [width, HEIGHT]))
         .children(t.uneven_edges_of_a_picture("scale", t.panel_over_the_map))
 }
 

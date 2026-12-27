@@ -3,10 +3,10 @@ use super::page::round_button;
 use super::{Map, Panel, day_in_short};
 use crate::map::{Fix, Layer, Storm};
 use crate::ui::app::State;
-use crate::ui::parts::{FeltPress, Icon, Slides};
+use crate::ui::parts::{FeltPress, Icon, Slides, small_drawing};
 use crate::ui::theme::{Surface, Theme};
 use crate::units::{Kilometres, UnixSeconds, compass};
-use rune::{Edge, El, LineCap, ScrollSpec, Shape, Tx, canvas, col, el, row};
+use rune::{Edge, El, LineCap, ScrollSpec, Shape, Tx, col, el, row};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
@@ -150,7 +150,7 @@ pub fn card(s: &State, t: &Theme, width: f32) -> Option<El> {
 fn sample_of_a_line(t: &Theme, dashes: &[[f32; 2]], words: &str) -> El {
     let dash =
         |shape: Shape, [from, to]: &[f32; 2]| shape.line([*from, 1.5], [*to, 1.5], 2.0, LineCap::Butt, t.ink.into());
-    let line = canvas(dashes.iter().fold(Shape::new(), dash)).size(21.0, 3.0);
+    let line = small_drawing(dashes.iter().fold(Shape::new(), dash), [21.0, 3.0]);
     row().gap(5.0).items_center().child(line).child(t.smallest_print(words))
 }
 

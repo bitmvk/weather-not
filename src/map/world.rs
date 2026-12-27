@@ -80,9 +80,13 @@ impl Canvas {
     }
 
     pub fn pixel(&self, at: Point) -> [f32; 2] {
+        self.exact_pixel(at).map(|v| v as f32)
+    }
+
+    pub fn exact_pixel(&self, at: Point) -> [f64; 2] {
         std::array::from_fn(|i| {
             let points = (at[i] - self.view.center[i]) * self.view.zoom + f64::from(self.size[i]) / 2.0;
-            points as f32 * self.scale
+            points * f64::from(self.scale)
         })
     }
 
@@ -97,8 +101,13 @@ impl Canvas {
     }
 
     pub fn corner_pixels_of_copies(&self, square: Square) -> [[[f32; 2]; 2]; 3] {
+        self.exact_corner_pixels_of_copies(square).map(|corners| corners.map(|corner| corner.map(|v| v as f32)))
+    }
+
+    pub fn exact_corner_pixels_of_copies(&self, square: Square) -> [[[f64; 2]; 2]; 3] {
         let Square { corner: [left, top], side } = square;
-        EVERY_COPY_IN_REACH.map(|turn| [self.pixel([left + turn, top]), self.pixel([left + turn + side, top + side])])
+        EVERY_COPY_IN_REACH
+            .map(|turn| [[left + turn, top], [left + turn + side, top + side]].map(|corner| self.exact_pixel(corner)))
     }
 }
 

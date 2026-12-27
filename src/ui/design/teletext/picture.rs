@@ -1,8 +1,9 @@
 use super::{BLUE, CYAN, GREEN, RED, WHITE, YELLOW};
 use crate::ui::palette::Rgb;
+use crate::ui::parts::small_drawing;
 use crate::units::{Celsius, Extent};
 use crate::weather::Sky;
-use rune::{El, Shape, canvas};
+use rune::{El, Shape};
 
 const BLOCKS_ACROSS: usize = 16;
 const BLOCKS_DOWN: usize = 12;
@@ -41,7 +42,7 @@ pub fn weather(sky: Sky, is_dark: bool, block: f32) -> El {
         }
     }
     let [width, height] = size_of_the_weather(block);
-    canvas(shape).size(width, height)
+    small_drawing(shape, [width, height])
 }
 
 fn color_of(letter: u8) -> Option<Rgb> {
@@ -164,7 +165,7 @@ pub fn rain(millimetres_per_hour: &[f32], [width, height]: [f32; 2]) -> El {
             shape = shape.rounded_rect(block, 0.0, color.into());
         }
     }
-    canvas(shape).size(width, height)
+    small_drawing(shape, [width, height])
 }
 
 const BLOCKS_OF_A_BAR: usize = 14;
@@ -183,7 +184,7 @@ pub fn bar_from_to(from: Celsius, to: Celsius, span: Extent, [width, height]: [f
         let block = [i as f32 * wide, (height - tall) / 2.0, wide - GAP_BETWEEN_BLOCKS_OF_A_BAR, tall];
         shape = shape.rounded_rect(block, 0.0, color.into());
     }
-    canvas(shape).size(width, height)
+    small_drawing(shape, [width, height])
 }
 
 #[cfg(test)]

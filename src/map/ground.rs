@@ -1,10 +1,11 @@
 use super::Style;
 use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
-use super::look::Terrain;
+use super::look::{EarlierDrawing, Terrain};
 use super::street::{self, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
 use crate::ui::palette::Rgb;
+use std::sync::Arc;
 use tiny_skia::PixmapMut;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,13 +31,22 @@ pub(super) enum OverTheWeather {
 
 impl Ground {
     pub fn new(site: Site, tiles: &[Placed]) -> Ground {
+        Ground::draw(site, tiles, None)
+    }
+
+    pub fn helped_by(earlier: &Arc<Ground>, site: Site, tiles: &[Placed]) -> Ground {
+        let earlier = EarlierDrawing::that_helps_with(&site, earlier);
+        Ground::draw(site, tiles, earlier)
+    }
+
+    fn draw(site: Site, tiles: &[Placed], earlier: Option<EarlierDrawing>) -> Ground {
         assert!(tiles.iter().map(|(id, _)| id).eq(&site.tiles), "a ground is drawn with the tiles of its site");
         let land = Land::on(&site.canvas);
         let streets = street_tiles(tiles);
         let towns_of_tiles = towns(&streets);
         let (base, over_the_weather) = match site.style {
             Style::Designed(look) if site.has_outlines => {
-                let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets));
+                let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets, earlier));
                 (drawing.under_the_weather, OverTheWeather::Drawn(drawing.over_the_weather))
             }
             style => {
@@ -147,7 +157,6 @@ mod tests {
     use super::super::tiles::Source;
     use super::super::world::{View, world};
     use super::*;
-    use std::sync::Arc;
 
     #[test]
     fn a_photo_lands_on_its_place() {

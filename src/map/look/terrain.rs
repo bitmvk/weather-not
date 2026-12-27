@@ -1,3 +1,4 @@
+use super::EarlierDrawing;
 use super::Smooth;
 use super::distance::DistanceInCells;
 use crate::map::land::Land;
@@ -15,10 +16,16 @@ pub struct Terrain {
     pub land: Vec<u8>,
     pub borders: Vec<u8>,
     pub streets: Option<Streets>,
+    pub earlier: Option<EarlierDrawing>,
 }
 
 impl Terrain {
-    pub fn new(canvas: &Canvas, land: &Land, tiles: &[(TileId, &StreetTile)]) -> Terrain {
+    pub fn new(
+        canvas: &Canvas,
+        land: &Land,
+        tiles: &[(TileId, &StreetTile)],
+        earlier: Option<EarlierDrawing>,
+    ) -> Terrain {
         let (land, borders) = (land.cover(), land.borders());
         let edges = canvas.edges();
         let pixels_around_the_world = canvas.view.zoom * f64::from(canvas.scale);
@@ -29,6 +36,7 @@ impl Terrain {
             land,
             borders,
             streets: None,
+            earlier,
         };
         if !tiles.is_empty() {
             terrain.streets = Some(Streets::on(canvas, tiles, &mut terrain.land, &mut terrain.borders));

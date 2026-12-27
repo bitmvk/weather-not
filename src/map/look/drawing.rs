@@ -42,10 +42,20 @@ impl Drawing {
         let mut both = vec![([0; 4], [0; 4]); width * height];
         in_parallel_bands(&mut both, width, |first_row, band| {
             for (i, row) in band.chunks_exact_mut(width).enumerate() {
-                for (x, pixel) in row.iter_mut().enumerate() {
-                    let (under, Paint { color, cover }) = paint(x, first_row + i);
+                let y = first_row + i;
+                let still_good = terrain.earlier.as_ref().and_then(|earlier| earlier.row(y));
+                let columns_still_good = still_good.as_ref().map_or(0..0, |row| row.columns.clone());
+                if let Some(good) = still_good {
+                    let earlier = good.under_the_weather.iter().zip(good.over_the_weather);
+                    row[good.columns]
+                        .iter_mut()
+                        .zip(earlier)
+                        .for_each(|(pixel, (under, over))| *pixel = (*under, *over));
+                }
+                for x in (0..columns_still_good.start).chain(columns_still_good.end..width) {
+                    let (under, Paint { color, cover }) = paint(x, y);
                     let ([r, g, b], [over_r, over_g, over_b]) = (under.bytes(), color.bytes());
-                    *pixel = ([r, g, b, u8::MAX], [over_r, over_g, over_b, (cover.clamp(0.0, 1.0) * 255.0) as u8]);
+                    row[x] = ([r, g, b, u8::MAX], [over_r, over_g, over_b, (cover.clamp(0.0, 1.0) * 255.0) as u8]);
                 }
             }
         });

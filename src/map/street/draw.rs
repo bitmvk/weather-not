@@ -182,13 +182,14 @@ fn uncover(cover: &mut Mask, ground: Rect) {
 }
 
 fn outline(canvas: &Canvas, square: Square, shapes: &[Vec<[f32; 2]>], ends: Ends) -> Option<Path> {
-    let [right_edge, bottom_edge] = canvas.pixels().map(|v| v as f32);
-    let side = (square.side * canvas.view.zoom) as f32 * canvas.scale;
+    let [right_edge, bottom_edge] = canvas.pixels().map(f64::from);
+    let side = square.side * canvas.view.zoom * f64::from(canvas.scale);
     let mut outline = Outline::new(ends);
-    for [[x0, y0], _] in canvas.corner_pixels_of_copies(square) {
-        let is_far_off = |start: f32, end: f32| start > end + side || start + side < -side;
+    for [[x0, y0], _] in canvas.exact_corner_pixels_of_copies(square) {
+        let is_far_off = |start: f64, end: f64| start > end + side || start + side < -side;
         if !is_far_off(x0, right_edge) && !is_far_off(y0, bottom_edge) {
-            shapes.iter().for_each(|shape| outline.add(shape.iter().map(|[x, y]| [x0 + x * side, y0 + y * side])));
+            let pixel = |[x, y]: &[f32; 2]| [x0 + f64::from(*x) * side, y0 + f64::from(*y) * side];
+            shapes.iter().for_each(|shape| outline.add(shape.iter().map(pixel)));
         }
     }
     outline.finish()

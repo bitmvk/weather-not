@@ -1,5 +1,6 @@
 use crate::net::Error;
 use image_webp::{DecodingError, WebPDecoder};
+use rune::Pixels;
 use std::io::Cursor;
 
 pub struct Picture {
@@ -15,6 +16,10 @@ impl Picture {
             4 => self.bytes,
             _ => self.bytes.as_chunks::<3>().0.iter().flat_map(|&[r, g, b]| [r, g, b, u8::MAX]).collect(),
         }
+    }
+
+    pub fn into_pixels(self) -> Pixels {
+        Pixels::from_rgba(self.width as u32, self.height as u32, self.into_rgba())
     }
 }
 

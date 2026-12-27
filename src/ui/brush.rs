@@ -128,6 +128,7 @@ impl Painting {
         thread_local!(static DRAWN: RefCell<LastUsed<(Painting, [f32; 2]), Shape>> =
             const { RefCell::new(LastUsed::at_most(MORE_THAN_ANY_PAGE_SHOWS)) });
         el.shape_with(move |size, _| DRAWN.with_borrow_mut(|drawn| drawn.get(&(self, size), |_| self.drawn(size))))
+            .cache()
     }
 
     fn drawn(self, size: [f32; 2]) -> Shape {

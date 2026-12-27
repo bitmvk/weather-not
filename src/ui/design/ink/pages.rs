@@ -17,6 +17,7 @@ use crate::ui::design::kept::Kept;
 use crate::ui::design::rhythm::{FindWhetherItIsOutOfSight, tell_when_the_top_is_out_of_sight};
 use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::Screen;
+use crate::ui::design::small_pictures::drawn_in_the_background;
 use crate::ui::design::{
     Home, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
     severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
@@ -41,11 +42,16 @@ pub struct Scenery {
 
 impl Scenery {
     fn street(&self, sight: &Sight) -> Rc<Pixels> {
-        self.drawing.get(&Drawing::under(sight), |drawing| drawing.pixels())
+        self.drawing.get(&Drawing::under(sight), |&drawing| drawn_in_the_background(move || drawing.picture()))
     }
 
     pub fn roofs(&self) -> Rc<Pixels> {
-        self.roofs.get(&(), |()| street::roofs())
+        self.roofs.get(&(), |()| drawn_in_the_background(street::roofs))
+    }
+
+    pub fn is_drawn(&self) -> bool {
+        let is_drawn = |pixels: &Pixels| pixels.size() != (0, 0);
+        self.drawing.all(is_drawn) && self.roofs.all(is_drawn)
     }
 }
 

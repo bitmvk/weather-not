@@ -1,6 +1,6 @@
 use super::look::{INK, PAPER};
 use crate::interpolation::lerp;
-use crate::map::webp;
+use crate::map::webp::{self, Picture};
 use crate::ui::design::sight::{Sight, Weather};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::shader::{Parameters, Source};
@@ -52,7 +52,7 @@ impl Drawing {
         }
     }
 
-    pub fn pixels(self) -> Pixels {
+    pub fn picture(self) -> Picture {
         let file: &[u8] = match self {
             Drawing::Sunny => include_bytes!("../../../../assets/ink/sunny.webp"),
             Drawing::Dull => include_bytes!("../../../../assets/ink/dull.webp"),
@@ -70,16 +70,16 @@ impl Drawing {
     }
 }
 
-pub fn roofs() -> Pixels {
+pub fn roofs() -> Picture {
     unpacked(include_bytes!("../../../../assets/ink/roofs.webp"))
 }
 
-fn unpacked(file: &[u8]) -> Pixels {
+fn unpacked(file: &[u8]) -> Picture {
     let picture = webp::unpack(file).expect("a drawing that ships with the app");
     let (dots, _) = picture.bytes.as_chunks::<3>();
     let (pairs, _) = dots.as_chunks::<2>();
-    let rgba = pairs.iter().flat_map(|&pair| texel_of_two_dots(pair)).collect();
-    Pixels::from_rgba(picture.width as u32 / 2, picture.height as u32, rgba)
+    let bytes = pairs.iter().flat_map(|&pair| texel_of_two_dots(pair)).collect();
+    Picture { width: picture.width / 2, height: picture.height, channels: 4, bytes }
 }
 
 const SHADES_AFTER_THE_FIRST: u32 = 60;

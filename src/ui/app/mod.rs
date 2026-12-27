@@ -305,7 +305,7 @@ impl State {
     }
 
     pub fn has_every_picture(&self) -> bool {
-        !self.is_map_incomplete() && self.small_pictures.are_all_drawn()
+        !self.is_map_incomplete() && self.small_pictures.are_all_drawn() && self.ink.is_drawn()
     }
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {

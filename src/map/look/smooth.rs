@@ -1,3 +1,4 @@
+use super::earlier::PIXELS_BETWEEN_PLACES_A_DRAWING_CAN_START_AT;
 use crate::interpolation::lerp;
 use crate::map::bands::{filled_in_parallel, in_parallel_bands};
 
@@ -9,6 +10,10 @@ pub struct Smooth {
 
 impl Smooth {
     pub fn over(pixels: [usize; 2], pixels_apart: usize, value: impl Fn(f32, f32) -> f32 + Sync) -> Smooth {
+        assert!(
+            PIXELS_BETWEEN_PLACES_A_DRAWING_CAN_START_AT.is_multiple_of(pixels_apart),
+            "an earlier drawing has its values at other places"
+        );
         let size = pixels.map(|v| v.div_ceil(pixels_apart) + 1);
         let middle = |i: usize| (i * pixels_apart) as f32 + Smooth::from_a_cell_to_its_middle(pixels_apart);
         let values = filled_in_parallel(0.0, size, |x, y| value(middle(x), middle(y)));

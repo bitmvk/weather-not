@@ -718,8 +718,18 @@ fn time_every_ground() {
             wanted.iter().for_each(|&id| tiles.insert(id, id.fetch().expect("a network"), &wanted));
             let tiles = tiles.best_from_the_coarsest(&wanted);
             let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
-            let draw = || drop(Ground::new(Site { canvas, style, tiles: ids.clone(), has_outlines: true }, &tiles));
-            println!("{place};{};{:.1}", map.name, median_of_the_time_it_takes(7, draw).as_secs_f64() * 1e3);
+            let site = |points_moved: f64| {
+                let [x, y] = canvas.view.center;
+                let view = View { center: [x + points_moved / zoom, y + points_moved / zoom], zoom };
+                let canvas = Canvas { view, ..canvas }.starting_where_a_drawing_can_start();
+                Site { canvas, style, tiles: ids.clone(), has_outlines: true }
+            };
+            let earlier = Arc::new(Ground::new(site(0.0), &tiles));
+            let anew = || drop(Ground::new(site(46.0), &tiles));
+            let helped = || drop(Ground::helped_by(&earlier, site(46.0), &tiles));
+            let [anew, helped] = [median_of_the_time_it_takes(5, anew), median_of_the_time_it_takes(5, helped)]
+                .map(|t| t.as_secs_f64() * 1e3);
+            println!("{place};{};{anew:.1};{helped:.1}", map.name);
         }
     }
 }

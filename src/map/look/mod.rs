@@ -1,11 +1,13 @@
 mod distance;
 mod drawing;
+mod earlier;
 mod grid;
 mod lettering;
 mod smooth;
 mod terrain;
 
 pub use drawing::{Drawing, Paint, rises, stripe, width_of_a_line};
+pub use earlier::EarlierDrawing;
 pub use grid::{Cell, Grid};
 pub use lettering::{Edge, Lettering, StandsOut};
 pub use smooth::Smooth;

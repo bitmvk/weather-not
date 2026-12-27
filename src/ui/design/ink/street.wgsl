@@ -185,6 +185,10 @@ fn sky_over_the_street(p: vec2<f32>, q: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
+    let is_unpacked = u_rune.tex[0].atlas_uv.z > 0.0;
+    if (!is_unpacked) {
+        return rune_from_srgb(vec4<f32>(three(INK), 1.0));
+    }
     let from_the_corner = in.uv * u_rune.pixel_size / pixels_per_point();
     let p = from_the_corner + vec2<f32>(rune_param(SEEN_FROM), rune_param(SEEN_FROM + 1u));
     let q = from_the_corner + vec2<f32>(rune_param(DRAWN_FROM), rune_param(DRAWN_FROM + 1u));

@@ -1,6 +1,7 @@
 use crate::ui::palette::Rgb;
+use crate::ui::parts::small_drawing;
 use crate::units::ZeroToOne;
-use rune::{El, Shape, canvas};
+use rune::{El, Shape};
 use std::f32::consts::TAU;
 
 const POINTS: usize = 180;
@@ -28,5 +29,5 @@ impl Outline {
 }
 
 pub fn filled(outline: Outline, size: f32, color: Rgb) -> El {
-    canvas(Shape::new().fill(outline.around([size / 2.0; 2], size), color.into())).size(size, size)
+    small_drawing(Shape::new().fill(outline.around([size / 2.0; 2], size), color.into()), [size, size])
 }

@@ -74,7 +74,7 @@ enum On {
 struct Order {
     site: Site,
     tiles: Vec<Placed>,
-    ground_that_will_do: Option<Arc<Ground>>,
+    earlier_ground: Option<Arc<Ground>>,
     weather: Option<WeatherAtHand>,
     packed: Vec<(Element, PackedMoment)>,
     fields: Fields,
@@ -88,8 +88,12 @@ struct Finished {
 
 impl Order {
     fn carry_out(self) -> Finished {
-        let Order { site, tiles, ground_that_will_do, weather, packed, fields } = self;
-        let ground = ground_that_will_do.unwrap_or_else(|| Arc::new(Ground::new(site, &tiles)));
+        let Order { site, tiles, earlier_ground, weather, packed, fields } = self;
+        let ground = match earlier_ground {
+            Some(same) if same.site == site => same,
+            Some(earlier) => Arc::new(Ground::helped_by(&earlier, site, &tiles)),
+            None => Arc::new(Ground::new(site, &tiles)),
+        };
         let (mut moments, mut unreadable) = (Vec::new(), Vec::new());
         for (element, packed) in packed {
             match fields.unpack(&packed) {
@@ -109,7 +113,7 @@ impl Map {
     pub fn canvas_for_the_view(&self) -> Canvas {
         let to_an_even_number = |points: f32| (points / 2.0).round() * 2.0;
         let size = std::array::from_fn(|i| to_an_even_number(self.camera.size[i] * LARGER_THAN_THE_SCREEN[i]));
-        Canvas { view: self.camera.view, size, scale: PIXELS_TO_A_POINT }
+        Canvas { view: self.camera.view, size, scale: PIXELS_TO_A_POINT }.starting_where_a_drawing_can_start()
     }
 
     pub(super) fn is_picture_of_the_time_shown(&self, choice: Choice) -> bool {
@@ -192,13 +196,13 @@ impl Map {
     ) -> Option<Order> {
         let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(choice.style, &canvas));
         let site = Site { canvas, style: choice.style, tiles: tiles.iter().map(|(id, _)| *id).collect(), has_outlines };
-        let same_ground = print.painted.as_ref().filter(|painted| painted.ground.site == site);
-        if same_ground.is_some_and(|painted| painted.weather == weather) {
+        let painted = print.painted.as_ref();
+        if painted.is_some_and(|painted| painted.ground.site == site && painted.weather == weather) {
             return None;
         }
         let packed = weather.as_ref().map_or(Vec::new(), |weather| self.pack(weather, &canvas));
-        let ground_that_will_do = same_ground.map(|painted| painted.ground.clone());
-        Some(Order { site, tiles, ground_that_will_do, weather, packed, fields: self.stock.fields.clone() })
+        let earlier_ground = painted.map(|painted| painted.ground.clone());
+        Some(Order { site, tiles, earlier_ground, weather, packed, fields: self.stock.fields.clone() })
     }
 
     fn pack(&self, weather: &WeatherAtHand, canvas: &Canvas) -> Vec<(Element, PackedMoment)> {

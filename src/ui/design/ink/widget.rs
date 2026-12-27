@@ -58,7 +58,7 @@ fn emblem(look: &widget::Look, sight: &Sight, reading: Reading, [wide, tall]: [f
     let window = WindowOnTheStreet {
         size: [wide.min(street::WIDE * zoom), tall],
         zoom,
-        drawing: &Drawing::under(sight).pixels(),
+        drawing: &Drawing::under(sight).picture().into_pixels(),
         is_moving: false,
         brush: BRUSH.without_dry_hairs(),
     };
