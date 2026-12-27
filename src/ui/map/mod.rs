@@ -233,8 +233,9 @@ impl State {
 
     pub fn is_map_incomplete(&self) -> bool {
         let map = &self.map;
-        let can_be_completed = self.pages.last() == Some(&Page::Map) && map.failed.is_none();
-        can_be_completed && (map.picture.is_awaited() || map.atlas.is_awaited() || map.stock.awaits_a_download())
+        let is_shown = self.pages.last() == Some(&Page::Map);
+        let awaits_the_network = map.failed.is_none() && (map.atlas.is_awaited() || map.stock.awaits_a_download());
+        is_shown && (map.picture.is_awaited() || awaits_the_network)
     }
 
     pub fn show_map(&mut self, kind: Kind) {
