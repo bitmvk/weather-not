@@ -127,18 +127,26 @@ fn photo(file: &[u8]) -> Result<Tile, Error> {
 pub type Placed = (TileId, Arc<Tile>);
 
 #[derive(Default)]
-pub struct Tiles(HashMap<TileId, Arc<Tile>>);
+pub struct Tiles {
+    here: HashMap<TileId, Arc<Tile>>,
+    changes: usize,
+}
 
 impl Tiles {
+    pub fn changes(&self) -> usize {
+        self.changes
+    }
+
     pub fn insert(&mut self, id: TileId, tile: Tile, wanted: &[TileId]) {
-        if self.0.len() >= MOST_KEPT {
-            self.0.retain(|id, _| wanted.contains(id));
+        if self.here.len() >= MOST_KEPT {
+            self.here.retain(|id, _| wanted.contains(id));
         }
-        self.0.insert(id, Arc::new(tile));
+        self.here.insert(id, Arc::new(tile));
+        self.changes += 1;
     }
 
     pub fn contains(&self, id: TileId) -> bool {
-        self.0.contains_key(&id)
+        self.here.contains_key(&id)
     }
 
     pub fn best_from_the_coarsest(&self, wanted: &[TileId]) -> Vec<Placed> {
@@ -146,7 +154,7 @@ impl Tiles {
         for &id in wanted {
             let mut upwards = std::iter::successors(Some(id), |id| id.above());
             let found = upwards.find_map(|id| {
-                let tile = self.0.get(&id).filter(|tile| !matches!(***tile, Tile::NotThisDeep))?;
+                let tile = self.here.get(&id).filter(|tile| !matches!(***tile, Tile::NotThisDeep))?;
                 Some((id, tile.clone()))
             });
             best.extend(found.filter(|(id, _)| best.iter().all(|(other, _)| other != id)));

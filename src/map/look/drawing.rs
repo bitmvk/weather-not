@@ -38,24 +38,16 @@ impl Paint {
 
 impl Drawing {
     pub fn pixel_by_pixel(terrain: &Terrain, paint: impl Fn(usize, usize) -> (Rgb, Paint) + Sync) -> Drawing {
-        let [width, height] = terrain.size;
-        let mut both = vec![([0; 4], [0; 4]); width * height];
+        let [columns, rows] = &terrain.shown;
+        let width = columns.len();
+        let mut both = vec![([0; 4], [0; 4]); width * rows.len()];
         in_parallel_bands(&mut both, width, |first_row, band| {
             for (i, row) in band.chunks_exact_mut(width).enumerate() {
-                let y = first_row + i;
-                let still_good = terrain.earlier.as_ref().and_then(|earlier| earlier.row(y));
-                let columns_still_good = still_good.as_ref().map_or(0..0, |row| row.columns.clone());
-                if let Some(good) = still_good {
-                    let earlier = good.under_the_weather.iter().zip(good.over_the_weather);
-                    row[good.columns]
-                        .iter_mut()
-                        .zip(earlier)
-                        .for_each(|(pixel, (under, over))| *pixel = (*under, *over));
-                }
-                for x in (0..columns_still_good.start).chain(columns_still_good.end..width) {
+                let y = rows.start + first_row + i;
+                for (x, pixel) in columns.clone().zip(row) {
                     let (under, Paint { color, cover }) = paint(x, y);
                     let ([r, g, b], [over_r, over_g, over_b]) = (under.bytes(), color.bytes());
-                    row[x] = ([r, g, b, u8::MAX], [over_r, over_g, over_b, (cover.clamp(0.0, 1.0) * 255.0) as u8]);
+                    *pixel = ([r, g, b, u8::MAX], [over_r, over_g, over_b, (cover.clamp(0.0, 1.0) * 255.0) as u8]);
                 }
             }
         });

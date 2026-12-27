@@ -1,0 +1,218 @@
+use super::camera::Camera;
+use crate::map::world::{Canvas, Edges, Point, View};
+use crate::map::{Ground, Site, Style};
+use rune::Pixels;
+use std::sync::Arc;
+
+const SIDE_IN_POINTS: f32 = 128.0;
+const POINTS_THAT_LIE_UNDER_THE_NEXT_SQUARE: f32 = 1.0;
+const ZOOMS_UNTIL_ALL_IS_TWICE_AS_LARGE: f64 = 4.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Detail {
+    Sketch,
+    Full,
+}
+
+impl Detail {
+    pub fn pixels_to_a_point(self) -> f32 {
+        match self {
+            Detail::Sketch => 1.0,
+            Detail::Full => 2.0,
+        }
+    }
+}
+
+pub fn nearest_zoom_that_is_drawn(zoom: f64) -> f64 {
+    let zooms_from_home = (zoom / Camera::HOME_ZOOM).log2() * ZOOMS_UNTIL_ALL_IS_TWICE_AS_LARGE;
+    Camera::HOME_ZOOM * (zooms_from_home.round() / ZOOMS_UNTIL_ALL_IS_TWICE_AS_LARGE).exp2()
+}
+
+pub fn zoom_that_is_drawn_beneath(zoom: f64) -> Option<f64> {
+    const TIMES_LARGER_THAN_WHAT_LIES_BENEATH: f64 = 4.0;
+    const FURTHEST: f64 = Camera::HOME_ZOOM / 8.0;
+    const LEAST_TIMES_LARGER: f64 = 1.5;
+    let doublings_from_home = (zoom / TIMES_LARGER_THAN_WHAT_LIES_BENEATH / Camera::HOME_ZOOM).log2().round();
+    let beneath = (Camera::HOME_ZOOM * doublings_from_home.exp2()).max(FURTHEST);
+    (zoom >= beneath * LEAST_TIMES_LARGER).then_some(beneath)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    zoom: f64,
+    column: i64,
+    row: i64,
+}
+
+impl Spot {
+    pub fn covering(view: View, size: [f32; 2]) -> Vec<Spot> {
+        let zoom = nearest_zoom_that_is_drawn(view.zoom);
+        let Edges { left, top, right, bottom } = Canvas { view, size, scale: 1.0 }.edges();
+        let spots = |from: f64, to: f64| {
+            let spot = |edge: f64| edge * zoom / f64::from(SIDE_IN_POINTS);
+            spot(from).floor() as i64..spot(to).ceil() as i64
+        };
+        let rows = spots(top.max(0.0), bottom.min(1.0));
+        rows.flat_map(|row| spots(left, right).map(move |column| Spot { zoom, column, row })).collect()
+    }
+
+    pub fn view(self) -> View {
+        let middle = |i: i64| (i as f64 + 0.5) * f64::from(SIDE_IN_POINTS) / self.zoom;
+        View { center: [self.column, self.row].map(middle), zoom: self.zoom }
+    }
+
+    pub fn canvas(self, detail: Detail) -> Canvas {
+        let side = SIDE_IN_POINTS + 2.0 * POINTS_THAT_LIE_UNDER_THE_NEXT_SQUARE;
+        Canvas { view: self.view(), size: [side; 2], scale: detail.pixels_to_a_point() }
+    }
+
+    pub fn points_from(self, view: View) -> f64 {
+        let [x, y] = std::array::from_fn(|i| (self.view().center[i] - view.center[i]) * self.zoom);
+        x.hypot(y)
+    }
+
+    fn beside(self, column: i64, row: i64) -> Spot {
+        Spot { column: self.column + column, row: self.row + row, ..self }
+    }
+}
+
+pub fn patch_around_the_first(spots: &[Spot], most: usize) -> Vec<Spot> {
+    let Some(&first) = spots.first() else { return Vec::new() };
+    let (mut across, mut down) = (0..=0, 0..=0);
+    let patch = |across: &std::ops::RangeInclusive<i64>, down: &std::ops::RangeInclusive<i64>| {
+        let columns = |row: i64| across.clone().map(move |column| first.beside(column, row));
+        down.clone().flat_map(columns).collect::<Vec<_>>()
+    };
+    loop {
+        let wider =
+            [(*across.start() - 1..=*across.end(), down.clone()), (*across.start()..=*across.end() + 1, down.clone())];
+        let taller =
+            [(across.clone(), *down.start() - 1..=*down.end()), (across.clone(), *down.start()..=*down.end() + 1)];
+        let is_wide = across.clone().count() > down.clone().count();
+        let ways_to_grow = if is_wide { [taller, wider] } else { [wider, taller] };
+        let next = ways_to_grow.into_iter().flatten().find(|(across, down)| {
+            let larger = patch(across, down);
+            larger.len() <= most && larger.iter().all(|spot| spots.contains(spot))
+        });
+        match next {
+            Some(larger) => (across, down) = larger,
+            None => return patch(&across, &down),
+        }
+    }
+}
+
+pub struct Square {
+    pub site: Site,
+    pub ground: Option<Arc<Ground>>,
+    pub pieces: usize,
+    pub pixels: Pixels,
+    pub shows_other_weather: bool,
+}
+
+pub struct Painted {
+    pub ground: Arc<Ground>,
+    pub pieces: usize,
+    pub picture: Vec<u8>,
+}
+
+#[derive(Default)]
+pub struct Board {
+    squares: Vec<Square>,
+}
+
+impl Board {
+    pub fn find(&self, view: View) -> Option<&Square> {
+        self.squares.iter().find(|square| square.site.canvas.view == view)
+    }
+
+    pub fn has_all(&self, spots: &[Spot]) -> bool {
+        !spots.is_empty()
+            && spots.iter().all(|spot| self.find(spot.view()).is_some_and(|square| !square.shows_other_weather))
+    }
+
+    pub fn furthest_zoom_first(&self, zoom: f64) -> impl Iterator<Item = &Square> {
+        let mut squares: Vec<&Square> = self.squares.iter().filter(|square| !square.shows_other_weather).collect();
+        let further = |square: &Square| (square.site.canvas.view.zoom / zoom).ln().abs();
+        squares.sort_by(|a, b| further(b).total_cmp(&further(a)));
+        squares.into_iter()
+    }
+
+    pub fn put_up(&mut self, painted: Vec<Painted>, style: Style, is_other_weather: bool) {
+        let mut others = std::mem::take(&mut self.squares);
+        for Painted { ground, pieces, picture } in painted {
+            let site = ground.site.clone();
+            let before = others.iter().position(|square| square.site.canvas.view == site.canvas.view);
+            let pixels = before.map(|i| others.swap_remove(i).pixels).unwrap_or_default();
+            let [width, height] = site.canvas.pixels();
+            pixels.set(width, height, picture);
+            self.squares.push(Square { site, ground: Some(ground), pieces, pixels, shows_other_weather: false });
+        }
+        others.retain(|square| square.site.style == style);
+        if is_other_weather {
+            others.retain(|square| square.ground.is_some());
+            others.iter_mut().for_each(|square| square.shows_other_weather = true);
+        }
+        self.squares.append(&mut others);
+    }
+
+    pub fn turn_around_the_world(&mut self, turns: f64) {
+        if turns != 0.0 {
+            self.squares.iter_mut().for_each(|square| square.site.canvas.view.center[0] -= turns);
+        }
+    }
+
+    pub fn keep_what_is_wanted_and_as_much_more(&mut self, wanted: &[Spot], center: Point) {
+        let is_wanted = |square: &Square| wanted.iter().any(|spot| spot.view() == square.site.canvas.view);
+        let is_missed_less = |square: &Square| {
+            let View { center: middle, zoom } = square.site.canvas.view;
+            let [x, y] = std::array::from_fn(|i| (middle[i] - center[i]) * zoom);
+            let squares_away = x.hypot(y) / f64::from(SIDE_IN_POINTS);
+            let times_it_fits_in_the_world = zoom / f64::from(SIDE_IN_POINTS);
+            (1.0 + squares_away) * times_it_fits_in_the_world
+        };
+        let (mut squares, mut others): (Vec<Square>, Vec<Square>) =
+            std::mem::take(&mut self.squares).into_iter().partition(is_wanted);
+        others.sort_by(|a, b| is_missed_less(a).total_cmp(&is_missed_less(b)));
+        others.truncate(wanted.len());
+        others.iter_mut().for_each(|square| square.ground = None);
+        squares.append(&mut others);
+        self.squares = squares;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOME: View = View { center: [0.49, 0.31], zoom: Camera::HOME_ZOOM };
+
+    #[test]
+    fn squares_leave_no_gap_on_the_screen() {
+        let size = [360.0, 800.0];
+        for view in [HOME, View { center: [0.02, 0.5], zoom: 5100.0 }, View { center: [0.9, 0.4], zoom: 1.7e6 }] {
+            let around =
+                Canvas::around_all(Spot::covering(view, size).iter().map(|spot| spot.canvas(Detail::Full)), 0.0);
+            let (outer, inner) = (around.edges(), Canvas { view, size, scale: 1.0 }.edges());
+            assert!(outer.left <= inner.left && outer.top <= inner.top, "{view:?}");
+            assert!(outer.right >= inner.right && outer.bottom >= inner.bottom, "{view:?}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_drawn_past_the_poles() {
+        let spots = Spot::covering(View { center: [0.5, 0.0], zoom: 2250.0 }, [360.0, 800.0]);
+        assert!(!spots.is_empty() && spots.iter().all(|spot| spot.row >= 0));
+    }
+
+    #[test]
+    fn a_patch_grows_over_what_is_missing_and_no_further() {
+        let spot = |column: i64, row: i64| Spot { zoom: Camera::HOME_ZOOM, column, row };
+        let corner = [spot(1, 0), spot(0, 0), spot(2, 0), spot(2, 1), spot(2, 2)];
+        let patch = patch_around_the_first(&corner, usize::MAX);
+        assert_eq!(patch, [spot(0, 0), spot(1, 0), spot(2, 0)]);
+        let field: Vec<Spot> = (0..8).flat_map(|row| (0..8).map(move |column| spot(column, row))).collect();
+        assert_eq!(patch_around_the_first(&field, usize::MAX).len(), 64);
+        assert!((9..=16).contains(&patch_around_the_first(&field, 16).len()));
+        assert!(patch_around_the_first(&[], 16).is_empty());
+    }
+}

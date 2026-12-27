@@ -1,11 +1,12 @@
+use super::board::{Square, nearest_zoom_that_is_drawn};
 use super::camera::Camera;
 use super::grid::Grid;
 use super::marks::{Inks, dot, pinned, write};
 use super::names::Signpost;
 use super::page::Layout;
-use super::painter::Painted;
+use super::painter::{ATLAS_CANVAS, Shown};
 use super::{Map, tape, tracks};
-use crate::map::world::{EVERY_COPY_IN_REACH, Point};
+use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Point};
 use crate::map::{Kind, Layer, Number};
 use crate::ui::app::State;
 use crate::units::Units;
@@ -22,13 +23,13 @@ fn in_words(number: Number, units: Units) -> String {
 pub fn view(s: &State, layout: &Layout) -> El {
     let Map { camera, picture, .. } = &s.map;
     let world = layout.sheet().origin(0.0, 0.0).live_scale(&camera.scale).live_offset(&camera.offset);
-    let Some(painted) = &picture.painted else { return world };
+    let Some(shown) = &picture.shown else { return world };
     let has = |layer: Layer| s.settings.map_layers.has(layer, s.map.kind.topic());
     let ground = Ground {
         s,
         layout,
-        painted,
-        inks: Inks::now(s, painted.ground.site.style),
+        shown,
+        inks: Inks::now(s, shown.scene.style),
         city: s.city_on_map(),
         has_temps: has(Layer::CityTemps) && s.map.has_room_for_city_temps(),
     };
@@ -37,7 +38,7 @@ pub fn view(s: &State, layout: &Layout) -> El {
     };
     let world = world
         .child(ground.atlas())
-        .child(ground.picture())
+        .children(ground.squares())
         .children(has(Layer::Night).then(|| overlay("night", &s.map.night.shape)))
         .children(has(Layer::Grid).then(|| ground.grid()))
         .children(has(Layer::Wind).then(|| overlay("streaks", &s.map.breeze.shape)))
@@ -46,14 +47,14 @@ pub fn view(s: &State, layout: &Layout) -> El {
         .children(ground.city.map(|city| ground.city(city)))
         .children(has(Layer::Tropical).then(|| tracks::marks(s, &ground.inks)).into_iter().flatten());
     s.map.page_laid_out_for.set(Some(camera.view));
-    s.map.opacity_of_what_is_laid_out_for_a_view.snap(1.0);
+    s.map.reveal_what_fits_the_view();
     world
 }
 
 struct Ground<'a> {
     s: &'a State,
     layout: &'a Layout,
-    painted: &'a Painted,
+    shown: &'a Shown,
     inks: Inks,
     city: Option<Point>,
     has_temps: bool,
@@ -64,12 +65,31 @@ impl Ground<'_> {
         &self.s.map.camera
     }
 
-    fn picture(&self) -> El {
-        let [width, height] = self.painted.ground.site.canvas.size;
-        el().absolute((self.layout.width - width) / 2.0, (self.layout.height - height) / 2.0)
-            .size(width, height)
-            .key("picture")
-            .pixels(&self.s.map.picture.pixels)
+    fn squares(&self) -> [El; 2] {
+        let camera = self.camera();
+        let square = |square: &Square| {
+            let Canvas { view, size, .. } = square.site.canvas;
+            let [left, top] = std::array::from_fn(|i| {
+                let middle = (view.center[i] - camera.base.center[i]) * camera.base.zoom;
+                (middle - f64::from(size[i]) / 2.0 * camera.base.zoom / view.zoom) as f32 + camera.size[i] / 2.0
+            });
+            let [width, height] = square.site.canvas.at_zoom(camera.base.zoom).size;
+            let [x, y] = view.center;
+            el().key(format!("square {x} {y} {}", view.zoom))
+                .absolute(left, top)
+                .size(width, height)
+                .pixels(&square.pixels)
+        };
+        let map = &self.s.map;
+        let on_top = nearest_zoom_that_is_drawn(camera.view.zoom);
+        let (top, beneath): (Vec<&Square>, Vec<&Square>) =
+            map.picture.board.furthest_zoom_first(on_top).partition(|square| square.site.canvas.view.zoom == on_top);
+        map.zoom_of_the_squares_on_top.set(on_top);
+        let sheet = |name: &str, squares: Vec<&Square>| {
+            self.layout.sheet().key(name.to_owned()).children(squares.into_iter().map(square))
+        };
+        let beneath = sheet("squares beneath", beneath).live_opacity(&map.opacity_of_the_squares_beneath);
+        [beneath, sheet("picture", top)]
     }
 
     fn atlas(&self) -> El {
@@ -77,17 +97,18 @@ impl Ground<'_> {
         let base = self.camera().base;
         let side = base.zoom as f32;
         let [left, top] = [0, 1].map(|i| (-base.center[i] * base.zoom) as f32);
-        let copy = |turn: f64| {
+        let copy = |turn: f64, square: &Square| {
             let left = left + self.layout.width / 2.0 + turn as f32 * side;
-            el().absolute(left, top + self.layout.height / 2.0).size(side, side).pixels(&atlas.pixels)
+            el().absolute(left, top + self.layout.height / 2.0).size(side, side).pixels(&square.pixels)
         };
-        let copies = atlas.painted.is_some().then(|| EVERY_COPY_IN_REACH.map(copy));
+        let world = atlas.board.find(ATLAS_CANVAS.view);
+        let copies = world.map(|world| EVERY_COPY_IN_REACH.map(|turn| copy(turn, world)));
         let sheet = self.layout.sheet().key("atlas").live_opacity(&self.s.map.atlas_opacity);
         sheet.children(copies.into_iter().flatten())
     }
 
     fn grid(&self) -> El {
-        let strength = if self.painted.ground.site.style.is_light() { 0.3 } else { 0.2 };
+        let strength = if self.shown.scene.style.is_light() { 0.3 } else { 0.2 };
         let grid = Grid { camera: self.camera(), top_of_the_figures: self.layout.top + 2.0 };
         let lines = canvas(grid.lines(self.inks.on_ground.ink.alpha(strength))).absolute(0.0, 0.0);
         let figures = self.layout.sheet().live_opacity(&self.s.map.opacity_of_what_is_laid_out_for_a_view);
@@ -102,8 +123,8 @@ impl Ground<'_> {
         if !self.has_temps {
             return None;
         }
-        let kind = self.painted.kind().filter(|kind| kind.is_degrees()).unwrap_or(Kind::Temperature);
-        Some(in_words(self.painted.number(kind, at)?, self.s.units()))
+        let kind = self.shown.kind().filter(|kind| kind.is_degrees()).unwrap_or(Kind::Temperature);
+        Some(in_words(self.shown.number(kind, at)?, self.s.units()))
     }
 
     fn signs(&self, are_named: bool) -> Vec<El> {
@@ -128,7 +149,7 @@ impl Ground<'_> {
 
     fn city(&self, at: Point) -> El {
         let letters = self.inks.at(at);
-        let what_the_map_is_about = self.painted.kind().and_then(|kind| self.painted.number(kind, at));
+        let what_the_map_is_about = self.shown.kind().and_then(|kind| self.shown.number(kind, at));
         let number = match what_the_map_is_about {
             Some(number) => Some(in_words(number, self.s.units())),
             None => self.temp(at),

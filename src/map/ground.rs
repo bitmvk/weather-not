@@ -1,11 +1,11 @@
 use super::Style;
 use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
-use super::look::{EarlierDrawing, Terrain};
+use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Terrain};
 use super::street::{self, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
 use crate::ui::palette::Rgb;
-use std::sync::Arc;
+use std::ops::Range;
 use tiny_skia::PixmapMut;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +18,6 @@ pub struct Site {
 
 pub struct Ground {
     pub site: Site,
-    pub towns_of_tiles: Option<Vec<Town>>,
     pub(super) base: Vec<[u8; 4]>,
     pub(super) over_the_weather: OverTheWeather,
 }
@@ -29,34 +28,72 @@ pub(super) enum OverTheWeather {
     Drawn(Vec<[u8; 4]>),
 }
 
+impl OverTheWeather {
+    fn cut(&self, width: usize, part: &[Range<usize>; 2]) -> OverTheWeather {
+        match self {
+            OverTheWeather::Nothing => OverTheWeather::Nothing,
+            OverTheWeather::Lines { cover, color, strength } => {
+                OverTheWeather::Lines { cover: cut(cover, width, part), color: *color, strength: *strength }
+            }
+            OverTheWeather::Drawn(drawing) => OverTheWeather::Drawn(cut(drawing, width, part)),
+        }
+    }
+}
+
+fn cut<T: Copy>(pixels: &[T], width: usize, [columns, rows]: &[Range<usize>; 2]) -> Vec<T> {
+    rows.clone().flat_map(|y| &pixels[y * width..][columns.clone()]).copied().collect()
+}
+
+struct Drawn {
+    base: Vec<[u8; 4]>,
+    over_the_weather: OverTheWeather,
+}
+
+impl Drawn {
+    fn cut(&self, width: usize, part: &[Range<usize>; 2]) -> Drawn {
+        Drawn { base: cut(&self.base, width, part), over_the_weather: self.over_the_weather.cut(width, part) }
+    }
+
+    fn on(self, site: Site) -> Ground {
+        Ground { site, base: self.base, over_the_weather: self.over_the_weather }
+    }
+}
+
 impl Ground {
     pub fn new(site: Site, tiles: &[Placed]) -> Ground {
-        Ground::draw(site, tiles, None)
+        let everywhere = site.canvas.pixels().map(|v| 0..v as usize);
+        draw(&site, tiles, everywhere).on(site)
     }
 
-    pub fn helped_by(earlier: &Arc<Ground>, site: Site, tiles: &[Placed]) -> Ground {
-        let earlier = EarlierDrawing::that_helps_with(&site, earlier);
-        Ground::draw(site, tiles, earlier)
+    pub fn drawn_at_once(sites: Vec<Site>, tiles: &[Placed]) -> Vec<Ground> {
+        let Some(first) = sites.first() else { return Vec::new() };
+        let canvases = sites.iter().map(|site| site.canvas);
+        let shown = Canvas::around_all(canvases.clone(), 0.0);
+        let canvas = Canvas::around_all(canvases, FURTHEST_A_LOOK_SEES_IN_POINTS);
+        let ids = tiles.iter().map(|(id, _)| *id).collect();
+        let all = draw(&Site { canvas, tiles: ids, ..first.clone() }, tiles, canvas.pixels_of(&shown));
+        let width = shown.pixels()[0] as usize;
+        sites.into_iter().map(|site| all.cut(width, &shown.pixels_of(&site.canvas)).on(site)).collect()
     }
+}
 
-    fn draw(site: Site, tiles: &[Placed], earlier: Option<EarlierDrawing>) -> Ground {
-        assert!(tiles.iter().map(|(id, _)| id).eq(&site.tiles), "a ground is drawn with the tiles of its site");
-        let land = Land::on(&site.canvas);
-        let streets = street_tiles(tiles);
-        let towns_of_tiles = towns(&streets);
-        let (base, over_the_weather) = match site.style {
-            Style::Designed(look) if site.has_outlines => {
-                let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets, earlier));
-                (drawing.under_the_weather, OverTheWeather::Drawn(drawing.over_the_weather))
-            }
-            style => {
-                let mut base = flat_ground(&land, style);
-                draw_streets(&mut base, &site.canvas, &streets);
-                draw_photos(&mut base, &site.canvas, tiles);
-                (base, coasts_and_borders(&land, &site))
-            }
-        };
-        Ground { site, towns_of_tiles, base, over_the_weather }
+fn draw(site: &Site, tiles: &[Placed], shown: [Range<usize>; 2]) -> Drawn {
+    assert!(tiles.iter().map(|(id, _)| id).eq(&site.tiles), "a ground is drawn with the tiles of its site");
+    let land = Land::on(&site.canvas);
+    let streets = street_tiles(tiles);
+    match site.style {
+        Style::Designed(look) if site.has_outlines => {
+            let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets, shown));
+            let over_the_weather = OverTheWeather::Drawn(drawing.over_the_weather);
+            Drawn { base: drawing.under_the_weather, over_the_weather }
+        }
+        style => {
+            let mut base = flat_ground(&land, style);
+            draw_streets(&mut base, &site.canvas, &streets);
+            draw_photos(&mut base, &site.canvas, tiles);
+            let over_the_weather = coasts_and_borders(&land, site);
+            Drawn { base, over_the_weather }.cut(site.canvas.pixels()[0] as usize, &shown)
+        }
     }
 }
 
@@ -88,8 +125,8 @@ fn street_tiles(tiles: &[Placed]) -> Vec<(TileId, &StreetTile)> {
     of_streets.collect()
 }
 
-fn towns(streets: &[(TileId, &StreetTile)]) -> Option<Vec<Town>> {
-    let mut towns: Vec<Town> = streets.iter().flat_map(|(id, tile)| tile.towns(*id)).collect();
+pub fn towns_on(tiles: &[Placed]) -> Option<Vec<Town>> {
+    let mut towns: Vec<Town> = street_tiles(tiles).iter().flat_map(|(id, tile)| tile.towns(*id)).collect();
     towns.sort_by_key(|town| town.rank_from_largest);
     let has_towns_from_this_far = !towns.is_empty();
     has_towns_from_this_far.then_some(towns)
@@ -157,6 +194,7 @@ mod tests {
     use super::super::tiles::Source;
     use super::super::world::{View, world};
     use super::*;
+    use std::sync::Arc;
 
     #[test]
     fn a_photo_lands_on_its_place() {

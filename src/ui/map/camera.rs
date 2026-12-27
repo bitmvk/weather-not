@@ -20,6 +20,7 @@ pub struct Camera {
     pub offset: Live<[f32; 2]>,
     pub scale: Live<f32>,
     motion: Option<Motion>,
+    points_a_second_of_the_finger: [f64; 2],
     stopwatch: Stopwatch,
 }
 
@@ -30,7 +31,17 @@ impl Camera {
         let view = View { center, zoom: Camera::HOME_ZOOM };
         let (offset, scale) = (Live::new([0.0; 2]), Live::new(1.0));
         let stopwatch = Stopwatch::default();
-        Camera { view, base: view, size: [0.0; 2], deepest, offset, scale, motion: None, stopwatch }
+        Camera {
+            view,
+            base: view,
+            size: [0.0; 2],
+            deepest,
+            offset,
+            scale,
+            motion: None,
+            points_a_second_of_the_finger: [0.0; 2],
+            stopwatch,
+        }
     }
 
     pub fn is_moving(&self) -> bool {
@@ -39,6 +50,37 @@ impl Camera {
 
     pub fn stop(&mut self) {
         self.motion = None;
+        self.points_a_second_of_the_finger = [0.0; 2];
+    }
+
+    pub fn follow(&mut self, step: [f32; 2], points_a_second: [f32; 2]) {
+        self.pan(step);
+        self.points_a_second_of_the_finger = points_a_second.map(f64::from);
+    }
+
+    pub fn points_a_second(&self) -> f64 {
+        let [x, y] = match self.motion {
+            Some(Motion::Coast { points_a_second }) => points_a_second,
+            _ => self.points_a_second_of_the_finger,
+        };
+        x.hypot(y)
+    }
+
+    pub fn is_approaching(&self) -> bool {
+        matches!(self.motion, Some(Motion::Approach(_)))
+    }
+
+    pub fn view_after(&self, seconds: f64) -> View {
+        let points = match self.motion {
+            Some(Motion::Approach(to)) => return to,
+            Some(Motion::Coast { points_a_second }) => {
+                let seconds_at_this_pace = (1.0 - left_after(seconds, DRAG_AFTER_A_FLICK)) / DRAG_AFTER_A_FLICK;
+                points_a_second.map(|v| v * seconds_at_this_pace)
+            }
+            None => self.points_a_second_of_the_finger.map(|v| v * seconds),
+        };
+        let View { center, zoom } = self.view;
+        self.held(View { center: std::array::from_fn(|i| center[i] - points[i] / zoom), zoom })
     }
 
     pub fn jump(&mut self, view: View) {
@@ -66,11 +108,13 @@ impl Camera {
     }
 
     pub fn coast(&mut self, points_a_second: [f32; 2], clock: f64) {
+        self.stop();
         self.motion = Some(Motion::Coast { points_a_second: points_a_second.map(f64::from) });
         self.stopwatch = Stopwatch::started_at(clock);
     }
 
     pub fn approach(&mut self, view: View, clock: f64) {
+        self.stop();
         self.motion = Some(Motion::Approach(self.held(view)));
         self.stopwatch = Stopwatch::started_at(clock);
     }
@@ -105,7 +149,7 @@ impl Camera {
         }
     }
 
-    pub fn rebase(&mut self, base: View) {
+    pub fn rebase(&mut self, base: View) -> f64 {
         let turns_around_the_world = self.view.center[0].floor();
         self.view.center[0] -= turns_around_the_world;
         if let Some(Motion::Approach(to)) = &mut self.motion {
@@ -113,6 +157,7 @@ impl Camera {
         }
         self.base = View { center: [base.center[0] - turns_around_the_world, base.center[1]], ..base };
         self.look(self.view);
+        turns_around_the_world
     }
 
     pub fn place_on_page(&self, [x, y]: Point) -> [f32; 2] {

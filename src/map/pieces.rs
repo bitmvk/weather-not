@@ -76,14 +76,20 @@ pub struct PieceId {
 pub struct Pieces {
     here: HashMap<PieceId, Arc<[u8]>>,
     bytes: usize,
+    changes: usize,
 }
 
 impl Pieces {
+    pub fn changes(&self) -> usize {
+        self.changes
+    }
+
     pub fn insert(&mut self, id: PieceId, piece: Arc<[u8]>) {
         if self.bytes > MOST_BYTES_KEPT {
-            *self = Pieces::default();
+            *self = Pieces { changes: self.changes, ..Pieces::default() };
         }
         self.bytes += piece.len();
+        self.changes += 1;
         if let Some(replaced) = self.here.insert(id, piece) {
             self.bytes -= replaced.len();
         }
@@ -100,6 +106,7 @@ impl Pieces {
 
     fn keep(&mut self, is_kept: impl Fn(&Arc<str>) -> bool) {
         self.here.retain(|id, _| is_kept(&id.path));
+        self.changes += 1;
         self.bytes = self.here.values().map(|piece| piece.len()).sum();
     }
 

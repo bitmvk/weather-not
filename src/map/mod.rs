@@ -19,10 +19,10 @@ mod weather;
 pub mod webp;
 pub mod world;
 
-pub use bands::filled_in_parallel;
+pub use bands::{each_in_parallel, filled_in_parallel};
 pub use colors::legend;
 pub use field::Moment;
-pub use ground::{Ground, Site};
+pub use ground::{Ground, Site, towns_on};
 pub use kind::{Element, Kind, Number, Topic, wind_to_the_east_and_north};
 pub use land::{Town, towns_from_the_largest};
 pub use layers::{Layer, Layers, Lines, Over};

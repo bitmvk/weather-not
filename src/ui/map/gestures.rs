@@ -35,7 +35,7 @@ impl super::Map {
     fn follow_a_finger(&mut self, drag: &Drag, step: [f32; 2]) {
         let is_zoom_with_one_finger = is_second_tap(drag);
         if !is_zoom_with_one_finger {
-            return self.camera.pan(step);
+            return self.camera.follow(step, drag.velocity());
         }
         if self.fingers.are_zooming {
             self.camera.zoom((step[1] / POINTS_OF_DRAG_TO_ZOOM_TWICE).exp2(), [drag.start_x, drag.start_y]);

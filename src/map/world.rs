@@ -1,4 +1,5 @@
 use std::f64::consts::PI;
+use std::ops::Range;
 
 const MERCATOR_ENDS_AT_LATITUDE: f64 = 85.05;
 
@@ -77,6 +78,33 @@ impl Canvas {
         let ([west, north], [east, south]) = (degrees([left, top]), degrees([right, bottom]));
         let [west, north, east, south] = [west, north, east, south].map(f64::from);
         DegreesAround { west, north, east, south }
+    }
+
+    pub fn around_all(canvases: impl Iterator<Item = Canvas> + Clone, points_of_room: f32) -> Canvas {
+        let Canvas { view: View { zoom, .. }, scale, .. } =
+            canvases.clone().next().expect("nothing lies around nothing");
+        let least =
+            |edge: fn(Edges) -> f64| canvases.clone().map(|canvas| edge(canvas.edges())).fold(f64::MAX, f64::min);
+        let most =
+            |edge: fn(Edges) -> f64| canvases.clone().map(|canvas| edge(canvas.edges())).fold(f64::MIN, f64::max);
+        let across = [least(|edges| edges.left), most(|edges| edges.right)];
+        let down = [least(|edges| edges.top), most(|edges| edges.bottom)];
+        let whole_points = |[from, to]: [f64; 2]| ((to - from) * zoom).round() as f32;
+        let center = [across, down].map(|[from, to]| f64::midpoint(from, to));
+        let size = [across, down].map(|ends| whole_points(ends) + 2.0 * points_of_room);
+        Canvas { view: View { center, zoom }, size, scale }
+    }
+
+    pub fn pixels_of(&self, part: &Canvas) -> [Range<usize>; 2] {
+        let Edges { left, top, .. } = part.edges();
+        let start = self.exact_pixel([left, top]).map(|v| v.round() as usize);
+        let size = part.pixels();
+        std::array::from_fn(|i| start[i]..start[i] + size[i] as usize)
+    }
+
+    pub fn at_zoom(self, zoom: f64) -> Canvas {
+        let size = self.size.map(|v| (f64::from(v) * zoom / self.view.zoom) as f32);
+        Canvas { view: View { zoom, ..self.view }, size, ..self }
     }
 
     pub fn pixel(&self, at: Point) -> [f32; 2] {

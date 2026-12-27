@@ -67,11 +67,12 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::look::{EarlierDrawing, Look};
+    use crate::map::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Look};
     use crate::map::street::StreetTile;
     use crate::map::world::{Canvas, Point, View, world};
     use crate::map::{Ground, Placed, Site, Source, Tile, TileId};
     use crate::ui::design::DESIGNS;
+    use crate::ui::map::board::{Detail, Spot};
     use crate::ui::tests::for_each_at_the_same_time;
     use std::array::from_fn;
     use std::sync::Arc;
@@ -142,88 +143,43 @@ mod tests {
         }
     }
 
-    const WAYS_TO_MOVE_THE_MAP_IN_POINTS: [[f64; 2]; 3] = [[45.0, 0.0], [-45.0, 70.0], [30.0, -61.0]];
-
-    fn site_of_scotland(style: Style, [right, down]: [f64; 2]) -> Site {
-        let zoom = 9000.0;
-        let [x, y] = world(-4.25, 56.4);
-        let view = View { center: [x + right / zoom, y + down / zoom], zoom };
-        let canvas = Canvas { view, size: [320.0, 360.0], scale: 2.0 }.starting_where_a_drawing_can_start();
-        Site { canvas, style, tiles: Vec::new(), has_outlines: true }
-    }
-
-    fn assert_that_help_does_not_show(look: &Look, earlier: Site, site: Site, tiles: &[Placed]) {
-        const POINTS_FROM_AN_EDGE_WHERE_LESS_IS_KNOWN: f32 = 64.0;
+    fn assert_that_no_square_shows(look: &'static Look, view: View, tiles: &[Placed]) {
         const BARELY_SEEN: u8 = 3;
-        let earlier = Arc::new(Ground::new(earlier, tiles));
-        assert!(EarlierDrawing::that_helps_with(&site, &earlier).is_some(), "it is drawn anew: {look:?}");
-        let [width, height] = site.canvas.pixels().map(|v| v as usize);
-        let edge = (POINTS_FROM_AN_EDGE_WHERE_LESS_IS_KNOWN * site.canvas.scale) as usize;
-        let anew = Ground::new(site.clone(), tiles).paint(None, None);
-        let helped = Ground::helped_by(&earlier, site, tiles).paint(None, None);
-        let is_inside = |i: usize| {
-            (edge..width - edge).contains(&(i / 4 % width)) && (edge..height - edge).contains(&(i / 4 / width))
-        };
-        let differs = |&i: &usize| is_inside(i) && anew[i].abs_diff(helped[i]) > BARELY_SEEN;
-        assert_eq!((0..anew.len()).filter(differs).count(), 0, "{look:?}");
-    }
-
-    #[test]
-    fn a_map_helped_by_an_earlier_one_looks_like_a_map_drawn_anew() {
-        for_each_at_the_same_time(&looks().collect::<Vec<_>>(), |look| {
-            let site = |moved| site_of_scotland(Style::Designed(look), moved);
-            for moved in WAYS_TO_MOVE_THE_MAP_IN_POINTS {
-                assert_that_help_does_not_show(look, site([0.0; 2]), site(moved), &[]);
-            }
-        });
-    }
-
-    #[test]
-    fn a_map_of_streets_helped_by_an_earlier_one_looks_like_a_map_drawn_anew() {
-        let (tiles, middle, zoom) = one_tile_of_streets();
         let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
-        for_each_at_the_same_time(&looks().collect::<Vec<_>>(), |look| {
-            let site = |[right, down]: [f64; 2]| {
-                let view = View { center: [middle[0] + right / zoom, middle[1] + down / zoom], zoom };
-                let canvas = Canvas { view, size: [320.0, 360.0], scale: 2.0 }.starting_where_a_drawing_can_start();
-                Site { canvas, style: Style::Designed(look), tiles: ids.clone(), has_outlines: true }
-            };
-            for moved in WAYS_TO_MOVE_THE_MAP_IN_POINTS {
-                assert_that_help_does_not_show(look, site([0.0; 2]), site(moved), &tiles);
+        let site =
+            |canvas: Canvas| Site { canvas, style: Style::Designed(look), tiles: ids.clone(), has_outlines: true };
+        for detail in [Detail::Sketch, Detail::Full] {
+            let spots = Spot::covering(view, [250.0, 200.0]);
+            let canvases: Vec<Canvas> = spots.iter().map(|spot| spot.canvas(detail)).collect();
+            let around = Canvas::around_all(canvases.iter().copied(), FURTHEST_A_LOOK_SEES_IN_POINTS);
+            let whole = Ground::new(site(around), tiles).paint(None, None);
+            let (whole, _) = whole.as_chunks::<4>();
+            let width = around.pixels()[0] as usize;
+            let drawn_alone = canvases.iter().flat_map(|canvas| Ground::drawn_at_once(vec![site(*canvas)], tiles));
+            let drawn_together = Ground::drawn_at_once(canvases.iter().map(|canvas| site(*canvas)).collect(), tiles);
+            for square in drawn_alone.chain(drawn_together) {
+                let [columns, rows] = around.pixels_of(&square.site.canvas);
+                let picture = square.paint(None, None);
+                let expected = rows.flat_map(|y| &whole[y * width..][columns.clone()]).flatten();
+                let differ = picture.iter().zip(expected).filter(|(is, was)| is.abs_diff(**was) > BARELY_SEEN).count();
+                assert_eq!(differ, 0, "{detail:?} {look:?}");
             }
-        });
-    }
-
-    #[test]
-    fn only_a_drawing_of_the_same_zoom_look_and_tiles_that_is_still_in_sight_helps() {
-        let [one, other] = [0, 1].map(|i| Style::Designed(DESIGNS[i].map_by_day_and_by_night[0]));
-        let near = site_of_scotland(one, [45.0, 0.0]);
-        let mut closer = near.clone();
-        closer.canvas.view.zoom *= 1.5;
-        let (new_tiles, ..) = one_tile_of_streets();
-        let with_streets = Site { tiles: new_tiles.iter().map(|(id, _)| *id).collect(), ..near.clone() };
-        let earlier = Arc::new(Ground::new(site_of_scotland(one, [0.0; 2]), &[]));
-        let helps = |site: &Site| EarlierDrawing::that_helps_with(site, &earlier).is_some();
-        assert!(helps(&near));
-        for site in [closer, with_streets, site_of_scotland(other, [45.0, 0.0]), site_of_scotland(one, [400.0, 0.0])] {
-            assert!(!helps(&site), "{site:?}");
         }
     }
 
     #[test]
-    fn a_tile_that_has_come_in_since_is_drawn() {
-        let style = Style::Designed(DESIGNS[0].map_by_day_and_by_night[0]);
-        let tile_of_the_whole_world = |source| {
-            let id = TileId { source, depth: 0, x: 0, y: 0 };
-            [(id, Arc::new(Tile::Street(StreetTile::read(&[]))))]
-        };
-        let site = |tiles: &[Placed], moved| Site {
-            tiles: tiles.iter().map(|(id, _)| *id).collect(),
-            ..site_of_scotland(style, moved)
-        };
-        let [before, since] = [Source::Streets, Source::Photos].map(tile_of_the_whole_world);
-        let earlier = Arc::new(Ground::new(site(&before, [0.0; 2]), &before));
-        assert!(EarlierDrawing::that_helps_with(&site(&before, [45.0, 0.0]), &earlier).is_some());
-        assert!(EarlierDrawing::that_helps_with(&site(&since, [45.0, 0.0]), &earlier).is_none());
+    fn a_map_in_squares_looks_like_a_map_drawn_at_once() {
+        let scotland = View { center: world(-4.25, 56.4), zoom: 9000.0 };
+        for_each_at_the_same_time(&looks().collect::<Vec<_>>(), |look| {
+            assert_that_no_square_shows(look, scotland, &[]);
+        });
+    }
+
+    #[test]
+    fn a_map_of_streets_in_squares_looks_like_a_map_drawn_at_once() {
+        let (tiles, center, zoom) = one_tile_of_streets();
+        for_each_at_the_same_time(&looks().collect::<Vec<_>>(), |look| {
+            assert_that_no_square_shows(look, View { center, zoom }, &tiles);
+        });
     }
 }

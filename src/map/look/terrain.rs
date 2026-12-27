@@ -1,4 +1,3 @@
-use super::EarlierDrawing;
 use super::Smooth;
 use super::distance::DistanceInCells;
 use crate::map::land::Land;
@@ -6,6 +5,7 @@ use crate::map::street::{StreetTile, Streets};
 use crate::map::tiles::TileId;
 use crate::map::world::Canvas;
 use crate::units::ZeroToOne;
+use std::ops::Range;
 
 const PIXELS_BETWEEN_DISTANCES: usize = 2;
 
@@ -16,16 +16,11 @@ pub struct Terrain {
     pub land: Vec<u8>,
     pub borders: Vec<u8>,
     pub streets: Option<Streets>,
-    pub earlier: Option<EarlierDrawing>,
+    pub shown: [Range<usize>; 2],
 }
 
 impl Terrain {
-    pub fn new(
-        canvas: &Canvas,
-        land: &Land,
-        tiles: &[(TileId, &StreetTile)],
-        earlier: Option<EarlierDrawing>,
-    ) -> Terrain {
+    pub fn new(canvas: &Canvas, land: &Land, tiles: &[(TileId, &StreetTile)], shown: [Range<usize>; 2]) -> Terrain {
         let (land, borders) = (land.cover(), land.borders());
         let edges = canvas.edges();
         let pixels_around_the_world = canvas.view.zoom * f64::from(canvas.scale);
@@ -36,7 +31,7 @@ impl Terrain {
             land,
             borders,
             streets: None,
-            earlier,
+            shown,
         };
         if !tiles.is_empty() {
             terrain.streets = Some(Streets::on(canvas, tiles, &mut terrain.land, &mut terrain.borders));

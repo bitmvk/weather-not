@@ -72,7 +72,7 @@ mod tests {
             land: Vec::new(),
             borders: Vec::new(),
             streets: None,
-            earlier: None,
+            shown: [0..40, 0..30],
         };
         let grid = Grid::of(&terrain, [10, 10]);
         let beside = |column: usize, row: usize| {

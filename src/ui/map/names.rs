@@ -1,7 +1,8 @@
 use super::camera::Camera;
 use super::marks::{FROM_A_TOWN_TO_ITS_NAME, Inks, dot, pinned, write_a_name_and_a_number};
 use crate::map::look::{Lettering, StandsOut};
-use crate::map::{Ground, Town, towns_from_the_largest};
+use crate::map::world::Canvas;
+use crate::map::{Town, towns_from_the_largest};
 use rune::{El, Live};
 use std::ops::Range;
 
@@ -28,10 +29,9 @@ pub fn fade(groups: &[NameGroup; GROUPS], scale: f32) {
     }
 }
 
-pub fn spread(camera: &Camera, ground: &Ground) -> [Vec<Town>; GROUPS] {
-    let canvas = ground.site.canvas;
-    let (towns, smallest_rank) = match &ground.towns_of_tiles {
-        Some(towns) => (towns.as_slice(), u8::MAX),
+pub fn spread(camera: &Camera, canvas: &Canvas, towns_of_tiles: Option<&[Town]>) -> [Vec<Town>; GROUPS] {
+    let (towns, smallest_rank) = match towns_of_tiles {
+        Some(towns) => (towns, u8::MAX),
         None => (towns_from_the_largest(), (canvas.view.zoom / 256.0).log2() as u8 + 2),
     };
     let edge = std::array::from_fn::<f32, 2, _>(|i| (canvas.size[i] - camera.size[i]) / 2.0);

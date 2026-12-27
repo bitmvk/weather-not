@@ -116,7 +116,7 @@ fn surface() -> El {
 
 fn times(s: &State, t: &Theme, layout: &Layout) -> El {
     let Map { camera, picture, .. } = &s.map;
-    let is_city_out_of_the_middle = s.city_on_map().filter(|_| picture.painted.is_some()).is_some_and(|city| {
+    let is_city_out_of_the_middle = s.city_on_map().filter(|_| picture.shown.is_some()).is_some_and(|city| {
         let at = camera.place_on_page(city);
         (0..2).any(|i| (at[i] - camera.size[i] / 2.0).abs() > camera.size[i] / 4.0)
     });

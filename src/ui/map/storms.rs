@@ -55,7 +55,7 @@ impl State {
 pub fn has_button(s: &State) -> bool {
     let map = &s.map;
     let has_layer = s.settings.map_layers.has(Layer::Tropical, map.kind.topic());
-    has_layer && map.open.is_none() && map.picture.painted.is_some()
+    has_layer && map.open.is_none() && map.picture.shown.is_some()
 }
 
 pub fn button(s: &State, t: &Theme) -> Option<El> {

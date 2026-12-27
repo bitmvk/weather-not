@@ -135,7 +135,7 @@ fn screens_away([x, y]: [f32; 2], layout: &Layout) -> f32 {
 
 pub fn tags(s: &State, t: &Theme, layout: &Layout) -> Option<El> {
     let map = &s.map;
-    let is_covered = map.picture.painted.is_none() || map.open.is_some();
+    let is_covered = map.picture.shown.is_none() || map.open.is_some();
     if is_covered || !s.settings.map_layers.has(Layer::Tropical, map.kind.topic()) {
         return None;
     }

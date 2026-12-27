@@ -1,16 +1,20 @@
+use super::board::{Board, Detail, Painted, Spot, Square, patch_around_the_first, zoom_that_is_drawn_beneath};
 use super::breeze::Flow;
+use super::camera::Camera;
 use super::{Choice, Map, names};
+use crate::map::look::FURTHEST_A_LOOK_SEES_IN_POINTS;
 use crate::map::world::{Canvas, Point, View};
 use crate::map::{
-    Element, Fields, Ground, Kind, Layers, Moment, Number, PackedMoment, Placed, Site, TileId, Unreadable,
+    Element, Fields, Ground, Kind, Layers, Moment, Number, PackedMoment, Placed, Site, Style, TileId, Town, Unreadable,
+    each_in_parallel, towns_on,
 };
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
-use rune::{Pixels, Tx};
+use rune::Tx;
 use std::sync::Arc;
 
+const SECONDS_AHEAD: f64 = 0.35;
 const LARGER_THAN_THE_SCREEN: [f32; 2] = [1.5, 1.3];
-const PIXELS_TO_A_POINT: f32 = 2.0;
 
 const SIDE_OF_THE_ATLAS: f32 = 640.0;
 pub const ATLAS_CANVAS: Canvas = Canvas {
@@ -24,19 +28,33 @@ pub struct WeatherAtHand {
     kind: Kind,
     time: UnixSeconds,
     extras: Vec<(Element, UnixSeconds)>,
+}
+
+impl WeatherAtHand {
+    fn elements(&self) -> impl Iterator<Item = (Element, UnixSeconds)> {
+        self.kind.made_of().iter().map(|&element| (element, self.time)).chain(self.extras.iter().copied())
+    }
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Scene {
+    pub canvas: Canvas,
+    pub style: Style,
+    tiles: Vec<TileId>,
+    weather: Option<WeatherAtHand>,
     pieces: usize,
 }
 
-pub struct Painted {
-    pub ground: Arc<Ground>,
+pub struct Shown {
+    pub scene: Scene,
     pub flow: Option<Flow>,
-    weather: Option<WeatherAtHand>,
+    towns: Option<Vec<Town>>,
     moments: Vec<(Element, Moment)>,
 }
 
-impl Painted {
+impl Shown {
     pub fn kind(&self) -> Option<Kind> {
-        self.weather.as_ref().map(|weather| weather.kind)
+        self.scene.weather.as_ref().map(|weather| weather.kind)
     }
 
     pub fn number(&self, kind: Kind, at: Point) -> Option<Number> {
@@ -52,16 +70,35 @@ fn find_all(moments: &[(Element, Moment)], kind: Kind) -> Option<Vec<&Moment>> {
     kind.made_of().iter().map(|&element| find(moments, element)).collect()
 }
 
+#[derive(PartialEq)]
+pub struct Situation {
+    scene: Scene,
+    wanted: Wanted,
+    changes_of_the_stock: [usize; 2],
+    is_hurried: bool,
+    is_playing: bool,
+}
+
 #[derive(Default)]
 pub struct Print {
-    pub pixels: Pixels,
-    pub painted: Option<Painted>,
+    pub board: Board,
+    pub shown: Option<Shown>,
     is_being_painted: bool,
+    had_nothing_to_do_in: Option<Situation>,
 }
 
 impl Print {
     pub fn is_awaited(&self) -> bool {
-        self.is_being_painted || self.painted.is_none()
+        self.is_being_painted || self.shown.is_none()
+    }
+
+    fn weather(&self) -> Option<&WeatherAtHand> {
+        self.shown.as_ref()?.scene.weather.as_ref()
+    }
+
+    fn shows_the_same(&self, scene: &Scene) -> bool {
+        let shown = self.shown.as_ref().map(|shown| &shown.scene);
+        shown.is_some_and(|shown| (shown.style, &shown.weather) == (scene.style, &scene.weather))
     }
 }
 
@@ -71,29 +108,33 @@ enum On {
     Atlas,
 }
 
-struct Order {
-    site: Site,
+struct Patch {
+    sites_and_pieces: Vec<(Site, usize)>,
     tiles: Vec<Placed>,
-    earlier_ground: Option<Arc<Ground>>,
-    weather: Option<WeatherAtHand>,
+}
+
+struct Order {
+    scene: Scene,
+    tiles: Vec<Placed>,
     packed: Vec<(Element, PackedMoment)>,
     fields: Fields,
+    to_draw: Vec<Patch>,
+    to_paint_again: Vec<(Arc<Ground>, usize)>,
 }
 
 struct Finished {
-    painted: Painted,
-    picture: Vec<u8>,
+    shown: Shown,
+    painted: Vec<Painted>,
     unreadable: Vec<Unreadable>,
 }
 
 impl Order {
     fn carry_out(self) -> Finished {
-        let Order { site, tiles, earlier_ground, weather, packed, fields } = self;
-        let ground = match earlier_ground {
-            Some(same) if same.site == site => same,
-            Some(earlier) => Arc::new(Ground::helped_by(&earlier, site, &tiles)),
-            None => Arc::new(Ground::new(site, &tiles)),
-        };
+        let Order { scene, tiles, packed, fields, to_draw, to_paint_again: mut grounds } = self;
+        for Patch { sites_and_pieces, tiles } in to_draw {
+            let (sites, pieces): (Vec<Site>, Vec<usize>) = sites_and_pieces.into_iter().unzip();
+            grounds.extend(Ground::drawn_at_once(sites, &tiles).into_iter().map(Arc::new).zip(pieces));
+        }
         let (mut moments, mut unreadable) = (Vec::new(), Vec::new());
         for (element, packed) in packed {
             match fields.unpack(&packed) {
@@ -101,11 +142,45 @@ impl Order {
                 Err(error) => unreadable.push(error),
             }
         }
-        let flow = find(&moments, Element::Wind).map(|wind| Flow::new(&ground.site.canvas, wind));
-        let map = weather.as_ref().and_then(|weather| Some((weather.kind, find_all(&moments, weather.kind)?)));
+        let flow = find(&moments, Element::Wind).map(|wind| Flow::new(&scene.canvas, wind));
+        let map = scene.weather.as_ref().and_then(|weather| Some((weather.kind, find_all(&moments, weather.kind)?)));
         let clouds = find(&moments, Element::Clouds);
-        let picture = ground.paint(map.as_ref().map(|(kind, moments)| (*kind, moments.as_slice())), clouds);
-        Finished { painted: Painted { ground, flow, weather, moments }, picture, unreadable }
+        let painted = each_in_parallel(&grounds, |(ground, pieces)| Painted {
+            ground: ground.clone(),
+            pieces: *pieces,
+            picture: ground.paint(map.as_ref().map(|(kind, moments)| (*kind, moments.as_slice())), clouds),
+        });
+        let shown = Shown { towns: towns_on(&tiles), scene, flow, moments };
+        Finished { shown, painted, unreadable }
+    }
+}
+
+#[derive(Clone, PartialEq)]
+struct Wanted {
+    on_screen: Vec<Spot>,
+    ahead: Vec<Spot>,
+    around: Vec<Spot>,
+    beneath_the_screen: Vec<Spot>,
+    beneath_all: Vec<Spot>,
+}
+
+impl Wanted {
+    fn most_urgent_first(mut self, camera: &Camera) -> Wanted {
+        let (now, soon) = (camera.view, camera.view_after(SECONDS_AHEAD));
+        for (spots, view) in [(&mut self.on_screen, soon), (&mut self.ahead, now), (&mut self.around, soon)] {
+            spots.sort_by(|a, b| a.points_from(view).total_cmp(&b.points_from(view)));
+        }
+        self
+    }
+
+    fn all(&self) -> Vec<Spot> {
+        let mut all: Vec<Spot> = Vec::new();
+        for spot in [&self.on_screen, &self.ahead, &self.around, &self.beneath_all].into_iter().flatten() {
+            if !all.contains(spot) {
+                all.push(*spot);
+            }
+        }
+        all
     }
 }
 
@@ -113,27 +188,22 @@ impl Map {
     pub fn canvas_for_the_view(&self) -> Canvas {
         let to_an_even_number = |points: f32| (points / 2.0).round() * 2.0;
         let size = std::array::from_fn(|i| to_an_even_number(self.camera.size[i] * LARGER_THAN_THE_SCREEN[i]));
-        Canvas { view: self.camera.view, size, scale: PIXELS_TO_A_POINT }.starting_where_a_drawing_can_start()
+        Canvas { view: self.camera.view, size, scale: Detail::Full.pixels_to_a_point() }
     }
 
     pub(super) fn is_picture_of_the_time_shown(&self, choice: Choice) -> bool {
         let time = self.time_shown(choice.now);
-        let weather = self.picture.painted.as_ref().and_then(|painted| painted.weather.as_ref());
-        weather.is_some_and(|weather| {
+        self.picture.weather().is_some_and(|weather| {
             (weather.kind, weather.time) == (self.kind, time) && weather.extras == self.extras(choice.layers, time)
         })
     }
 
     fn weather_at_hand(&self, canvas: &Canvas, choice: Choice) -> Option<WeatherAtHand> {
         let time = self.time_shown(choice.now);
-        let last = self.picture.painted.as_ref().and_then(|painted| painted.weather.as_ref());
-        let mut pieces = 0;
-        let mut time_at_hand = |elements: &[Element], time: UnixSeconds, stand_in: Option<UnixSeconds>| {
-            [Some(time), stand_in].into_iter().flatten().find(|&time| {
-                let count = self.stock.count_if_covered(elements, time, canvas);
-                pieces += count.unwrap_or(0);
-                count.is_some()
-            })
+        let last = self.picture.weather();
+        let time_at_hand = |elements: &[Element], time: UnixSeconds, stand_in: Option<UnixSeconds>| {
+            let mut times = [Some(time), stand_in].into_iter().flatten();
+            times.find(|&time| self.stock.count_if_covered(elements, time, canvas).is_some())
         };
         let last_of_this_kind = last.filter(|last| last.kind == self.kind).map(|last| last.time);
         let painted_time = time_at_hand(self.kind.made_of(), time, last_of_this_kind)?;
@@ -141,8 +211,12 @@ impl Map {
             let last = last.and_then(|last| last.extras.iter().find(|(known, _)| *known == element));
             Some((element, time_at_hand(&[element], time, last.map(|(_, time)| *time))?))
         });
-        let extras = extras.collect();
-        Some(WeatherAtHand { kind: self.kind, time: painted_time, extras, pieces })
+        Some(WeatherAtHand { kind: self.kind, time: painted_time, extras: extras.collect() })
+    }
+
+    fn pieces_at_hand(&self, weather: Option<&WeatherAtHand>, canvas: &Canvas) -> usize {
+        let elements = weather.into_iter().flat_map(WeatherAtHand::elements);
+        elements.filter_map(|(element, time)| self.stock.count_if_covered(&[element], time, canvas)).sum()
     }
 
     fn still_fits_the_view(&self, canvas: &Canvas) -> bool {
@@ -161,16 +235,189 @@ impl Map {
         canvas.size == self.canvas_for_the_view().size && is_sharp && is_near
     }
 
-    fn next_picture(&self, choice: Choice) -> Option<Order> {
+    fn scene(&self, canvas: Canvas, choice: Choice, weather: Option<WeatherAtHand>) -> (Scene, Vec<Placed>) {
+        let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(choice.style, &canvas));
+        let ids = tiles.iter().map(|(id, _)| *id).collect();
+        let pieces = self.pieces_at_hand(weather.as_ref(), &canvas);
+        (Scene { canvas, style: choice.style, tiles: ids, weather, pieces }, tiles)
+    }
+
+    fn wanted(&self, canvas: &Canvas) -> Wanted {
+        const SECONDS_AHEAD_BENEATH: f64 = 0.8;
+        let camera = &self.camera;
+        let (now, soon) = (camera.view, camera.view_after(SECONDS_AHEAD));
+        let seen_first = if camera.is_approaching() { soon } else { now };
+        let on_screen = Spot::covering(seen_first, camera.size);
+        let ahead = Spot::covering(soon, camera.size);
+        let around = Spot::covering(View { zoom: seen_first.zoom, ..canvas.view }, canvas.size);
+        let mut beneath_the_screen: Vec<Spot> = Vec::new();
+        for view in [seen_first, soon, camera.view_after(SECONDS_AHEAD_BENEATH)] {
+            for spot in self.spots_beneath(view) {
+                if !beneath_the_screen.contains(&spot) {
+                    beneath_the_screen.push(spot);
+                }
+            }
+        }
+        let mut beneath_all = beneath_the_screen.clone();
+        beneath_all.extend(self.spots_beneath_and_far_around(View { zoom: seen_first.zoom, ..canvas.view }));
+        Wanted { on_screen, ahead, around, beneath_the_screen, beneath_all }
+    }
+
+    fn spots_beneath(&self, view: View) -> Vec<Spot> {
+        let screen = Canvas { view, size: self.camera.size, scale: 1.0 };
+        let beneath = zoom_that_is_drawn_beneath(view.zoom).map(|zoom| screen.at_zoom(zoom));
+        beneath.map_or(Vec::new(), |beneath| Spot::covering(beneath.view, beneath.size))
+    }
+
+    fn spots_beneath_and_far_around(&self, view: View) -> Vec<Spot> {
+        let beneath = zoom_that_is_drawn_beneath(view.zoom).map(|zoom| View { zoom, ..view });
+        beneath.map_or(Vec::new(), |beneath| Spot::covering(beneath, self.camera.size))
+    }
+
+    pub fn is_covered_by_squares_on_top(&self) -> bool {
+        let Camera { view, size, .. } = self.camera;
+        let screen = Canvas { view, size, scale: 1.0 }.at_zoom(self.zoom_of_the_squares_on_top.get());
+        self.picture.board.has_all(&Spot::covering(screen.view, screen.size))
+    }
+
+    pub fn is_covered_by_squares_beneath(&self) -> bool {
+        self.picture.board.has_all(&self.spots_beneath(self.camera.view))
+    }
+
+    fn site(&self, spot: Spot, style: Style) -> Site {
+        let canvas = spot.canvas(Detail::Full);
+        let with_all_that_shows_on_it = Canvas::around_all([canvas].into_iter(), FURTHEST_A_LOOK_SEES_IN_POINTS);
+        let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(style, &with_all_that_shows_on_it));
+        Site { canvas, style, tiles: tiles.iter().map(|(id, _)| *id).collect(), has_outlines: true }
+    }
+
+    fn patch(&self, spots: &[Spot], detail: Detail, scene: &Scene) -> Patch {
+        let site = |&spot: &Spot| {
+            let site = self.site(spot, scene.style);
+            let pieces = self.pieces_at_hand(scene.weather.as_ref(), &site.canvas.at_zoom(scene.canvas.view.zoom));
+            (Site { canvas: spot.canvas(detail), ..site }, pieces)
+        };
+        let sites_and_pieces: Vec<(Site, usize)> = spots.iter().map(site).collect();
+        let mut ids: Vec<TileId> = Vec::new();
+        for id in sites_and_pieces.iter().flat_map(|(site, _)| &site.tiles) {
+            if !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        Patch { sites_and_pieces, tiles: self.stock.tiles.best_from_the_coarsest(&ids) }
+    }
+
+    fn patches(&self, mut spots: Vec<Spot>, detail: Detail, scene: &Scene) -> Vec<Patch> {
+        let mut patches = Vec::new();
+        while !spots.is_empty() {
+            let patch = patch_around_the_first(&spots, usize::MAX);
+            spots.retain(|spot| !patch.contains(spot));
+            patches.push(self.patch(&patch, detail, scene));
+        }
+        patches
+    }
+
+    fn has_no_time_for_detail(&self) -> bool {
+        const POINTS_A_SECOND_WITH_NO_TIME_FOR_DETAIL: f64 = 600.0;
+        let camera = &self.camera;
+        let is_fast = camera.points_a_second() > POINTS_A_SECOND_WITH_NO_TIME_FOR_DETAIL;
+        self.fingers.are_zooming || camera.is_approaching() || is_fast
+    }
+
+    fn what_to_draw(&self, wanted: &Wanted, scene: &Scene, is_hurried: bool) -> Vec<Patch> {
+        const MOST_SKETCHED_AT_ONCE: usize = 24;
+        const MOST_DRAWN_IN_FULL_AT_ONCE: usize = 8;
+        let shows_the_same = self.picture.shows_the_same(scene);
+        let is_usable = |square: &&Square| {
+            let is_shown = shows_the_same && !square.shows_other_weather;
+            is_shown || (square.ground.is_some() && square.site.style == scene.style)
+        };
+        let find = |spot: &Spot| self.picture.board.find(spot.view()).filter(is_usable);
+        let missing = |spots: &[Spot]| spots.iter().copied().filter(|spot| find(spot).is_none()).collect::<Vec<_>>();
+        let missing_beneath = missing(&wanted.beneath_the_screen);
+        let missing_on_screen = missing(&wanted.on_screen);
+        if shows_the_same && !missing_on_screen.is_empty() && !missing_beneath.is_empty() {
+            return self.patches(missing_beneath, Detail::Sketch, scene);
+        }
+        if !missing_on_screen.is_empty() {
+            return self.patches(missing_on_screen, Detail::Sketch, scene);
+        }
+        if !shows_the_same {
+            return Vec::new();
+        }
+        if is_hurried {
+            let missing_ahead = if missing_beneath.is_empty() { missing(&wanted.ahead) } else { missing_beneath };
+            return self.next_patch(&missing_ahead, MOST_SKETCHED_AT_ONCE, Detail::Sketch, scene);
+        }
+        let is_unfinished = |spot: &Spot, detail: Detail| {
+            let site = Site { canvas: spot.canvas(detail), ..self.site(*spot, scene.style) };
+            find(spot).is_none_or(|square| square.site != site)
+        };
+        let in_full = [&wanted.on_screen, &wanted.ahead, &wanted.around].into_iter().flatten().copied();
+        let in_full: Vec<Spot> = in_full.filter(|spot| is_unfinished(spot, Detail::Full)).collect();
+        if !in_full.is_empty() {
+            return self.next_patch(&in_full, MOST_DRAWN_IN_FULL_AT_ONCE, Detail::Full, scene);
+        }
+        let beneath = wanted.beneath_all.iter().copied().filter(|spot| is_unfinished(spot, Detail::Sketch));
+        self.next_patch(&beneath.collect::<Vec<_>>(), MOST_SKETCHED_AT_ONCE, Detail::Sketch, scene)
+    }
+
+    fn next_patch(&self, spots: &[Spot], most: usize, detail: Detail, scene: &Scene) -> Vec<Patch> {
+        let patch = patch_around_the_first(spots, most);
+        if patch.is_empty() { Vec::new() } else { vec![self.patch(&patch, detail, scene)] }
+    }
+
+    fn what_to_paint_again(&self, wanted: &Wanted, scene: &Scene, drawn: &[Patch]) -> Vec<(Arc<Ground>, usize)> {
+        let is_drawn_anew = |view: View| {
+            let mut sites = drawn.iter().flat_map(|patch| &patch.sites_and_pieces);
+            sites.any(|(site, _)| site.canvas.view == view)
+        };
+        let is_other_weather = self.picture.weather() != scene.weather.as_ref();
+        let again = |spots: &[Spot]| -> Vec<(Arc<Ground>, usize)> {
+            let views = spots.iter().map(|spot| spot.view()).filter(|view| !is_drawn_anew(*view));
+            let squares = views.filter_map(|view| self.picture.board.find(view)).filter_map(|square| {
+                let canvas = square.site.canvas.at_zoom(scene.canvas.view.zoom);
+                let pieces = self.pieces_at_hand(scene.weather.as_ref(), &canvas);
+                let is_out_of_date = is_other_weather || square.shows_other_weather || square.pieces != pieces;
+                let ground = square.ground.clone().filter(|ground| ground.site.style == scene.style);
+                Some((ground.filter(|_| is_out_of_date)?, pieces))
+            });
+            squares.collect()
+        };
+        let on_screen = again(&wanted.on_screen);
+        let has_no_time_for_the_rest = is_other_weather || self.tape.is_playing();
+        if has_no_time_for_the_rest || !on_screen.is_empty() { on_screen } else { again(&wanted.all()) }
+    }
+
+    fn next_picture(&mut self, choice: Choice) -> Option<Order> {
         let is_laid_out = self.camera.size[0] >= 1.0;
         if self.picture.is_being_painted || !is_laid_out {
             return None;
         }
-        let painted = self.picture.painted.as_ref().map(|painted| painted.ground.site.canvas);
-        let canvas = painted.filter(|canvas| self.still_fits_the_view(canvas));
+        let canvas = self.picture.shown.as_ref().map(|shown| shown.scene.canvas);
+        let canvas = canvas.filter(|canvas| self.still_fits_the_view(canvas));
         let canvas = canvas.unwrap_or_else(|| self.canvas_for_the_view());
-        let has_outlines = true;
-        self.order_if_new(&self.picture, canvas, has_outlines, choice, self.weather_at_hand(&canvas, choice))
+        let (scene, tiles) = self.scene(canvas, choice, self.weather_at_hand(&canvas, choice));
+        let situation = Situation {
+            scene,
+            wanted: self.wanted(&canvas),
+            changes_of_the_stock: [self.stock.pieces.changes(), self.stock.tiles.changes()],
+            is_hurried: self.has_no_time_for_detail(),
+            is_playing: self.tape.is_playing(),
+        };
+        if self.picture.had_nothing_to_do_in.as_ref() == Some(&situation) {
+            return None;
+        }
+        let Situation { scene, wanted, is_hurried, .. } = &situation;
+        let wanted = wanted.clone().most_urgent_first(&self.camera);
+        let to_draw = self.what_to_draw(&wanted, scene, *is_hurried);
+        let to_paint_again = self.what_to_paint_again(&wanted, scene, &to_draw);
+        let is_new = self.picture.shown.as_ref().is_none_or(|shown| shown.scene != *scene);
+        if is_new || !to_draw.is_empty() || !to_paint_again.is_empty() {
+            return Some(self.order(situation.scene, tiles, to_draw, to_paint_again));
+        }
+        self.picture.had_nothing_to_do_in = Some(situation);
+        None
     }
 
     fn next_atlas(&self, choice: Choice) -> Option<Order> {
@@ -182,39 +429,55 @@ impl Map {
         let mut weather = self.weather_at_hand(&ATLAS_CANVAS, choice);
         let shows_from_afar = |element: Element| element == Element::Clouds;
         weather.iter_mut().for_each(|weather| weather.extras.retain(|(element, _)| shows_from_afar(*element)));
-        let has_outlines_though_it_is_enlarged = false;
-        self.order_if_new(&self.atlas, ATLAS_CANVAS, has_outlines_though_it_is_enlarged, choice, weather)
-    }
-
-    fn order_if_new(
-        &self,
-        print: &Print,
-        canvas: Canvas,
-        has_outlines: bool,
-        choice: Choice,
-        weather: Option<WeatherAtHand>,
-    ) -> Option<Order> {
-        let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(choice.style, &canvas));
-        let site = Site { canvas, style: choice.style, tiles: tiles.iter().map(|(id, _)| *id).collect(), has_outlines };
-        let painted = print.painted.as_ref();
-        if painted.is_some_and(|painted| painted.ground.site == site && painted.weather == weather) {
+        let (scene, tiles) = self.scene(ATLAS_CANVAS, choice, weather);
+        let shown = self.atlas.shown.as_ref().map(|shown| &shown.scene);
+        if shown == Some(&scene) {
             return None;
         }
-        let packed = weather.as_ref().map_or(Vec::new(), |weather| self.pack(weather, &canvas));
-        let earlier_ground = painted.map(|painted| painted.ground.clone());
-        Some(Order { site, tiles, earlier_ground, weather, packed, fields: self.stock.fields.clone() })
+        let has_outlines_though_it_is_enlarged = false;
+        let site = Site {
+            canvas: ATLAS_CANVAS,
+            style: scene.style,
+            tiles: scene.tiles.clone(),
+            has_outlines: has_outlines_though_it_is_enlarged,
+        };
+        let ground = self.atlas.board.find(ATLAS_CANVAS.view).filter(|square| square.site == site);
+        let ground = ground.and_then(|square| square.ground.clone());
+        let pieces = scene.pieces;
+        let (to_draw, to_paint_again) = match ground {
+            Some(ground) => (Vec::new(), vec![(ground, pieces)]),
+            None => (vec![Patch { sites_and_pieces: vec![(site, pieces)], tiles: tiles.clone() }], Vec::new()),
+        };
+        Some(self.order(scene, tiles, to_draw, to_paint_again))
+    }
+
+    fn order(
+        &self,
+        scene: Scene,
+        tiles: Vec<Placed>,
+        to_draw: Vec<Patch>,
+        to_paint_again: Vec<(Arc<Ground>, usize)>,
+    ) -> Order {
+        let packed = scene.weather.as_ref().map_or(Vec::new(), |weather| self.pack(weather, &scene.canvas));
+        Order { scene, tiles, packed, fields: self.stock.fields.clone(), to_draw, to_paint_again }
     }
 
     fn pack(&self, weather: &WeatherAtHand, canvas: &Canvas) -> Vec<(Element, PackedMoment)> {
-        let own = weather.kind.made_of().iter().map(|&element| (element, weather.time));
         let mut packed: Vec<(Element, PackedMoment)> = Vec::new();
-        for (element, time) in own.chain(weather.extras.iter().copied()) {
+        for (element, time) in weather.elements() {
             if packed.iter().all(|(known, _)| *known != element) {
                 let frames = self.stock.index.times(element).around(time);
                 packed.extend(self.stock.pieces.gather(&frames, canvas).map(|moment| (element, moment)));
             }
         }
         packed
+    }
+
+    fn next_order(&mut self, on: On, choice: Choice) -> Option<Order> {
+        match on {
+            On::Picture => self.next_picture(choice),
+            On::Atlas => self.next_atlas(choice),
+        }
     }
 
     fn print_mut(&mut self, on: On) -> &mut Print {
@@ -225,31 +488,41 @@ impl Map {
     }
 
     fn hang(&mut self, on: On, finished: Finished, layers: Layers) {
-        let Finished { painted, picture, unreadable } = finished;
+        let Finished { shown, painted, unreadable } = finished;
         for Unreadable { path, why } in unreadable {
             self.stock.pieces.forget(&path);
             self.failed = Some(why);
         }
-        if on == On::Picture {
-            self.build_the_page_around(&painted.ground, layers);
-        }
         let print = self.print_mut(on);
-        let [width, height] = painted.ground.site.canvas.pixels();
-        print.pixels.set(width, height, picture);
-        print.painted = Some(painted);
+        let is_other_weather = print.weather() != shown.scene.weather.as_ref();
+        print.board.put_up(painted, shown.scene.style, is_other_weather);
         print.is_being_painted = false;
+        print.had_nothing_to_do_in = None;
+        if on == On::Picture {
+            self.build_the_page_around(&shown, layers);
+            let wanted = self.wanted(&shown.scene.canvas).all();
+            self.picture.board.keep_what_is_wanted_and_as_much_more(&wanted, self.camera.view.center);
+        }
+        self.print_mut(on).shown = Some(shown);
     }
 
-    fn build_the_page_around(&mut self, ground: &Arc<Ground>, layers: Layers) {
-        let was = self.camera.base;
-        self.camera.rebase(ground.site.canvas.view);
-        self.breeze.keep_over_the_ground(was, self.camera.base, self.camera.size);
+    fn build_the_page_around(&mut self, shown: &Shown, layers: Layers) {
+        let last = self.picture.shown.as_ref().map(|last| &last.scene);
+        if last == Some(&shown.scene) {
+            return;
+        }
+        let Scene { canvas, style, tiles, .. } = &shown.scene;
+        let is_on_the_same_ground =
+            last.is_some_and(|last| (&last.canvas, &last.style, &last.tiles) == (canvas, style, tiles));
         if self.is_wind_standing(layers) {
             self.breeze.clear();
         }
-        let last = self.picture.painted.as_ref();
-        if last.is_none_or(|last| !Arc::ptr_eq(&last.ground, ground)) {
-            let groups = names::spread(&self.camera, ground);
+        if !is_on_the_same_ground {
+            let was = self.camera.base;
+            let turns_around_the_world = self.camera.rebase(canvas.view);
+            self.picture.board.turn_around_the_world(turns_around_the_world);
+            self.breeze.keep_over_the_ground(was, self.camera.base, self.camera.size);
+            let groups = names::spread(&self.camera, canvas, shown.towns.as_deref());
             self.names.iter_mut().zip(groups).for_each(|(group, towns)| group.towns = towns);
         }
     }
@@ -259,23 +532,23 @@ impl State {
     pub(super) fn paint_map(&mut self, choice: Choice) -> bool {
         let mut is_page_new = false;
         for on in [On::Picture, On::Atlas] {
-            let order = match on {
-                On::Picture => self.map.next_picture(choice),
-                On::Atlas => self.map.next_atlas(choice),
-            };
-            let Some(order) = order else { continue };
-            let paints_right_here = self.handle().is_none();
-            if paints_right_here {
-                self.map.hang(on, order.carry_out(), choice.layers);
-                is_page_new |= on == On::Picture;
-                continue;
+            while let Some(order) = self.map.next_order(on, choice) {
+                let paints_right_here = self.handle().is_none();
+                if paints_right_here {
+                    self.map.hang(on, order.carry_out(), choice.layers);
+                    is_page_new |= on == On::Picture;
+                    continue;
+                }
+                let hang = move |s: &mut State, finished: Finished, tx: &mut Tx| {
+                    s.map.hang(on, finished, s.settings.map_layers);
+                    tx.instant();
+                };
+                let has_started = self.in_background_for_the_map("map picture", move || order.carry_out(), hang);
+                self.map.print_mut(on).is_being_painted = has_started;
+                if !has_started {
+                    break;
+                }
             }
-            let hang = move |s: &mut State, finished: Finished, tx: &mut Tx| {
-                s.map.hang(on, finished, s.settings.map_layers);
-                tx.instant();
-            };
-            let has_started = self.in_background_for_the_map("map picture", move || order.carry_out(), hang);
-            self.map.print_mut(on).is_being_painted = has_started;
         }
         is_page_new
     }

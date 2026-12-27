@@ -1,19 +1,20 @@
 mod distance;
 mod drawing;
-mod earlier;
 mod grid;
 mod lettering;
 mod smooth;
 mod terrain;
 
 pub use drawing::{Drawing, Paint, rises, stripe, width_of_a_line};
-pub use earlier::EarlierDrawing;
 pub use grid::{Cell, Grid};
 pub use lettering::{Edge, Lettering, StandsOut};
 pub use smooth::Smooth;
 pub use terrain::{Terrain, part};
 
 use crate::ui::palette::Rgb;
+
+pub const FURTHEST_A_LOOK_SEES_IN_POINTS: f32 = 64.0;
+pub const PIXELS_BETWEEN_PLACES_A_DRAWING_CAN_START_AT: usize = 16;
 
 #[derive(Debug)]
 pub struct Look {

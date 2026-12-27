@@ -1,3 +1,4 @@
+use super::board::{Detail, Spot, nearest_zoom_that_is_drawn};
 use super::*;
 use crate::appearance::Appearance;
 use crate::map::world::Canvas;
@@ -155,6 +156,75 @@ fn moving_the_map_builds_nothing() {
         rt.frame(FRAME);
     }
     assert_eq!(rt.stats.commits, commits);
+}
+
+fn details_on_screen(rt: &Runtime<State>) -> Vec<Option<Detail>> {
+    let Map { camera, picture, .. } = &rt.state.map;
+    let detail = |spot: Spot| {
+        let square = picture.board.find(spot.view())?;
+        let is_drawn_in = |detail: &Detail| square.site.canvas.scale == detail.pixels_to_a_point();
+        [Detail::Sketch, Detail::Full].into_iter().find(is_drawn_in)
+    };
+    Spot::covering(camera.view, camera.size).into_iter().map(detail).collect()
+}
+
+#[test]
+fn a_map_at_rest_is_drawn_in_full_wherever_it_goes() {
+    let mut rt = open("map");
+    let is_drawn_in_full = |rt: &Runtime<State>| details_on_screen(rt).iter().all(|it| *it == Some(Detail::Full));
+    assert!(is_drawn_in_full(&rt));
+    for (right, down, zoom) in [(300.0, 0.0, 1.0), (-900.0, 500.0, 1.0), (0.0, 0.0, 1.9), (40.0, 9.0, 0.02)] {
+        rt.update(|s, _| {
+            let map = &mut s.map;
+            map.camera.pan([right, down]);
+            map.camera.zoom(zoom, [WIDTH / 2.0, HEIGHT / 2.0]);
+            s.tend_map();
+        });
+        wait(&mut rt, 2);
+        assert!(is_drawn_in_full(&rt), "after {right}, {down} and {zoom}: {:?}", details_on_screen(&rt));
+    }
+}
+
+#[test]
+fn no_part_of_the_screen_waits_for_detail_while_the_map_flies() {
+    let mut rt = open("map");
+    rt.update(|s, tx| s.map.camera.coast([-2400.0, 1500.0], tx.clock()));
+    let mut has_sketches = false;
+    while rt.state.map.camera.is_moving() {
+        blow(&mut rt, 1);
+        let details = details_on_screen(&rt);
+        assert!(details.iter().all(Option::is_some), "{details:?}");
+        has_sketches |= details.contains(&Some(Detail::Sketch));
+    }
+    assert!(has_sketches);
+    settle(&mut rt);
+    assert!(details_on_screen(&rt).iter().all(|detail| *detail == Some(Detail::Full)));
+}
+
+#[test]
+fn what_lies_beneath_shows_only_where_the_squares_on_top_leave_gaps() {
+    let mut rt = open("map");
+    let opacities = |rt: &Runtime<State>| {
+        let Map { atlas_opacity, opacity_of_the_squares_beneath, .. } = &rt.state.map;
+        [atlas_opacity.get(), opacity_of_the_squares_beneath.get()]
+    };
+    assert_eq!(opacities(&rt), [0.0, 0.0]);
+    rt.update(|s, _| {
+        s.map.camera.zoom(0.02, [WIDTH / 2.0, HEIGHT / 2.0]);
+        s.tend_map();
+    });
+    assert_eq!(opacities(&rt), [1.0, 1.0]);
+    wait(&mut rt, 2);
+    assert_eq!(opacities(&rt), [0.0, 0.0]);
+}
+
+#[test]
+fn a_map_is_never_stretched_by_much_at_rest() {
+    for zoom in (0..400).map(|i| 360.0 * 1.02_f64.powi(i)) {
+        let stretched = zoom / nearest_zoom_that_is_drawn(zoom);
+        assert!((0.91..1.1).contains(&stretched), "{zoom}: {stretched}");
+    }
+    assert_eq!(nearest_zoom_that_is_drawn(Camera::HOME_ZOOM), Camera::HOME_ZOOM);
 }
 
 #[test]
@@ -529,10 +599,7 @@ fn a_map_that_follows_the_design_changes_with_it_and_with_the_light() {
                 s.change_appearance(Appearance { is_dark, ..s.appearance });
                 s.set_design(design.id);
             });
-            assert_eq!(
-                rt.state.map.picture.painted.as_ref().unwrap().ground.site.style,
-                Style::Designed(design.map(is_dark))
-            );
+            assert_eq!(rt.state.map.picture.shown.as_ref().unwrap().scene.style, Style::Designed(design.map(is_dark)));
         }
     }
     rt.update(|s, _| s.draw_the_map_like(DrawnLike::Always("material".into())));
@@ -718,18 +785,17 @@ fn time_every_ground() {
             wanted.iter().for_each(|&id| tiles.insert(id, id.fetch().expect("a network"), &wanted));
             let tiles = tiles.best_from_the_coarsest(&wanted);
             let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
-            let site = |points_moved: f64| {
-                let [x, y] = canvas.view.center;
-                let view = View { center: [x + points_moved / zoom, y + points_moved / zoom], zoom };
-                let canvas = Canvas { view, ..canvas }.starting_where_a_drawing_can_start();
-                Site { canvas, style, tiles: ids.clone(), has_outlines: true }
+            let draw = |size: [f32; 2], detail: Detail| {
+                let spots = Spot::covering(view, size);
+                let site =
+                    |spot: &Spot| Site { canvas: spot.canvas(detail), style, tiles: ids.clone(), has_outlines: true };
+                let work = || drop(Ground::drawn_at_once(spots.iter().map(site).collect(), &tiles));
+                median_of_the_time_it_takes(5, work).as_secs_f64() * 1e3
             };
-            let earlier = Arc::new(Ground::new(site(0.0), &tiles));
-            let anew = || drop(Ground::new(site(46.0), &tiles));
-            let helped = || drop(Ground::helped_by(&earlier, site(46.0), &tiles));
-            let [anew, helped] = [median_of_the_time_it_takes(5, anew), median_of_the_time_it_takes(5, helped)]
-                .map(|t| t.as_secs_f64() * 1e3);
-            println!("{place};{};{anew:.1};{helped:.1}", map.name);
+            let [sketch, full, edge] =
+                [([WIDTH, HEIGHT], Detail::Sketch), ([WIDTH, HEIGHT], Detail::Full), ([WIDTH, 1.0], Detail::Full)]
+                    .map(|(size, detail)| draw(size, detail));
+            println!("{place};{};{sketch:.1};{full:.1};{edge:.1}", map.name);
         }
     }
 }
@@ -748,8 +814,8 @@ fn time_a_drag_on_every_map() {
             });
             let style = rt.state.map_style();
             wait(&mut rt, 90);
-            let painted = rt.state.map.picture.painted.as_ref().expect("a painted map");
-            assert_eq!(painted.ground.site.style, style);
+            let shown = rt.state.map.picture.shown.as_ref().expect("a painted map");
+            assert_eq!(shown.scene.style, style);
             let mut goes_right = false;
             let frame = || {
                 goes_right = !goes_right;

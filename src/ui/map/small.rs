@@ -44,7 +44,7 @@ pub fn draw(ground: &Ground) -> Picture {
     let mut large = PixmapMut::from_bytes(&mut bytes, width, height).expect("a small map has a size");
     let mut camera = Camera::new(canvas.view.center, canvas.view.zoom);
     camera.set_size(canvas.size);
-    for town in names::spread(&camera, ground).iter().flatten() {
+    for town in names::spread(&camera, canvas, None).iter().flatten() {
         write(&mut large, ground.site.style.lettering(), &town.name, canvas.pixel(town.at));
     }
     let [small_width, small_height] = [width, height].map(|v| (v as f32 * SHOWN_SMALLER_BY) as u32);

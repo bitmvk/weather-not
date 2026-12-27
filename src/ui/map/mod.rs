@@ -1,3 +1,4 @@
+mod board;
 mod breeze;
 mod camera;
 mod downloads;
@@ -66,6 +67,8 @@ pub struct Map {
     picture: Print,
     atlas: Print,
     atlas_opacity: Live<f32>,
+    opacity_of_the_squares_beneath: Live<f32>,
+    zoom_of_the_squares_on_top: Cell<f64>,
     names: [NameGroup; names::GROUPS],
     page_laid_out_for: Cell<Option<View>>,
     opacity_of_what_is_laid_out_for_a_view: Live<f32>,
@@ -95,6 +98,8 @@ impl Map {
             picture: Print::default(),
             atlas: Print::default(),
             atlas_opacity: Live::new(0.0),
+            opacity_of_the_squares_beneath: Live::new(0.0),
+            zoom_of_the_squares_on_top: Cell::new(Camera::HOME_ZOOM),
             names: Default::default(),
             page_laid_out_for: Cell::new(None),
             opacity_of_what_is_laid_out_for_a_view: Live::new(1.0),
@@ -142,24 +147,19 @@ impl Map {
     }
 
     fn reveal_what_fits_the_view(&self) {
-        let Some(painted) = &self.picture.painted else { return };
-        let (scale, offset) = (self.camera.scale.get(), self.camera.offset.get());
-        let picture_covers_the_screen = (0..2).all(|i| {
-            let (screen, size) = (self.camera.size[i], painted.ground.site.canvas.size[i]);
-            let start = (screen - size) / 2.0 * scale + offset[i];
-            start <= 0.0 && start + size * scale >= screen
-        });
         let opacity = |is_shown: bool| if is_shown { 1.0 } else { 0.0 };
-        self.atlas_opacity.snap(opacity(!picture_covers_the_screen));
+        let is_covered = self.is_covered_by_squares_on_top();
+        self.opacity_of_the_squares_beneath.snap(opacity(!is_covered));
+        self.atlas_opacity.snap(opacity(!is_covered && !self.is_covered_by_squares_beneath()));
         let is_laid_out = self.page_laid_out_for.get() == Some(self.camera.view);
         self.opacity_of_what_is_laid_out_for_a_view.snap(opacity(is_laid_out));
-        names::fade(&self.names, scale);
+        names::fade(&self.names, self.camera.scale.get());
     }
 
     fn blow(&mut self, choice: Choice, clock: f64) {
         const LONGEST_STEP: f64 = 0.05;
         let passed = self.breeze_stopwatch.lap(clock, LONGEST_STEP) as f32;
-        let flow = self.picture.painted.as_ref().and_then(|painted| painted.flow.as_ref());
+        let flow = self.picture.shown.as_ref().and_then(|shown| shown.flow.as_ref());
         let ink = choice.style.wind_streaks();
         match flow.filter(|_| choice.layers.has(Layer::Wind, self.kind.topic())) {
             None => self.breeze.clear(),
