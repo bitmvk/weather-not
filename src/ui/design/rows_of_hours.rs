@@ -1,8 +1,6 @@
-use super::kept::LastUsed;
 use crate::interpolation::curve_past_hours;
 use crate::report::Report;
 use crate::weather::{HOUR, Hour};
-use std::cell::RefCell;
 use std::ops::Range;
 
 pub struct Sun {
@@ -71,15 +69,9 @@ impl Rows {
     }
 
     pub fn curve(&self, hours: &[Hour], value: fn(&Hour) -> f32) -> Vec<[f32; 2]> {
-        const OF_A_FEW_PAGES: usize = 8;
-        type PointsAndTallOfAnHour = (Vec<[f32; 2]>, f32);
-        thread_local!(static CURVES: RefCell<LastUsed<PointsAndTallOfAnHour, Vec<[f32; 2]>>> =
-            const { RefCell::new(LastUsed::at_most(OF_A_FEW_PAGES)) });
         let points: Vec<_> =
             self.hours.iter().zip(hours).map(|(top, hour)| [top + self.tall / 2.0, value(hour)]).collect();
-        CURVES.with_borrow_mut(|curves| {
-            curves.get(&(points, self.tall), |(points, tall)| curve_past_hours(points, *tall))
-        })
+        curve_past_hours(&points, self.tall)
     }
 
     pub fn likely_margins(&self, hours: &[Hour]) -> Vec<[f32; 2]> {
