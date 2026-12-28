@@ -1,6 +1,7 @@
 mod album;
 pub mod ascii;
 mod bars;
+mod cells;
 mod chart;
 pub mod classic;
 mod floating_card;

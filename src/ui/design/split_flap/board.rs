@@ -1,8 +1,8 @@
 use super::face::{DARK, Face, Line};
 use super::pace::Pace;
 use super::signs::{COUNT_OF_DIGITS, FIRST_SIGN_IN_BETWEEN, SIGNS_IN_A_TILE, SIGNS_IN_BETWEEN, Signs, TILES_ACROSS};
-use crate::ui::app::State;
 use crate::ui::design::noise::grain;
+use crate::ui::design::rhythm::wakes_up_once;
 use crate::ui::design::{PixelsPerPoint, Seconds};
 use crate::ui::shader::{Parameters, Source};
 use rune::{El, ImageFilter, Live, Pixels, Tx, el};
@@ -220,13 +220,6 @@ impl Board {
     pub fn faces(&self) -> Vec<Line> {
         self.flaps.chunks(self.columns).map(|line| line.iter().map(|flap| flap.face).collect()).collect()
     }
-}
-
-pub fn wakes_up_once(key: String) -> El {
-    el().key(key).size(0.0, 0.0).on_mount(|_: &mut State, tx: &mut Tx| {
-        tx.live_only();
-        tx.wake_after(Duration::ZERO);
-    })
 }
 
 fn turn_from(

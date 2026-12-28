@@ -2,6 +2,7 @@ use super::picture::{bar_from_to, weather};
 use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
 use crate::report::{self, Detail, FactOfAnHour, Report};
 use crate::shown::Fact;
+use crate::ui::design::cells::{self, Cell};
 use crate::ui::design::{
     button_that_closes_the_details_and_reads_them_aloud, row_that_opens_a_day, row_that_opens_an_hour,
 };
@@ -31,20 +32,20 @@ fn titles(g: Grid, ending_at: impl IntoIterator<Item = (Columns, &'static str)>)
 
 struct Column {
     is_beside_the_temperature: bool,
-    wide: Columns,
+    wide: usize,
     ends_at: Columns,
     says: report::Column,
 }
 
 impl Column {
     fn not_placed_yet(says: report::Column) -> Column {
-        const SPACE: Columns = 1.0;
+        const SPACE: usize = 1;
         let longest = says.values.iter().map(|value| value.chars().count()).max().unwrap_or(0);
         let wide = match says.fact {
-            Fact::FeelsLike => 6.0,
-            Fact::ChanceOfRain => 7.0,
-            Fact::Wind => 9.0,
-            _ => longest.max(says.head.chars().count()) as Columns + SPACE,
+            Fact::FeelsLike => 6,
+            Fact::ChanceOfRain => 7,
+            Fact::Wind => 9,
+            _ => longest.max(says.head.chars().count()) + SPACE,
         };
         Column { is_beside_the_temperature: says.fact.sits_beside_the_temperature(), wide, ends_at: RIGHT_EDGE, says }
     }
@@ -61,23 +62,23 @@ struct ColumnsOfTheHours {
 
 impl ColumnsOfTheHours {
     fn of(report: &Report, hours: &[Hour]) -> ColumnsOfTheHours {
-        let mut room = RIGHT_EDGE - HOUR_TEMP;
-        let mut has_room_for = |column: &Column| {
-            room -= column.wide;
-            room >= 0.0
-        };
-        let columns = report.columns(hours).into_iter().map(Column::not_placed_yet);
-        let (mut in_the_row, below_the_row): (Vec<_>, Vec<_>) = columns.partition(|column| has_room_for(column));
-        let mut end = RIGHT_EDGE;
-        for column in in_the_row.iter_mut().rev() {
-            if column.is_beside_the_temperature {
-                column.ends_at = HOUR_TEMP + column.wide;
-            } else {
-                column.ends_at = end;
-                end -= column.wide;
+        let mut columns: Vec<Column> = report.columns(hours).into_iter().map(Column::not_placed_yet).collect();
+        let (beside, at_the_edge): (Vec<usize>, Vec<usize>) =
+            (0..columns.len()).partition(|&i| columns[i].is_beside_the_temperature);
+        let room_between = (None, Cell::of(0).taking_the_room_left());
+        let cell_of = |i: usize| (Some(i), Cell::of(columns[i].wide));
+        let line: Vec<_> =
+            beside.into_iter().map(cell_of).chain([room_between]).chain(at_the_edge.into_iter().map(cell_of)).collect();
+        let room = (RIGHT_EDGE - HOUR_TEMP) as usize;
+        let the_room_between_first = |column: Option<usize>| column;
+        let shown = cells::most_by_rank(&line, the_room_between_first, room, 0).shown;
+        for (column, [_, end]) in cells::side_by_side(&shown, [0, room]) {
+            if let Some(i) = column {
+                columns[i].ends_at = HOUR_TEMP + end as Columns;
             }
         }
-        ColumnsOfTheHours { in_the_row, below_the_row }
+        let below_the_row = columns.split_off(shown.iter().filter(|(column, _)| column.is_some()).count());
+        ColumnsOfTheHours { in_the_row: columns, below_the_row }
     }
 
     fn titles(&self) -> impl Iterator<Item = (Columns, &'static str)> {
@@ -188,4 +189,40 @@ pub fn details(g: Grid, band: El, details: &[Detail]) -> El {
             .child(g.from(28.0, g.say(note, CYAN)))
     });
     col().w_full().child(band).child(col().w_full().py(10.0).children(rows))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shown::FactsToShow;
+    use crate::ui::app::State;
+    use crate::ui::demo::SCENES;
+
+    type Placed = (Vec<(&'static str, Columns)>, Vec<&'static str>);
+
+    fn placed_in_the_rain(facts: Vec<Fact>) -> Placed {
+        let mut state = State::new(None, crate::store::Settings::default());
+        let (_, rain) = SCENES.iter().find(|(name, _)| *name == "rain").expect("a scene of rain");
+        rain(&mut state);
+        state.settings.shown.in_the_hours = FactsToShow::Chosen(facts);
+        let report = state.report().expect("a report");
+        let columns = ColumnsOfTheHours::of(&report, &report.ahead);
+        let in_the_row = columns.in_the_row.iter().map(|column| (column.says.head, column.ends_at)).collect();
+        (in_the_row, columns.below_the_row.iter().map(|column| column.says.head).collect())
+    }
+
+    #[test]
+    fn the_columns_of_the_hours_stay_where_they_are_whatever_facts_are_chosen() {
+        use Fact::*;
+        let placed =
+            |in_the_row: &[(&'static str, Columns)], below: &[&'static str]| (in_the_row.to_vec(), below.to_vec());
+        let feels_rain_and_wind = placed(&[("Feels", 23.0), ("Rain", 30.0), ("km/h", 39.0)], &[]);
+        assert_eq!(placed_in_the_rain(vec![FeelsLike, ChanceOfRain, Wind]), feels_rain_and_wind);
+        let feels_after_the_others = placed(&[("km/h", 33.0), ("Gusts", 39.0), ("Feels", 23.0)], &[]);
+        assert_eq!(placed_in_the_rain(vec![Wind, Gusts, FeelsLike]), feels_after_the_others);
+        assert_eq!(placed_in_the_rain(vec![Humidity, Pressure]), placed(&[("Hum", 35.0), ("hPa", 39.0)], &[]));
+        assert_eq!(placed_in_the_rain(vec![FeelsLike]), placed(&[("Feels", 23.0)], &[]));
+        let one_below = placed(&[("km/h", 32.0), ("Likely", 39.0)], &["Rain"]);
+        assert_eq!(placed_in_the_rain(vec![Wind, LikelyRange, ChanceOfRain]), one_below);
+    }
 }

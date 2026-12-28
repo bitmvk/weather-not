@@ -4,13 +4,14 @@ use super::scene::Scene as Picture;
 use super::severe_title::SevereTitle;
 use super::signs::Sheet;
 use super::stage::still;
-use super::tables::{BARRY, bar_from_to, dot_at};
+use super::tables::{BARRY, PartOfARow, bar_from_to, dot_at};
 use super::vignettes::{COLUMNS_OF_A_SKY, ROWS_OF_A_SKY, Vignette};
 use super::widget_graph::graph;
 use crate::barry::read_aloud;
 use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::album::Album;
+use crate::ui::design::cells::{self, Cell};
 use crate::ui::design::sight::WeatherInSight;
 use crate::ui::design::sight::{Sight, Weather};
 use crate::ui::design::wrapping::wrap;
@@ -454,37 +455,33 @@ fn small(face: &Face, mut slip: Slip) -> El {
     slip.on_a_page_that_opens_the_app(face)
 }
 
-struct ColumnsOfATable {
-    sky: Option<Column>,
-    fact_ends: Option<Column>,
-    low_ends: Option<Column>,
-    bar: Option<[Column; 2]>,
-}
+struct ColumnsOfATable(Vec<(PartOfARow, [Column; 2])>);
 
 impl ColumnsOfATable {
     fn new(area: Area, low: Option<usize>, high: usize, widest_fact: Option<usize>) -> ColumnsOfATable {
         const NAME: usize = 5;
         const LEAST_COLUMNS_OF_A_FACT: usize = 4;
         const NARROWEST_BAR: usize = 4;
-        let names_end = area.columns[0] + NAME;
-        let bar_ends = area.columns[1].saturating_sub(high + 1);
-        let mut room = bar_ends.saturating_sub(names_end);
-        let mut take = |wide: usize| {
-            let taken = if wide < room { wide + 1 } else { 0 };
-            room -= taken;
-            taken
-        };
-        let low = low.map_or(0, &mut take);
-        let sky = take(COLUMNS_OF_A_SKY);
-        let fact = widest_fact.map_or(0, |widest| take(widest.max(LEAST_COLUMNS_OF_A_FACT)));
-        let low_ends = names_end + sky + fact + low;
-        let bar = [low_ends + 1, bar_ends];
-        ColumnsOfATable {
-            sky: (sky > 0).then_some(names_end + 1),
-            fact_ends: (fact > 0).then_some(names_end + sky + fact),
-            low_ends: (low > 0).then_some(low_ends),
-            bar: (bar[1] >= bar[0] + NARROWEST_BAR).then_some(bar),
+        const SPACE: usize = 1;
+        let mut row = vec![(PartOfARow::Name, Cell::of(NAME)), (PartOfARow::High, Cell::of(high).after_a_gap(SPACE))];
+        let wanted_in_this_order = [
+            low.map(|low| (PartOfARow::Low, Cell::of(low))),
+            Some((PartOfARow::Sky, Cell::of(COLUMNS_OF_A_SKY))),
+            widest_fact.map(|widest| (PartOfARow::Fact, Cell::of(widest.max(LEAST_COLUMNS_OF_A_FACT)))),
+            Some((PartOfARow::Bar, Cell::of(NARROWEST_BAR).taking_the_room_left())),
+        ];
+        for (part, cell) in wanted_in_this_order.into_iter().flatten() {
+            let mut with_it = [&row[..], &[(part, cell.after_a_gap(SPACE))]].concat();
+            with_it.sort_by_key(|&(part, _)| part);
+            if cells::fit(&with_it, area.wide()) {
+                row = with_it;
+            }
         }
+        ColumnsOfATable(cells::side_by_side(&row, area.columns))
+    }
+
+    fn across(&self, part: PartOfARow) -> Option<[Column; 2]> {
+        cells::across(&self.0, part)
     }
 }
 
@@ -515,24 +512,24 @@ fn table(face: &Face, mut slip: Slip, mut parts: Vec<Part>, least_width_of_a_par
         let widest = facts.iter().flatten().map(|fact| count(fact)).max();
         (ColumnsOfATable::new(area, low, high, widest), facts)
     });
-    let (columns, facts) = if in_full.0.fact_ends.is_some() { in_full } else { in_short };
+    let (columns, facts) = if in_full.0.across(PartOfARow::Fact).is_some() { in_full } else { in_short };
     let first = area.rows[0] + (area.tall() - spread * parts.len()) / 2;
     let last = parts.len() - 1;
     let inks @ Inks { black, blue, quiet, .. } = slip.block.paper.inks;
     for (i, part) in parts.into_iter().enumerate() {
         let (row, block) = (first + spread * i, &mut slip.block);
         block.say([area.columns[0], row], &part.name, black);
-        if let Some(column) = columns.sky {
+        if let Some([column, _]) = columns.across(PartOfARow::Sky) {
             let draw = if has_two_rows_each { Vignette::sky } else { Vignette::sky_on_one_row };
             block.draw_vignette(block.sign_at([column, row]), &draw(part.sky, part.is_dark, inks));
         }
-        if let (Some(end), Some(facts)) = (columns.fact_ends, &facts) {
+        if let (Some([_, end]), Some(facts)) = (columns.across(PartOfARow::Fact), &facts) {
             block.say_up_to([end, row], &facts[i], blue);
         }
-        if let (Some(end), Some(low)) = (columns.low_ends, part.low) {
+        if let (Some([_, end]), Some(low)) = (columns.across(PartOfARow::Low), part.low) {
             block.say_up_to([end, row], units.temp(low), quiet);
         }
-        if let Some(bar) = columns.bar {
+        if let Some(bar) = columns.across(PartOfARow::Bar) {
             match part.low {
                 Some(low) => bar_from_to(block, row, bar, [low, part.high], temps),
                 None => dot_at(block, row, bar, part.high, temps),
@@ -585,12 +582,34 @@ mod tests {
         let across = |low, widest_fact| {
             let area = Area { columns: [2, 42], rows: [0, 12] };
             let columns = ColumnsOfATable::new(area, low, 3, widest_fact);
-            (columns.fact_ends, columns.bar.expect("room for the dots"))
+            let fact_ends = columns.across(PartOfARow::Fact).map(|[_, end]| end);
+            (fact_ends, columns.across(PartOfARow::Bar).expect("room for the dots"))
         };
         for low in [None, Some(3)] {
             let (fact_ends, [with_a_fact, end]) = across(low, Some(5));
             assert!(fact_ends.is_some());
             assert_eq!(across(low, None), (None, [with_a_fact - 5 - 1, end]));
         }
+    }
+
+    #[test]
+    fn the_columns_of_a_table_stay_where_they_are_at_every_width() {
+        let placed = |end, low, widest_fact| {
+            let columns = ColumnsOfATable::new(Area { columns: [2, end], rows: [0, 9] }, low, 3, widest_fact);
+            let [sky, fact, low] =
+                [PartOfARow::Sky, PartOfARow::Fact, PartOfARow::Low].map(|part| columns.across(part));
+            (
+                sky.map(|[from, _]| from),
+                fact.map(|[_, end]| end),
+                low.map(|[_, end]| end),
+                columns.across(PartOfARow::Bar),
+            )
+        };
+        assert_eq!(placed(44, Some(4), Some(8)), (Some(8), Some(22), Some(27), Some([28, 40])));
+        assert_eq!(placed(44, None, None), (Some(8), None, None, Some([14, 40])));
+        assert_eq!(placed(30, Some(4), Some(8)), (Some(8), None, Some(18), Some([19, 26])));
+        assert_eq!(placed(30, Some(4), Some(4)), (Some(8), Some(18), Some(23), None));
+        assert_eq!(placed(18, Some(4), None), (None, None, Some(12), None));
+        assert_eq!(placed(16, None, Some(4)), (None, Some(12), None, None));
     }
 }
