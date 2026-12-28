@@ -5,15 +5,16 @@ use super::lettering::{print, print_width};
 use super::look::{Look, SIDE};
 use super::marks::FADE_OF_THE_NUMBERS;
 use crate::interpolation::{curve_past_hours, lerp, value_on_a_curve};
-use crate::report::{Column, Report};
+use crate::report::Report;
 use crate::shown::Fact;
 use crate::ui::app::State;
-use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
+use crate::ui::design::chart::RuleOfTheScale;
+use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
 use crate::ui::design::sight::Sight;
-use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen};
+use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::wind_arrow;
-use crate::units::{Celsius, DegreesFromNorth, Extent, UnixSeconds, ZeroToOne};
+use crate::units::{Celsius, DegreesFromNorth, UnixSeconds, ZeroToOne};
 use crate::weather::{HOUR, Hour};
 use rune::{Cx, El, el, row};
 use std::ops::{Range, RangeInclusive};
@@ -37,77 +38,29 @@ pub struct Hours {
     pub look: Look,
     pub is_moving: bool,
     pub rows: Vec<Row>,
-    columns: Columns,
+    columns: ColumnsBesideTheLine,
     line: Vec<f32>,
     dots_per_degree: f32,
 }
 
-struct AtTheRight {
-    column: Column,
-    ends_at: f32,
-}
+const NUMBERS_BESIDE_THE_LINE: NumbersBesideTheLine = NumbersBesideTheLine {
+    width: print_width,
+    size_of_a_number: SIZE_OF_A_NUMBER,
+    size_of_a_head: SIZE_OF_A_HEAD,
+    width_of_the_chance_of_rain: 37.0,
+    width_of_the_wind: 51.0,
+    line_after_the_temperature: LINE_STARTS - (FEELS_ENDS - TEMP_ENDS),
+    line_after_the_feeling: LINE_STARTS,
+    beside_the_line: 6.0,
+};
 
-struct Columns {
-    feels: Option<Column>,
-    at_the_right: Vec<AtTheRight>,
-    below: Vec<Column>,
-    line: [f32; 2],
-}
-
-impl Columns {
-    fn of(look: Look, report: &Report, hours: &[Hour]) -> Columns {
-        const BESIDE_THE_LINE: f32 = 6.0;
-        const NARROWEST_LINE: f32 = 40.0;
-        let (feels, others): (Vec<_>, Vec<_>) =
-            report.columns(hours).into_iter().partition(|column| column.fact.sits_beside_the_temperature());
-        let feels = feels.into_iter().next();
-        let left = if feels.is_some() { LINE_STARTS } else { LINE_STARTS - (FEELS_ENDS - TEMP_ENDS) };
-        let mut end = look.width - SIDE;
-        let (mut at_the_right, mut below) = (Vec::new(), Vec::new());
-        for column in others {
-            let wide = width_of_a_column(&column);
-            let fits = end - wide - BESIDE_THE_LINE - left >= NARROWEST_LINE;
-            if below.is_empty() && fits {
-                at_the_right.push((column, wide));
-                end -= wide;
-            } else {
-                below.push(column);
-            }
-        }
-        let line = [left, (end - BESIDE_THE_LINE).max(left)];
-        let at_the_right = at_the_right.into_iter().map(|(column, wide)| {
-            end += wide;
-            AtTheRight { column, ends_at: end }
-        });
-        let at_the_right = at_the_right.collect();
-        Columns { feels, at_the_right, below, line }
-    }
-
-    fn heads(&self, look: Look) -> Vec<El> {
-        let head =
-            |right: f32, words: &str| ending_at(look, right, print(words, SIZE_OF_A_HEAD, 400.0, look.colors.quiet()));
-        let feels = self.feels.iter().map(|feels| head(FEELS_ENDS, feels.head));
-        let others = self.at_the_right.iter().filter(|other| !other.column.has_nothing_to_say());
-        let others = others.map(|AtTheRight { column, ends_at }| head(*ends_at, column.head));
-        std::iter::once(head(TEMP_ENDS, "Temp")).chain(feels).chain(others).collect()
-    }
-
-    fn facts_below(&self, i: usize) -> String {
-        let facts = self.below.iter().map(|column| column.value_that_needs_no_head(i));
-        facts.filter(|fact| !fact.is_empty()).collect::<Vec<_>>().join("  ")
-    }
-}
-
-fn width_of_a_column(column: &Column) -> f32 {
-    const CLEAR_OF_THE_NEXT: f32 = 10.0;
-    match column.fact {
-        Fact::ChanceOfRain => 37.0,
-        Fact::Wind => 51.0,
-        _ => {
-            let values = column.values.iter().map(|value| print_width(value, SIZE_OF_A_NUMBER, 400.0));
-            values.fold(print_width(column.head, SIZE_OF_A_HEAD, 400.0), f32::max) + CLEAR_OF_THE_NEXT
-        }
-    }
+fn heads(columns: &ColumnsBesideTheLine, look: Look) -> Vec<El> {
+    let head =
+        |right: f32, words: &str| ending_at(look, right, print(words, SIZE_OF_A_HEAD, 400.0, look.colors.quiet()));
+    let feels = columns.feels.iter().map(|feels| head(FEELS_ENDS, feels.head));
+    let others = columns.at_the_right.iter().filter(|other| !other.column.has_nothing_to_say());
+    let others = others.map(|AtTheRight { column, ends_at }| head(*ends_at, column.head));
+    std::iter::once(head(TEMP_ENDS, "Temp")).chain(feels).chain(others).collect()
 }
 
 pub struct Row {
@@ -187,7 +140,6 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     let picture = light_and_rain.keep_in(&s.designs.pixel.album, screen.scroll.key(), raster);
     let open = grip.open_row(s);
     let (is_open, ink) = (open.is_some(), look.colors.ink());
-    let layer_that_stays_when_empty_so_nothing_after_it_moves = || el().key("marks").absolute(0.0, 0.0);
     let light_and_picked_row = is_open.then(|| marks.light_and_picked_row(look));
     let rows = (0..hours.rows.len()).map(|i| {
         let words = marks.words_of_a_row(i);
@@ -213,16 +165,16 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
         .key("strip")
         .size(look.width, height)
         .child(picture.absolute(0.0, hours.y_on_the_page(painted.start as f32)))
-        .children(hours.columns.heads(look))
+        .children(heads(&hours.columns, look))
         .child(
-            layer_that_stays_when_empty_so_nothing_after_it_moves()
+            layer_that_stays_when_empty_so_nothing_after_it_moves("marks")
                 .children(light_and_picked_row.into_iter().flatten()),
         )
         .children(suns)
         .children(rows);
     List {
         view: grip.watch_where_the_hours_are(view),
-        card_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves()
+        card_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves("marks")
             .children(is_open.then(|| marks.card(s, look))),
     }
 }
@@ -247,18 +199,17 @@ impl Emphasis {
 impl Hours {
     fn new(look: Look, report: &Report, hours: &[Hour], is_moving: bool) -> Hours {
         let mut rows: Vec<Row> = Vec::with_capacity(hours.len());
-        let columns = Columns::of(look, report, hours);
+        let columns =
+            ColumnsBesideTheLine::of_the_hours(report.columns(hours), NUMBERS_BESIDE_THE_LINE, look.width - SIDE);
         for (i, hour) in hours.iter().enumerate() {
             let top = rows.last().map_or(0, Row::end);
-            let facts_below = (!columns.below.is_empty()).then(|| columns.facts_below(i));
+            let facts_below = (!columns.below.is_empty()).then(|| columns.facts_below(i, "  "));
             rows.push(Row::new(report, hour, facts_below, top));
         }
-        let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
-        let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
-        let degrees = temps.length().max(LEAST_DEGREES_IN_THE_HOURS);
+        let scale = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(hours);
         let [from, to] = columns.line.map(|points| points / look.raster.dot);
-        let dots_per_degree = (to - from) / degrees;
-        let x = |hour: &Hour| from + (hour.temp - temps.least) * dots_per_degree;
+        let dots_per_degree = (to - from) / scale.degrees;
+        let x = |hour: &Hour| scale.x(hour.temp, [from, to]);
         let points: Vec<_> = rows.iter().zip(hours).map(|(row, hour)| [row.middle_of_the_numbers(), x(hour)]).collect();
         let curve = curve_past_hours(&points, ROW as f32);
         let middle_of_a_dot = |y: i32| y as f32 + 0.5;
@@ -411,6 +362,7 @@ impl Hours {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::design::rows_of_hours::tests::facts_at_the_right_and_below;
     use crate::ui::tests::open_in_a_window;
 
     #[test]
@@ -425,5 +377,12 @@ mod tests {
             assert!(0 < outer && outer < inner && inner < 64, "{outer} of 64 dots, then {inner}");
         }
         assert_eq!(dots_left_in(FADE_INTO_THE_PAGE..FADE_INTO_THE_PAGE + 8), 64);
+    }
+
+    #[test]
+    fn facts_stand_at_the_right_of_the_line_while_it_stays_long_enough_and_the_rest_go_below() {
+        let at = |width: f32| facts_at_the_right_and_below(NUMBERS_BESIDE_THE_LINE, width - SIDE);
+        assert_eq!(at(320.0), [vec!["Rain", "km/h"], vec!["UV", "Hum", "Gusts"]]);
+        assert_eq!(at(411.0), [vec!["Rain", "km/h", "UV", "Hum"], vec!["Gusts"]]);
     }
 }

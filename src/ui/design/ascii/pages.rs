@@ -15,6 +15,7 @@ use crate::ui::app::State;
 use crate::ui::design::scroll::Scroll;
 use crate::ui::design::sight::{Sight, WeatherInSight};
 use crate::ui::design::slide::Screen;
+use crate::ui::design::typist::typed_in_rows;
 use crate::ui::design::wrapping::{wrap, wrap_evenly};
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words,
@@ -191,11 +192,9 @@ fn barry(s: &State, roll: &mut Roll, paper: Paper, head: &[String], tail: &str, 
         block.say([first, 0], BARRY, inks.red);
         block.draw(corner.right(2 * paper.finer()), r"/\", inks.quiet);
     }
-    let mut letters_left = s.designs.ascii.typist.borrow_mut().letters_typed_of(head_in_a_row, is_typing);
+    let letters_typed = s.designs.ascii.typist.borrow_mut().letters_typed_of(head_in_a_row, is_typing);
     let row_of = |line: usize| (top + line) as f32 + HALF_A_ROW;
-    for (i, row) in headline.iter().enumerate() {
-        let typed: String = row.chars().take(letters_left).collect();
-        letters_left = letters_left.saturating_sub(count(row));
+    for (i, typed) in typed_in_rows(&headline, letters_typed).enumerate() {
         block.say_between_the_rows(words_from, row_of(i), typed, inks.black);
     }
     for (i, row) in remark.iter().enumerate() {

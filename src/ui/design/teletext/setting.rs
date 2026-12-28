@@ -48,3 +48,18 @@ impl Setting {
         col().children(self.rows.into_iter().enumerate().map(row))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_given_rows_are_kept_unless_filling_the_room_makes_the_letters_much_larger() {
+        let kept = |given: &[&str], room| {
+            let given: Vec<String> = given.iter().map(|row| row.to_string()).collect();
+            Setting::keeping_the_rows_if_large_enough(&given, room).rows
+        };
+        assert_eq!(kept(&["NO", "RAIN TODAY"], [300.0, 100.0]), ["NO", "RAIN TODAY"]);
+        assert_eq!(kept(&["NO", "RAIN", "TODAY"], [300.0, 60.0]), ["NO RAIN TODAY"]);
+    }
+}

@@ -1,9 +1,46 @@
 use crate::ui::palette::Rgb;
 use crate::units::{Celsius, Extent};
+use crate::weather::Hour;
 use rune::{LineCap, Shape};
 
-pub const LEAST_DEGREES_IN_THE_HOURS: Celsius = 6.0;
+const LEAST_DEGREES_IN_THE_HOURS: Celsius = 6.0;
 pub const LEAST_DEGREES_IN_A_GRAPH: Celsius = 4.0;
+
+#[derive(Clone, Copy, Debug)]
+pub struct RuleOfTheScale {
+    pub least_degrees: Celsius,
+    pub is_centred: bool,
+    pub takes_in_the_feeling: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Scale {
+    pub shown: Extent,
+    pub degrees: Celsius,
+}
+
+impl RuleOfTheScale {
+    pub const FROM_THE_COLDEST: RuleOfTheScale =
+        RuleOfTheScale { least_degrees: LEAST_DEGREES_IN_THE_HOURS, is_centred: false, takes_in_the_feeling: false };
+    pub const CENTRED: RuleOfTheScale = RuleOfTheScale { is_centred: true, ..RuleOfTheScale::FROM_THE_COLDEST };
+
+    pub fn of_the_hours<'a>(self, hours: impl IntoIterator<Item = &'a Hour>) -> Scale {
+        let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
+        let feeling = |hour: &Hour| self.takes_in_the_feeling.then_some(hour.feels);
+        let ends = |hour: &Hour| [hour.temp - margin(hour), hour.temp + margin(hour)].into_iter().chain(feeling(hour));
+        let temps = Extent::of(hours.into_iter().flat_map(ends));
+        let degrees = temps.length().max(self.least_degrees);
+        let spare = degrees - temps.length();
+        let below = if self.is_centred { spare / 2.0 } else { 0.0 };
+        Scale { shown: Extent { least: temps.least - below, most: temps.most + spare - below }, degrees }
+    }
+}
+
+impl Scale {
+    pub fn x(&self, temp: Celsius, [from, to]: [f32; 2]) -> f32 {
+        from + (temp - self.shown.least) / self.degrees * (to - from)
+    }
+}
 
 pub fn steps_across(width: f32) -> impl Iterator<Item = f32> {
     const STEP: f32 = 3.0;
@@ -81,6 +118,19 @@ pub fn line_coloured_by_heat(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scale_spans_the_least_degrees_from_the_coldest_or_around_the_temperatures() {
+        let hours = [10.0, 12.0].map(|temp| Hour { temp, feels: 3.0, margin: Some(0.5), ..Hour::default() });
+        let line = [100.0, 160.0];
+        let from_the_coldest = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(&hours);
+        assert_eq!([9.5, 12.5].map(|temp| from_the_coldest.x(temp, line)), [100.0, 130.0]);
+        let centred = RuleOfTheScale::CENTRED.of_the_hours(&hours);
+        assert_eq!([9.5, 12.5].map(|temp| centred.x(temp, line)), [115.0, 145.0]);
+        let with_the_feeling = RuleOfTheScale { takes_in_the_feeling: true, ..RuleOfTheScale::FROM_THE_COLDEST };
+        let with_the_feeling = with_the_feeling.of_the_hours(&hours);
+        assert_eq!((with_the_feeling.shown.least, with_the_feeling.degrees), (3.0, 9.5));
+    }
 
     #[test]
     fn the_ribbon_meets_every_day_and_stays_between_them() {

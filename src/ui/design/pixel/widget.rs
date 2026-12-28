@@ -24,13 +24,12 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
         return without_a_forecast(widget, size, raster);
     };
     let brush = Brush::new(widget, Colors::under(&Sight::of_report(&face.report)), raster);
-    let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face, brush),
-        Kind::Week if has_room_for_a_chart => week(&face, brush),
-        Kind::Hours if has_room_for_a_chart && face.is_wide() => hours(&face, brush),
-        Kind::Hours if has_room_for_a_chart => table(&face, brush, face.hours()),
-        Kind::Graph if has_room_for_a_chart => graph(&face, brush),
+        Kind::Week if face.has_room_for_a_chart() => week(&face, brush),
+        Kind::Hours if face.has_room_for_a_chart() && face.is_wide() => hours(&face, brush),
+        Kind::Hours if face.has_room_for_a_chart() => table(&face, brush, face.hours()),
+        Kind::Graph if face.has_room_for_a_chart() => graph(&face, brush),
         Kind::Barry => barry(&face, brush),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face, brush),
     }

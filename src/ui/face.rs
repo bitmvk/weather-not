@@ -166,6 +166,10 @@ impl<'a> Face<'a> {
         self.size[1] < 155.0
     }
 
+    pub fn has_room_for_a_chart(&self) -> bool {
+        self.warning().is_none() || !self.is_low()
+    }
+
     pub fn is_wide(&self) -> bool {
         self.size[0] >= WIDE_FROM
     }

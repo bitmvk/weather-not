@@ -3,13 +3,13 @@ use super::{ARROW_OR_DROP, LEAST_FOR_A_FINGER, Look, Pair, Sizes};
 use crate::report::{self, Report};
 use crate::shown::Fact;
 use crate::ui::app::State;
-use crate::ui::design::chart::{LEAST_DEGREES_IN_THE_HOURS, likely_range};
+use crate::ui::design::chart::{RuleOfTheScale, Scale, likely_range};
 use crate::ui::design::floating_card::{self, Line, room_for_a_card};
 use crate::ui::design::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
-use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
+use crate::ui::design::slide::{RoomForABubble, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{sky_icon_in, sun_on_the_horizon_in};
-use crate::units::{Celsius, Extent};
+use crate::units::Celsius;
 use crate::weather::{HOUR, Hour};
 use rune::{El, LineCap, Shape, canvas, col, el, row};
 use std::ops::Range;
@@ -35,21 +35,9 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
     let card = card::Size::of_a_card(&look, report, hours);
     let line = rows.curve(hours, |hour| hour.temp);
     let room = room_for_a_card(card.tall);
-    let place = |(hour, &y): (&Hour, &f32)| {
-        let room = RoomForABubble::below_the_title(y, room, room);
-        PlaceOfAnHour { time: hour.time, y, room }
-    };
-    let grip = Grip {
-        hours: hours.iter().zip(&rows.hours).map(place).collect(),
-        row: rows.tall,
-        marks: Line {
-            y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(),
-            row: rows.tall,
-            height_of_the_card: card.tall,
-            height_of_the_heads: 0.0,
-        },
-        screen,
-    };
+    let y_and_x = line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect();
+    let marks = Line { y_and_x, row: rows.tall, height_of_the_card: card.tall, height_of_the_heads: 0.0 };
+    let grip = rows.grip(hours, marks, |y| RoomForABubble::below_the_title(y, room, room), screen);
     grip.settle_unless_held(s);
     let open = grip.open_row(s);
     let is_open = open.is_some();
@@ -68,7 +56,6 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
             .child(el().w(look.icon(ICON)).center().child(icon))
             .child(words)
     });
-    let layer_that_stays_when_empty_so_nothing_after_it_moves = |key: &str| el().key(key.to_owned()).absolute(0.0, 0.0);
     let words = hours.iter().enumerate().map(|(i, hour)| {
         columns
             .words(report, hour, i, grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i)))
@@ -138,7 +125,7 @@ struct Columns {
     words: Words,
     words_end: f32,
     line: [f32; 2],
-    temps: Extent,
+    scale: Scale,
 }
 
 impl Columns {
@@ -164,21 +151,17 @@ impl Columns {
         let line_starts = look.padding + icon + GAP + time + GAP;
         let words_end = end - room_at_the_end;
         let line_ends = words_end - temperature - GAP;
-        let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
-        let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
+        let scale = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(hours);
         if line_ends - line_starts >= NARROWEST_LINE {
             let words = Words::BesideTheLine { under_the_time, at_the_end };
-            Columns { look, words, words_end, line: [line_starts, line_ends], temps }
+            Columns { look, words, words_end, line: [line_starts, line_ends], scale }
         } else {
             let line = [end - NARROWEST_LINE, end];
             let words_end = line[0] - GAP;
             let facts = report.columns(hours);
-            let widths: Vec<_> = facts
-                .iter()
-                .map(|fact| FactInALine { wide: width_of(fact), starts_with_a_drop: fact.fact == Fact::ChanceOfRain })
-                .collect();
+            let widths: Vec<_> = facts.iter().map(|fact| FactInALine::of(fact, width_of(fact))).collect();
             let lines = two_in_a_line_where_they_fit(&widths, words_end - look.padding);
-            Columns { look, words: Words::StackedSoLargeLettersFit { facts, lines }, words_end, line, temps }
+            Columns { look, words: Words::StackedSoLargeLettersFit { facts, lines }, words_end, line, scale }
         }
     }
 
@@ -203,9 +186,7 @@ impl Columns {
     }
 
     fn x(&self, temp: Celsius) -> f32 {
-        let [from, to] = self.line;
-        let degrees = self.temps.length().max(LEAST_DEGREES_IN_THE_HOURS);
-        from + (temp - self.temps.least) / degrees * (to - from)
+        self.scale.x(temp, self.line)
     }
 
     fn temperatures(&self, hours: &[Hour], rows: &Rows, line: &[[f32; 2]]) -> El {
