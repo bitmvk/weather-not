@@ -291,7 +291,7 @@ impl Columns {
         let width_of = |column: &report::Column| print_of(column).widest(column.values.iter().cloned());
         let all = report.columns(hours);
         let (feels, mut others): (Vec<_>, Vec<_>) =
-            all.iter().cloned().partition(|column| column.fact == Fact::FeelsLike);
+            all.iter().cloned().partition(|column| column.fact.sits_beside_the_temperature());
         let mut feels = feels.into_iter().next();
         let end_of_the_temperature = look.left + time.max(head("Time")) + GAP + temperature.max(head("Temp"));
         let end_of_the_feeling = feels.as_ref().map_or(end_of_the_temperature, |feels| {
@@ -413,7 +413,7 @@ impl Columns {
         let temperature = temperature.say(units.temp(hour.temp), inks.ink);
         let lines_below = self.lines_of_facts_below().map(|facts| {
             let facts = facts.iter().map(|column| {
-                let ink = if column.fact == Fact::FeelsLike { inks.ink } else { inks.quiet };
+                let ink = if column.fact.sits_beside_the_temperature() { inks.ink } else { inks.quiet };
                 fact_with_its_name(look, column, i, ink)
             });
             row().w_full().items_center().justify_between().children(facts)

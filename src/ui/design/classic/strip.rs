@@ -83,7 +83,7 @@ impl Columns {
         const BESIDE_THE_LINE: f32 = 16.0;
         const NARROWEST_LINE: f32 = 40.0;
         let columns = report.columns(hours).into_iter().filter(|column| !column.has_nothing_to_say());
-        let (feels, others): (Vec<_>, Vec<_>) = columns.partition(|column| column.fact == Fact::FeelsLike);
+        let (feels, others): (Vec<_>, Vec<_>) = columns.partition(|column| column.fact.sits_beside_the_temperature());
         let feels = feels.into_iter().next();
         let left = if feels.is_some() { 146.0 } else { END_OF_THE_TEMPERATURE + BESIDE_THE_LINE };
         let mut end = width - 22.0;

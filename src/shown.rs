@@ -40,6 +40,14 @@ impl Fact {
             Fact::Moon => "Moon",
         }
     }
+
+    pub fn sits_beside_the_temperature(self) -> bool {
+        self == Fact::FeelsLike
+    }
+
+    pub fn is_about_water(self) -> bool {
+        matches!(self, Fact::ChanceOfRain | Fact::AmountOfRain | Fact::Humidity | Fact::DewPoint)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -149,7 +149,7 @@ impl Columns {
         const FACTS_AT_THE_END: usize = 2;
         let width_of = |facts: &report::Column| width_of_a_fact(&look, facts);
         let (feels, mut at_the_end): (Vec<_>, Vec<_>) =
-            report.columns(hours).into_iter().partition(|column| column.fact == Fact::FeelsLike);
+            report.columns(hours).into_iter().partition(|column| column.fact.sits_beside_the_temperature());
         let left_over = at_the_end.split_off(at_the_end.len().min(FACTS_AT_THE_END));
         let under_the_time: Vec<_> = feels.into_iter().chain(left_over).collect();
         let gaps = BETWEEN_FACTS * under_the_time.len().saturating_sub(1) as f32;

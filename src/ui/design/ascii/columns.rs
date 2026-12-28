@@ -53,10 +53,10 @@ impl FactOfTheHours {
         };
         FactOfTheHours {
             head: if says.has_nothing_to_say() { "" } else { says.head },
-            stands: if says.fact == Fact::FeelsLike { Stands::UnderTheTime } else { Stands::BesideTheRange },
+            stands: if says.fact.sits_beside_the_temperature() { Stands::UnderTheTime } else { Stands::BesideTheRange },
             ink: match says.fact {
-                Fact::FeelsLike => Ink::Quiet,
-                Fact::ChanceOfRain | Fact::AmountOfRain | Fact::Humidity | Fact::DewPoint => Ink::Blue,
+                fact if fact.sits_beside_the_temperature() => Ink::Quiet,
+                fact if fact.is_about_water() => Ink::Blue,
                 _ => Ink::Black,
             },
             of_every_hour: hours.iter().enumerate().map(of_an_hour).collect(),

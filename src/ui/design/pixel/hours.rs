@@ -59,7 +59,7 @@ impl Columns {
         const BESIDE_THE_LINE: f32 = 6.0;
         const NARROWEST_LINE: f32 = 40.0;
         let (feels, others): (Vec<_>, Vec<_>) =
-            report.columns(hours).into_iter().partition(|column| column.fact == Fact::FeelsLike);
+            report.columns(hours).into_iter().partition(|column| column.fact.sits_beside_the_temperature());
         let feels = feels.into_iter().next();
         let left = if feels.is_some() { LINE_STARTS } else { LINE_STARTS - (FEELS_ENDS - TEMP_ENDS) };
         let mut end = look.width - SIDE;

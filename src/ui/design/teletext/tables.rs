@@ -46,14 +46,11 @@ impl Column {
             Fact::Wind => 9.0,
             _ => longest.max(says.head.chars().count()) as Columns + SPACE,
         };
-        Column { is_beside_the_temperature: says.fact == Fact::FeelsLike, wide, ends_at: RIGHT_EDGE, says }
+        Column { is_beside_the_temperature: says.fact.sits_beside_the_temperature(), wide, ends_at: RIGHT_EDGE, says }
     }
 
     fn colour(&self) -> Rgb {
-        match self.says.fact {
-            Fact::FeelsLike | Fact::ChanceOfRain | Fact::AmountOfRain | Fact::Humidity | Fact::DewPoint => CYAN,
-            _ => WHITE,
-        }
+        if self.is_beside_the_temperature || self.says.fact.is_about_water() { CYAN } else { WHITE }
     }
 }
 

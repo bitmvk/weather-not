@@ -56,7 +56,7 @@ pub fn table<'a>(
         Column::of_bars("Likely range", RANK_OF_THE_LIKELY_RANGE, Box::new(bars)),
     ];
     for (i, fact) in report.columns(hours).into_iter().enumerate() {
-        let is_beside_the_temperature = fact.fact == Fact::FeelsLike;
+        let is_beside_the_temperature = fact.fact.sits_beside_the_temperature();
         if chosen_fact.is_some() && !is_beside_the_temperature {
             continue;
         }
