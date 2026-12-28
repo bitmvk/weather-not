@@ -75,20 +75,15 @@ fn theme(s: &State) -> Theme {
     }
 }
 
+#[derive(Default)]
 pub struct Own {
     pub marks: Marks,
     pub sky_hidden: bool,
 }
 
-impl Own {
-    pub fn new() -> Own {
-        Own { marks: Marks::new(), sky_hidden: false }
-    }
-}
-
 fn blend_the_card_without_building_the_page(s: &mut State, clock: Seconds, tx: &mut Tx) -> bool {
-    if s.classic.marks.blend.get_mut().step(clock) {
-        s.classic.marks.show_card();
+    if s.designs.classic.marks.blend.get_mut().step(clock) {
+        s.designs.classic.marks.show_card();
         tx.wake_after(Duration::ZERO);
     }
     false

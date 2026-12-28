@@ -35,7 +35,7 @@ pub fn week(s: &State, look: Look, report: &Report) -> El {
             .child(Sprite::of(day.sky, false).draw(raster, ink))
             .child(ending(RAIN, print(report.rain_on(day), 14.0, 400.0, quiet)))
             .child(ending(LOW, print(units.temp(day.low), 16.0, 400.0, quiet)))
-            .child(bar.keep_in(&s.pixel.album, &format!("day {i} of the week"), raster).ml(GAP))
+            .child(bar.keep_in(&s.designs.pixel.album, &format!("day {i} of the week"), raster).ml(GAP))
             .child(el().grow(1.0))
             .child(ending(HIGH, print(units.temp(day.high), 16.0, 700.0, ink)))
     });

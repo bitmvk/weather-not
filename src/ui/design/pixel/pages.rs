@@ -29,7 +29,7 @@ const LANDSCAPE_OVER_WORDS_ALONE: ZeroToOne = 0.52;
 const GAP_OVER_WORDS_ALONE: f32 = 8.0;
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let is_moving = !is_covered && !s.pixel.is_landscape_out_of_sight && !cx.is_reduced_motion();
+    let is_moving = !is_covered && !s.designs.pixel.is_landscape_out_of_sight && !cx.is_reduced_motion();
     let bottom = cx.safe_area()[2] + BUTTONS;
     let (key, ground, content) = match home {
         Home::Weather(report) => {
@@ -54,7 +54,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let end_of_the_first_screen = cx.window_size().1 - bottom;
     let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
     let scroll =
-        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.pixel.is_landscape_out_of_sight);
+        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.designs.pixel.is_landscape_out_of_sight);
     el().w_full().h_full().fill(ground.into()).child(scroll.child(content.w_full().pb(bottom + 24.0)))
 }
 
@@ -151,7 +151,7 @@ fn landscape_and_what_goes_with_it(
     let view = View { sight, temperature: Some(temperature) };
     el().w_full()
         .h(tall + below)
-        .child(s.pixel.home.borrow_mut().show(frame, view, is_moving, raster))
+        .child(s.designs.pixel.home.borrow_mut().show(frame, view, is_moving, raster))
         .child(reading)
         .child(look.line_on_the_landscape(now.sky.name()).absolute(SIDE, number.y_below_it(raster)))
         .child(below_the_landscape.absolute(0.0, tall))
@@ -179,7 +179,7 @@ fn talk(s: &State, look: Look, head: &[String], tail: &str, is_moving: bool) -> 
     let (ink, wide) = (look.colors.ink(), look.between_the_sides());
     let line = Setting::keeping_the_rows_if_large_enough(head, [wide, MOST_FOR_THE_LINE], LARGEST_LINE, look.letters());
     let remark = Setting::filling(tail, [wide, MOST_FOR_THE_REMARK], 15.5, Letters::Print { weight: 500.0 });
-    let typed = s.pixel.typist.borrow_mut().letters_typed_of(head.join(" "), is_moving);
+    let typed = s.designs.pixel.typist.borrow_mut().letters_typed_of(head.join(" "), is_moving);
     let view = col()
         .w_full()
         .px(SIDE)
@@ -220,7 +220,7 @@ fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, head: &[String], tail: &str
         number: None,
     };
     let view = View { sight: Sight::sample(Scene::Night), temperature: None };
-    let landscape = s.pixel.home.borrow_mut().show(frame, view, is_moving, look.raster);
+    let landscape = s.designs.pixel.home.borrow_mut().show(frame, view, is_moving, look.raster);
     col().w_full().px(SIDE).pt(tall + GAP_OVER_WORDS_ALONE).child(landscape).child(line_and_remark(look, head, tail))
 }
 
@@ -302,7 +302,7 @@ fn landscape_of_a_day(s: &State, look: Look, report: &Report, index: usize, sigh
     el().w_full()
         .h(TALL)
         .label(format!("{low} to {high}"))
-        .child(s.pixel.day.borrow_mut().show(frame, view, false, look.raster))
+        .child(s.designs.pixel.day.borrow_mut().show(frame, view, false, look.raster))
         .child(line.absolute(SIDE, number.y_below_it(look.raster)))
 }
 

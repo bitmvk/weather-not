@@ -52,8 +52,8 @@ pub struct Marks {
     pub way_left_to_the_finger: Tween<[f32; 2]>,
 }
 
-impl Marks {
-    pub fn new() -> Self {
+impl Default for Marks {
+    fn default() -> Self {
         let live = || Live::new([0.0; 2]);
         Self {
             glow: live(),
@@ -69,7 +69,9 @@ impl Marks {
             way_left_to_the_finger: way_to_a_finger([0.0; 2]),
         }
     }
+}
 
+impl Marks {
     pub fn show_card(&self) {
         let (share, arrow) = self.blend.borrow().share_and_color_of_the_arrow();
         self.share.snap(share);
@@ -109,18 +111,18 @@ impl slide::Marks for Line {
     }
 
     fn settle(&self, s: &State, y: f32) {
-        s.classic.marks.put(self, y, s.bubble.side_of_the_row, Live::set);
+        s.designs.classic.marks.put(self, y, s.bubble.side_of_the_row, Live::set);
     }
 
     fn grab(&self, s: &mut State, y: f32, were_shown: bool) {
-        let marks = &mut s.classic.marks;
+        let marks = &mut s.designs.classic.marks;
         let behind = if were_shown { marks.dot.get()[1] + DOT / 2.0 - y } else { 0.0 };
         marks.way_left_to_the_finger = way_to_a_finger([0.0, behind]);
         self.follow(s, y);
     }
 
     fn follow(&self, s: &State, y: f32) {
-        s.classic.marks.put(self, y, s.bubble.side_of_the_row, Live::snap);
+        s.designs.classic.marks.put(self, y, s.bubble.side_of_the_row, Live::snap);
     }
 }
 

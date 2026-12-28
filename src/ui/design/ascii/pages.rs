@@ -31,7 +31,7 @@ fn height_of_the_bar(s: &State, cx: &Cx<State>) -> f32 {
 }
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let is_moving = !is_covered && !s.ascii.is_picture_out_of_sight && !cx.is_reduced_motion();
+    let is_moving = !is_covered && !s.designs.ascii.is_picture_out_of_sight && !cx.is_reduced_motion();
     let paper = paper_for_a_page(cx, inks_on_screen(s));
     let bar = height_of_the_bar(s, cx);
     let (key, (content, first_stripe)) = match home {
@@ -47,7 +47,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
     let end_of_the_first_screen = cx.window_size().1 - bar;
     let scroll =
-        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.ascii.is_picture_out_of_sight);
+        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.designs.ascii.is_picture_out_of_sight);
     let content = content.on_striped_paper(first_stripe, cx.window_size().1);
     el().w_full().h_full().fill(paper.inks.paper.into()).child(scroll.child(content))
 }
@@ -88,7 +88,7 @@ fn forecast<'a>(
 ) -> (Roll<'a>, usize) {
     const FROM_THE_EDGE: f32 = 4.0;
     let ([top, ..], height, bar) = (cx.safe_area(), cx.window_size().1, height_of_the_bar(s, cx));
-    let own = &s.ascii;
+    let own = &s.designs.ascii;
     let mut roll = Roll::new(paper, &own.album, "forecast");
     roll.skip(paper.rows_to_cover(top));
     let first_stripe = roll.rows();
@@ -194,7 +194,7 @@ fn barry(s: &State, roll: &mut Roll, paper: Paper, head: &[String], tail: &str, 
         block.say([first, 0], BARRY, inks.red);
         block.draw(corner.right(2 * paper.finer()), r"/\", inks.quiet);
     }
-    let mut letters_left = s.ascii.typist.borrow_mut().letters_typed_of(head_in_a_row, is_typing);
+    let mut letters_left = s.designs.ascii.typist.borrow_mut().letters_typed_of(head_in_a_row, is_typing);
     let row_of = |line: usize| (top + line) as f32 + HALF_A_ROW;
     for (i, row) in headline.iter().enumerate() {
         let typed: String = row.chars().take(letters_left).collect();
@@ -309,7 +309,7 @@ fn barry_in_a_quiet_night<'a>(
     error: Option<&Error>,
     is_moving: bool,
 ) -> (Roll<'a>, usize) {
-    let own = &s.ascii;
+    let own = &s.designs.ascii;
     let mut roll = Roll::new(paper, &own.album, "quiet");
     roll.skip(paper.rows_to_cover(cx.safe_area()[0]));
     let first_stripe = roll.rows();
@@ -337,7 +337,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     const ROWS_OF_THE_HEADER: usize = 2;
     const SHARE_OF_THE_PICTURE_OF_HOME: f32 = 0.83;
     const FROM_THE_EDGE: f32 = 4.0;
-    let own = &s.ascii;
+    let own = &s.designs.ascii;
     let ([top, _, bottom, _], height) = (cx.safe_area(), cx.window_size().1);
     let day = &report.days[index];
     let sight = Sight::of_day(report, day);
@@ -515,12 +515,12 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
     bar_across_the_bottom(looks, name)
         .h(paper.tall(ROWS_OF_A_BAR) + bottom)
         .fill(paper.inks.paper.into())
-        .child(block.print(&s.ascii.album, "bar").absolute(0.0, 0.0).inert())
+        .child(block.print(&s.designs.ascii.album, "bar").absolute(0.0, 0.0).inert())
 }
 
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
     let paper = paper_for_a_page(cx, inks_on_screen(s));
-    let mut roll = Roll::new(paper, &s.ascii.album, "example");
+    let mut roll = Roll::new(paper, &s.designs.ascii.album, "example");
     hours_and_their_card(&mut roll, s, paper, report, hours, Screen::OF_AN_EXAMPLE);
     roll.on_striped_paper(0, 0.0)
 }

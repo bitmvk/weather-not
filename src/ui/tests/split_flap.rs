@@ -54,7 +54,7 @@ fn every_hour_opens_into_whole_rows_beside_it_and_the_same_tap_closes_it() {
         tap_the_hour(&mut rt, time);
         wait(&mut rt, 60);
         assert_eq!(rt.state.hour, None);
-        assert!(!rt.state.split_flap.is_turning());
+        assert!(!rt.state.designs.split_flap.is_turning());
     }
 }
 
@@ -135,9 +135,9 @@ fn quick_taps_leave_the_board_at_rest_on_the_last_hour() {
         tap_the_hour(&mut rt, time);
         wait(&mut rt, 2);
     }
-    assert!(rt.state.split_flap.is_turning());
+    assert!(rt.state.designs.split_flap.is_turning());
     wait(&mut rt, 90);
-    assert!(!rt.state.split_flap.is_turning(), "it comes to rest");
+    assert!(!rt.state.designs.split_flap.is_turning(), "it comes to rest");
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn an_hour_opens_without_a_turn_when_motion_is_reduced() {
         tap_the_hour(&mut rt, time);
         wait(&mut rt, 2);
         assert_eq!(rt.state.hour, Some(time));
-        assert_eq!(rt.state.split_flap.is_turning(), !is_motion_reduced);
+        assert_eq!(rt.state.designs.split_flap.is_turning(), !is_motion_reduced);
     }
 }
 
@@ -189,7 +189,7 @@ fn every_page_has_flaps_of_one_size() {
             let mut rt = open_the_board(scene);
             rt.set_system_text_scale(text_scale);
             wait(&mut rt, 2);
-            let sizes = rt.state.split_flap.sizes_of_the_flaps();
+            let sizes = rt.state.designs.split_flap.sizes_of_the_flaps();
             assert!(sizes.len() >= 3, "{scene}: {} boards", sizes.len());
             assert!(sizes.windows(2).all(|pair| pair[0] == pair[1]), "{scene} at {text_scale}: {sizes:?}");
         }

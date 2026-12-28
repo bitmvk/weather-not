@@ -40,7 +40,7 @@ pub const DESIGN: Design = Design {
     day: pages::day,
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
-    step: |s, clock, tx| s.ascii.step(clock, tx),
+    step: |s, clock, tx| s.designs.ascii.step(clock, tx),
     small_picture: SmallPicture::LightAndDark([
         include_bytes!("../../../../assets/designs/ascii.webp"),
         include_bytes!("../../../../assets/designs/ascii-dark.webp"),

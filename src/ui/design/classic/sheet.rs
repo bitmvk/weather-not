@@ -31,7 +31,7 @@ pub fn view(s: &State, sheet: Sheet, look: &Look, is_moving: bool, content_fille
     if !sheet.is_covered {
         scroll = scroll.on_scroll_offset_state(move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
             let is_hidden = at.offset[1] > sheet.start_of_the_hours - sheet.visible_from_top_to_bottom[0];
-            if std::mem::replace(&mut s.classic.sky_hidden, is_hidden) == is_hidden {
+            if std::mem::replace(&mut s.designs.classic.sky_hidden, is_hidden) == is_hidden {
                 tx.live_only();
             }
         });
@@ -40,6 +40,6 @@ pub fn view(s: &State, sheet: Sheet, look: &Look, is_moving: bool, content_fille
     el().w_full()
         .h_full()
         .fill(seen_when_pulled_past_the_end.into())
-        .children((sheet.is_covered || !s.classic.sky_hidden).then(|| look.draw(is_moving && !sheet.is_covered)))
+        .children((sheet.is_covered || !s.designs.classic.sky_hidden).then(|| look.draw(is_moving && !sheet.is_covered)))
         .child(scroll)
 }

@@ -194,19 +194,19 @@ impl slide::Marks for Rc<Hours> {
     }
 
     fn settle(&self, s: &State, y: f32) {
-        s.pixel.marks.move_to(s, self, y, false);
+        s.designs.pixel.marks.move_to(s, self, y, false);
     }
 
     fn grab(&self, s: &mut State, y: f32, _: bool) {
-        s.pixel.marks.move_to(s, self, y, false);
+        s.designs.pixel.marks.move_to(s, self, y, false);
     }
 
     fn follow(&self, s: &State, y: f32) {
-        s.pixel.marks.move_to(s, self, y, true);
+        s.designs.pixel.marks.move_to(s, self, y, true);
     }
 
     fn also_shows_which_hour_it_is(&self, s: &State) -> Option<RegionToken> {
-        Some(s.pixel.marks.words_of_the_picked_row.token())
+        Some(s.designs.pixel.marks.words_of_the_picked_row.token())
     }
 }
 
@@ -328,7 +328,7 @@ impl Marks {
     pub fn light_and_picked_row(&self, look: Look) -> [El; 3] {
         const MOST_LINES_BELOW: i32 = 3;
         let words = self.words_of_the_picked_row.view("picked words", |s: &State, _: &mut Cx<State>| {
-            let shown = s.pixel.marks.shown.borrow();
+            let shown = s.designs.pixel.marks.shown.borrow();
             shown.as_ref().map_or_else(el, |shown| shown.hours.picked_row(shown.row))
         });
         let tall = ROW + MOST_LINES_BELOW * LINE_BELOW;
@@ -353,7 +353,7 @@ impl Marks {
         let size = [card::WIDE, card::TALL_WITH_ALL_IT_MAY_NEED];
         let [wide, tall] = size.map(|dots| look.raster.points(dots));
         let words = s.bubble.details.view("details", move |s: &State, _: &mut Cx<State>| {
-            let shown = s.pixel.marks.shown.borrow();
+            let shown = s.designs.pixel.marks.shown.borrow();
             let (Some(shown), Some(report)) = (shown.as_ref(), s.report()) else { return el() };
             let row = &shown.hours.rows[shown.row];
             let hour = report.forecast.hours.iter().find(|hour| hour.time == row.time);
@@ -388,7 +388,7 @@ mod tests {
         const STEPS: usize = 400;
         let window_where_the_hour_is_on_screen = (411.0, 2400.0);
         let rt = open_in_a_window("pixel", "pixel-hour", window_where_the_hour_is_on_screen);
-        let marks = &rt.state.pixel.marks;
+        let marks = &rt.state.designs.pixel.marks;
         let hours = marks.hours_shown().expect("an open hour");
         let median = |step: &dyn Fn(usize)| {
             let mut taken: Vec<Duration> = (0..STEPS)

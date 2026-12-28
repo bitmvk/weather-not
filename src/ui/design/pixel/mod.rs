@@ -43,7 +43,7 @@ pub const DESIGN: Design = Design {
     day: pages::day,
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
-    step: |s, clock, tx| s.pixel.step(clock, tx),
+    step: |s, clock, tx| s.designs.pixel.step(clock, tx),
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/pixel.webp")),
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,

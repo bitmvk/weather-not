@@ -48,11 +48,6 @@ impl Scenery {
     pub fn roofs(&self) -> Rc<Pixels> {
         self.roofs.get(&(), |()| drawn_in_the_background(street::roofs))
     }
-
-    pub fn is_drawn(&self) -> bool {
-        let is_drawn = |pixels: &Pixels| pixels.size() != (0, 0);
-        self.drawing.all(is_drawn) && self.roofs.all(is_drawn)
-    }
 }
 
 pub struct WindowOnTheStreet<'a> {
@@ -198,7 +193,7 @@ fn top_of_the_page(cx: &Cx<State>) -> f32 {
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let look = Look::new(cx);
-    let scenery = &s.ink.home;
+    let scenery = &s.designs.ink.home;
     let sight = match home {
         Home::Weather(report) => Sight::of_report(report),
         Home::WaitingForAForecast(_) | Home::AdBreak(_) => Sight::sample(Scene::Night),
@@ -229,7 +224,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let top = top_of_the_page(cx);
     let of_the_page = Page {
         key,
-        find_whether_it_is_out_of_sight: |s| &mut s.ink.home.is_out_of_sight,
+        find_whether_it_is_out_of_sight: |s| &mut s.designs.ink.home.is_out_of_sight,
         foot_of_the_street: top + height,
         top,
         foot: height_of_the_bar(cx) + 24.0,
@@ -252,7 +247,7 @@ fn quiet_night(s: &State, cx: &Cx<State>, look: &Look, [head, tail]: [&str; 2], 
 }
 
 fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sight, is_covered: bool) -> El {
-    let (units, now, scenery) = (report.units, &report.now, &s.ink.home);
+    let (units, now, scenery) = (report.units, &report.now, &s.designs.ink.home);
     let headline = match report.headline() {
         Headline::Warning { title, remark } => {
             let within = look.within_a_card();
@@ -324,7 +319,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     const TALLEST_STREET: f32 = 300.0;
     let look = Look::new(cx);
     let in_a_bar = look.for_a_bar();
-    let scenery = &s.ink.day;
+    let scenery = &s.designs.ink.day;
     let (day, units) = (&report.days[index], report.units);
     let sight = Sight::of_day(report, day);
     let [top, _, bottom, _] = cx.safe_area();
@@ -359,7 +354,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(hours::view(s, &look, report, hours, &scenery.chart));
     let of_the_page = Page {
         key: "day",
-        find_whether_it_is_out_of_sight: |s| &mut s.ink.day.is_out_of_sight,
+        find_whether_it_is_out_of_sight: |s| &mut s.designs.ink.day.is_out_of_sight,
         foot_of_the_street: top + HEADER + height,
         top: top + HEADER,
         foot: height_of_the_tabs + 24.0,
@@ -421,5 +416,5 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
 
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
     let hours = Hours { hours, after_the_hours: el(), screen: Screen::OF_AN_EXAMPLE };
-    hours::view(s, &Look::new(cx), report, hours, &s.ink.day.chart)
+    hours::view(s, &Look::new(cx), report, hours, &s.designs.ink.day.chart)
 }

@@ -51,13 +51,13 @@ fn the_bubble_turns_from_one_hour_to_the_next() {
     let x = x_of_the_temperature_line(&rt, y);
     rt.touch(1, TouchPhase::Started, x, y, 0.0);
     wait(&mut rt, 45);
-    assert_eq!(rt.state.classic.marks.share.get(), 1.0, "the first card has nothing to turn from");
+    assert_eq!(rt.state.designs.classic.marks.share.get(), 1.0, "the first card has nothing to turn from");
     rt.touch(1, TouchPhase::Moved, x, y + 100.0, 46.0 * FRAME);
     wait(&mut rt, 6);
-    let share = rt.state.classic.marks.share.get();
+    let share = rt.state.designs.classic.marks.share.get();
     assert!(share > 0.0 && share < 1.0, "jumped to the next hour's card: {share}");
     wait(&mut rt, 30);
-    assert_eq!(rt.state.classic.marks.share.get(), 1.0, "never arrived");
+    assert_eq!(rt.state.designs.classic.marks.share.get(), 1.0, "never arrived");
 }
 
 #[test]

@@ -32,7 +32,7 @@ impl State {
             first_seen: None,
             was_long_enough: false,
         });
-        (self.hour, self.classic.sky_hidden) = (None, false);
+        (self.hour, self.designs.classic.sky_hidden) = (None, false);
     }
 
     pub(super) fn end_the_ad_break_if_nothing_is_on_its_way(&mut self) {

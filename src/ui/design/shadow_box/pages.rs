@@ -191,7 +191,7 @@ fn zoom_that_fills_the_width(cx: &Cx<State>) -> f32 {
 }
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let scenery = &s.shadow_box.home;
+    let scenery = &s.designs.shadow_box.home;
     let sight = match home {
         Home::Weather(report) => Sight::of_report(report),
         Home::WaitingForAForecast(_) | Home::AdBreak(_) => Sight::sample(Scene::Night),
@@ -234,7 +234,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         Page {
             key,
             scenery,
-            find: |s| &mut s.shadow_box.home,
+            find: |s| &mut s.designs.shadow_box.home,
             shown: &shown,
             zoom,
             is_covered,
@@ -329,12 +329,12 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, is_covered:
         .child(always_in_its_place(advisory))
         .child(always_in_its_place(soon))
         .child(title(look, "Next 24 hours", TITLE).pt(BELOW_A_PART + 8.0))
-        .child(hours::view(s, *look, report, hours, &s.shadow_box.home.hole))
+        .child(hours::view(s, *look, report, hours, &s.designs.shadow_box.home.hole))
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     const HEADER: f32 = 52.0;
-    let scenery = &s.shadow_box.day;
+    let scenery = &s.designs.shadow_box.day;
     let zoom = zoom_of_a_day(cx);
     let (day, units) = (&report.days[index], report.units);
     let shown = scenery.show(s, Sight::of_day(report, day));
@@ -383,7 +383,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         Page {
             key: "day",
             scenery,
-            find: |s| &mut s.shadow_box.day,
+            find: |s| &mut s.designs.shadow_box.day,
             shown: &shown,
             zoom,
             is_covered: false,
@@ -451,7 +451,7 @@ fn days_to_step_between(look: &Look, paper: El, report: &Report, picked: usize, 
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let shown = s.shadow_box.home.show(s, Sight::on_screen(s));
+    let shown = s.designs.shadow_box.home.show(s, Sight::on_screen(s));
     let look = Look::new(shown.colours, cx).for_a_bar();
     let ink = look.colours.on_the_front.ink;
     let letters = (look.news, TITLE.weighing(400.0));
@@ -464,8 +464,8 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
 }
 
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
-    let look = Look::new(s.shadow_box.home.show(s, Sight::of_report(report)).colours, cx);
+    let look = Look::new(s.designs.shadow_box.home.show(s, Sight::of_report(report)).colours, cx);
     let hours = Hours { hours, after_the_hours: el(), screen: Screen::OF_AN_EXAMPLE };
-    let hours = hours::view(s, look, report, hours, &s.shadow_box.day.hole);
+    let hours = hours::view(s, look, report, hours, &s.designs.shadow_box.day.hole);
     el().w_full().fill(look.colours.front.into()).child(hours)
 }

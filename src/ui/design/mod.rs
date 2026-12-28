@@ -76,6 +76,24 @@ pub fn times_the_letters<S>(cx: &Cx<S>) -> f32 {
 pub type PixelsPerPoint = f32;
 pub type Seconds = f64;
 
+#[derive(Default)]
+pub struct Designs {
+    pub classic: classic::Own,
+    pub pixel: pixel::Own,
+    pub ascii: ascii::Own,
+    pub split_flap: split_flap::Own,
+    pub ink: ink::Own,
+    pub shadow_box: shadow_box::Own,
+    pub grouped: grouped::WeatherBehindEveryPage,
+    pub one_ui: one_ui::Own,
+}
+
+impl Designs {
+    pub fn close_what_is_open(&mut self) -> bool {
+        std::mem::take(&mut self.one_ui.is_menu_open)
+    }
+}
+
 pub enum Home<'a> {
     Weather(Box<Report<'a>>),
     WaitingForAForecast(Option<&'a Error>),

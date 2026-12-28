@@ -37,7 +37,7 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
     step: |s, clock, tx| {
-        s.split_flap.step(clock, tx);
+        s.designs.split_flap.step(clock, tx);
         false
     },
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),

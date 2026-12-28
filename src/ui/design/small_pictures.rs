@@ -4,6 +4,7 @@ use crate::map::webp::{self, Picture};
 use crate::ui::map::small;
 use rune::Pixels;
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const WIDTH_BY_HEIGHT: f32 = 360.0 / 450.0;
 
@@ -57,10 +58,6 @@ impl SmallPictures {
         pixels
     }
 
-    pub fn are_all_drawn(&self) -> bool {
-        self.0.borrow().iter().all(|(_, pixels)| pixels.size() != (0, 0))
-    }
-
     pub fn forget_all_but(&mut self, is_kept: impl Fn(&Subject) -> bool) {
         self.0.get_mut().retain(|(subject, _)| is_kept(subject));
     }
@@ -70,14 +67,23 @@ pub fn unpack(file: &'static [u8]) -> Picture {
     webp::unpack(file).expect("a picture that ships with the app")
 }
 
+static PICTURES_STILL_DRAWN_IN_THE_BACKGROUND: AtomicUsize = AtomicUsize::new(0);
+
+pub fn nothing_is_still_drawn_in_the_background() -> bool {
+    PICTURES_STILL_DRAWN_IN_THE_BACKGROUND.load(Ordering::Acquire) == 0
+}
+
 pub fn drawn_in_the_background(draw: impl FnOnce() -> Picture + Send + 'static) -> Pixels {
     let pixels = Pixels::new();
     let shown = pixels.clone();
     let draw = move || {
         let picture = draw();
         shown.set(picture.width as u32, picture.height as u32, picture.into_rgba());
+        PICTURES_STILL_DRAWN_IN_THE_BACKGROUND.fetch_sub(1, Ordering::AcqRel);
     };
+    PICTURES_STILL_DRAWN_IN_THE_BACKGROUND.fetch_add(1, Ordering::AcqRel);
     if let Err(error) = rune::task::spawn("picture", draw) {
+        PICTURES_STILL_DRAWN_IN_THE_BACKGROUND.fetch_sub(1, Ordering::AcqRel);
         eprintln!("picture: {error}");
     }
     pixels

@@ -285,7 +285,7 @@ impl Hours {
         let open = self.rows.iter().position(is_open).filter(|_| report.is_some());
         let open = open.map(|row| (row, self.lines_of_the_details(row, s.bubble.side_or(SIDE_THAT_COMES_FIRST))));
         let lines = report.as_ref().map_or_else(|| self.lines.clone(), |report| self.lines_with(report, open.clone()));
-        let flaps = shown.borrow_mut().show(&s.split_flap.signs, self, &lines, changing);
+        let flaps = shown.borrow_mut().show(&s.designs.split_flap.signs, self, &lines, changing);
         let button = report.zip(open).map(|(report, (row, lines))| {
             let button =
                 button_that_closes_the_details_and_reads_them_aloud(&report, &self.rows[row].hour).key("bubble");

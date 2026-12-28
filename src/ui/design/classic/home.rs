@@ -45,7 +45,7 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         Home::Weather(report) => {
             let look = Look::of_report(report);
             let foot = look.mood.foot();
-            let is_hero_moving = is_moving && !is_covered && !s.classic.sky_hidden;
+            let is_hero_moving = is_moving && !is_covered && !s.designs.classic.sky_hidden;
             let (hero, height) = hero(s, report, &look, [width, top], is_hero_moving);
             let sheet = sheet("forecast", height);
             let hours = strip::view(s, report, &report.ahead, "The next 24 hours", look.mood, sheet);
@@ -62,7 +62,7 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 .child(hours.view)
                 .child(rest)
                 .child(hours.bubble_that_reaches_past_the_hours);
-            let has_words_under_the_clock = s.classic.sky_hidden && top > 0.0;
+            let has_words_under_the_clock = s.designs.classic.sky_hidden && top > 0.0;
             sheet::view(s, sheet, &look, is_moving, content)
                 .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
         }

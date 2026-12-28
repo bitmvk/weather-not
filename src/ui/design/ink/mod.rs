@@ -37,12 +37,6 @@ pub struct Own {
     day: Scenery,
 }
 
-impl Own {
-    pub fn is_drawn(&self) -> bool {
-        self.home.is_drawn() && self.day.is_drawn()
-    }
-}
-
 fn theme(_: &State) -> Theme {
     const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (30.0, 400.0);
     let track = INK.mix(PAPER, 0.16);

@@ -260,7 +260,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         );
     let bar = AppBar { before_the_title: None, title: name_of_the_city(s), subtitle, after_the_title: Some(settings) };
     let shown =
-        Shown { key, weather: &s.grouped.weather_of_home, find_the_weather: |s| &mut s.grouped.weather_of_home, bar };
+        Shown { key, weather: &s.designs.grouped.weather_of_home, find_the_weather: |s| &mut s.designs.grouped.weather_of_home, bar };
     let below_the_cards = cx.safe_area()[2] + NAVIGATION_BAR + 24.0;
     page_over_the_sky(look, cx, &sky, shown, reading, cards.pb(below_the_cards))
 }
@@ -498,8 +498,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(Icon::Arrow.draw(24.0, look.roles.on_surface));
     let shown = Shown {
         key: "day",
-        weather: &s.grouped.weather_of_the_day,
-        find_the_weather: |s| &mut s.grouped.weather_of_the_day,
+        weather: &s.designs.grouped.weather_of_the_day,
+        find_the_weather: |s| &mut s.designs.grouped.weather_of_the_day,
         bar: AppBar {
             before_the_title: Some(back),
             title: report.day_name(index),

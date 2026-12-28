@@ -200,14 +200,14 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         .center()
         .role("button")
         .label("More options")
-        .expanded(s.one_ui.is_menu_open)
+        .expanded(s.designs.one_ui.is_menu_open)
         .press_scale(0.9)
-        .tap(|s, _| s.one_ui.is_menu_open = !s.one_ui.is_menu_open)
+        .tap(|s, _| s.designs.one_ui.is_menu_open = !s.designs.one_ui.is_menu_open)
         .child(Icon::More.draw(24.0, look.colours.ink));
     let shown = Shown {
         key,
-        weather: &s.grouped.weather_of_home,
-        find_the_weather: |s| &mut s.grouped.weather_of_home,
+        weather: &s.designs.grouped.weather_of_home,
+        find_the_weather: |s| &mut s.designs.grouped.weather_of_home,
         sky: &sky,
         is_covered,
         before_the_title: None,
@@ -223,7 +223,7 @@ fn empty_sky(cx: &Cx<State>) -> El {
 }
 
 fn menu(s: &State, cx: &Cx<State>, look: Look) -> Vec<El> {
-    if !s.one_ui.is_menu_open {
+    if !s.designs.one_ui.is_menu_open {
         return Vec::new();
     }
     let item = |words: &str, press: fn(&mut State, &mut Tx)| {
@@ -235,7 +235,7 @@ fn menu(s: &State, cx: &Cx<State>, look: Look) -> Vec<El> {
             .role("menuitem")
             .label(words.to_owned())
             .tap(move |s, tx| {
-                s.one_ui.is_menu_open = false;
+                s.designs.one_ui.is_menu_open = false;
                 press(s, tx);
             })
             .child(look.say(words, BODY, look.colours.ink))
@@ -244,7 +244,7 @@ fn menu(s: &State, cx: &Cx<State>, look: Look) -> Vec<El> {
         .key("veil of the menu")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .label("Close the menu")
-        .tap(|s, _| s.one_ui.is_menu_open = false);
+        .tap(|s, _| s.designs.one_ui.is_menu_open = false);
     let menu = col()
         .key("menu")
         .pin(None, Some(cx.safe_area()[0] + 4.0), Some(MARGIN), None)
@@ -457,8 +457,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(Icon::Back.draw(24.0, colours.ink));
     let shown = Shown {
         key: "day",
-        weather: &s.grouped.weather_of_the_day,
-        find_the_weather: |s| &mut s.grouped.weather_of_the_day,
+        weather: &s.designs.grouped.weather_of_the_day,
+        find_the_weather: |s| &mut s.designs.grouped.weather_of_the_day,
         sky: &sky,
         is_covered: false,
         before_the_title: Some(back),
@@ -526,7 +526,7 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let tall = bottom + BOTTOM_BAR + HEIGHT_OF_A_FADE;
     let bar = el().key("bar").pin(Some(0.0), None, Some(0.0), Some(0.0)).h(tall);
     let bar = bar.child(look.fade_at_the_bottom(tall)).child(buttons);
-    if s.one_ui.is_menu_open { bar.inert() } else { bar }
+    if s.designs.one_ui.is_menu_open { bar.inert() } else { bar }
 }
 
 fn dot_for_each_city(s: &State, look: Look) -> El {
