@@ -189,3 +189,39 @@ pub fn details(g: Grid, band: El, details: &[Detail]) -> El {
     });
     col().w_full().child(band).child(col().w_full().py(10.0).children(rows))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shown::FactsToShow;
+    use crate::ui::app::State;
+    use crate::ui::demo::SCENES;
+
+    type Placed = (Vec<(&'static str, Columns)>, Vec<&'static str>);
+
+    fn placed_in_the_rain(facts: Vec<Fact>) -> Placed {
+        let mut state = State::new(None, crate::store::Settings::default());
+        let (_, rain) = SCENES.iter().find(|(name, _)| *name == "rain").expect("a scene of rain");
+        rain(&mut state);
+        state.settings.shown.in_the_hours = FactsToShow::Chosen(facts);
+        let report = state.report().expect("a report");
+        let columns = ColumnsOfTheHours::of(&report, &report.ahead);
+        let in_the_row = columns.in_the_row.iter().map(|column| (column.says.head, column.ends_at)).collect();
+        (in_the_row, columns.below_the_row.iter().map(|column| column.says.head).collect())
+    }
+
+    #[test]
+    fn the_columns_of_the_hours_stay_where_they_are_whatever_facts_are_chosen() {
+        use Fact::*;
+        let placed =
+            |in_the_row: &[(&'static str, Columns)], below: &[&'static str]| (in_the_row.to_vec(), below.to_vec());
+        let feels_rain_and_wind = placed(&[("Feels", 23.0), ("Rain", 30.0), ("km/h", 39.0)], &[]);
+        assert_eq!(placed_in_the_rain(vec![FeelsLike, ChanceOfRain, Wind]), feels_rain_and_wind);
+        let feels_after_the_others = placed(&[("km/h", 33.0), ("Gusts", 39.0), ("Feels", 23.0)], &[]);
+        assert_eq!(placed_in_the_rain(vec![Wind, Gusts, FeelsLike]), feels_after_the_others);
+        assert_eq!(placed_in_the_rain(vec![Humidity, Pressure]), placed(&[("Hum", 35.0), ("hPa", 39.0)], &[]));
+        assert_eq!(placed_in_the_rain(vec![FeelsLike]), placed(&[("Feels", 23.0)], &[]));
+        let one_below = placed(&[("km/h", 32.0), ("Likely", 39.0)], &["Rain"]);
+        assert_eq!(placed_in_the_rain(vec![Wind, LikelyRange, ChanceOfRain]), one_below);
+    }
+}

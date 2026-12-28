@@ -593,4 +593,18 @@ mod tests {
             assert_eq!(across(low, None), (None, [with_a_fact - 5 - 1, end]));
         }
     }
+
+    #[test]
+    fn the_columns_of_a_table_stay_where_they_are_at_every_width() {
+        let placed = |end, low, widest_fact| {
+            let columns = ColumnsOfATable::new(Area { columns: [2, end], rows: [0, 9] }, low, 3, widest_fact);
+            (columns.sky, columns.fact_ends, columns.low_ends, columns.bar)
+        };
+        assert_eq!(placed(44, Some(4), Some(8)), (Some(8), Some(22), Some(27), Some([28, 40])));
+        assert_eq!(placed(44, None, None), (Some(8), None, None, Some([14, 40])));
+        assert_eq!(placed(30, Some(4), Some(8)), (Some(8), None, Some(18), Some([19, 26])));
+        assert_eq!(placed(30, Some(4), Some(4)), (Some(8), Some(18), Some(23), None));
+        assert_eq!(placed(18, Some(4), None), (None, None, Some(12), None));
+        assert_eq!(placed(16, None, Some(4)), (None, Some(12), None, None));
+    }
 }

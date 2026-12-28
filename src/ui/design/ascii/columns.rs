@@ -359,4 +359,52 @@ mod tests {
         assert!(!columns.have_heads);
         assert_eq!(columns.under_the_hour.iter().map(|under| under.fact).collect::<Vec<_>>(), [0, 2]);
     }
+
+    type Pinned = (Vec<(Shows, Column)>, [Column; 3], Vec<(usize, Row, bool)>);
+
+    fn pinned(width: f32, times: f32, facts: &[FactOfTheHours]) -> Pinned {
+        let columns = Columns::new(&paper(width, times), 5, 4, facts);
+        let ends = columns.placed.iter().map(|placed| (placed.shows, placed.across[1])).collect();
+        let starts = [Shows::Time, Shows::Sky, Shows::Range].map(|shows| columns.across(shows)[0]);
+        let under = columns.under_the_hour.iter().map(|under| (under.fact, under.row, under.is_at_the_end)).collect();
+        (ends, starts, under)
+    }
+
+    fn eight_facts() -> Vec<FactOfTheHours> {
+        let others = [("Rain", "100%"), ("km/h", "104"), ("Gusts", "104"), ("Hum", "100%"), ("", ""), ("hPa", "1012")];
+        let mut facts = feels_and(&[others.as_slice(), &[("UV", "11")]].concat());
+        facts[1].of_every_hour[0].below = Below::StrokesOfRain(0.5);
+        facts[2].of_every_hour[0].below = Below::Words("NNW".into());
+        facts
+    }
+
+    #[test]
+    fn the_columns_of_the_hours_stay_where_they_are_at_every_width_and_size_of_the_letters() {
+        use Shows::*;
+        let facts = eight_facts();
+        let beside_the_range = |range, ends: &[usize]| {
+            let facts = ends.iter().enumerate().map(|(i, &end)| (Fact(i + 1), end));
+            [(Time, 7), (Sky, 13), (Temperature, 18), (Range, range)].into_iter().chain(facts).collect::<Vec<_>>()
+        };
+        let in_a_list = |ends: [Column; 4]| [Time, Sky, Range, Temperature].into_iter().zip(ends).collect::<Vec<_>>();
+        let under = |under: &[(usize, Row, bool)]| under.to_vec();
+        assert_eq!(
+            pinned(360.0, 1.0, &facts),
+            (beside_the_range(24, &[29, 34, 40]), [2, 8, 19], under(&[(4, 2, false), (6, 3, false), (7, 4, false)]))
+        );
+        assert_eq!(
+            pinned(900.0, 1.0, &facts),
+            (beside_the_range(60, &[65, 71, 78, 84, 86, 92, 96]), [2, 8, 19], under(&[]))
+        );
+        assert_eq!(pinned(360.0, 1.0, &[]), (beside_the_range(40, &[]), [2, 8, 19], under(&[])));
+        let in_pairs =
+            [(0, 2, false), (1, 2, true), (2, 3, false), (3, 3, true), (4, 4, false), (6, 4, true), (7, 5, false)];
+        assert_eq!(pinned(360.0, 1.3, &facts), (in_a_list([7, 13, 26, 31]), [2, 8, 14], under(&in_pairs)));
+        let one_by_one =
+            [(0, 2, false), (1, 3, false), (2, 4, false), (3, 5, false), (4, 6, false), (6, 7, false), (7, 7, true)];
+        let sky_against_the_range = in_a_list([7, 12, 14, 19]);
+        assert_eq!(pinned(320.0, 2.0, &facts), (sky_against_the_range.clone(), [2, 8, 13], under(&one_by_one)));
+        let past_the_edge = (sky_against_the_range, [2, 8, 13], under(&[(0, 2, false), (1, 3, false)]));
+        assert_eq!(pinned(160.0, 2.0, &facts[..2]), past_the_edge);
+    }
 }

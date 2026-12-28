@@ -167,3 +167,29 @@ pub fn rain_soon(paper: Paper, soon: &NextTwoHours) -> Block {
     }
     block
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::design::ascii::paper::tests::paper;
+
+    #[derive(Debug, PartialEq)]
+    enum Pinned {
+        InALine { sky: Column, rain_ends: Column, low_ends: Column, bar: [Column; 2] },
+        Stacked { sky: Column },
+    }
+
+    fn pinned(width: f32, times: f32) -> Pinned {
+        let ColumnsOfAWeek { is_stacked, sky, rain_ends, low_ends, bar, .. } =
+            ColumnsOfAWeek::new(&paper(width, times), [3, 4, 4, 4]);
+        if is_stacked { Pinned::Stacked { sky } } else { Pinned::InALine { sky, rain_ends, low_ends, bar } }
+    }
+
+    #[test]
+    fn the_columns_of_the_week_stay_where_they_are_at_every_width_and_size_of_the_letters() {
+        assert_eq!(pinned(360.0, 1.0), Pinned::InALine { sky: 6, rain_ends: 16, low_ends: 21, bar: [22, 35] });
+        assert_eq!(pinned(600.0, 1.0), Pinned::InALine { sky: 6, rain_ends: 16, low_ends: 21, bar: [22, 58] });
+        assert_eq!(pinned(412.0, 1.3), Pinned::InALine { sky: 5, rain_ends: 15, low_ends: 20, bar: [21, 27] });
+        assert_eq!(pinned(320.0, 2.0), Pinned::Stacked { sky: 6 });
+    }
+}
