@@ -1,4 +1,4 @@
-use crate::map::{PaintedGround, Texels};
+use crate::map::{PaintedGround, ShownAs, Texels};
 use crate::ui::map::Map;
 use crate::ui::map::board::nearest_zoom_that_is_drawn;
 use crate::ui::map::breeze::Streak;
@@ -69,22 +69,27 @@ impl Sight {
             scale_of_the_page: camera.scale.get(),
             ink: style.wind_streaks(),
         };
+        let (sharpness_of_the_ground, textures_of_its_own) = match style.shown_as() {
+            ShownAs::ThroughALens(lens) => {
+                let sharpness = Sharpness::PixelsToAPoint(PIXELS_TO_A_POINT_OF_WHAT_A_LENS_READS);
+                (sharpness, lens.textures.map(|textures| textures()))
+            }
+            ShownAs::Painted { .. } => (Sharpness::AsTheScreen, None),
+        };
+        let (source, parameters) = lens::shader(style, camera, &shown.scene.canvas, next);
         Some(Sight {
             size: camera.size,
             from_the_lowest: prints_on_the_screen(map),
-            sharpness_of_the_ground: match style.lens() {
-                Some(_) => Sharpness::PixelsToAPoint(PIXELS_TO_A_POINT_OF_WHAT_A_LENS_READS),
-                None => Sharpness::AsTheScreen,
-            },
-            source: lens::source(style),
-            parameters: lens::parameters(style, camera, &shown.scene.canvas, next),
+            sharpness_of_the_ground,
+            source,
+            parameters,
             weather_around_the_screen,
             weather_of_the_world,
             weather_that_shows_soon: stills
                 .flat_map(|shown| &shown.stills)
                 .map(|still| still.picture.clone())
                 .collect(),
-            textures_of_its_own: style.lens().and_then(|lens| lens.textures).map(|textures| textures()),
+            textures_of_its_own,
             wind,
         })
     }

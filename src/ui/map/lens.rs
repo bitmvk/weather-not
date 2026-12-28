@@ -2,7 +2,7 @@ use super::camera::Camera;
 use super::painter::ATLAS_CANVAS;
 use crate::interpolation::smoothstep;
 use crate::map::world::Canvas;
-use crate::map::{Style, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
+use crate::map::{Outlines, ShownAs, Style, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
 use crate::ui::shader::{Parameters, Source};
 
 static A_PICTURE_AS_IT_IS: Source = Source::new(include_str!("picture.wgsl"), &[]);
@@ -39,16 +39,17 @@ impl Pattern {
     }
 }
 
-pub fn source(style: Style) -> &'static Source {
-    style.lens().map_or(&A_PICTURE_AS_IT_IS, |lens| lens.source)
-}
-
 pub struct PartsOfTheNextWeather {
     pub around_the_screen: f32,
     pub of_the_world: f32,
 }
 
-pub fn parameters(style: Style, camera: &Camera, weather: &Canvas, next: PartsOfTheNextWeather) -> Parameters {
+pub fn shader(
+    style: Style,
+    camera: &Camera,
+    weather: &Canvas,
+    next: PartsOfTheNextWeather,
+) -> (&'static Source, Parameters) {
     let pattern = Pattern::under(camera);
     let on_the_screen =
         |canvas: &Canvas| camera.edges_on_screen(&canvas.copy_nearest_to(camera.view.center[0]).edges());
@@ -67,12 +68,16 @@ pub fn parameters(style: Style, camera: &Camera, weather: &Canvas, next: PartsOf
         .with("CORNER_OF_THE_WORLD", &world.corner)
         .with("ZOOMS_WHERE_STREETS_APPEAR", &[streets.start as f32, streets.end as f32])
         .with("SPACE_PAST_THE_POLES", &style.space_past_the_poles().0);
-    let parameters = style.coasts_and_borders().into_iter().fold(parameters, |all, (ink, strength)| {
-        all.with("INK_OF_THE_LINES", &ink.0).with("STRENGTH_OF_THE_LINES", &[strength])
-    });
-    let Some(lens) = style.lens() else { return parameters };
-    let parameters = lens.colors.iter().fold(parameters, |all, (name, color)| all.with(name, &color.0));
-    lens.numbers.iter().fold(parameters, |all, (name, number)| all.with(name, &[*number]))
+    match style.shown_as() {
+        ShownAs::Painted { coasts_and_borders: Outlines { ink, strength } } => {
+            let parameters = parameters.with("INK_OF_THE_LINES", &ink.0).with("STRENGTH_OF_THE_LINES", &[strength]);
+            (&A_PICTURE_AS_IT_IS, parameters)
+        }
+        ShownAs::ThroughALens(lens) => {
+            let parameters = lens.colors.iter().fold(parameters, |all, (name, color)| all.with(name, &color.0));
+            (lens.source, lens.numbers.iter().fold(parameters, |all, (name, number)| all.with(name, &[*number])))
+        }
+    }
 }
 
 #[cfg(test)]

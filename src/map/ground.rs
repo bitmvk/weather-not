@@ -3,7 +3,7 @@ use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Facts, Terrain, facts};
 use super::street::{self, StreetColors, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
-use super::{Style, Texels};
+use super::{ShownAs, Style, Texels};
 use std::ops::Range;
 use tiny_skia::PixmapMut;
 
@@ -82,16 +82,16 @@ fn draw(site: &Site, tiles: &[Placed], shown: [Range<usize>; 2]) -> Drawn {
     assert!(tiles.iter().map(|(id, _)| id).eq(&site.tiles), "a ground is drawn with the tiles of its site");
     let land = Land::on(&site.canvas);
     let streets = street_tiles(tiles);
-    match site.style {
-        Style::Designed(_) => {
+    match site.style.shown_as() {
+        ShownAs::ThroughALens(_) => {
             let size = shown.each_ref().map(|range| range.len() as u32);
             let Facts { land, streets } =
                 facts(&Terrain::new(&site.canvas, &land, &streets, shown), site.canvas.view.zoom);
             Drawn { size, ground: land, lines: streets }
         }
-        style => {
-            let mut base = flat_ground(&land, style);
-            if let Style::Street(colors) = style {
+        ShownAs::Painted { .. } => {
+            let mut base = flat_ground(&land, site.style);
+            if let Style::Street(colors) = site.style {
                 draw_streets(&mut base, &site.canvas, &streets, colors);
             }
             draw_photos(&mut base, &site.canvas, tiles);
