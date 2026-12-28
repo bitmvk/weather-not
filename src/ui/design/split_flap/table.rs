@@ -1,6 +1,7 @@
 use super::face::{Bar, Face, Line, Look, Side, blank, count_of_flaps, write};
 use super::grid::Stack;
 use crate::report::FactOnAWidget;
+use crate::ui::design::cells::{Cell, Fitted, fit, lines, most_by_rank, side_by_side};
 use std::ops::Range;
 
 pub const RANK_OF_A_CHOSEN_FACT: usize = 2;
@@ -95,8 +96,16 @@ impl<'a> Column<'a> {
         }
     }
 
-    fn flaps_with_its_name(&self) -> Option<usize> {
-        self.with_their_name.as_deref().map(most_flaps)
+    fn cell(&self) -> Cell {
+        match self.cells {
+            Cells::Words { .. } => Cell::of(self.fewest_flaps()).after_a_gap(BETWEEN_COLUMNS),
+            Cells::Bars(_) => Cell::of(FEWEST_BARS).taking_the_room_left(),
+        }
+    }
+
+    fn cell_with_its_name(&self) -> Option<Cell> {
+        let flaps = most_flaps(self.with_their_name.as_deref()?);
+        Some(Cell::of(flaps).after_a_gap(BETWEEN_COLUMNS_WITH_THEIR_NAME))
     }
 
     fn has_nothing_to_say(&self) -> bool {
@@ -145,31 +154,32 @@ impl Span {
     }
 }
 
-fn fewest_flaps_of_a_line(columns: &[Column], some: &[usize]) -> usize {
-    let has_a_gap_before_it = |&&i: &&usize| !columns[i].has_bars();
-    let gaps = some.iter().filter(has_a_gap_before_it).count().saturating_sub(1) * BETWEEN_COLUMNS;
-    some.iter().map(|&i| columns[i].fewest_flaps()).sum::<usize>() + gaps
+fn line(columns: &[Column], some: &[usize]) -> Vec<(usize, Cell)> {
+    some.iter().map(|&column| (column, columns[column].cell())).collect()
 }
 
-fn line_with_the_widest_bars(columns: &[Column], some: &[usize], wide: usize) -> Vec<Span> {
-    let free = wide.saturating_sub(fewest_flaps_of_a_line(columns, some));
-    let takes_what_is_free = some.iter().copied().find(|&i| columns[i].has_bars()).or(some.last().copied());
-    let mut from = 0;
-    let span = |&column: &usize| {
-        let more = if takes_what_is_free == Some(column) { free } else { 0 };
-        let room_for_a_gap = wide.saturating_sub(from + columns[column].fewest_flaps());
-        let gap = BETWEEN_COLUMNS.min(room_for_a_gap);
-        let (empty_before, wanted) = match columns[column].has_bars() {
-            _ if from == 0 => (0, more),
-            true => (gap.min(more), more),
-            false => (gap, gap + more),
-        };
-        let to = (from + columns[column].fewest_flaps() + wanted).min(wide);
-        let flaps = from.min(to)..to;
-        from = to;
-        Span { column, empty_before: empty_before.min(flaps.len()), flaps }
+fn without_gaps(line: Vec<(usize, Cell)>) -> Vec<(usize, Cell)> {
+    line.into_iter().map(|(column, cell)| (column, cell.after_a_gap(0))).collect()
+}
+
+fn spans(columns: &[Column], placed: Vec<(usize, [usize; 2])>) -> Vec<Span> {
+    let mut end_of_the_one_before = 0;
+    let span = |(column, [start, end]): (usize, [usize; 2])| {
+        let from = std::mem::replace(&mut end_of_the_one_before, end);
+        let more_than_the_fewest = (end - start).saturating_sub(columns[column].fewest_flaps());
+        let gap_that_the_bars_take =
+            if columns[column].has_bars() { BETWEEN_COLUMNS.min(more_than_the_fewest) } else { 0 };
+        Span { column, flaps: from..end, empty_before: start - from + gap_that_the_bars_take }
     };
-    some.iter().map(span).collect()
+    placed.into_iter().map(span).collect()
+}
+
+fn line_cut_at_the_end(columns: &[Column], line: Vec<(usize, Cell)>, wide: usize) -> Vec<Span> {
+    if fit(&line, wide) {
+        return spans(columns, side_by_side(&line, [0, wide]));
+    }
+    let cut = |(column, across): (usize, [usize; 2])| (column, across.map(|flap| flap.min(wide)));
+    spans(columns, side_by_side(&without_gaps(line), [0, wide]).into_iter().map(cut).collect())
 }
 
 struct LineOfARow {
@@ -178,27 +188,13 @@ struct LineOfARow {
 }
 
 fn line_that_says_the_names_itself(columns: &[Column], some: &[usize], wide: usize) -> Option<LineOfARow> {
-    let mut from = 0;
-    let span = |&column: &usize| {
-        let empty_before = if from == 0 { 0 } else { BETWEEN_COLUMNS_WITH_THEIR_NAME };
-        let flaps = from..from + empty_before + columns[column].flaps_with_its_name()?;
-        from = flaps.end;
-        Some(Span { column, flaps, empty_before })
-    };
-    let spans = some.iter().map(span).collect::<Option<_>>()?;
-    (from <= wide).then_some(LineOfARow { spans, says_the_names_itself: true })
+    let with_its_name = |&column: &usize| Some((column, columns[column].cell_with_its_name()?));
+    let line: Vec<(usize, Cell)> = some.iter().map(with_its_name).collect::<Option<_>>()?;
+    let spans = spans(columns, side_by_side(&line, [0, wide]));
+    fit(&line, wide).then_some(LineOfARow { spans, says_the_names_itself: true })
 }
 
 fn lines_under_painted_names(columns: &[Column], some: &[usize], wide: usize) -> Vec<LineOfARow> {
-    let mut lines: Vec<Vec<usize>> = Vec::new();
-    for &column in some {
-        match lines.last_mut() {
-            Some(line) if fewest_flaps_of_a_line(columns, &[&line[..], &[column]].concat()) <= wide => {
-                line.push(column)
-            }
-            _ => lines.push(vec![column]),
-        }
-    }
     let with_the_free_flaps_shared = |line: Vec<usize>| {
         let needed: Vec<usize> = line.iter().map(|&column| columns[column].fewest_flaps()).collect();
         let free = wide.saturating_sub(needed.iter().sum());
@@ -207,7 +203,7 @@ fn lines_under_painted_names(columns: &[Column], some: &[usize], wide: usize) ->
         let span = |(i, column)| Span { column, flaps: end(i)..end(i + 1), empty_before: 0 };
         LineOfARow { spans: line.into_iter().enumerate().map(span).collect(), says_the_names_itself: false }
     };
-    lines.into_iter().map(with_the_free_flaps_shared).collect()
+    lines(&line(columns, some), wide, usize::MAX).into_iter().map(with_the_free_flaps_shared).collect()
 }
 
 fn lines_below(columns: &[Column], rest: &[usize], wide: usize) -> Vec<LineOfARow> {
@@ -231,7 +227,7 @@ impl<'a> Table<'a> {
         let mut by_rank: Vec<usize> = (0..columns.len()).collect();
         by_rank.sort_by_key(|&i| columns[i].rank);
         let needed: Vec<usize> = by_rank.iter().copied().filter(|&i| columns[i].is_needed).collect();
-        let is_too_wide = |columns: &[Column]| fewest_flaps_of_a_line(columns, &needed) > wide;
+        let is_too_wide = |columns: &[Column]| !fit(&line(columns, &needed), wide);
         let shorten = |&column: &usize| (Column::shorten as fn(&mut Column<'a>), column);
         let write_tightly =
             |&column: &usize| (Column::write_the_unit_against_the_number as fn(&mut Column<'a>), column);
@@ -246,21 +242,17 @@ impl<'a> Table<'a> {
             }
         }
         const COLUMNS_THAT_MAY_TOUCH: usize = 2;
-        let first = &by_rank[..needed.len().min(COLUMNS_THAT_MAY_TOUCH)];
-        let without_a_gap: usize = first.iter().map(|&i| columns[i].fewest_flaps()).sum();
-        let least = if without_a_gap <= wide { first.len() } else { 1 };
-        let fits = |count: &usize| fewest_flaps_of_a_line(&columns, &by_rank[..*count]) <= wide;
-        let count = (1..=columns.len()).take_while(fits).last().unwrap_or(1).max(least);
-        let (first, rest) = by_rank.split_at(count.min(columns.len()));
-        let in_order = |some: &[usize]| {
-            let mut some = some.to_vec();
-            some.sort_unstable();
-            some
-        };
-        let spans = line_with_the_widest_bars(&columns, &in_order(first), wide);
+        const FEWEST_COLUMNS_OF_A_ROW: usize = 1;
+        let may_touch = &by_rank[..needed.len().min(COLUMNS_THAT_MAY_TOUCH)];
+        let least = if fit(&without_gaps(line(&columns, may_touch)), wide) { may_touch.len() } else { 0 };
+        let all = line(&columns, &(0..columns.len()).collect::<Vec<_>>());
+        let at_least = least.max(FEWEST_COLUMNS_OF_A_ROW);
+        let Fitted { shown, mut left_out } = most_by_rank(&all, |column| columns[column].rank, wide, at_least);
+        let spans = line_cut_at_the_end(&columns, shown, wide);
         let mut lines = vec![LineOfARow { spans, says_the_names_itself: false }];
         if what_does_not_fit == WhatDoesNotFit::GoesBelow {
-            lines.extend(lines_below(&columns, &in_order(rest), wide));
+            left_out.sort_unstable();
+            lines.extend(lines_below(&columns, &left_out, wide));
         }
         Table { columns, lines, wide }
     }
