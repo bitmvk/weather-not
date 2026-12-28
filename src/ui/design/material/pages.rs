@@ -7,7 +7,7 @@ use crate::barry::read_aloud;
 use crate::report::{Detail, Headline, Report, Subject, problem};
 use crate::ui::app::{Page, State};
 use crate::ui::design::grouped::{
-    HoursInABlock, LEAST_FOR_A_FINGER, Letters, OnIts, Size, WEATHER_IS_GONE_AFTER, hours_in_a_block, icon_of,
+    GAP, HoursInABlock, LEAST_FOR_A_FINGER, OnIts, Size, WEATHER_IS_GONE_AFTER, hours_in_a_block, icon_of,
 };
 use crate::ui::design::scroll::{SceneAtTheTop, Scroll};
 use crate::ui::design::slide::Screen;
@@ -16,7 +16,6 @@ use crate::ui::design::{
     button_that_opens_the_settings, button_that_updates_and_its_words, name_of_the_city, page_of_a_day,
     row_that_opens_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
-use crate::ui::palette::Rgb;
 use crate::ui::parts::{FeltPress, Icon, SkyInks, always_in_its_place, sky_icon_in};
 use crate::ui::sky;
 use crate::units::ZeroToOne;
@@ -25,24 +24,10 @@ use rune::{Color, Cx, El, Tx, col, el, row};
 
 const APP_BAR: f32 = 64.0;
 pub const NAVIGATION_BAR: f32 = 68.0;
-const GAP: f32 = 12.0;
 const EXTRA_LARGE_CORNER: f32 = 28.0;
 const LARGEST_LETTERS_IN_A_BAR: f32 = 1.3;
 
 impl Look {
-    fn say(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
-        self.grouped.letters.say(words, size, ink)
-    }
-
-    fn tell(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
-        self.grouped.letters.tell(words, size, ink)
-    }
-
-    fn tell_large(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
-        let width = self.grouped.width_of_a_group() - 2.0 * PADDING_OF_A_HEADLINE;
-        self.grouped.letters.tell_within(width, words, size, ink)
-    }
-
     fn card(&self, colors: OnIts) -> El {
         col().w_full().px(PADDING).py(PADDING).radius(EXTRA_LARGE_CORNER).fill(colors.ground.into())
     }
@@ -56,20 +41,11 @@ impl Look {
             .pb(10.0)
             .gap(10.0)
             .child(icon.draw(self.grouped.icon(22.0), ink))
-            .child(self.say(words, TITLE, ink).wrap().grow(1.0).shrink().min_w(0.0))
-    }
-
-    fn letters_in_a_bar(&self) -> Letters {
-        let letters = self.grouped.letters;
-        Letters { times: letters.times.min(LARGEST_LETTERS_IN_A_BAR), ..letters }
+            .child(self.grouped.say(words, TITLE, ink).wrap().grow(1.0).shrink().min_w(0.0))
     }
 }
 
 const PADDING_OF_A_HEADLINE: f32 = 20.0;
-
-fn beside_the_edges(card: El) -> El {
-    el().w_full().px(MARGIN).pb(GAP).child(card)
-}
 
 struct AppBar<'a> {
     before_the_title: Option<El>,
@@ -82,7 +58,7 @@ fn app_bar(look: Look, top: f32, weather: &SceneAtTheTop, bar: AppBar) -> El {
     const FROM_THE_SIDE: f32 = 8.0;
     const PICTURE_OF_THE_SKY_BESIDE_THE_TITLE: f32 = 88.0;
     let AppBar { before_the_title, title, subtitle, after_the_title } = bar;
-    let (letters, roles) = (look.letters_in_a_bar(), look.roles);
+    let (letters, roles) = (look.grouped.letters_no_larger_than(LARGEST_LETTERS_IN_A_BAR), look.roles);
     let subtitle = subtitle.map(|words| letters.say(words, BODY, roles.on_surface_variant).truncate());
     let words = col()
         .grow(1.0)
@@ -145,9 +121,9 @@ fn reading_in_the_middle(look: Look, reading: Reading) -> (El, RoomAroundTheRead
         .gap(GAP_AFTER_THE_ICON)
         .items_center()
         .child(sky_icon_in(look.roles.icons, sky, is_dark, icon))
-        .child(look.say(condition, size_of_the_condition, ink).wrap().shrink().min_w(0.0));
-    let number = look.say(temperature, size, ink);
-    let facts = facts.into_iter().map(|fact| look.say(fact, BODY_LARGE, ink).wrap().align(rune::Align::Center));
+        .child(look.grouped.say(condition, size_of_the_condition, ink).wrap().shrink().min_w(0.0));
+    let number = look.grouped.say(temperature, size, ink);
+    let facts = facts.into_iter().map(|fact| look.grouped.say(fact, BODY_LARGE, ink).wrap().align(rune::Align::Center));
     let words = col()
         .w_full()
         .px(LEAST_BESIDE_A_READING)
@@ -208,9 +184,9 @@ fn barrys_line(look: Look, head: &[String], tail: &str) -> El {
         .py(PADDING_OF_A_HEADLINE)
         .gap(6.0)
         .label(read_aloud(head, tail))
-        .child(look.tell_large(head.join(" "), HEADLINE, on_it.ink))
-        .child(look.tell(tail, BODY_LARGE, on_it.ink));
-    beside_the_edges(card)
+        .child(look.grouped.tell_within_a_group(PADDING_OF_A_HEADLINE, head.join(" "), HEADLINE, on_it.ink))
+        .child(look.grouped.tell(tail, BODY_LARGE, on_it.ink));
+    look.grouped.beside_the_edges(card)
 }
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
@@ -227,8 +203,8 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
             let help = error.map(|error| {
-                let trouble = look.tell(problem(error, s.settings.source), BODY_LARGE, look.roles.on_surface);
-                beside_the_edges(
+                let trouble = look.grouped.tell(problem(error, s.settings.source), BODY_LARGE, look.roles.on_surface);
+                look.grouped.beside_the_edges(
                     look.card(look.roles.card())
                         .gap(16.0)
                         .child(trouble)
@@ -240,9 +216,10 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         }
         Home::AdBreak(ad) => {
             let on_it = look.roles.tertiary_container;
-            let sign = look.card(on_it).items_center().py(40.0).child(look.say("Your ad here", HEADLINE, on_it.ink));
+            let sign =
+                look.card(on_it).items_center().py(40.0).child(look.grouped.say("Your ad here", HEADLINE, on_it.ink));
             let cards = col().w_full().child(barrys_line(look, &ad.said.head, &ad.said.tail));
-            (Scroll::AdBreak, empty_sky(look, cx), cards.child(beside_the_edges(sign)))
+            (Scroll::AdBreak, empty_sky(look, cx), cards.child(look.grouped.beside_the_edges(sign)))
         }
     };
     let on_the_button = look.roles.secondary_container;
@@ -286,14 +263,14 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
     let words = match report.headline() {
         Headline::Warning { title, remark: advice } => {
             let ink = roles.warning.ink;
-            beside_the_edges(
+            look.grouped.beside_the_edges(
                 severe_sign_that_opens_the_warnings(look.card(roles.warning), title, advice)
                     .px(PADDING_OF_A_HEADLINE)
                     .py(PADDING_OF_A_HEADLINE)
                     .gap(8.0)
                     .child(Icon::Warning.draw(28.0, ink))
-                    .child(look.tell_large(title, HEADLINE, ink))
-                    .child(look.tell(advice, BODY_LARGE, ink)),
+                    .child(look.grouped.tell_within_a_group(PADDING_OF_A_HEADLINE, title, HEADLINE, ink))
+                    .child(look.grouped.tell(advice, BODY_LARGE, ink)),
             )
         }
         Headline::Barry { rows, remark } => barrys_line(look, rows, remark),
@@ -310,20 +287,20 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
             .radius(EXTRA_LARGE_CORNER)
             .fill(roles.card.into())
             .child(Icon::Warning.draw(24.0, roles.gold))
-            .child(look.say(&alert.title, TITLE, ink).wrap().grow(1.0).shrink())
+            .child(look.grouped.say(&alert.title, TITLE, ink).wrap().grow(1.0).shrink())
             .child(Icon::Right.draw(18.0, ink));
-        beside_the_edges(sign)
+        look.grouped.beside_the_edges(sign)
     });
     let rain = report
         .soon
         .as_ref()
-        .map(|soon| beside_the_edges(look.card(look.roles.card()).child(look.grouped.rain_soon(soon))));
+        .map(|soon| look.grouped.beside_the_edges(look.card(look.roles.card()).child(look.grouped.rain_soon(soon))));
     let trouble = s.error().map(|error| {
-        let words = look.tell(problem(error, report.forecast.source), BODY, roles.on_surface);
+        let words = look.grouped.tell(problem(error, report.forecast.source), BODY, roles.on_surface);
         el().w_full().px(MARGIN).pt(16.0).child(words)
     });
     let (button, credit) = button_that_updates_and_its_words(s, report);
-    let credit = look.tell(credit, BODY, roles.on_surface);
+    let credit = look.grouped.tell(credit, BODY, roles.on_surface);
     let after_the_block = col()
         .w_full()
         .pt(GAP)
@@ -379,12 +356,12 @@ fn days(look: Look, report: &Report, title: Option<&str>, shown: Option<usize>) 
             .py(14.0)
             .items_center()
             .radius(if is_shown { CORNER_WHEN_CHOSEN } else { wide / 2.0 })
-            .child(look.say(high, TITLE, ink))
-            .child(look.say(low, BODY, quiet))
+            .child(look.grouped.say(high, TITLE, ink))
+            .child(look.grouped.say(low, BODY, quiet))
             .child(sky_icon_in(icons, report.days[i].sky, false, look.grouped.icon(28.0)).my(6.0))
-            .child(el().h(letters.height(LABEL)).child(look.say(rain, LABEL.weighing(700.0), drop)))
-            .child(look.say(name, LABEL_LARGE, ink))
-            .child(look.say(date, LABEL, quiet));
+            .child(el().h(letters.height(LABEL)).child(look.grouped.say(rain, LABEL.weighing(700.0), drop)))
+            .child(look.grouped.say(name, LABEL_LARGE, ink))
+            .child(look.grouped.say(date, LABEL, quiet));
         if is_shown { capsule.fill(roles.primary.ground.into()) } else { capsule.border(1.0, roles.outline.into()) }
     });
     let room = look.grouped.width_of_a_group() - 2.0 * PADDING;
@@ -398,7 +375,7 @@ fn days(look: Look, report: &Report, title: Option<&str>, shown: Option<usize>) 
         .fill(roles.card.into())
         .children(title.map(|title| look.title_of_a_card(Icon::Calendar, title)))
         .child(row().key("tabs").w_full().clip_rounded(EXTRA_LARGE_CORNER).scroll_x().child(capsules));
-    beside_the_edges(card)
+    look.grouped.beside_the_edges(card)
 }
 
 fn tiles(look: Look, details: &[Detail]) -> El {
@@ -507,7 +484,8 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let look = Look::new(s, cx, &s.weather_under_the_ad_break().sky());
-    let (roles, letters, bottom) = (look.roles, look.letters_in_a_bar(), cx.safe_area()[2]);
+    let (roles, letters, bottom) =
+        (look.roles, look.grouped.letters_no_larger_than(LARGEST_LETTERS_IN_A_BAR), cx.safe_area()[2]);
     let is_on_the_map = s.pages.last() == Some(&Page::Map);
     let destination = |icon: Icon, words: &str, is_here: bool| {
         let OnIts { ground, ink } = roles.secondary_container;
