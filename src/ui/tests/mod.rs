@@ -19,10 +19,11 @@ use crate::weather::HOUR;
 use rune::{Env, Runtime, TouchPhase};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub const FRAME: f64 = 1.0 / 60.0;
+pub const FRAMES_A_SECOND: usize = 60;
+pub const FRAME: f64 = 1.0 / FRAMES_A_SECOND as f64;
 const FRAMES_TO_OPEN: usize = 90;
 const FRAMES_TO_FOLLOW_A_TAP: usize = 60;
-const PHONE: (f32, f32) = (360.0, 800.0);
+pub const PHONE: (f32, f32) = (360.0, 800.0);
 
 pub fn open(scene: &str) -> Runtime<State> {
     open_in("classic", scene)
@@ -50,7 +51,10 @@ pub fn settle(rt: &mut Runtime<State>, most_frames: usize) {
 
 fn unopened(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
     let scene = demo::scene(scene).unwrap_or_else(|| panic!("no scene is called {scene}"));
-    let state = scene.state(Settings { design_id: design.into(), ..Settings::default() });
+    runtime_of(scene.state(Settings { design_id: design.into(), ..Settings::default() }), size)
+}
+
+pub fn runtime_of(state: State, size: (f32, f32)) -> Runtime<State> {
     let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
     for font in fonts::FILES {
         rt.add_static_font(font);
