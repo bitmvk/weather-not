@@ -509,7 +509,9 @@ const SCENES_OF_ONE_DESIGN: &[&[Scene]] = &[
 pub static SCENES: LazyLock<Vec<Scene>> =
     LazyLock::new(|| [&[SCENES_OF_EVERY_DESIGN], SCENES_OF_ONE_DESIGN].concat().concat());
 
-pub static NAMES_AND_SET_UPS: LazyLock<Vec<(&str, fn(&mut State))>> =
+type NameAndSetUp = (&'static str, fn(&mut State));
+
+pub static NAMES_AND_SET_UPS: LazyLock<Vec<NameAndSetUp>> =
     LazyLock::new(|| SCENES.iter().map(|scene| (scene.name, scene.set_up)).collect());
 
 fn in_a_design(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State)) {
