@@ -8,7 +8,7 @@ from PIL import Image, ImageFilter
 
 from . import ecmwf
 from .clock import BEHIND, FORECAST_STEPS_EVERY, HOUR, rounded_down, stamp
-from .download import fetch, find_keys
+from .download import NotPublished, fetch, find_keys
 from .pyramid import Grid, frame, write
 
 RAIN = "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com"
@@ -40,7 +40,10 @@ def rain_folder(seconds):
 
 
 def newest_key(bucket, prefix, pattern="[^<]*"):
-    return max(find_keys(bucket, prefix, f"({pattern})"), default=None)
+    keys = find_keys(bucket, prefix, f"({pattern})")
+    if not keys:
+        raise NotPublished(f"{bucket}/{prefix}")
+    return max(keys)
 
 
 def recent_rain_keys(now):
