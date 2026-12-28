@@ -1,3 +1,4 @@
+use super::Element;
 use super::field::{Field, Moment};
 use super::weather::{Frame, Index, SERVER};
 use super::webp;
@@ -5,7 +6,7 @@ use super::world::{Canvas, DegreesAround};
 use crate::net::{self, Error};
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 const SIDE: usize = 450;
 const DEGREES_BETWEEN_VALUES_AT_LEVEL_0: f64 = 0.4;
@@ -168,33 +169,26 @@ impl Pieces {
     }
 
     pub fn sample(index: &Index) -> Pieces {
-        let wave = |column: usize, y: usize, phase: f32| {
-            let (x, y) = (column as f32 * 2.4, y as f32 * 2.8);
-            0.5 + 0.25 * ((x + y).to_radians() + phase).sin() + 0.25 * ((2.0 * x - y).to_radians()).cos()
-        };
-        Pieces::filled(index, |column, y, phase| (wave(column, y, phase) * 255.0) as u8)
+        static WAVES: LazyLock<PicturesOfEveryElement> = LazyLock::new(|| {
+            let wave = |column: usize, y: usize, phase: f32| {
+                let (x, y) = (column as f32 * 2.4, y as f32 * 2.8);
+                0.5 + 0.25 * ((x + y).to_radians() + phase).sin() + 0.25 * ((2.0 * x - y).to_radians()).cos()
+            };
+            pictures_of_every_element(|column, y, phase| (wave(column, y, phase) * 255.0) as u8)
+        });
+        Pieces::filled(index, &WAVES)
     }
 
     pub fn sample_without_any_weather(index: &Index) -> Pieces {
-        Pieces::filled(index, |_, _, _| 0)
+        static NO_WEATHER: LazyLock<PicturesOfEveryElement> = LazyLock::new(|| pictures_of_every_element(|_, _, _| 0));
+        Pieces::filled(index, &NO_WEATHER)
     }
 
-    fn filled(index: &Index, value: impl Fn(usize, usize, f32) -> u8) -> Pieces {
-        use super::Element;
+    fn filled(index: &Index, pictures: &PicturesOfEveryElement) -> Pieces {
         let mut pieces = Pieces::default();
-        for element in Element::ALL {
-            let phases = &[0.0, 1.5][..element.planes()];
-            for x in 0..WHOLE_WORLD.across as usize {
-                let columns_from_greenwich = (1 - x) * SIDE..(2 - x) * SIDE;
-                let rows = phases.iter().flat_map(|&phase| (0..SIDE).map(move |y| (y, phase)));
-                let pixels: Vec<u8> = rows
-                    .flat_map(|(y, phase)| {
-                        let value = &value;
-                        columns_from_greenwich.clone().map(move |column| value(column, y, phase))
-                    })
-                    .collect();
-                let shared_by_all_frames = webp::pack_gray(SIDE, SIDE * phases.len(), &pixels);
-                for path in index.paths(element) {
+        for (element, halves_of_the_world) in pictures {
+            for (x, shared_by_all_frames) in halves_of_the_world.iter().enumerate() {
+                for path in index.paths(*element) {
                     let id = PieceId { path, level: 0, x: x as u16, y: 0 };
                     let piece = pieces.needed_just_now(shared_by_all_frames.clone());
                     pieces.here.insert(id, piece);
@@ -203,6 +197,25 @@ impl Pieces {
         }
         pieces
     }
+}
+
+type PicturesOfEveryElement = Vec<(Element, Vec<Arc<[u8]>>)>;
+
+fn pictures_of_every_element(value: impl Fn(usize, usize, f32) -> u8) -> PicturesOfEveryElement {
+    let picture = |element: Element, x: usize| {
+        let phases = &[0.0, 1.5][..element.planes()];
+        let columns_from_greenwich = (1 - x) * SIDE..(2 - x) * SIDE;
+        let rows = phases.iter().flat_map(|&phase| (0..SIDE).map(move |y| (y, phase)));
+        let pixels: Vec<u8> = rows
+            .flat_map(|(y, phase)| {
+                let value = &value;
+                columns_from_greenwich.clone().map(move |column| value(column, y, phase))
+            })
+            .collect();
+        webp::pack_gray(SIDE, SIDE * phases.len(), &pixels)
+    };
+    let halves_of_the_world = |element| (0..WHOLE_WORLD.across as usize).map(|x| picture(element, x)).collect();
+    Element::ALL.into_iter().map(|element| (element, halves_of_the_world(element))).collect()
 }
 
 #[derive(Default)]
