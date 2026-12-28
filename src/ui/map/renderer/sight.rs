@@ -1,11 +1,10 @@
-use crate::map::{PaintedGround, ShownAs, Texels};
+use crate::map::{Between, PaintedGround, ShownAs, Texels};
 use crate::ui::map::Map;
 use crate::ui::map::board::nearest_zoom_that_is_drawn;
 use crate::ui::map::breeze::Streak;
 use crate::ui::map::camera::Place;
 use crate::ui::map::lens::{self, PartsOfTheNextWeather};
 use crate::ui::map::painter::{ATLAS_CANVAS, Print};
-use crate::ui::map::stills::Between;
 use crate::ui::palette::Rgb;
 use crate::ui::shader::{Parameters, Source};
 use crate::units::UnixSeconds;

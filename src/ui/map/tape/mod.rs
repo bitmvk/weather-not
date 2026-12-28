@@ -151,7 +151,7 @@ impl Map {
     fn head_after(&self, passed: f64, mut head: UnixSeconds) -> UnixSeconds {
         let mut seconds_left = passed;
         while let Some(next) = self.times().after(head).next().filter(|&next| self.has_painted_the_way(head, next)) {
-            let last = self.times().around(head).first().map_or(head, |(frame, _)| frame.time);
+            let last = self.times().last_stop(head);
             let speed = seconds_of_weather_in_a_second(next - last);
             let seconds_to_next = (next - head) as f64 / speed;
             if seconds_to_next > seconds_left {

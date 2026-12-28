@@ -1,8 +1,7 @@
 use super::camera::Camera;
-use super::stills::Between;
 use crate::interpolation::lerp;
 use crate::map::world::{Canvas, Edges, Point, View};
-use crate::map::{Moment, wind_to_the_east_and_north};
+use crate::map::{Between, Moment, wind_to_the_east_and_north};
 
 const POINTS_BETWEEN_DROPS: f32 = 18.0;
 const DOTS_IN_A_TAIL: usize = 4;

@@ -1,10 +1,9 @@
 mod pipelines;
 mod sight;
 
-use crate::map::{PaintedGround, Texels};
+use crate::map::{Between, PaintedGround, Texels};
 use crate::ui::app::State;
 use crate::ui::map::camera::Place;
-use crate::ui::map::stills::Between;
 use crate::ui::shader::MOST_PARAMETERS;
 use pipelines::{BYTES_OF_A_SLOT, Pipelines, Recipe, Work};
 use rune::compose::{Compositor, DeviceKey, Frame};

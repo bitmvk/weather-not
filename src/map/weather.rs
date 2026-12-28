@@ -74,6 +74,41 @@ impl Index {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Between<T> {
+    pub first: T,
+    pub next: T,
+    pub part_of_the_next: f32,
+}
+
+impl<T: Copy> Between<T> {
+    pub fn only(first: T) -> Between<T> {
+        Between { first, next: first, part_of_the_next: 0.0 }
+    }
+
+    pub fn map<U>(self, of: impl Fn(T) -> Option<U>) -> Option<Between<U>> {
+        let Between { first, next, part_of_the_next } = self;
+        Some(Between { first: of(first)?, next: of(next)?, part_of_the_next })
+    }
+
+    pub fn around(
+        in_order: impl DoubleEndedIterator<Item = T> + Clone,
+        time_of: impl Fn(T) -> UnixSeconds,
+        time: UnixSeconds,
+    ) -> Option<Between<T>> {
+        let nothing_comes_before = || in_order.clone().next();
+        let first = in_order.clone().rfind(|&item| time_of(item) <= time).or_else(nothing_comes_before)?;
+        let next = in_order.clone().find(|&item| time_of(item) > time);
+        Some(match next {
+            Some(next) if time > time_of(first) => {
+                let part_of_the_next = (time - time_of(first)) as f32 / (time_of(next) - time_of(first)) as f32;
+                Between { first, next, part_of_the_next }
+            }
+            _ => Between::only(first),
+        })
+    }
+}
+
 fn start_of_hour(time: UnixSeconds) -> UnixSeconds {
     time.div_euclid(HOUR) * HOUR
 }
@@ -86,7 +121,7 @@ pub struct Times<'a> {
 }
 
 impl<'a> Times<'a> {
-    fn without_forecasts_of_what_was_seen(self) -> impl DoubleEndedIterator<Item = &'a Frame> {
+    fn without_forecasts_of_what_was_seen(self) -> impl DoubleEndedIterator<Item = &'a Frame> + Clone {
         let last_seen = self.last_seen.unwrap_or(i64::MIN);
         self.frames.iter().filter(move |frame| frame.is_seen || frame.time > last_seen)
     }
@@ -131,16 +166,21 @@ impl<'a> Times<'a> {
         })
     }
 
+    fn between(self, time: UnixSeconds) -> Option<Between<&'a Frame>> {
+        Between::around(self.without_forecasts_of_what_was_seen(), |frame| frame.time, time)
+    }
+
+    pub fn last_stop(self, time: UnixSeconds) -> UnixSeconds {
+        self.between(time).map_or(time, |between| between.first.time)
+    }
+
     pub fn around(self, time: UnixSeconds) -> Vec<(Frame, f32)> {
-        let before = self.without_forecasts_of_what_was_seen().rfind(|frame| frame.time <= time);
-        let after = self.without_forecasts_of_what_was_seen().find(|frame| frame.time > time);
-        match (before, after) {
-            (Some(a), Some(b)) if a.time < time => {
-                let part = (time - a.time) as f32 / (b.time - a.time) as f32;
-                vec![(a.clone(), 1.0 - part), (b.clone(), part)]
+        match self.between(time) {
+            Some(Between { first, next, part_of_the_next }) if part_of_the_next > 0.0 => {
+                vec![(first.clone(), 1.0 - part_of_the_next), (next.clone(), part_of_the_next)]
             }
-            (Some(only), _) | (None, Some(only)) => vec![(only.clone(), 1.0)],
-            (None, None) => Vec::new(),
+            Some(Between { first: only, .. }) => vec![(only.clone(), 1.0)],
+            None => Vec::new(),
         }
     }
 }
@@ -257,6 +297,21 @@ mod tests {
         assert_eq!(wind.around(next).len(), 1);
         assert_eq!(index.times(Element::Rain).around(i64::MAX).len(), 1);
         assert!(Index::default().times(Element::Rain).around(NOW).is_empty());
+    }
+
+    #[test]
+    fn a_time_lies_between_the_two_around_it() {
+        let times = [100, 200, 400];
+        let around = |time: UnixSeconds| {
+            let Between { first, next, part_of_the_next } =
+                Between::around(times.iter(), |&time| time, time).expect("a time");
+            (*first, *next, part_of_the_next)
+        };
+        assert_eq!(around(150), (100, 200, 0.5));
+        assert_eq!(around(250), (200, 400, 0.25));
+        assert_eq!([around(200), around(400), around(900)], [(200, 200, 0.0), (400, 400, 0.0), (400, 400, 0.0)]);
+        assert_eq!(around(50), (100, 100, 0.0), "nothing comes before the first");
+        assert!(Between::around([].iter(), |&time: &UnixSeconds| time, 100).is_none());
     }
 
     #[test]

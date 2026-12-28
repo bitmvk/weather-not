@@ -2,13 +2,13 @@ use super::board::{Board, Detail, Spot, patch_around_the_first, zoom_that_is_dra
 use super::breeze::Flow;
 use super::camera::Camera;
 use super::downloads::Reading;
-use super::stills::{Between, Still, StillToPaint, WeatherAtHand, between};
+use super::stills::{Still, StillToPaint, WeatherAtHand};
 use super::{Choice, IsPageNew, Map, names};
 use crate::map::look::FURTHEST_A_LOOK_SEES_IN_POINTS;
 use crate::map::world::{Canvas, Point, View};
 use crate::map::{
-    Element, Fields, Finish, Ground, Kind, Layers, Number, PackedMoment, Placed, Site, Style, TileId, Town, Unreadable,
-    towns_on,
+    Between, Element, Fields, Finish, Ground, Kind, Layers, Number, PackedMoment, Placed, Site, Style, TileId, Town,
+    Unreadable, towns_on,
 };
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
@@ -44,7 +44,7 @@ impl Shown {
     }
 
     pub fn weather_at(&self, time: UnixSeconds) -> Option<Between<&Still>> {
-        between(&self.stills, time)
+        Between::around(self.stills.iter().map(|still| &**still), |still| still.weather.time(), time)
     }
 
     pub fn number(&self, kind: Kind, at: Point, time: UnixSeconds) -> Option<Number> {
@@ -191,7 +191,7 @@ impl Map {
             return at_hand(self.time_shown(choice.now)).into_iter().collect();
         }
         let head = self.head(choice.now);
-        let last_stop = self.times().around(head).first().map_or(head, |(frame, _)| frame.time);
+        let last_stop = self.times().last_stop(head);
         let ahead = self.times().after(head).take(STILLS_AHEAD);
         let ahead = ahead.take_while(|&time| self.can_play(choice.layers, time));
         let mut weather: Vec<WeatherAtHand> = Vec::new();

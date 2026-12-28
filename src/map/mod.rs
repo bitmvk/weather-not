@@ -34,4 +34,4 @@ pub use street::{STREETS_BY_DAY, STREETS_BY_NIGHT};
 pub use style::{DARK_SEA, LIGHT_LETTERS, Outlines, ShownAs, Style, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
 pub use texels::Texels;
 pub use tiles::{Placed, Source, Tile, TileId, Tiles};
-pub use weather::{By, Frame, Index, Times};
+pub use weather::{Between, By, Frame, Index, Times};
