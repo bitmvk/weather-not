@@ -10,7 +10,9 @@ use crate::ui::design::chart::{
     RuleOfTheScale, Scale, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve,
 };
 use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
-use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble};
+use crate::ui::design::slide::{
+    Grip, PlaceOfAnHour, RoomForABubble, layer_that_stays_when_empty_so_nothing_after_it_moves,
+};
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
 use crate::ui::parts::{print, sun_on_the_horizon, wind_arrow};
 use crate::ui::sky;
@@ -107,8 +109,9 @@ impl Hours<'_> {
             marks.blend.borrow_mut().forget_the_card();
         }
         grip.settle_unless_held(s);
-        let layer_that_stays_when_empty_so_nothing_after_it_moves =
-            || el().key("marks").absolute(0.0, 0.0).live_offset(&marks.way_left_to_the_finger);
+        let layer_of_the_marks = || {
+            layer_that_stays_when_empty_so_nothing_after_it_moves("marks").live_offset(&marks.way_left_to_the_finger)
+        };
         let glow_and_dot = open.into_iter().flat_map(|_| self.glow_and_dot());
 
         let rows = self.hours.iter().enumerate().map(|(i, hour)| self.hour_row(i, hour, &grip, open));
@@ -119,13 +122,12 @@ impl Hours<'_> {
             .child(canvas(self.curves(&temps)).absolute(0.0, 0.0).size(width, height))
             .child(self.title(name))
             .children(self.column_names())
-            .child(layer_that_stays_when_empty_so_nothing_after_it_moves().children(glow_and_dot))
+            .child(layer_of_the_marks().children(glow_and_dot))
             .children(rows)
             .children(self.rows.suns.iter().map(|sun| self.sun_row(sun)));
         Strip {
             view: grip.watch_where_the_hours_are(view),
-            bubble_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves()
-                .children(open.map(|_| bubble::view(s))),
+            bubble_that_reaches_past_the_hours: layer_of_the_marks().children(open.map(|_| bubble::view(s))),
         }
     }
 

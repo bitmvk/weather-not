@@ -67,6 +67,10 @@ impl RoomForABubble {
     }
 }
 
+pub fn layer_that_stays_when_empty_so_nothing_after_it_moves(key: &'static str) -> El {
+    el().key(key).absolute(0.0, 0.0)
+}
+
 pub fn height_that_cuts_no_number(
     least: f32,
     from: f32,

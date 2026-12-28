@@ -6,7 +6,7 @@ use crate::ui::app::State;
 use crate::ui::design::chart::{RuleOfTheScale, Scale, likely_range};
 use crate::ui::design::floating_card::{self, Line, room_for_a_card};
 use crate::ui::design::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
-use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
+use crate::ui::design::slide::{RoomForABubble, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{sky_icon_in, sun_on_the_horizon_in};
 use crate::units::Celsius;
@@ -35,21 +35,9 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
     let card = card::Size::of_a_card(&look, report, hours);
     let line = rows.curve(hours, |hour| hour.temp);
     let room = room_for_a_card(card.tall);
-    let place = |(hour, &y): (&Hour, &f32)| {
-        let room = RoomForABubble::below_the_title(y, room, room);
-        PlaceOfAnHour { time: hour.time, y, room }
-    };
-    let grip = Grip {
-        hours: hours.iter().zip(&rows.hours).map(place).collect(),
-        row: rows.tall,
-        marks: Line {
-            y_and_x: line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect(),
-            row: rows.tall,
-            height_of_the_card: card.tall,
-            height_of_the_heads: 0.0,
-        },
-        screen,
-    };
+    let y_and_x = line.iter().map(|&[y, temp]| [y, columns.x(temp)]).collect();
+    let marks = Line { y_and_x, row: rows.tall, height_of_the_card: card.tall, height_of_the_heads: 0.0 };
+    let grip = rows.grip(hours, marks, |y| RoomForABubble::below_the_title(y, room, room), screen);
     grip.settle_unless_held(s);
     let open = grip.open_row(s);
     let is_open = open.is_some();
@@ -68,7 +56,6 @@ pub fn hours_in_a_block(s: &State, look: Look, report: &Report, block: HoursInAB
             .child(el().w(look.icon(ICON)).center().child(icon))
             .child(words)
     });
-    let layer_that_stays_when_empty_so_nothing_after_it_moves = |key: &str| el().key(key.to_owned()).absolute(0.0, 0.0);
     let words = hours.iter().enumerate().map(|(i, hour)| {
         columns
             .words(report, hour, i, grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i)))
@@ -172,10 +159,7 @@ impl Columns {
             let line = [end - NARROWEST_LINE, end];
             let words_end = line[0] - GAP;
             let facts = report.columns(hours);
-            let widths: Vec<_> = facts
-                .iter()
-                .map(|fact| FactInALine { wide: width_of(fact), starts_with_a_drop: fact.fact == Fact::ChanceOfRain })
-                .collect();
+            let widths: Vec<_> = facts.iter().map(|fact| FactInALine::of(fact, width_of(fact))).collect();
             let lines = two_in_a_line_where_they_fit(&widths, words_end - look.padding);
             Columns { look, words: Words::StackedSoLargeLettersFit { facts, lines }, words_end, line, scale }
         }

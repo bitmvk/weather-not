@@ -1,3 +1,5 @@
+use super::floating_card::Line;
+use super::slide::{Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::interpolation::curve_past_hours;
 use crate::report::{Column, Report};
 use crate::shown::Fact;
@@ -20,6 +22,12 @@ pub struct Rows {
 pub struct FactInALine {
     pub wide: f32,
     pub starts_with_a_drop: bool,
+}
+
+impl FactInALine {
+    pub fn of(column: &Column, wide: f32) -> FactInALine {
+        FactInALine { wide, starts_with_a_drop: column.fact == Fact::ChanceOfRain }
+    }
 }
 
 pub fn two_in_a_line_where_they_fit(facts: &[FactInALine], room: f32) -> Vec<Range<usize>> {
@@ -149,6 +157,17 @@ impl Rows {
             self.hours.iter().flat_map(|&top| in_a_row.iter().map(move |line| line.map(|y| top + y)));
         let suns = self.suns.iter().map(|sun| [sun.top, sun.top + self.tall_for_a_sun]);
         lines_of_an_hour.chain(suns).collect()
+    }
+
+    pub fn grip(
+        &self,
+        hours: &[Hour],
+        marks: Line,
+        room: impl Fn(f32) -> RoomForABubble,
+        screen: Screen,
+    ) -> Grip<Line> {
+        let place = |(hour, &y): (&Hour, &f32)| PlaceOfAnHour { time: hour.time, y, room: room(y) };
+        Grip { hours: hours.iter().zip(&self.hours).map(place).collect(), row: self.tall, marks, screen }
     }
 
     pub fn curve(&self, hours: &[Hour], value: fn(&Hour) -> f32) -> Vec<[f32; 2]> {

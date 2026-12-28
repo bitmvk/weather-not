@@ -11,7 +11,7 @@ use crate::ui::app::State;
 use crate::ui::design::chart::RuleOfTheScale;
 use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
 use crate::ui::design::sight::Sight;
-use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen};
+use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::wind_arrow;
 use crate::units::{Celsius, DegreesFromNorth, UnixSeconds, ZeroToOne};
@@ -140,7 +140,6 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     let picture = light_and_rain.keep_in(&s.designs.pixel.album, screen.scroll.key(), raster);
     let open = grip.open_row(s);
     let (is_open, ink) = (open.is_some(), look.colors.ink());
-    let layer_that_stays_when_empty_so_nothing_after_it_moves = || el().key("marks").absolute(0.0, 0.0);
     let light_and_picked_row = is_open.then(|| marks.light_and_picked_row(look));
     let rows = (0..hours.rows.len()).map(|i| {
         let words = marks.words_of_a_row(i);
@@ -168,14 +167,14 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
         .child(picture.absolute(0.0, hours.y_on_the_page(painted.start as f32)))
         .children(heads(&hours.columns, look))
         .child(
-            layer_that_stays_when_empty_so_nothing_after_it_moves()
+            layer_that_stays_when_empty_so_nothing_after_it_moves("marks")
                 .children(light_and_picked_row.into_iter().flatten()),
         )
         .children(suns)
         .children(rows);
     List {
         view: grip.watch_where_the_hours_are(view),
-        card_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves()
+        card_that_reaches_past_the_hours: layer_that_stays_when_empty_so_nothing_after_it_moves("marks")
             .children(is_open.then(|| marks.card(s, look))),
     }
 }
