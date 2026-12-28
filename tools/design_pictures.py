@@ -27,10 +27,9 @@ class Kind:
     window: tuple[int, int]
     size: tuple[int, int]
     part_shown: Callable[[Image.Image], Image.Image]
-    from_the_network: frozenset[str] = frozenset()
 
-    def files(self) -> list[Path]:
-        return sorted(file for file in self.folder.glob("*.webp") if file.stem not in self.from_the_network)
+    def files_drawn_from(self, scenes: set[str]) -> list[Path]:
+        return sorted(file for file in self.folder.glob("*.webp") if scene(file.stem, self) in scenes)
 
 
 def top_of_the_page(page: Image.Image) -> Image.Image:
@@ -48,14 +47,7 @@ SIZE_OF_A_DESIGN = (360, 450)
 SIZE_OF_A_MAP = (280, 350)
 SO_LARGE_THAT_NO_BUTTON_COVERS_THE_MIDDLE = (1000, 1000)
 DESIGNS = Kind(SMALL_PICTURES, "small-picture", (360, 640), SIZE_OF_A_DESIGN, top_of_the_page)
-MAPS = Kind(
-    SMALL_MAPS,
-    "small-map",
-    SO_LARGE_THAT_NO_BUTTON_COVERS_THE_MIDDLE,
-    SIZE_OF_A_MAP,
-    middle_of_the_page,
-    from_the_network=frozenset({"streets", "streets-dark", "satellite"}),
-)
+MAPS = Kind(SMALL_MAPS, "small-map", SO_LARGE_THAT_NO_BUTTON_COVERS_THE_MIDDLE, SIZE_OF_A_MAP, middle_of_the_page)
 
 
 def scene(name: str, kind: Kind) -> str:
@@ -80,9 +72,15 @@ def as_shipped(picture: Image.Image) -> bytes:
     return file.getvalue()
 
 
+def scenes_of_the_app() -> set[str]:
+    listed = subprocess.run([str(APP), "--list-scenes"], check=True, capture_output=True, text=True)
+    return set(listed.stdout.split())
+
+
 def drawn_now() -> Iterator[tuple[Path, bytes]]:
     subprocess.run(["cargo", "build", "--bin", APP.name], cwd=ROOT, check=True)
-    files = [(file, kind) for kind in (DESIGNS, MAPS) for file in kind.files()]
+    scenes = scenes_of_the_app()
+    files = [(file, kind) for kind in (DESIGNS, MAPS) for file in kind.files_drawn_from(scenes)]
     with ThreadPoolExecutor(max_workers=4) as pool:
         pictures = pool.map(lambda each: as_shipped(on_the_screen(each[0].stem, each[1])), files)
         yield from zip((file for file, _ in files), pictures, strict=True)
