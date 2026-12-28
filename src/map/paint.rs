@@ -2,6 +2,7 @@ use super::bands::in_parallel_bands;
 use super::colors::{COVER, Ramp};
 use super::field::Moment;
 use super::ground::{Ground, PaintedGround, Site};
+use super::style::{Outlines, ShownAs};
 use super::world::Canvas;
 use super::{Element, Kind, Style, Texels};
 use crate::interpolation::lerp;
@@ -44,7 +45,11 @@ impl Ground {
                 *below = [over(below[0], r), over(below[1], g), over(below[2], b), u8::MAX];
             }
         }
-        if let Some((lines, (Rgb(ink), strength))) = lines.as_ref().zip(style.coasts_and_borders()) {
+        let outlines = match style.shown_as() {
+            ShownAs::Painted { coasts_and_borders } => Some(coasts_and_borders),
+            ShownAs::ThroughALens(_) => None,
+        };
+        if let Some((lines, Outlines { ink: Rgb(ink), strength })) = lines.as_ref().zip(outlines) {
             for (below, [cover, ..]) in picture.iter_mut().zip(pixels(lines)) {
                 let cover = f32::from(cover) / FULL_COVER * strength;
                 (0..3).for_each(|i| below[i] = lerp(f32::from(below[i]), ink[i] * FULL_COVER, cover) as u8);

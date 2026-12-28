@@ -1,9 +1,9 @@
 mod pipelines;
 mod sight;
 
-use crate::map::{PaintedGround, Texels};
+use crate::map::{Between, PaintedGround, Texels};
 use crate::ui::app::State;
-use crate::ui::map::stills::Between;
+use crate::ui::map::camera::Place;
 use crate::ui::shader::MOST_PARAMETERS;
 use pipelines::{BYTES_OF_A_SLOT, Pipelines, Recipe, Work};
 use rune::compose::{Compositor, DeviceKey, Frame};
@@ -231,6 +231,7 @@ struct Engine {
     see_through: Texels,
     textures: HashMap<usize, (Texels, TextureView)>,
     squares: HashMap<usize, (PaintedGround, BindGroup)>,
+    layouts_of_the_lens: Vec<Vec<(&'static str, usize)>>,
     facts: Option<Facts>,
     floats_of_the_squares: GrowingBuffer,
     floats_of_the_lens: GrowingBuffer,
@@ -255,6 +256,7 @@ impl Engine {
             see_through: Texels::see_through(),
             textures: HashMap::new(),
             squares: HashMap::new(),
+            layouts_of_the_lens: Vec::new(),
             facts: None,
             floats_of_the_squares: GrowingBuffer::default(),
             floats_of_the_lens: GrowingBuffer::default(),
@@ -290,9 +292,9 @@ impl Engine {
             targets: vec![FORMAT_OF_TEXELS; TEXTURES_OF_A_SQUARE as usize],
             reads: self.layout_of_a_square.clone(),
         })?;
-        let floats = prints
-            .iter()
-            .flat_map(|PlacedPrint { corner, size, opacity, .. }| [corner[0], corner[1], size[0], size[1], *opacity]);
+        let floats = prints.iter().flat_map(|PlacedPrint { place: Place { corner, size }, opacity, .. }| {
+            [corner[0], corner[1], size[0], size[1], *opacity]
+        });
         let floats = self.floats_of_the_squares.with(frame, BufferUsages::VERTEX, floats);
         let textures_from_the_lowest = prints.iter().map(|placed| self.textures_of(frame, &placed.print)).collect();
         Some(Squares { quads: Quads { pipeline, floats }, textures_from_the_lowest })
@@ -320,7 +322,9 @@ impl Engine {
     fn ground(&mut self, frame: &mut Frame<'_, State>, sight: &Sight, pixels_to_a_point: f32) -> Option<Ground> {
         let Sight { source, parameters, .. } = sight;
         let address_of_its_source = std::ptr::from_ref(*source) as usize;
-        let pipeline = self.pipelines.get(Work::Lens { address_of_its_source }, frame, || Recipe {
+        let layout_of_its_parameters = self.number_of_the_layout(parameters.layout());
+        let lens = Work::Lens { address_of_its_source, layout_of_its_parameters };
+        let pipeline = self.pipelines.get(lens, frame, || Recipe {
             wgsl: include_str!("../seen.wgsl").to_owned() + &parameters.wgsl_of(source),
             vertex: "over_the_whole_slot",
             fragment: "seen_through_the_lens",
@@ -354,6 +358,14 @@ impl Engine {
         let textures = facts.iter().chain(&others).map(BindingResource::TextureView);
         let reads = [floats.as_entire_binding(), BindingResource::Sampler(&self.smoothly)].into_iter().chain(textures);
         Some(Ground { pipeline, reads: bind(frame.device, &self.layout_of_a_lens, reads) })
+    }
+
+    fn number_of_the_layout(&mut self, layout: &[(&'static str, usize)]) -> usize {
+        let known = self.layouts_of_the_lens.iter().position(|known| known == layout);
+        known.unwrap_or_else(|| {
+            self.layouts_of_the_lens.push(layout.to_vec());
+            self.layouts_of_the_lens.len() - 1
+        })
     }
 
     fn gather_facts(

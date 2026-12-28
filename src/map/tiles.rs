@@ -133,6 +133,17 @@ pub struct Tiles {
 }
 
 impl Tiles {
+    pub fn fetch_the_best(style: Style, canvas: &Canvas) -> (Vec<Placed>, Vec<(TileId, Error)>) {
+        let (wanted, mut tiles, mut failed) = (TileId::covering(style, canvas), Tiles::default(), Vec::new());
+        for &id in &wanted {
+            match id.fetch() {
+                Ok(tile) => tiles.insert(id, tile, &wanted),
+                Err(error) => failed.push((id, error)),
+            }
+        }
+        (tiles.best_from_the_coarsest(&wanted), failed)
+    }
+
     pub fn changes(&self) -> usize {
         self.changes
     }

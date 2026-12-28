@@ -2,13 +2,13 @@ use super::board::{Board, Detail, Spot, patch_around_the_first, zoom_that_is_dra
 use super::breeze::Flow;
 use super::camera::Camera;
 use super::downloads::Reading;
-use super::stills::{Between, Still, StillToPaint, WeatherAtHand, between};
+use super::stills::{Still, StillToPaint, WeatherAtHand};
 use super::{Choice, IsPageNew, Map, names};
 use crate::map::look::FURTHEST_A_LOOK_SEES_IN_POINTS;
 use crate::map::world::{Canvas, Point, View};
 use crate::map::{
-    Element, Fields, Finish, Ground, Kind, Layers, Number, PackedMoment, Placed, Site, Style, TileId, Town, Unreadable,
-    towns_on,
+    Between, Element, Fields, Finish, Ground, Kind, Number, PackedMoment, Placed, Site, Style, TileId, Town,
+    Unreadable, towns_on,
 };
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
@@ -44,7 +44,7 @@ impl Shown {
     }
 
     pub fn weather_at(&self, time: UnixSeconds) -> Option<Between<&Still>> {
-        between(&self.stills, time)
+        Between::around(self.stills.iter().map(|still| &**still), |still| still.weather.time(), time)
     }
 
     pub fn number(&self, kind: Kind, at: Point, time: UnixSeconds) -> Option<Number> {
@@ -77,13 +77,13 @@ impl Print {
         self.is_being_painted || self.shown.is_none()
     }
 
-    fn weather(&self) -> impl Iterator<Item = &WeatherAtHand> {
+    pub fn weather(&self) -> impl Iterator<Item = &WeatherAtHand> {
         self.shown.iter().flat_map(|shown| &shown.scene.weather)
     }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum On {
+pub enum On {
     Picture,
     Atlas,
 }
@@ -172,8 +172,8 @@ impl Map {
     pub(super) fn is_picture_of_the_time_shown(&self, choice: Choice) -> bool {
         let time = self.time_shown(choice.now);
         self.picture.weather().any(|weather| {
-            let own = self.kind.made_of().iter().map(|&element| (element, time));
-            weather.kind == self.kind && weather.times().eq(own.chain(self.extras(choice.layers, time)))
+            let wanted = self.readings_wanted(On::Picture, self.kind, choice.layers, time);
+            weather.kind == self.kind && weather.times().eq(wanted.map(|wanted| (wanted.element, wanted.time)))
         })
     }
 
@@ -186,53 +186,22 @@ impl Map {
 
     fn weather_to_show(&self, canvas: &Canvas, choice: Choice) -> Vec<WeatherAtHand> {
         const STILLS_AHEAD: usize = 2;
+        let at_hand = |time: UnixSeconds| self.at_hand(On::Picture, canvas, self.kind, choice.layers, time);
         if !self.tape.is_playing() {
-            return self.weather_at_hand(canvas, choice, self.time_shown(choice.now)).into_iter().collect();
+            return at_hand(self.time_shown(choice.now)).into_iter().collect();
         }
         let head = self.head(choice.now);
-        let last_stop = self.times().around(head).first().map_or(head, |(frame, _)| frame.time);
+        let last_stop = self.times().last_stop(head);
         let ahead = self.times().after(head).take(STILLS_AHEAD);
         let ahead = ahead.take_while(|&time| self.can_play(choice.layers, time));
         let mut weather: Vec<WeatherAtHand> = Vec::new();
-        for next in [last_stop].into_iter().chain(ahead).map_while(|time| self.weather_at_hand(canvas, choice, time)) {
+        for next in [last_stop].into_iter().chain(ahead).map_while(at_hand) {
             let goes_on = weather.last().is_none_or(|last| last.time() < next.time());
             if goes_on {
                 weather.push(next);
             }
         }
         weather
-    }
-
-    fn weather_at_hand(&self, canvas: &Canvas, choice: Choice, time: UnixSeconds) -> Option<WeatherAtHand> {
-        let known = || self.picture.weather();
-        let own = self.kind.made_of().iter().map(|&element| self.stock.reading(element, time)).collect();
-        let known_of_this_kind = known().filter(|known| known.kind == self.kind).map(|known| known.own.clone());
-        let own = self.at_hand_or_else(own, known_of_this_kind.collect(), canvas)?;
-        let extras = self.extras(choice.layers, time).into_iter().filter_map(|(element, time)| {
-            let known = known().filter_map(|known| known.extra(element)).map(|known| vec![known.clone()]);
-            self.at_hand_or_else(vec![self.stock.reading(element, time)], known.collect(), canvas)
-        });
-        let extras = extras.flatten().collect();
-        Some(self.counted(self.kind, own, extras, canvas))
-    }
-
-    fn counted(&self, kind: Kind, own: Vec<Reading>, extras: Vec<Reading>, canvas: &Canvas) -> WeatherAtHand {
-        let count = |reading: &Reading| self.stock.count_if_covered(std::slice::from_ref(reading), canvas);
-        let pieces = own.iter().chain(&extras).filter_map(count).sum();
-        WeatherAtHand { kind, own, extras, pieces }
-    }
-
-    fn at_hand_or_else(&self, wanted: Vec<Reading>, known: Vec<Vec<Reading>>, canvas: &Canvas) -> Option<Vec<Reading>> {
-        let pieces_of = |readings: &Vec<Reading>| self.stock.count_if_covered(readings, canvas);
-        let is_of_the_same_times = |known: &Vec<Reading>| {
-            known.iter().map(|reading| reading.time).eq(wanted.iter().map(|reading| reading.time))
-        };
-        let Some(pieces) = pieces_of(&wanted) else {
-            return known.into_iter().find(|known| pieces_of(known).is_some());
-        };
-        let is_sharper = |known: &Vec<Reading>| is_of_the_same_times(known) && pieces_of(known) > Some(pieces);
-        let sharper = known.iter().find(|known| is_sharper(known)).cloned();
-        Some(sharper.unwrap_or(wanted))
     }
 
     fn still_fits_the_view(&self, canvas: &Canvas) -> bool {
@@ -398,26 +367,14 @@ impl Map {
         None
     }
 
-    fn seen_from_afar(&self, weather: &WeatherAtHand, layers: Layers) -> Option<WeatherAtHand> {
-        let is_here = |readings: &[Reading]| self.stock.count_if_covered(readings, &ATLAS_CANVAS).is_some();
-        let time = weather.time();
-        let clouds = weather.extra(Element::Clouds).cloned().filter(|clouds| is_here(std::slice::from_ref(clouds)));
-        let wind = self.extras(layers, time).into_iter().find(|(element, _)| *element == Element::Wind);
-        let wind = wind.and_then(|(wind, time)| {
-            let times = [time, self.time_of_the_wind_from_afar(time)];
-            let last = self.atlas.weather().find_map(|last| last.extra(wind)).cloned();
-            let mut winds = times.map(|time| self.stock.reading(wind, time)).into_iter().chain(last);
-            winds.find(|wind| is_here(std::slice::from_ref(wind)))
-        });
-        let extras = clouds.into_iter().chain(wind).collect();
-        is_here(&weather.own).then(|| self.counted(weather.kind, weather.own.clone(), extras, &ATLAS_CANVAS))
-    }
-
     fn next_atlas(&self, choice: Choice) -> Option<Order> {
         if self.picture.shown.is_none() || self.atlas.is_being_painted {
             return None;
         }
-        let weather = self.picture.weather().filter_map(|weather| self.seen_from_afar(weather, choice.layers));
+        let at_hand = |weather: &WeatherAtHand| {
+            self.at_hand(On::Atlas, &ATLAS_CANVAS, weather.kind, choice.layers, weather.time())
+        };
+        let weather = self.picture.weather().filter_map(at_hand);
         let (scene, tiles) = self.scene(ATLAS_CANVAS, choice, weather.collect());
         if self.atlas.shown.as_ref().is_some_and(|shown| shown.scene == scene) {
             return None;
@@ -464,7 +421,7 @@ impl Map {
         }
     }
 
-    fn print(&self, on: On) -> &Print {
+    pub(super) fn print(&self, on: On) -> &Print {
         match on {
             On::Picture => &self.picture,
             On::Atlas => &self.atlas,
@@ -478,7 +435,7 @@ impl Map {
         }
     }
 
-    fn hang(&mut self, on: On, finished: Finished, layers: Layers) -> IsPageNew {
+    fn hang(&mut self, on: On, finished: Finished) -> IsPageNew {
         let Finished { scene, towns, drawn, stills, unreadable } = finished;
         let has_failed = !unreadable.is_empty();
         for Unreadable { path, why } in unreadable {
@@ -492,7 +449,7 @@ impl Map {
         let shown = self.picture.shown.as_ref().map(|shown| &shown.scene);
         let is_page_new = has_failed || (on == On::Picture && shown != Some(&scene));
         if on == On::Picture {
-            self.build_the_page_around(&scene, towns.as_deref(), layers);
+            self.build_the_page_around(&scene, towns.as_deref());
             let wanted = self.wanted(&scene.canvas).all();
             self.picture.board.keep_what_is_wanted_or_seen_and_some_more(&wanted, &self.camera.screen());
         }
@@ -500,7 +457,7 @@ impl Map {
         IsPageNew(is_page_new)
     }
 
-    fn build_the_page_around(&mut self, scene: &Scene, towns: Option<&[Town]>, layers: Layers) {
+    fn build_the_page_around(&mut self, scene: &Scene, towns: Option<&[Town]>) {
         let last = self.picture.shown.as_ref().map(|last| &last.scene);
         if last == Some(scene) {
             return;
@@ -508,9 +465,6 @@ impl Map {
         let Scene { canvas, style, tiles, .. } = scene;
         let is_on_the_same_ground =
             last.is_some_and(|last| (&last.canvas, &last.style, &last.tiles) == (canvas, style, tiles));
-        if self.is_wind_standing(layers) {
-            self.breeze.clear();
-        }
         if !is_on_the_same_ground {
             let was = self.camera.base;
             self.camera.rebase(canvas.view);
@@ -528,12 +482,12 @@ impl State {
             while let Some(order) = self.map.next_order(on, choice) {
                 let paints_right_here = self.handle().is_none();
                 if paints_right_here {
-                    let IsPageNew(is_new) = self.map.hang(on, order.carry_out(), choice.layers);
+                    let IsPageNew(is_new) = self.map.hang(on, order.carry_out());
                     is_page_new |= is_new;
                     continue;
                 }
                 let hang = move |s: &mut State, finished: Finished, tx: &mut Tx| {
-                    let is_page_new = s.map.hang(on, finished, s.settings.map_layers);
+                    let is_page_new = s.map.hang(on, finished);
                     tx.wake_at(tx.clock());
                     tx.instant();
                     is_page_new
@@ -552,9 +506,9 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::{Index, Pieces};
+    use crate::map::{Index, Layer, Pieces};
     use crate::map_choice::DrawnLike;
-    use crate::ui::tests::open_in_a_window;
+    use crate::ui::tests::{open_in_a_window, wait};
     use crate::weather::{HOUR, MINUTE};
 
     fn brings_no_weather(order: &Order) -> bool {
@@ -607,6 +561,52 @@ mod tests {
     }
 
     #[test]
+    fn the_world_keeps_its_last_clouds_and_weather_until_the_new_are_here() {
+        let mut rt = open_in_a_window("pixel", "map", (360.0, 800.0));
+        rt.update(|s, _| {
+            let in_the_middle_of_one_piece = View { center: [0.75, 0.4], ..s.map.camera.view };
+            s.map.camera.jump(in_the_middle_of_one_piece);
+            s.switch_layer(Layer::Clouds);
+        });
+        wait(&mut rt, 90);
+        rt.update(|s, _| {
+            let choice = s.map_choice();
+            let screen = s.map.canvas_for_the_view();
+            let of_the_world = |s: &State| s.map.atlas.weather().next().expect("weather of the world").clone();
+            let shown = |s: &State| s.map.picture.weather().next().expect("weather on the map").clone();
+            let time_of = |weather: &WeatherAtHand, element: Element| {
+                weather.readings().find(|reading| reading.element == element).expect("a reading").time
+            };
+            let go_to_where_the_world_lacks = |s: &mut State, time: UnixSeconds, element: Element| {
+                s.map.time_unless_latest = Some(time);
+                for (frame, _) in s.map.stock.index.times(element).around(time) {
+                    s.map.stock.pieces.forget_all_of_a_frame_but_what_shows_on(&frame, &screen);
+                }
+                while s.paint_map(choice) {}
+                assert_eq!((shown(s).time(), time_of(&shown(s), Element::Clouds)), (time, time));
+            };
+            let stops: Vec<UnixSeconds> = s.map.times().after(s.map.time_shown(s.now) + HOUR).take(2).collect();
+            let [later, latest] = stops[..] else { panic!("two later stops") };
+            let before = of_the_world(s);
+            assert!(before.extra(Element::Clouds).is_some());
+
+            go_to_where_the_world_lacks(s, later, Element::Clouds);
+            let kept_its_clouds = of_the_world(s);
+            assert_eq!(kept_its_clouds.time(), later);
+            assert_eq!(kept_its_clouds.extra(Element::Clouds), before.extra(Element::Clouds));
+
+            go_to_where_the_world_lacks(s, latest, Element::Rain);
+            let kept_its_weather = of_the_world(s);
+            assert_eq!((kept_its_weather.time(), time_of(&kept_its_weather, Element::Clouds)), (later, latest));
+
+            s.map.stock.pieces = Pieces::sample(&s.map.stock.index);
+            while s.paint_map(choice) {}
+            let new = of_the_world(s);
+            assert_eq!((new.time(), time_of(&new, Element::Clouds)), (latest, latest));
+        });
+    }
+
+    #[test]
     fn another_hour_draws_no_squares() {
         for drawn_like in [DrawnLike::Always("pixel".into()), DrawnLike::Dark] {
             let mut rt = open_in_a_window("pixel", "map", (360.0, 800.0));
@@ -632,7 +632,7 @@ mod tests {
                 s.map.time_unless_latest = Some(s.now + 24 * HOUR + minutes * MINUTE);
                 while let Some(order) = s.map.next_picture(choice) {
                     painted += order.stills.iter().filter(|still| matches!(still, StillInHand::ToPaint(_))).count();
-                    s.map.hang(On::Picture, order.carry_out(), choice.layers);
+                    s.map.hang(On::Picture, order.carry_out());
                 }
                 assert!(s.map.picture.weather().all(|weather| stops.contains(&weather.time())));
             }

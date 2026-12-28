@@ -7,6 +7,18 @@ use crate::ui::palette::{Rgb, WHITE, rgb};
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Outlines {
+    pub ink: Rgb,
+    pub strength: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum ShownAs {
+    ThroughALens(&'static Lens),
+    Painted { coasts_and_borders: Outlines },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Style {
     Night,
     Street(&'static StreetColors),
@@ -56,10 +68,13 @@ impl Style {
         }
     }
 
-    pub fn lens(self) -> Option<&'static Lens> {
+    pub fn shown_as(self) -> ShownAs {
+        let painted = |ink: Rgb, strength: f32| ShownAs::Painted { coasts_and_borders: Outlines { ink, strength } };
         match self {
-            Style::Designed(look) => Some(&look.lens),
-            Style::Night | Style::Street(_) | Style::Satellite => None,
+            Style::Night => painted(rgb(0xBED7F0), 0.42),
+            Style::Street(colors) => painted(colors.coasts_and_borders, 0.6),
+            Style::Satellite => painted(rgb(0xFFFFFF), 0.5),
+            Style::Designed(look) => ShownAs::ThroughALens(&look.lens),
         }
     }
 
@@ -93,15 +108,6 @@ impl Style {
             Style::Street(colors) => colors.space_past_the_poles,
             Style::Satellite => rgb(0x080C14),
             Style::Designed(look) => look.space_past_the_poles,
-        }
-    }
-
-    pub fn coasts_and_borders(self) -> Option<(Rgb, f32)> {
-        match self {
-            Style::Night => Some((rgb(0xBED7F0), 0.42)),
-            Style::Street(colors) => Some((colors.coasts_and_borders, 0.6)),
-            Style::Satellite => Some((rgb(0xFFFFFF), 0.5)),
-            Style::Designed(_) => None,
         }
     }
 

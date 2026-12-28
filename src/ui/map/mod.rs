@@ -14,6 +14,7 @@ mod names;
 mod night;
 mod page;
 mod painter;
+mod readings;
 mod renderer;
 pub mod small;
 mod stills;
@@ -27,7 +28,7 @@ pub use renderer::MapRenderer;
 
 use super::app::{Page, State};
 use crate::map::world::{Point, View, world};
-use crate::map::{Element, Kind, Layer, Layers, Lines, Style, Times, Topic};
+use crate::map::{Kind, Layer, Layers, Lines, Style, Times, Topic};
 use crate::net::Error;
 use crate::place::Zone;
 use crate::units::UnixSeconds;
@@ -133,25 +134,6 @@ impl Map {
         degrees_on_screen < DEGREES_ON_SCREEN_WITH_ROOM_FOR_CITY_TEMPS
     }
 
-    fn extras(&self, layers: Layers, time: UnixSeconds) -> Vec<(Element, UnixSeconds)> {
-        let topic = self.kind.topic();
-        let has_own_temps = self.kind.is_degrees();
-        let wanted = [
-            (Element::Clouds, layers.has(Layer::Clouds, topic)),
-            (Element::Wind, layers.has(Layer::Wind, topic) && self.kind != Kind::Wind),
-            (Element::Temperature, layers.temps && self.has_room_for_city_temps() && !has_own_temps),
-        ];
-        let time_of = |element: Element| {
-            let would_show_twice_between_frames = element == Element::Clouds && !self.tape.is_playing();
-            if would_show_twice_between_frames { self.stock.index.times(element).stop_near(time) } else { time }
-        };
-        wanted
-            .into_iter()
-            .filter(|&(element, is_wanted)| is_wanted && !self.stock.index.times(element).is_empty())
-            .map(|(element, _)| (element, time_of(element)))
-            .collect()
-    }
-
     fn reveal_what_fits_the_view(&self) {
         let is_laid_out = self.page_laid_out_for.get() == Some(self.camera.view);
         self.opacity_of_what_is_laid_out_for_a_view.snap(if is_laid_out { 1.0 } else { 0.0 });
@@ -185,10 +167,7 @@ impl Map {
             Some(_) if !self.is_wind_standing(choice.layers) => {
                 self.breeze.advance(passed, &self.camera, &winds);
             }
-            Some(shown) if self.breeze.is_empty() || self.tape.is_playing() => {
-                self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds);
-            }
-            Some(_) => {}
+            Some(shown) => self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds),
         }
     }
 
@@ -292,9 +271,6 @@ impl State {
     }
 
     fn switch_layer(&mut self, layer: Layer) {
-        if layer == Layer::Wind {
-            self.map.breeze.clear();
-        }
         let topic = self.map.kind.topic();
         self.change_layers(|layers| layers.switch(layer, topic));
     }

@@ -124,6 +124,14 @@ impl Pieces {
         self.bytes = self.here.values().map(|piece| piece.bytes.len()).sum();
     }
 
+    #[cfg(test)]
+    pub fn forget_all_of_a_frame_but_what_shows_on(&mut self, frame: &Frame, canvas: &Canvas) {
+        let shown: Vec<PieceId> = Window::of_frame(frame, canvas).pieces(&frame.path).collect();
+        self.here.retain(|id, _| id.path != frame.path || shown.contains(id));
+        self.changes += 1;
+        self.bytes = self.here.values().map(|piece| piece.bytes.len()).sum();
+    }
+
     pub fn missing_on_screen(&self, frame: &Frame, canvas: &Canvas) -> Vec<PieceId> {
         self.missing(Window::of_frame(frame, canvas), frame)
     }

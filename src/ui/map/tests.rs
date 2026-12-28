@@ -346,6 +346,27 @@ fn the_wind_blows() {
 }
 
 #[test]
+fn wind_lines_that_stand_stand_again_after_a_new_scene() {
+    let mut rt = open("map-wind");
+    rt.update(|s, _| (0..2).for_each(|_| s.switch_layer(Layer::Wind)));
+    assert_eq!(rt.state.settings.map_layers.over_wind.lines, Lines::Still);
+    blow(&mut rt, 30);
+    let scene = |rt: &Runtime<State>| rt.state.map.picture.shown.as_ref().expect("a map").scene.clone();
+    let drops = |rt: &Runtime<State>| rt.state.map.breeze.places().collect::<Vec<_>>();
+    let (scene_before, before) = (scene(&rt), drops(&rt));
+    rt.update(|s, _| {
+        s.map.camera.jump(View { center: [0.2, 0.4], ..s.map.camera.view });
+        s.tend_map();
+    });
+    blow(&mut rt, 30);
+    let after = drops(&rt);
+    assert!(scene(&rt) != scene_before && !after.is_empty() && after != before);
+    rt.update(|s, _| s.map.breeze.clear());
+    blow(&mut rt, 1);
+    assert_eq!(after, drops(&rt), "they stand as if they stood for the first time");
+}
+
+#[test]
 fn night_moves_with_every_frame() {
     let mut rt = open("map");
     rt.update(|s, tx| {
@@ -525,7 +546,10 @@ fn every_map_has_its_own_choices() {
     rt.update(|s, tx| s.pick_kind(Kind::FeelsLike, tx));
     wait(&mut rt, 30);
     assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Type").len()), (1, 1));
-    let extras = |rt: &Runtime<State>| rt.state.map.extras(rt.state.settings.map_layers, rt.state.now).len();
+    let extras = |rt: &Runtime<State>| {
+        let (map, layers) = (&rt.state.map, rt.state.settings.map_layers);
+        map.extras(painter::On::Picture, map.kind, layers, rt.state.now).count()
+    };
     assert_eq!(extras(&rt), 0, "clouds of the rain map");
     press(&mut rt, "switch Clouds");
     press(&mut rt, "switch Wind");
@@ -920,10 +944,8 @@ fn time_every_ground() {
         for map in every_map() {
             rt.update(|s, _| map.put_up(s));
             let style = rt.state.map_style();
-            let wanted = TileId::covering(style, &canvas);
-            let mut tiles = Tiles::default();
-            wanted.iter().for_each(|&id| tiles.insert(id, id.fetch().expect("a network"), &wanted));
-            let tiles = tiles.best_from_the_coarsest(&wanted);
+            let (tiles, failed) = Tiles::fetch_the_best(style, &canvas);
+            assert!(failed.is_empty(), "a network: {failed:?}");
             let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
             let draw = |size: [f32; 2], detail: Detail| {
                 let spots = Spot::covering(view, size);

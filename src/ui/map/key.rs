@@ -1,4 +1,6 @@
 use super::Panel;
+use super::painter::On;
+use super::readings::WantedReading;
 use crate::map::scale::{heat_part, wind_part};
 use crate::map::{By, Element, Kind, Layer, legend};
 use crate::ui::app::State;
@@ -170,7 +172,7 @@ fn owners_of_what_is_on(s: &State) -> String {
         owned.extend(owners.iter().map(|&owner| (owner, words)));
     };
     add(map.kind.timed_by(), time, map_in_words(map.kind));
-    for (element, time) in map.extras(layers, time) {
+    for WantedReading { element, time, .. } in map.extras(On::Picture, map.kind, layers, time) {
         let words = match element {
             Element::Temperature => "city temps",
             Element::Wind => "wind lines",

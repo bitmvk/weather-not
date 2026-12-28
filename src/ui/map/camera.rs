@@ -1,6 +1,6 @@
 use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
 use crate::interpolation::lerp;
-use crate::map::world::{Canvas, Point, View, copy_nearest_to};
+use crate::map::world::{Canvas, Edges, Point, View, copy_nearest_to};
 use rune::Live;
 
 const PULL: f64 = 9.0;
@@ -10,6 +10,12 @@ const POINTS_A_SECOND_OF_REST: f64 = 8.0;
 enum Motion {
     Coast { points_a_second: [f64; 2] },
     Approach(View),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub corner: [f32; 2],
+    pub size: [f32; 2],
 }
 
 pub struct Camera {
@@ -173,9 +179,22 @@ impl Camera {
         self.place_of_this_copy_on_page([copy_nearest_to(self.base.center[0], x), y])
     }
 
-    pub fn place_of_this_copy_on_page(&self, [x, y]: Point) -> [f32; 2] {
-        let View { center, zoom } = self.base;
-        [((x - center[0]) * zoom) as f32 + self.size[0] / 2.0, ((y - center[1]) * zoom) as f32 + self.size[1] / 2.0]
+    pub fn place_of_this_copy_on_page(&self, at: Point) -> [f32; 2] {
+        self.place(self.base, at)
+    }
+
+    pub fn place_of_this_copy_on_screen(&self, at: Point) -> [f32; 2] {
+        self.place(self.view, at)
+    }
+
+    fn place(&self, View { center, zoom }: View, at: Point) -> [f32; 2] {
+        std::array::from_fn(|i| ((at[i] - center[i]) * zoom) as f32 + self.size[i] / 2.0)
+    }
+
+    pub fn edges_on_screen(&self, edges: &Edges) -> Place {
+        let [corner, opposite] =
+            [[edges.left, edges.top], [edges.right, edges.bottom]].map(|at| self.place_of_this_copy_on_screen(at));
+        Place { corner, size: std::array::from_fn(|i| opposite[i] - corner[i]) }
     }
 
     pub fn place_on_screen(&self, at: Point) -> [f32; 2] {
@@ -185,6 +204,11 @@ impl Camera {
     pub fn on_screen_from_page(&self, [x, y]: [f32; 2]) -> [f32; 2] {
         let ([dx, dy], scale) = (self.offset.get(), self.scale.get());
         [x * scale + dx, y * scale + dy]
+    }
+
+    pub fn on_page_from_screen(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let ([dx, dy], scale) = (self.offset.get(), self.scale.get());
+        [(x - dx) / scale, (y - dy) / scale]
     }
 
     fn point(&self, View { center, zoom }: View, at: [f32; 2]) -> Point {
