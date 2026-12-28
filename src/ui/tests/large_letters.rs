@@ -4,6 +4,20 @@ use rune::ElementInfo;
 const LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS: [(&str, f32); 5] =
     [("material", 15.5), ("one-ui", 15.5), ("ascii", 15.5), ("shadow-box", 15.5), ("ink", 7.5)];
 const NARROW_AND_USUAL_PHONES: [f32; 2] = [320.0, 360.0];
+const LETTERS_TIMES_AS_LARGE: [f32; 3] = [1.0, 1.3, 2.0];
+
+fn in_every_width_and_size_of_letters<T: Copy>(cases: impl IntoIterator<Item = T>) -> Vec<(T, f32, f32)> {
+    let widths_and_sizes = NARROW_AND_USUAL_PHONES.into_iter().flat_map(|w| LETTERS_TIMES_AS_LARGE.map(|t| (w, t)));
+    let widths_and_sizes: Vec<_> = widths_and_sizes.collect();
+    cases.into_iter().flat_map(|case| widths_and_sizes.iter().map(move |&(w, t)| (case, w, t))).collect()
+}
+
+fn open_with_large_letters(design: &str, scene: &str, width: f32, times: f32) -> Runtime<State> {
+    let mut rt = open_in_a_window(design, scene, (width, 800.0));
+    rt.set_system_text_scale(times);
+    settle(&mut rt, FRAMES_TO_OPEN);
+    rt
+}
 
 fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
     let elements = rt.elements();
@@ -25,21 +39,17 @@ fn assert_nothing_is_cut_or_covered(words: &[(String, [f32; 4])], [left_edge, ri
 
 #[test]
 fn large_letters_are_neither_cut_nor_on_top_of_each_other() {
-    for_each_at_the_same_time(&LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS, |(design, least_margin)| {
-        for (scene, width) in ["rain", "snow", "warning", "advisory", "rain-day"]
-            .into_iter()
-            .flat_map(|scene| NARROW_AND_USUAL_PHONES.map(|width| (scene, width)))
-        {
-            for times in [1.0, 1.3, 2.0] {
-                let mut rt = open_in_a_window(design, scene, (width, 800.0));
-                rt.set_system_text_scale(times);
-                wait(&mut rt, 90);
-                let words = words_of_the_page_on_top(&rt);
-                let what = format!("{design} {scene} at {width} with letters {times} times as large");
-                assert!(words.len() > 60, "{what}: {} words", words.len());
-                assert_nothing_is_cut_or_covered(&words, [*least_margin, width - least_margin], &what);
-            }
-        }
+    let scenes = ["rain", "snow", "warning", "advisory", "rain-day"];
+    let designs_and_scenes = LEAST_MARGIN_OF_A_DESIGN_WITH_LARGE_LETTERS
+        .into_iter()
+        .flat_map(|(design, least_margin)| scenes.map(|scene| (design, least_margin, scene)));
+    let cases = in_every_width_and_size_of_letters(designs_and_scenes);
+    for_each_at_the_same_time(&cases, |&((design, least_margin, scene), width, times)| {
+        let rt = open_with_large_letters(design, scene, width, times);
+        let words = words_of_the_page_on_top(&rt);
+        let what = format!("{design} {scene} at {width} with letters {times} times as large");
+        assert!(words.len() > 60, "{what}: {} words", words.len());
+        assert_nothing_is_cut_or_covered(&words, [least_margin, width - least_margin], &what);
     });
 }
 
@@ -82,26 +92,21 @@ fn large_letters_are_neither_cut_nor_on_top_of_each_other_on_a_page_every_design
         ("map-storms", "foot"),
     ];
     const LEAST_MARGIN: f32 = 5.0;
-    for_each_at_the_same_time(DESIGNS, |design| {
-        for ((scene, key), width) in
-            KEY_OF_THE_PAGE_OF_A_SCENE.into_iter().flat_map(|scene| NARROW_AND_USUAL_PHONES.map(|width| (scene, width)))
-        {
-            for times in [1.0, 1.3, 2.0] {
-                let mut rt = open_in_a_window(design.id, scene, (width, 800.0));
-                rt.set_system_text_scale(times);
-                wait(&mut rt, 90);
-                let what = format!("{} {scene} at {width} with letters {times} times as large", design.id);
-                assert_every_word_is_inside_its_button(&rt, &what);
-                assert_the_buttons_of_the_map_are_beside_the_tape(&rt, &what);
-                let words: Vec<_> = rt
-                    .elements()
-                    .into_iter()
-                    .filter(|e| e.path.contains(key))
-                    .filter_map(|e| Some((e.text.filter(|text| !text.is_empty())?, e.rect)))
-                    .collect();
-                assert!(!words.is_empty(), "{what}: no words");
-                assert_nothing_is_cut_or_covered(&words, [LEAST_MARGIN, width - LEAST_MARGIN], &what);
-            }
-        }
+    let designs_and_pages =
+        DESIGNS.iter().flat_map(|design| KEY_OF_THE_PAGE_OF_A_SCENE.map(|(scene, key)| (design.id, scene, key)));
+    let cases = in_every_width_and_size_of_letters(designs_and_pages);
+    for_each_at_the_same_time(&cases, |&((design, scene, key), width, times)| {
+        let rt = open_with_large_letters(design, scene, width, times);
+        let what = format!("{design} {scene} at {width} with letters {times} times as large");
+        assert_every_word_is_inside_its_button(&rt, &what);
+        assert_the_buttons_of_the_map_are_beside_the_tape(&rt, &what);
+        let words: Vec<_> = rt
+            .elements()
+            .into_iter()
+            .filter(|e| e.path.contains(key))
+            .filter_map(|e| Some((e.text.filter(|text| !text.is_empty())?, e.rect)))
+            .collect();
+        assert!(!words.is_empty(), "{what}: no words");
+        assert_nothing_is_cut_or_covered(&words, [LEAST_MARGIN, width - LEAST_MARGIN], &what);
     });
 }

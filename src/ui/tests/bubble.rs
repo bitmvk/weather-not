@@ -63,7 +63,8 @@ fn the_bubble_turns_from_one_hour_to_the_next() {
 #[test]
 fn a_bubble_follows_its_hour_and_leaves_with_it() {
     let is_a_bubble_that_floats = |design: &&str| !DESIGNS_THAT_TURN_ROWS_OVER_INSTEAD.contains(design);
-    for design in DESIGNS_WITH_A_BUBBLE.into_iter().filter(is_a_bubble_that_floats) {
+    let floating: Vec<_> = DESIGNS_WITH_A_BUBBLE.into_iter().filter(is_a_bubble_that_floats).collect();
+    for_each_at_the_same_time(&floating, |&design| {
         let mut rt = open_with_the_hours_at(design, 100.0);
         let on_screen = starts_and_middles_of_visible_hours(&rt);
         let &(time, y) = on_screen.last().expect("an hour on screen");
@@ -87,7 +88,7 @@ fn a_bubble_follows_its_hour_and_leaves_with_it() {
         assert_eq!(sides, [Side::Above, Side::Below]);
         let left_at = tops(&rt, &format!("hour{time}"))[0];
         assert!(left_at < foot_of_a_bar_at_the_top(&rt), "closed while its hour was on screen, at {left_at}");
-    }
+    });
 }
 
 #[test]

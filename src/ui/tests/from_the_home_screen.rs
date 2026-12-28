@@ -5,9 +5,10 @@ use rune::Tx;
 
 #[test]
 fn an_hour_on_the_home_screen_opens_in_the_app() {
-    let designs = DESIGNS_WITH_A_BUBBLE.into_iter();
     let scenes = ["rain", "settings", "map", "rain-day", "cities"];
-    for (design, scene) in designs.flat_map(|design| scenes.map(|scene| (design, scene))) {
+    let designs_and_scenes: Vec<_> =
+        DESIGNS_WITH_A_BUBBLE.into_iter().flat_map(|design| scenes.map(|scene| (design, scene))).collect();
+    for_each_at_the_same_time(&designs_and_scenes, |&(design, scene)| {
         let mut rt = open_in(design, scene);
         for ahead in [0, 3, 12, 21] {
             let state = &rt.state;
@@ -20,7 +21,7 @@ fn an_hour_on_the_home_screen_opens_in_the_app() {
             assert!((0.0..700.0).contains(&row), "{design} {scene}: the hour is out of sight, at {row}");
             assert!((0.0..700.0).contains(&bubble), "{design} {scene}: the bubble is out of sight, at {bubble}");
         }
-    }
+    });
 }
 
 #[test]
