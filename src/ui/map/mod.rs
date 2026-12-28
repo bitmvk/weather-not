@@ -14,6 +14,7 @@ mod names;
 mod night;
 mod page;
 mod painter;
+mod renderer;
 pub mod small;
 mod storms;
 mod tape;
@@ -21,6 +22,7 @@ pub mod theme;
 mod tracks;
 
 pub use page::view;
+pub use renderer::MapRenderer;
 
 use super::app::{Page, State};
 use crate::map::world::{Point, View, world};
@@ -33,7 +35,6 @@ use camera::Camera;
 use downloads::Stock;
 use gestures::Fingers;
 use grid::Grid;
-use lens::Eyepiece;
 use motion::Stopwatch;
 use names::NameGroup;
 use night::Night;
@@ -81,9 +82,11 @@ pub struct Map {
     stopwatch_of_new_squares: Stopwatch,
     night: Night,
     grid: Grid,
-    eyepiece: Eyepiece,
     has_reduced_motion: Cell<bool>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IsPageNew(bool);
 
 fn day_in_short(zone: &Zone, time: UnixSeconds) -> &'static str {
     &zone.weekday(time)[..3]
@@ -112,7 +115,6 @@ impl Map {
             stopwatch_of_new_squares: Stopwatch::default(),
             night: Night::default(),
             grid: Grid::default(),
-            eyepiece: Eyepiece::default(),
             has_reduced_motion: Cell::new(false),
         }
     }
@@ -154,7 +156,6 @@ impl Map {
         self.opacity_of_what_is_laid_out_for_a_view.snap(if is_laid_out { 1.0 } else { 0.0 });
         self.grid.follow(&self.camera);
         names::fade(&self.names, self.camera.scale.get());
-        self.eyepiece.follow(&self.camera, self.picture.shown.as_ref().map(|shown| &shown.scene.canvas));
     }
 
     fn has_new_squares(&self) -> bool {
@@ -171,7 +172,6 @@ impl Map {
     fn blow(&mut self, choice: Choice, clock: f64) {
         const LONGEST_STEP: f64 = 0.05;
         let passed = self.breeze_stopwatch.lap(clock, LONGEST_STEP) as f32;
-        let ink = choice.style.wind_streaks();
         let has_lines = choice.layers.has(Layer::Wind, self.kind.topic());
         let shown = self.picture.shown.as_ref().filter(|_| has_lines);
         let around_the_screen = shown.and_then(Shown::flow);
@@ -179,10 +179,10 @@ impl Map {
         match shown.filter(|_| !winds.are_unknown()) {
             None => self.breeze.clear(),
             Some(_) if !self.is_wind_standing(choice.layers) => {
-                self.breeze.advance(passed, &self.camera, &winds, ink);
+                self.breeze.advance(passed, &self.camera, &winds);
             }
             Some(shown) if self.breeze.is_empty() => {
-                self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds, ink);
+                self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds);
             }
             Some(_) => {}
         }

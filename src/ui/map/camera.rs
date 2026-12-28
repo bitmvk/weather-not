@@ -1,6 +1,6 @@
 use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
 use crate::interpolation::lerp;
-use crate::map::world::{Canvas, Edges, Point, View, copy_nearest_to};
+use crate::map::world::{Canvas, Point, View, copy_nearest_to};
 use rune::Live;
 
 const PULL: f64 = 9.0;
@@ -160,15 +160,6 @@ impl Camera {
         self.look(self.view);
     }
 
-    pub fn all_it_can_reach_on_this_page(&self) -> Edges {
-        const FURTHEST_FROM_THE_BASE: f64 = 0.5;
-        const HALF_OF_THE_WORLD: f64 = 0.5;
-        let half_a_screen_once_it_is_zoomed_out = f64::from(self.size[0]) / self.base.zoom;
-        let across = FURTHEST_FROM_THE_BASE + half_a_screen_once_it_is_zoomed_out.min(HALF_OF_THE_WORLD);
-        let [middle, _] = self.base.center;
-        Edges { left: middle - across, top: 0.0, right: middle + across, bottom: 1.0 }
-    }
-
     fn turn_back_to_the_page(&mut self) {
         let turns = (self.view.center[0] - self.base.center[0]).round();
         self.view.center[0] -= turns;
@@ -188,10 +179,10 @@ impl Camera {
     }
 
     pub fn place_on_screen(&self, at: Point) -> [f32; 2] {
-        self.from_page_to_screen(self.place_on_page(at))
+        self.on_screen_from_page(self.place_on_page(at))
     }
 
-    pub fn from_page_to_screen(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+    pub fn on_screen_from_page(&self, [x, y]: [f32; 2]) -> [f32; 2] {
         let ([dx, dy], scale) = (self.offset.get(), self.scale.get());
         [x * scale + dx, y * scale + dy]
     }
@@ -303,11 +294,10 @@ mod tests {
         camera.zoom(0.05, [180.0, 400.0]);
         camera.rebase(camera.view);
         let before = camera.offset.get();
-        let reach = camera.all_it_can_reach_on_this_page();
         for part_of_a_turn in 1..=40 {
             camera.pan([camera.view.zoom as f32 / 10.0, 0.0]);
-            let screen = camera.screen().edges();
-            assert!(screen.left > reach.left - 1e-6 && screen.right < reach.right + 1e-6, "{part_of_a_turn}");
+            let from_the_page = camera.view.center[0] - camera.base.center[0];
+            assert!(from_the_page.abs() < 0.5 + 1e-6, "{part_of_a_turn}: {from_the_page}");
         }
         assert_eq!(camera.turns_around_the_world, -4.0);
         assert!((camera.offset.get()[0] - before[0]).abs() < 0.05);

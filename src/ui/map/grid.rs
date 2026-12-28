@@ -117,7 +117,7 @@ impl Figure {
     }
 
     fn place_on_screen(&self, camera: &Camera, top: f32) -> [f32; 2] {
-        let on_screen = |at| camera.from_page_to_screen(camera.place_of_this_copy_on_page(at));
+        let on_screen = |at| camera.on_screen_from_page(camera.place_of_this_copy_on_page(at));
         let [center_x, center_y] = camera.base.center;
         match self.line {
             Line::Meridian { x } => [on_screen([x, center_y])[0], top],

@@ -140,7 +140,7 @@ fn beside(cell: Cell, dots: vec2<f32>) -> Cell {
 }
 
 fn colors_with_even_edges(at: At, is_among_streets: bool) -> Colors {
-    let half_a_pixel = 0.5 / u_rune.scale;
+    let half_a_pixel = 0.5 / seen.pixels_to_a_point;
     let moved = At(at.p - half_a_pixel, at.home - half_a_pixel / at.grown, at.grown);
     let cell = cell_under(moved, vec2<f32>(SIDE_OF_A_DOT));
     let past_the_edge = clamp((cell.inside + 2.0 * half_a_pixel - cell.size) / (2.0 * half_a_pixel), vec2<f32>(0.0), vec2<f32>(1.0));

@@ -6,7 +6,7 @@ fn printed(cell: Cell, sign: u32, ink: vec3<f32>, strength: f32) -> vec4<f32> {
     let place = vec2<f32>(f32(sign) % signs.x, floor(f32(sign) / signs.x));
     let half_a_texel = 0.5 / vec2<f32>(rune_param(WIDTH_OF_A_SIGN), rune_param(HEIGHT_OF_A_SIGN));
     let inside = clamp(cell.inside / cell.size, half_a_texel, 1.0 - half_a_texel);
-    let cover = rune_tex2_srgb((place + inside) / signs).r;
+    let cover = textureSampleLevel(first_of_its_own, smoothly, (place + inside) / signs, 0.0).r;
     return painted(vec4<f32>(0.0), ink, cover * strength);
 }
 
@@ -32,7 +32,7 @@ fn sign_that_looks_like_the_country(at: At, cell: Cell) -> u32 {
     let above = vec2<f32>(level_at(at, cell.middle - quarter), level_at(at, cell.middle + aside));
     let below = vec2<f32>(level_at(at, cell.middle - aside), level_at(at, cell.middle + quarter));
     let place = vec2<f32>(above.x * levels + above.y, below.x * levels + below.y);
-    return u32(round(rune_tex3_srgb((place + 0.5) / (levels * levels)).r * 255.0));
+    return u32(round(textureSampleLevel(second_of_its_own, smoothly, (place + 0.5) / (levels * levels), 0.0).r * 255.0));
 }
 
 fn sign_of_the_sea(cell: Cell, far_inland: f32) -> u32 {

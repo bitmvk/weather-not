@@ -51,7 +51,8 @@ pub fn start() {
     widget::on_placed(move |placed| for_the_widgets.update(move |s: &mut State, _| s.widgets = placed));
     let for_the_colours = handle.clone();
     appearance::on_change(move |new| for_the_colours.update(move |s: &mut State, _| s.the_phone_changes_to(new)));
-    app.init(move || State::new(Some(handle), Settings::load()))
+    app.compositor(map::MapRenderer::default())
+        .init(move || State::new(Some(handle), Settings::load()))
         .on_visibility(State::on_visible)
         .on_network_change(State::on_network)
         .on_open_url(State::on_link)

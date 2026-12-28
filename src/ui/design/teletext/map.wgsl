@@ -36,7 +36,7 @@ fn colors_from_afar(at: At) -> Colors {
 
 fn colors_among_streets(at: At) -> Colors {
     let cell = cell_under(at, BLOCK);
-    if (slope_around(cell.middle, 0.25 * cell.size.x).inland <= 0.0) {
+    if (inland_told_apart_within(0.0, cell.middle, 0.25 * cell.size.x) <= 0.0) {
         return Colors(three(WATER), vec4<f32>(0.0));
     }
     let streets = streets_across(cell.middle, cell.size);

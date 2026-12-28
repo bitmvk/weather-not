@@ -209,7 +209,7 @@ fn new_squares_fade_in_over_what_was_there() {
     let mut rt = open("map");
     let least_there = |rt: &Runtime<State>| {
         let Map { camera, picture, .. } = &rt.state.map;
-        let opacity = |spot: Spot| picture.board.find(spot.view()).expect("a square").opacity.get();
+        let opacity = |spot: Spot| picture.board.find(spot.view()).expect("a square").opacity;
         Spot::covering(camera.view, camera.size).into_iter().map(opacity).fold(1.0, f32::min)
     };
     blow(&mut rt, 2);

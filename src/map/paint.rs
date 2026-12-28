@@ -4,7 +4,7 @@ use super::field::Moment;
 use super::ground::{Drawn, Ground, Outlines, Site};
 use super::look::Facts;
 use super::world::Canvas;
-use super::{Element, Kind, Style};
+use super::{Element, Kind, Style, Texels};
 use crate::interpolation::lerp;
 use crate::ui::palette::Rgb;
 
@@ -14,13 +14,14 @@ const MOST_PIXELS_BETWEEN_VALUES: f32 = 4.0;
 
 type Weather<'a> = Option<(Kind, &'a [&'a Moment])>;
 
-pub fn paint_weather(canvas: &Canvas, style: Style, map: Weather, clouds: Option<&Moment>) -> Vec<u8> {
+pub fn paint_weather(canvas: &Canvas, style: Style, map: Weather, clouds: Option<&Moment>) -> Texels {
     paint_rows(canvas, style, &sheets_from_the_lowest(canvas, style, map, clouds), None)
 }
 
+#[derive(Clone, PartialEq)]
 pub struct PaintedGround {
-    pub ground: Vec<u8>,
-    pub streets: Option<Vec<u8>>,
+    pub ground: Texels,
+    pub streets: Option<Texels>,
 }
 
 impl Ground {
@@ -28,8 +29,8 @@ impl Ground {
         let Site { canvas, style, .. } = &self.site;
         match &self.drawn {
             Drawn::Facts(Facts { land, streets }) => {
-                let bytes = |facts: &Vec<[u8; 4]>| facts.as_flattened().to_vec();
-                PaintedGround { ground: bytes(land), streets: streets.as_ref().map(bytes) }
+                let texels = |facts: &Vec<[u8; 4]>| Texels::new(canvas.pixels(), facts.as_flattened().to_vec());
+                PaintedGround { ground: texels(land), streets: streets.as_ref().map(texels) }
             }
             Drawn::Picture { base, outlines } => {
                 let sheets = sheets_from_the_lowest(canvas, *style, map, clouds);
@@ -74,7 +75,7 @@ fn paint_rows(
     style: Style,
     sheets_from_the_lowest: &[Sheet],
     below_and_above: Option<BelowAndAbove>,
-) -> Vec<u8> {
+) -> Texels {
     let [width, height] = canvas.pixels().map(|v| v as usize);
     let mut picture = vec![[0; 4]; width * height];
     in_parallel_bands(&mut picture, width, |first_row, band| {
@@ -96,10 +97,10 @@ fn paint_rows(
             if let Some((_, Some(outlines))) = below_and_above {
                 outlines.lay_over_row(y, &mut colors);
             }
-            line.iter_mut().zip(&colors).for_each(|(pixel, &color)| *pixel = straight(color));
+            line.iter_mut().zip(&colors).for_each(|(pixel, &color)| *pixel = color.map(|v| v as u8));
         }
     });
-    picture.into_flattened()
+    Texels::new(canvas.pixels(), picture.into_flattened())
 }
 
 type Premultiplied = [f32; 4];
@@ -109,14 +110,6 @@ const FULL_COVER: f32 = 255.0;
 
 fn opaque([r, g, b]: [f32; 3]) -> [u8; 4] {
     [r as u8, g as u8, b as u8, u8::MAX]
-}
-
-fn straight([r, g, b, cover]: Premultiplied) -> [u8; 4] {
-    if cover == 0.0 {
-        return [0; 4];
-    }
-    let [r, g, b] = [r, g, b].map(|v| (v * FULL_COVER / cover) as u8);
-    [r, g, b, cover as u8]
 }
 
 #[inline(always)]
@@ -226,8 +219,8 @@ mod tests {
         Ground::new(Site { canvas, style, tiles: Vec::new(), finish: Finish::PictureWithOutlines }, &[])
     }
 
-    fn is_near(picture: &[u8], [x, y]: [usize; 2], color: Rgb) -> bool {
-        let pixel = &picture[(y * 360 + x) * 4..];
+    fn is_near(picture: &Texels, [x, y]: [usize; 2], color: Rgb) -> bool {
+        let pixel = &picture.rgba()[(y * 360 + x) * 4..];
         (0..3).all(|i| (f32::from(pixel[i]) - color.0[i] * 255.0).abs() < 2.0)
     }
 
@@ -265,9 +258,10 @@ mod tests {
         let map: Option<(Kind, &[&Moment])> = Some((Kind::Rain, &[&half]));
         let at_once = ground.paint(map, Some(&half)).ground;
         let alone = paint_weather(&ground.site.canvas, Style::Night, map, Some(&half));
-        let [r, g, b, cover] = alone.as_chunks::<4>().0[atlantic[1] * 360 + atlantic[0]].map(|v| f32::from(v) / 255.0);
+        let [r, g, b, cover] =
+            alone.rgba().as_chunks::<4>().0[atlantic[1] * 360 + atlantic[0]].map(|v| f32::from(v) / 255.0);
         assert!(cover > 0.1 && cover < 0.9, "{cover}");
-        assert!(is_near(&at_once, atlantic, Style::Night.water().mix(Rgb([r, g, b]), cover)));
+        assert!(is_near(&at_once, atlantic, Style::Night.water().mix(Rgb([r, g, b].map(|v| v / cover)), cover)));
     }
 
     #[test]

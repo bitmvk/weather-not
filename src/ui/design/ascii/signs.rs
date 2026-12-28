@@ -1,3 +1,4 @@
+use crate::map::Texels;
 use crate::ui::design::album::Album;
 use crate::ui::design::letterpress::{Typeface, ink_of};
 use crate::ui::palette::Rgb;
@@ -294,24 +295,24 @@ fn draw_every_sign([wide, tall]: [usize; 2]) -> Vec<u8> {
     rgba
 }
 
-pub fn every_large_sign() -> Pixels {
-    static LARGE_SIGNS: LazyLock<Pixels> = LazyLock::new(|| {
-        let [wide, tall] = size_of_every_sign(PIXELS_OF_A_LARGE_SIGN);
-        Pixels::from_rgba(wide as u32, tall as u32, draw_every_sign(PIXELS_OF_A_LARGE_SIGN))
+pub fn every_large_sign() -> Texels {
+    static LARGE_SIGNS: LazyLock<Texels> = LazyLock::new(|| {
+        let size = size_of_every_sign(PIXELS_OF_A_LARGE_SIGN).map(|v| v as u32);
+        Texels::new(size, draw_every_sign(PIXELS_OF_A_LARGE_SIGN))
     });
     LARGE_SIGNS.clone()
 }
 
-pub fn signs_by_their_ink() -> Pixels {
+pub fn signs_by_their_ink() -> Texels {
     const PAIRS_OF_LEVELS: usize = LEVELS_OF_INK * LEVELS_OF_INK;
-    static BY_THEIR_INK: LazyLock<Pixels> = LazyLock::new(|| {
+    static BY_THEIR_INK: LazyLock<Texels> = LazyLock::new(|| {
         let texel = |place: usize| {
             let (above, below) = (place % PAIRS_OF_LEVELS, place / PAIRS_OF_LEVELS);
             let quarters = [above, below].map(|pair| [pair / LEVELS_OF_INK, pair % LEVELS_OF_INK]);
             [sign_with_inks(quarters).0, 0, 0, u8::MAX]
         };
         let side = PAIRS_OF_LEVELS as u32;
-        Pixels::from_rgba(side, side, (0..PAIRS_OF_LEVELS * PAIRS_OF_LEVELS).flat_map(texel).collect())
+        Texels::new([side; 2], (0..PAIRS_OF_LEVELS * PAIRS_OF_LEVELS).flat_map(texel).collect())
     });
     BY_THEIR_INK.clone()
 }

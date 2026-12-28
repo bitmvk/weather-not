@@ -1,6 +1,5 @@
 use super::{PixelsToALine, Terrain, part};
 use crate::map::filled_in_parallel;
-use crate::ui::palette::Rgb;
 use crate::units::ZeroToOne;
 
 const SHORTEST_DISTANCE_TOLD_APART: f64 = 2.5e-6;
@@ -59,8 +58,8 @@ fn streets(terrain: &Terrain) -> Option<Vec<[u8; 4]>> {
         let pixel = terrain.pixel(x, y);
         let small = part(&streets.small, pixel) * A_SMALL_STREET_BESIDE_A_WIDER_ONE;
         let narrow = small.max(part(&streets.side, pixel));
-        let covers_that_blend_evenly = [narrow, part(&streets.main, pixel), part(&streets.motorway, pixel)];
-        Rgb::from_linear(covers_that_blend_evenly).bytes()
+        let covers = [narrow, part(&streets.main, pixel), part(&streets.motorway, pixel)];
+        covers.map(|cover| (cover * MOST_IN_A_BYTE).round() as u8)
     }))
 }
 

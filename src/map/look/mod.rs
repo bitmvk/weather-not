@@ -11,9 +11,9 @@ pub use near::PixelsToALine;
 pub use smooth::Smooth;
 pub use terrain::{Borders, Terrain, part};
 
+use crate::map::Texels;
 use crate::ui::palette::Rgb;
 use crate::ui::shader::Source;
-use rune::Pixels;
 
 pub const FURTHEST_A_LOOK_SEES_IN_POINTS: f32 = 64.0;
 pub const PIXELS_BETWEEN_PLACES_A_DRAWING_CAN_START_AT: usize = 16;
@@ -23,7 +23,7 @@ pub struct Lens {
     pub source: &'static Source,
     pub colors: &'static [(&'static str, Rgb)],
     pub numbers: &'static [(&'static str, f32)],
-    pub textures: Option<fn() -> [Pixels; 2]>,
+    pub textures: Option<fn() -> [Texels; 2]>,
 }
 
 #[derive(Debug)]

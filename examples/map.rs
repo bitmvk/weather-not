@@ -90,7 +90,7 @@ fn paint_now_and_tomorrow(folder: &str, index: &Index, ground: &Ground, kind: Ki
         println!(
             "  {kind:?} {name}: {count} pieces of {kilobytes} KB in {fetched:?}, unpacked in {unpacking:?}, painted in {painting:?}"
         );
-        write_ppm(&format!("{folder}/{:?}-{kind:?}-{name}.ppm", ground.site.style), canvas.pixels(), &picture);
+        write_ppm(&format!("{folder}/{:?}-{kind:?}-{name}.ppm", ground.site.style), canvas.pixels(), picture.rgba());
     }
 }
 

@@ -2,8 +2,6 @@ use super::camera::Camera;
 use crate::interpolation::lerp;
 use crate::map::world::{Canvas, Edges, Point, View};
 use crate::map::{Moment, wind_to_the_east_and_north};
-use crate::ui::palette::Rgb;
-use rune::{LineCap, LiveShape, Shape};
 
 const POINTS_BETWEEN_DROPS: f32 = 18.0;
 const DOTS_IN_A_TAIL: usize = 4;
@@ -88,6 +86,13 @@ struct TailPiece {
     from: [f32; 2],
     to: [f32; 2],
     freshness: f32,
+}
+
+pub struct Streak {
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    pub points_wide_on_screen: f32,
+    pub strength: f32,
 }
 
 struct Drop {
@@ -207,14 +212,13 @@ fn xorshift_by_marsaglia(mut n: u32) -> u32 {
 }
 
 pub struct Breeze {
-    pub shape: LiveShape,
     drops: Vec<Drop>,
     random: Random,
 }
 
 impl Default for Breeze {
     fn default() -> Breeze {
-        Breeze { shape: LiveShape::default(), drops: Vec::new(), random: Random(1) }
+        Breeze { drops: Vec::new(), random: Random(1) }
     }
 }
 
@@ -224,10 +228,7 @@ impl Breeze {
     }
 
     pub fn clear(&mut self) {
-        if !self.drops.is_empty() {
-            self.drops.clear();
-            self.shape.set(Shape::new());
-        }
+        self.drops.clear();
     }
 
     #[cfg(test)]
@@ -248,7 +249,7 @@ impl Breeze {
         }
     }
 
-    pub fn stand(&mut self, camera: &Camera, reach: [f32; 2], winds: &Winds, ink: Rgb) {
+    pub fn stand(&mut self, camera: &Camera, reach: [f32; 2], winds: &Winds) {
         const WIDER_AS_NONE_IS_FADING: f64 = 1.35;
         let (view, size) = (camera.base, camera.size);
         let pace = pace(view.zoom);
@@ -276,10 +277,9 @@ impl Breeze {
                 self.drops.push(Drop { tail_from_the_drop, age, life, metres_per_second: right.hypot(down) });
             }
         }
-        self.draw(ink, 1.0);
     }
 
-    pub fn advance(&mut self, passed: f32, camera: &Camera, winds: &Winds, ink: Rgb) {
+    pub fn advance(&mut self, passed: f32, camera: &Camera, winds: &Winds) {
         const TRIES_TO_FIND_ROOM: usize = 4;
         let screen = Screen::on_page(camera);
         let Screen { size, scale, .. } = screen;
@@ -312,26 +312,22 @@ impl Breeze {
             }
             drop.blow(wind, pace, passed);
         }
-        self.draw(ink, scale);
     }
 
-    fn draw(&self, ink: Rgb, scale: f32) {
+    pub fn streaks(&self) -> impl Iterator<Item = Streak> {
         const METRES_A_SECOND_OF_A_GALE: f32 = 18.0;
-        self.shape.update(|mut shape| {
-            for drop in &self.drops {
-                let fade = (drop.age / FADE_SECONDS).min((drop.life - drop.age) / FADE_SECONDS).clamp(0.0, 1.0);
-                let force = (drop.metres_per_second / METRES_A_SECOND_OF_A_GALE).min(1.0);
-                let (thickness, strength) = (0.9 + 1.1 * force, fade * (0.55 + 0.45 * force));
-                if strength <= 0.0 {
-                    continue;
-                }
-                for TailPiece { from, to, freshness } in drop.tail_pieces().filter(|piece| piece.from != piece.to) {
-                    let width = thickness * (0.4 + 0.6 * freshness) / scale;
-                    shape = shape.segment(from, to, width, LineCap::Butt, ink.alpha(strength * freshness));
-                }
-            }
-            shape
-        });
+        self.drops.iter().flat_map(|drop| {
+            let fade = (drop.age / FADE_SECONDS).min((drop.life - drop.age) / FADE_SECONDS).clamp(0.0, 1.0);
+            let force = (drop.metres_per_second / METRES_A_SECOND_OF_A_GALE).min(1.0);
+            let (thickness, strength) = (0.9 + 1.1 * force, fade * (0.55 + 0.45 * force));
+            let is_seen = move |piece: &TailPiece| strength > 0.0 && piece.from != piece.to;
+            drop.tail_pieces().filter(is_seen).map(move |TailPiece { from, to, freshness }| Streak {
+                from,
+                to,
+                points_wide_on_screen: thickness * (0.4 + 0.6 * freshness),
+                strength: strength * freshness,
+            })
+        })
     }
 }
 
@@ -375,7 +371,7 @@ mod tests {
         let seen_with = |winds: &Winds| {
             let mut breeze = Breeze::default();
             let frames = (seconds_until_a_drop_is_seen * 60.0) as usize;
-            (0..frames).for_each(|_| breeze.advance(1.0 / 60.0, &camera, winds, Rgb([1.0; 3])));
+            (0..frames).for_each(|_| breeze.advance(1.0 / 60.0, &camera, winds));
             breeze.drops.iter().filter(|drop| drop.age > FADE_SECONDS).count() as f32 / breeze.drops.len() as f32
         };
         assert!(seen_with(&winds) > 0.5 && seen_with(&only(&near)) <= 0.0);
@@ -414,13 +410,13 @@ mod tests {
             let is_near = |at: &[f32; 2]| (0..2).all(|i| (at[i] / SCREEN[i] - 0.5).abs() < 0.05);
             breeze.places().filter(is_near).count() as f32 / breeze.drops.len() as f32
         };
-        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &only(&flow), Rgb([1.0; 3])));
+        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &only(&flow)));
         let from = camera.base;
         camera.jump(View { zoom: 1800.0, ..from });
         camera.rebase(camera.view);
         breeze.keep_over_the_ground(from, camera.base, camera.size);
         assert!(crowd(&breeze) > 0.9);
-        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &only(&flow), Rgb([1.0; 3])));
+        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &only(&flow)));
         assert!(crowd(&breeze) < 0.04, "half a second later {} are still in the middle", crowd(&breeze));
     }
 
@@ -429,7 +425,7 @@ mod tests {
         let (mut camera, flow) = (camera(Camera::HOME_ZOOM), steady([6.0, 2.0]));
         let stand = |camera: &Camera| {
             let mut breeze = Breeze::default();
-            breeze.stand(camera, SCREEN.map(|v| v * 1.5), &only(&flow), Rgb([1.0; 3]));
+            breeze.stand(camera, SCREEN.map(|v| v * 1.5), &only(&flow));
             breeze.places().map(|at| camera.point_on_page(at)).collect::<Vec<_>>()
         };
         let before = stand(&camera);
@@ -449,7 +445,7 @@ mod tests {
             let far = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
             drop.tail_pieces().map(|piece| piece.freshness * far(piece.from, piece.to)).sum::<f32>()
         };
-        let step = |breeze: &mut Breeze| breeze.advance(1.0 / 60.0, &camera, &only(&flow), Rgb([1.0; 3]));
+        let step = |breeze: &mut Breeze| breeze.advance(1.0 / 60.0, &camera, &only(&flow));
         (0..60).for_each(|_| step(&mut breeze));
         let (mut before, mut compared) = (Vec::new(), 0);
         let mut totals = Vec::new();
@@ -475,10 +471,10 @@ mod tests {
         let camera = camera(Camera::HOME_ZOOM);
         let moved = |speed: f32| {
             let mut breeze = Breeze::default();
-            breeze.advance(0.0, &camera, &only(&steady([speed, 0.0])), Rgb([1.0; 3]));
+            breeze.advance(0.0, &camera, &only(&steady([speed, 0.0])));
             breeze.drops.iter_mut().for_each(|drop| (drop.age, drop.life) = (0.5, 3.0));
             let before = breeze.drops[0].place();
-            breeze.advance(0.05, &camera, &only(&steady([speed, 0.0])), Rgb([1.0; 3]));
+            breeze.advance(0.05, &camera, &only(&steady([speed, 0.0])));
             breeze.drops[0].place()[0] - before[0]
         };
         assert!((moved(20.0) / moved(2.0) - 10.0).abs() < 0.1);

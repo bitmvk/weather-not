@@ -1,7 +1,6 @@
 use super::camera::Camera;
 use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Edges, View};
 use crate::map::{Ground, PaintedGround, Site, Style};
-use rune::{Live, Pixels};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -111,46 +110,29 @@ pub fn patch_around_the_first(spots: &[Spot], most: usize) -> Vec<Spot> {
 const SECONDS_TO_APPEAR: f32 = 0.25;
 const ALL_THERE: f32 = 1.0;
 
-#[derive(Clone, Default)]
-pub struct Prints {
-    pub ground: Pixels,
-    pub streets: Option<Pixels>,
-}
-
-impl Prints {
-    fn put_on(&mut self, [width, height]: [u32; 2], PaintedGround { ground, streets }: PaintedGround) {
-        self.ground.set(width, height, ground);
-        self.streets = streets.map(|streets| {
-            let pixels = self.streets.take().unwrap_or_default();
-            pixels.set(width, height, streets);
-            pixels
-        });
-    }
-}
-
 pub struct Square {
     pub site: Site,
     pub ground: Option<Arc<Ground>>,
     pub pieces: usize,
-    pub prints: Prints,
-    pub prints_from_before: Option<Prints>,
-    pub opacity: Live<f32>,
+    pub print: PaintedGround,
+    pub print_from_before: Option<PaintedGround>,
+    pub opacity: f32,
     pub shows_other_weather: bool,
 }
 
 impl Square {
-    pub fn copies_within(&self, reach: &Edges) -> Vec<(f64, Edges)> {
+    pub fn copies_within(&self, reach: &Edges) -> Vec<Edges> {
         let square = self.site.canvas.edges();
-        let copies = EVERY_COPY_IN_REACH.map(|turn| (turn, square.turned_around_the_world(turn)));
-        copies.into_iter().filter(|(_, copy)| copy.overlaps(reach)).collect()
+        let copies = EVERY_COPY_IN_REACH.map(|turn| square.turned_around_the_world(turn));
+        copies.into_iter().filter(|copy| copy.overlaps(reach)).collect()
     }
 
     fn is_all_there(&self) -> bool {
-        self.opacity.get() >= ALL_THERE
+        self.opacity >= ALL_THERE
     }
 
     fn hides_what_lies_beneath(&self) -> bool {
-        self.is_all_there() || self.prints_from_before.is_some()
+        self.is_all_there() || self.print_from_before.is_some()
     }
 
     fn waits_for_its_tiles(&self) -> bool {
@@ -165,6 +147,11 @@ pub struct Painted {
     pub picture: PaintedGround,
 }
 
+pub struct Seen<'a> {
+    pub squares: Vec<&'a Square>,
+    pub cover_all_of_the_place: bool,
+}
+
 #[derive(Default)]
 pub struct Board {
     squares: Vec<Square>,
@@ -176,7 +163,7 @@ impl Board {
         self.squares.iter().find(|square| square.site.canvas.view == view)
     }
 
-    pub fn from_the_lowest(&self, zoom: f64) -> impl Iterator<Item = &Square> {
+    fn squares_from_the_lowest(&self, zoom: f64) -> impl Iterator<Item = &Square> {
         let mut squares: Vec<&Square> = self.squares.iter().filter(|square| !square.shows_other_weather).collect();
         let further = |square: &Square| (square.site.canvas.view.zoom / zoom).ln().abs();
         squares.sort_by(|a, b| {
@@ -192,24 +179,22 @@ impl Board {
         self.has_been_seen &= !others.is_empty();
         for Painted { ground, pieces, picture } in painted {
             let site = ground.site.clone();
-            let size = site.canvas.pixels();
             let before = others.iter().position(|square| square.site.canvas.view == site.canvas.view);
             let before = before.map(|i| others.swap_remove(i));
-            let mut square = match before {
-                Some(before) if before.ground.as_ref().is_some_and(|before| Arc::ptr_eq(before, &ground)) => before,
+            self.squares.push(match before {
+                Some(before) if before.ground.as_ref().is_some_and(|before| Arc::ptr_eq(before, &ground)) => {
+                    Square { pieces, print: picture, shows_other_weather: false, ..before }
+                }
                 before => Square {
                     site,
-                    ground: None,
+                    ground: Some(ground),
                     pieces,
-                    prints: Prints::default(),
-                    prints_from_before: before.map(|before| before.prints),
-                    opacity: Live::new(if self.has_been_seen { 0.0 } else { ALL_THERE }),
+                    print: picture,
+                    print_from_before: before.map(|before| before.print),
+                    opacity: if self.has_been_seen { 0.0 } else { ALL_THERE },
                     shows_other_weather: false,
                 },
-            };
-            square.prints.put_on(size, picture);
-            (square.ground, square.pieces, square.shows_other_weather) = (Some(ground), pieces, false);
-            self.squares.push(square);
+            });
         }
         if is_other_weather {
             others.retain(|square| square.ground.is_some());
@@ -225,36 +210,38 @@ impl Board {
     pub fn appear(&mut self, seconds: f32) {
         self.has_been_seen |= seconds > 0.0;
         for square in self.squares.iter_mut().filter(|square| !square.is_all_there()) {
-            square.opacity.snap((square.opacity.get() + seconds / SECONDS_TO_APPEAR).min(ALL_THERE));
+            square.opacity = (square.opacity + seconds / SECONDS_TO_APPEAR).min(ALL_THERE);
             if square.is_all_there() {
-                square.prints_from_before = None;
+                square.print_from_before = None;
             }
         }
     }
 
-    fn views_seen_on(&self, screen: &Canvas) -> Vec<View> {
-        let on_top = nearest_zoom_that_is_drawn(screen.view.zoom);
-        let mut from_the_lowest: Vec<&Square> = self.from_the_lowest(on_top).collect();
-        let mut not_covered_yet = vec![screen.edges()];
+    pub fn seen_from_the_lowest(&self, zoom: f64, place: Edges) -> Seen<'_> {
+        let mut from_the_lowest: Vec<&Square> = self.squares_from_the_lowest(zoom).collect();
+        let mut not_covered_yet = vec![place];
         let mut seen = Vec::new();
         while let Some(highest) = from_the_lowest.pop() {
-            let copies = highest.copies_within(&screen.edges());
+            let copies = highest.copies_within(&place);
             let is_uncovered = |copy: &Edges| not_covered_yet.iter().any(|part| part.overlaps(copy));
-            if copies.iter().any(|(_, copy)| is_uncovered(copy)) {
-                seen.push(highest.site.canvas.view);
+            if copies.iter().any(is_uncovered) {
+                seen.push(highest);
                 if highest.hides_what_lies_beneath() {
-                    for (_, copy) in copies {
+                    for copy in copies {
                         not_covered_yet = not_covered_yet.iter().flat_map(|part| part.without(&copy)).collect();
                     }
                 }
             }
         }
-        seen
+        seen.reverse();
+        Seen { squares: seen, cover_all_of_the_place: not_covered_yet.is_empty() }
     }
 
     pub fn keep_what_is_wanted_or_seen_and_some_more(&mut self, wanted: &[Spot], screen: &Canvas) {
         let center = screen.view.center;
-        let seen = self.views_seen_on(screen);
+        let on_top = nearest_zoom_that_is_drawn(screen.view.zoom);
+        let seen = self.seen_from_the_lowest(on_top, screen.edges()).squares;
+        let seen: Vec<View> = seen.iter().map(|square| square.site.canvas.view).collect();
         let is_wanted = |square: &Square| wanted.iter().any(|spot| spot.view() == square.site.canvas.view);
         let is_seen = |square: &Square| seen.contains(&square.site.canvas.view);
         let is_missed_less = |square: &Square| {
@@ -279,7 +266,7 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::{Finish, TileId};
+    use crate::map::{Finish, Texels, TileId};
 
     const HOME: View = View { center: [0.49, 0.31], zoom: Camera::HOME_ZOOM };
 
@@ -308,7 +295,7 @@ mod tests {
             let screen = Canvas { view: view(0.0), size, scale: 1.0 }.edges();
             let on_the_world = Edges { top: screen.top.max(0.0), bottom: screen.bottom.min(1.0), ..screen };
             let mut not_covered = vec![on_the_world];
-            for (_, copy) in board_of(&spots).squares.iter().flat_map(|square| square.copies_within(&screen)) {
+            for copy in board_of(&spots).squares.iter().flat_map(|square| square.copies_within(&screen)) {
                 not_covered = not_covered.iter().flat_map(|part| part.without(&copy)).collect();
             }
             assert!(not_covered.is_empty(), "{x} {zoom}: {not_covered:?}");
@@ -331,9 +318,9 @@ mod tests {
             },
             ground: None,
             pieces: 0,
-            prints: Prints::default(),
-            prints_from_before: None,
-            opacity: Live::new(ALL_THERE),
+            print: PaintedGround { ground: Texels::see_through(), streets: None },
+            print_from_before: None,
+            opacity: ALL_THERE,
             shows_other_weather: false,
         };
         Board { squares: spots.iter().map(square).collect(), has_been_seen: false }
@@ -371,7 +358,7 @@ mod tests {
         let spots = [close, closer].map(|view| Spot::covering(view, [10.0; 2])[0]);
         let mut board = board_of(&spots);
         board.squares.iter_mut().for_each(|square| square.site.style = Style::Designed(look));
-        let highest = |board: &Board| board.from_the_lowest(closer.zoom).last().unwrap().site.canvas.view.zoom;
+        let highest = |board: &Board| board.squares_from_the_lowest(closer.zoom).last().unwrap().site.canvas.view.zoom;
         assert_eq!(highest(&board), closer.zoom);
         board.squares[0].site.tiles = TileId::covering(Style::Designed(look), &spots[0].canvas(Detail::Full));
         assert!(!board.squares[0].site.tiles.is_empty());
@@ -392,7 +379,7 @@ mod tests {
         board.put_up(vec![Painted { ground: anew, pieces: 0, picture }], Style::Night, false);
         let square = |board: &Board| {
             let square = board.find(spot.view()).unwrap();
-            (square.opacity.get(), square.prints_from_before.is_some(), square.hides_what_lies_beneath())
+            (square.opacity, square.print_from_before.is_some(), square.hides_what_lies_beneath())
         };
         assert_eq!(square(&board), (0.0, true, true));
         board.appear(SECONDS_TO_APPEAR / 2.0);

@@ -9,7 +9,7 @@ use crate::ui::palette::rgb;
 use crate::ui::parts::style;
 use crate::ui::theme::Surface;
 use crate::weather::sun::Sun;
-use rune::{Color, El, el, row, text};
+use rune::{Color, El, Shape, el, row, text};
 
 pub const SIZE_OF_A_NAME: f32 = 12.5;
 pub const WEIGHT_OF_A_NAME: f32 = 600.0;
@@ -28,26 +28,27 @@ pub fn write_a_name_and_a_number(letters: &Lettering, name: Option<&str>, number
         .into_iter()
         .flatten()
         .fold(letters.font, |font, words| fonts::that_has_every_letter_of(words, font));
-    let words = [(name, WEIGHT_OF_A_NAME), (number, WEIGHT_OF_A_NUMBER)];
-    let words =
-        words.into_iter().filter_map(|(words, weight)| Some(unlined(letters, words?, font, SIZE_OF_A_NAME, weight)));
-    let shape = name.or(number).unwrap_or_default();
-    stand_out(letters, shape, row().gap(4.0).children(words))
+    let unlined = |words: &str, weight: f32| unlined(letters, words, font, SIZE_OF_A_NAME, weight);
+    let words = match (name, number) {
+        (Some(name), Some(number)) => {
+            row().gap(4.0).child(unlined(name, WEIGHT_OF_A_NAME)).child(unlined(number, WEIGHT_OF_A_NUMBER))
+        }
+        (name, None) => unlined(name.unwrap_or_default(), WEIGHT_OF_A_NAME),
+        (None, Some(number)) => unlined(number, WEIGHT_OF_A_NUMBER),
+    };
+    stand_out(letters, name.or(number).unwrap_or_default(), words)
 }
 
 fn unlined(letters: &Lettering, words: &str, font: &'static str, size: f32, weight: f32) -> El {
     let font = style(font, size * letters.times_the_size, weight.min(letters.heaviest));
-    let words = |color: Color| text(words.to_owned()).font(font).color(color);
+    let words = text(words.to_owned()).font(font).color(letters.ink.into());
     match letters.stands_out {
         StandsOut::ByItsShadow => {
-            let [right, down] = SHADOW_FALLS_BY;
-            let shadow = words(letters.around.alpha(0.85)).absolute(right, down);
-            el().child(shadow).child(words(letters.ink.into()))
+            let ([right, down], blur) = (SHADOW_FALLS_BY, 0.0);
+            words.text_shadow(right, down, blur, letters.around.alpha(0.85))
         }
-        StandsOut::ByItsOutline => {
-            words(letters.ink.into()).text_stroke(WIDTH_OF_AN_OUTLINE, letters.around.alpha(0.9))
-        }
-        StandsOut::OnAPlate { .. } => words(letters.ink.into()),
+        StandsOut::ByItsOutline => words.text_stroke(WIDTH_OF_AN_OUTLINE, letters.around.alpha(0.9)),
+        StandsOut::OnAPlate { .. } => words,
     }
 }
 
@@ -71,13 +72,25 @@ fn one_of_a_few_plates(name: &str) -> &'static str {
     PLATES_WHOSE_EDGES_ARE_DRAWN_ONCE[sum_of_its_letters % PLATES_WHOSE_EDGES_ARE_DRAWN_ONCE.len()]
 }
 
-pub fn dot(size: f32, color: impl Into<Color>) -> El {
-    el().absolute(-size / 2.0, -size / 2.0).size(size, size).radius(size / 2.0).fill(color.into())
+pub struct Dot {
+    pub size: f32,
+    pub color: Color,
 }
 
-pub fn pinned([x, y]: [f32; 2]) -> El {
+impl Dot {
+    pub fn new(size: f32, color: impl Into<Color>) -> Dot {
+        Dot { size, color: color.into() }
+    }
+}
+
+pub fn pinned([x, y]: [f32; 2], dots_from_the_lowest: &[Dot]) -> El {
     let keeps_its_size_while_the_map_is_zoomed = true;
-    el().absolute(x, y).size(1.0, 1.0).origin(0.0, 0.0).screen_box(keeps_its_size_while_the_map_is_zoomed)
+    let dots = dots_from_the_lowest.iter().fold(Shape::new(), |shape, &Dot { size, color }| {
+        let radius = size / 2.0;
+        shape.rounded_rect([-radius, -radius, size, size], radius, color)
+    });
+    let place = el().absolute(x, y).size(1.0, 1.0).origin(0.0, 0.0);
+    place.screen_box(keeps_its_size_while_the_map_is_zoomed).shape(dots)
 }
 
 pub struct Inks {

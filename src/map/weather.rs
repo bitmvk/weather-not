@@ -63,10 +63,6 @@ impl Index {
         Ok(net::get::<Index>(&format!("{SERVER}/index.json"))?.body)
     }
 
-    pub fn all_frames(&self) -> impl Iterator<Item = &Frame> {
-        self.frames.values().flatten()
-    }
-
     pub fn paths(&self, element: Element) -> impl Iterator<Item = Arc<str>> {
         self.times(element).frames.iter().map(|frame| frame.path.clone())
     }
@@ -135,15 +131,15 @@ impl<'a> Times<'a> {
         })
     }
 
-    pub fn around(self, time: UnixSeconds) -> Vec<(&'a Frame, f32)> {
+    pub fn around(self, time: UnixSeconds) -> Vec<(Frame, f32)> {
         let before = self.without_forecasts_of_what_was_seen().rfind(|frame| frame.time <= time);
         let after = self.without_forecasts_of_what_was_seen().find(|frame| frame.time > time);
         match (before, after) {
             (Some(a), Some(b)) if a.time < time => {
                 let part = (time - a.time) as f32 / (b.time - a.time) as f32;
-                vec![(a, 1.0 - part), (b, part)]
+                vec![(a.clone(), 1.0 - part), (b.clone(), part)]
             }
-            (Some(only), _) | (None, Some(only)) => vec![(only, 1.0)],
+            (Some(only), _) | (None, Some(only)) => vec![(only.clone(), 1.0)],
             (None, None) => Vec::new(),
         }
     }
@@ -173,6 +169,14 @@ mod sample {
                 (element, past.chain(recent).chain(ahead).collect())
             });
             Index { frames: frames.into(), storms: Storm::samples(hour) }
+        }
+
+        #[cfg(test)]
+        pub fn with_every_frame_made_anew(mut self) -> Index {
+            for frame in self.frames.values_mut().flatten() {
+                frame.path = format!("{} made anew", frame.path).into();
+            }
+            self
         }
     }
 }
@@ -228,7 +232,7 @@ mod tests {
     fn reads_a_list_from_the_real_server() {
         let index: Index = serde_json::from_str(include_str!("../../tests/data/map.json")).unwrap();
         assert!(Element::ALL.into_iter().all(|element| index.frames.contains_key(&element)));
-        let by = |by: By| index.all_frames().any(|frame| frame.by == by);
+        let by = |by: By| index.frames.values().flatten().any(|frame| frame.by == by);
         assert!([By::Noaa, By::Ecmwf, By::Dwd, By::DwdIntoEcmwf].into_iter().all(by));
     }
 

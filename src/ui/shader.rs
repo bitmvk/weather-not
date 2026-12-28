@@ -2,7 +2,7 @@ use rune::{ElementShader, Live, ShaderSpec, ShaderUniforms};
 use std::fmt::Write;
 use std::sync::OnceLock;
 
-const MOST_FLOATS_THAT_RUNE_SENDS: usize = 64;
+pub const MOST_PARAMETERS: usize = 64;
 
 #[derive(Debug)]
 pub struct Source {
@@ -23,28 +23,35 @@ impl Source {
     }
 }
 
+enum Value {
+    Still(f32),
+    Live(Live<f32>),
+}
+
 #[derive(Default)]
 pub struct Parameters {
     first_index_by_name: Vec<(&'static str, usize)>,
-    count: usize,
-    values: ShaderUniforms,
+    values: Vec<Value>,
 }
 
 impl Parameters {
-    pub fn with(mut self, name: &'static str, values: &[f32]) -> Parameters {
-        self.add(name, values.len());
-        self.values = values.iter().fold(self.values, |all, &value| all.f32(value));
-        self
+    pub fn with(self, name: &'static str, values: &[f32]) -> Parameters {
+        self.with_values(name, values.iter().map(|&value| Value::Still(value)))
     }
 
-    pub fn with_live(mut self, name: &'static str, value: &Live<f32>) -> Parameters {
-        self.add(name, 1);
-        self.values = self.values.live_f32(value);
+    pub fn with_live(self, name: &'static str, value: &Live<f32>) -> Parameters {
+        self.with_values(name, [Value::Live(value.clone())])
+    }
+
+    fn with_values(mut self, name: &'static str, values: impl IntoIterator<Item = Value>) -> Parameters {
+        self.first_index_by_name.push((name, self.values.len()));
+        self.values.extend(values);
+        assert!(self.values.len() <= MOST_PARAMETERS, "{name} is one too many");
         self
     }
 
     pub fn with_the_same_again(mut self, name: &'static str, add: impl FnOnce(Parameters) -> Parameters) -> Parameters {
-        let start = self.count;
+        let start = self.values.len();
         let mut first_time = std::mem::take(&mut self.first_index_by_name);
         let mut all = add(self);
         let again = all.first_index_by_name.iter().map(|&(name, index)| (name, index - start));
@@ -54,17 +61,25 @@ impl Parameters {
         all
     }
 
-    fn add(&mut self, name: &'static str, count: usize) {
-        self.first_index_by_name.push((name, self.count));
-        self.count += count;
-        assert!(self.count <= MOST_FLOATS_THAT_RUNE_SENDS, "Rune leaves out {name}");
+    pub fn of(self, source: &'static Source) -> ElementShader {
+        let compiled = source.compiled.get_or_init(|| ShaderSpec::new(self.wgsl_of(source)));
+        let uniforms = self.values.iter().fold(ShaderUniforms::default(), |all, value| match value {
+            Value::Still(value) => all.f32(*value),
+            Value::Live(value) => all.live_f32(value),
+        });
+        ElementShader::new(compiled).uniforms(uniforms)
     }
 
-    pub fn of(self, source: &'static Source) -> ElementShader {
-        let compiled = source.compiled.get_or_init(|| {
-            ShaderSpec::new(self.header(source.constants, source.kinds) + include_str!("shared.wgsl") + source.wgsl)
-        });
-        ElementShader::new(compiled).uniforms(self.values)
+    pub fn now(&self) -> [f32; MOST_PARAMETERS] {
+        std::array::from_fn(|i| match self.values.get(i) {
+            Some(Value::Still(value)) => *value,
+            Some(Value::Live(value)) => value.get(),
+            None => 0.0,
+        })
+    }
+
+    pub fn wgsl_of(&self, source: &Source) -> String {
+        self.header(source.constants, source.kinds) + include_str!("shared.wgsl") + source.wgsl
     }
 
     fn header(&self, constants: &[(&'static str, f32)], kinds: &[(&'static str, u32)]) -> String {

@@ -1,5 +1,5 @@
-use super::Panel;
 use super::motion::POINTS_OF_A_TAP;
+use super::{IsPageNew, Panel};
 use crate::map::Layer;
 use crate::ui::app::State;
 use rune::{Drag, GesturePhase, Haptic, MagnifyEvent, Phase, Tx, WheelEvent};
@@ -53,8 +53,8 @@ fn is_still_a_tap(drag: &Drag) -> bool {
 }
 
 impl State {
-    fn show_moved_map(&mut self, tx: &mut Tx) {
-        if self.tend_map() {
+    pub(super) fn show_the_map_after(&mut self, IsPageNew(is_page_new): IsPageNew, tx: &mut Tx) {
+        if self.tend_map() | is_page_new {
             tx.retained_only(self.map.region.token());
         } else {
             tx.live_only();
@@ -75,7 +75,7 @@ impl State {
                 }
                 let [x, y] = std::mem::replace(&mut map.fingers.dragged, [drag.dx, drag.dy]);
                 map.follow_a_finger(drag, [drag.dx - x, drag.dy - y]);
-                self.show_moved_map(tx);
+                self.show_the_map_after(IsPageNew(false), tx);
             }
             Phase::Up => self.let_go_of_the_map(drag, tx),
         }
@@ -98,7 +98,7 @@ impl State {
         } else if !is_tap && !has_zoomed && !drag.cancelled() {
             map.camera.coast(drag.velocity(), tx.clock());
         }
-        self.show_moved_map(tx);
+        self.show_the_map_after(IsPageNew(false), tx);
     }
 
     fn tap_map(&mut self, at: [f32; 2], tx: &mut Tx) -> bool {
@@ -133,7 +133,7 @@ impl State {
         map.fingers.zoom_before_double_tap = None;
         map.fingers.are_zooming = pinch.phase != GesturePhase::Ended && !pinch.wheel;
         map.camera.zoom(1.0 + pinch.delta, [pinch.x, pinch.y]);
-        self.show_moved_map(tx);
+        self.show_the_map_after(IsPageNew(false), tx);
     }
 
     pub fn wheel_map(&mut self, wheel: WheelEvent, tx: &mut Tx) {
@@ -146,6 +146,6 @@ impl State {
             map.fingers.zoom_before_double_tap = None;
             map.camera.zoom((wheel.dy / POINTS_OF_WHEEL_TO_ZOOM_BY_E).exp(), [wheel.x, wheel.y]);
         }
-        self.show_moved_map(tx);
+        self.show_the_map_after(IsPageNew(false), tx);
     }
 }

@@ -3,7 +3,7 @@ mod view;
 pub use view::{HEIGHT_OF_PLAY, WIDTH, WIDTH_OF_STORM_WINDS, view};
 
 use super::motion::{DRAG_AFTER_A_FLICK, POINTS_OF_A_TAP, Stopwatch, left_after};
-use super::{Choice, Map};
+use super::{Choice, IsPageNew, Map};
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
 use crate::weather::HOUR;
@@ -205,12 +205,7 @@ impl State {
         }
         self.tick_as_hours_pass(was, tx);
         let is_new = self.map.time_shown(self.now) != was || drag.phase != Phase::Move;
-        self.tend_map();
-        if is_new {
-            tx.retained_only(self.map.region.token());
-        } else {
-            tx.live_only();
-        }
+        self.show_the_map_after(IsPageNew(is_new), tx);
     }
 
     pub fn tick_as_hours_pass(&self, was: UnixSeconds, tx: &mut Tx) {

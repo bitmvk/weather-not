@@ -8,7 +8,7 @@ fn wear(cell: Cell) -> f32 {
 
 fn share_of_land(cell: Cell) -> f32 {
     let half = 0.5 * (cell.size.x + cell.size.y) * 0.5;
-    return clamp(0.5 + 0.5 * slope_around(cell.middle, 0.5 * half).inland / half, 0.0, 1.0);
+    return clamp(0.5 + 0.5 * inland_told_apart_within(half, cell.middle, 0.5 * half) / half, 0.0, 1.0);
 }
 
 fn flap(cell: Cell, color: vec3<f32>, is_raised: bool) -> Colors {

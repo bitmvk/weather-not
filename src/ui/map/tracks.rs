@@ -1,5 +1,5 @@
 use super::camera::Camera;
-use super::marks::{Inks, dot, pinned, write};
+use super::marks::{Dot, Inks, pinned, write};
 use super::page::{FROM_THE_SIDES, Layout, pill};
 use super::{day_in_short, tape};
 use crate::map::look::Lettering;
@@ -28,9 +28,9 @@ pub fn marks(s: &State, inks: &Inks) -> Vec<El> {
         let size = if is_on_card { 34.0 } else { 26.0 };
         let is_south = fix.lat < 0.0;
         let letters = inks.at(fix.at());
-        pinned(map.camera.place_on_page(fix.at()))
+        let halo = is_on_card.then(|| Dot::new(44.0, letters.ink.alpha(0.2)));
+        pinned(map.camera.place_on_page(fix.at()), halo.as_slice())
             .key(format!("storm {}", storm.id))
-            .children(is_on_card.then(|| dot(44.0, letters.ink.alpha(0.2))))
             .child(storm_mark(size, is_south, letters.ink, letters.around).absolute(-size / 2.0, -size / 2.0))
             .children((!is_on_card).then(|| write(letters, &storm.name, 12.5, 750.0).absolute(13.0, -9.0)))
     };
@@ -40,7 +40,7 @@ pub fn marks(s: &State, inks: &Inks) -> Vec<El> {
 pub fn track(s: &State, layout: &Layout, storm: &Storm, inks: &Inks) -> El {
     let camera = &s.map.camera;
     let day = |(at, day): (Point, &str)| {
-        pinned(camera.place_on_page(at)).child(write(inks.at(at), day, 11.5, 700.0).absolute(9.0, -7.5))
+        pinned(camera.place_on_page(at), &[]).child(write(inks.at(at), day, 11.5, 700.0).absolute(9.0, -7.5))
     };
     let line = canvas(line(camera, storm, inks.on_ground)).absolute(0.0, 0.0).size(layout.width, layout.height);
     layout.sheet().key("track").child(line).children(first_place_of_each_day_ahead(s, storm).into_iter().map(day))

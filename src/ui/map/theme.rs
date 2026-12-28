@@ -71,7 +71,7 @@ mod tests {
     use crate::map::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Look};
     use crate::map::street::StreetTile;
     use crate::map::world::{Canvas, Point, View, world};
-    use crate::map::{Finish, Ground, PaintedGround, Placed, Site, Source, Tile, TileId};
+    use crate::map::{Finish, Ground, PaintedGround, Placed, Site, Source, Texels, Tile, TileId};
     use crate::ui::design::DESIGNS;
     use crate::ui::map::board::{Detail, Spot};
     use crate::ui::tests::for_each_at_the_same_time;
@@ -127,8 +127,8 @@ mod tests {
             };
             let PaintedGround { ground, streets } = Ground::new(site, &tiles).paint(None, None);
             let streets = streets.expect("streets");
-            let brightest = |bytes: &[u8], x: usize| bytes[(200 * 400 + x) * 4..][..3].iter().copied().max();
-            let is_land = |x: usize| ground[(200 * 400 + x) * 4] > u8::MAX / 2;
+            let brightest = |facts: &Texels, x: usize| facts.rgba()[(200 * 400 + x) * 4..][..3].iter().copied().max();
+            let is_land = |x: usize| ground.rgba()[(200 * 400 + x) * 4] > u8::MAX / 2;
             let [land, road, water] = [20, 100, 280];
             assert_eq!([land, road, water].map(is_land), [true, true, false], "{:?}", look.lettering);
             assert!(brightest(&streets, road) > brightest(&streets, land), "no road: {:?}", look.lettering);
@@ -157,9 +157,9 @@ mod tests {
                 let alone = square.paint(None, None);
                 let sheets = [(Some(alone.ground), Some(&whole.ground)), (alone.streets, whole.streets.as_ref())];
                 for (sheet, whole) in sheets.into_iter().filter_map(|(sheet, whole)| sheet.zip(whole)) {
-                    let (whole, _) = whole.as_chunks::<4>();
+                    let (whole, _) = whole.rgba().as_chunks::<4>();
                     let expected = rows.clone().flat_map(|y| &whole[y * width..][columns.clone()]).flatten();
-                    let differ = sheet.iter().zip(expected).filter(|(is, was)| is.abs_diff(**was) > BARELY_SEEN);
+                    let differ = sheet.rgba().iter().zip(expected).filter(|(is, was)| is.abs_diff(**was) > BARELY_SEEN);
                     assert_eq!(differ.count(), 0, "{detail:?} {:?}", look.lettering);
                 }
             }

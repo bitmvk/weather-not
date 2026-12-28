@@ -38,7 +38,7 @@ pub fn canvas() -> Canvas {
 pub fn draw(ground: &Ground) -> Picture {
     let canvas = &ground.site.canvas;
     let [width, height] = canvas.pixels();
-    let mut bytes = ground.paint(None, None).ground;
+    let mut bytes = ground.paint(None, None).ground.into_rgba();
     let mut large = PixmapMut::from_bytes(&mut bytes, width, height).expect("a small map has a size");
     let mut camera = Camera::new(canvas.view.center, canvas.view.zoom);
     camera.set_size(canvas.size);

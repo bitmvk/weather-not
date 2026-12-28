@@ -3,7 +3,8 @@ use super::weather::{Frame, Index, SERVER};
 use super::webp;
 use super::world::{Canvas, DegreesAround};
 use crate::net::{self, Error};
-use std::collections::{HashMap, HashSet};
+use std::cell::Cell;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 const SIDE: usize = 450;
@@ -71,11 +72,17 @@ pub struct PieceId {
     y: u16,
 }
 
+struct Piece {
+    bytes: Arc<[u8]>,
+    last_needed: Cell<u64>,
+}
+
 #[derive(Default)]
 pub struct Pieces {
-    here: HashMap<PieceId, Arc<[u8]>>,
+    here: HashMap<PieceId, Piece>,
     bytes: usize,
     changes: usize,
+    times_needed: Cell<u64>,
 }
 
 impl Pieces {
@@ -84,29 +91,37 @@ impl Pieces {
     }
 
     pub fn insert(&mut self, id: PieceId, piece: Arc<[u8]>) {
-        if self.bytes > MOST_BYTES_KEPT {
-            *self = Pieces { changes: self.changes, ..Pieces::default() };
-        }
         self.bytes += piece.len();
         self.changes += 1;
+        let piece = self.needed_just_now(piece);
         if let Some(replaced) = self.here.insert(id, piece) {
-            self.bytes -= replaced.len();
+            self.bytes -= replaced.bytes.len();
+        }
+        while self.bytes > MOST_BYTES_KEPT {
+            self.drop_the_one_not_needed_for_longest();
         }
     }
 
-    pub fn keep_listed(&mut self, index: &Index) {
-        let listed: HashSet<&Arc<str>> = index.all_frames().map(|frame| &frame.path).collect();
-        self.keep(|path| listed.contains(path));
+    fn needed_just_now(&self, bytes: Arc<[u8]>) -> Piece {
+        Piece { bytes, last_needed: Cell::new(self.next_need()) }
+    }
+
+    fn next_need(&self) -> u64 {
+        self.times_needed.set(self.times_needed.get() + 1);
+        self.times_needed.get()
+    }
+
+    fn drop_the_one_not_needed_for_longest(&mut self) {
+        let not_needed_for_longest = self.here.iter().min_by_key(|(_, piece)| piece.last_needed.get());
+        let id = not_needed_for_longest.map(|(id, _)| id.clone()).expect("no bytes are kept without a piece");
+        let dropped = self.here.remove(&id).expect("it was just found");
+        self.bytes -= dropped.bytes.len();
     }
 
     pub fn forget(&mut self, unreadable: &Arc<str>) {
-        self.keep(|path| path != unreadable);
-    }
-
-    fn keep(&mut self, is_kept: impl Fn(&Arc<str>) -> bool) {
-        self.here.retain(|id, _| is_kept(&id.path));
+        self.here.retain(|id, _| id.path != *unreadable);
         self.changes += 1;
-        self.bytes = self.here.values().map(|piece| piece.len()).sum();
+        self.bytes = self.here.values().map(|piece| piece.bytes.len()).sum();
     }
 
     pub fn missing_on_screen(&self, frame: &Frame, canvas: &Canvas) -> Vec<PieceId> {
@@ -122,7 +137,12 @@ impl Pieces {
     }
 
     fn find(&self, window: Window, path: &Arc<str>) -> impl Iterator<Item = Option<&Arc<[u8]>>> {
-        window.pieces(path).map(|id| self.here.get(&id))
+        let need = self.next_need();
+        window.pieces(path).map(move |id| {
+            let piece = self.here.get(&id)?;
+            piece.last_needed.set(need);
+            Some(&piece.bytes)
+        })
     }
 
     fn count_if_covered(&self, frame: &Frame, canvas: &Canvas) -> Option<usize> {
@@ -132,17 +152,17 @@ impl Pieces {
         (is_whole || self.find(WHOLE_WORLD, &frame.path).all(|piece| piece.is_some())).then_some(count)
     }
 
-    pub fn count_if_all_covered(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<usize> {
+    pub fn count_if_all_covered(&self, frames: &[(Frame, f32)], canvas: &Canvas) -> Option<usize> {
         let counts = frames.iter().map(|(frame, _)| self.count_if_covered(frame, canvas));
         counts.sum::<Option<usize>>().filter(|_| !frames.is_empty())
     }
 
-    pub fn gather(&self, frames: &[(&Frame, f32)], canvas: &Canvas) -> Option<PackedMoment> {
+    pub fn gather(&self, frames: &[(Frame, f32)], canvas: &Canvas) -> Option<PackedMoment> {
         self.count_if_all_covered(frames, canvas)?;
-        let part = |&(frame, weight): &(&Frame, f32)| {
+        let part = |(frame, weight): &(Frame, f32)| {
             let window = Window::of_frame(frame, canvas);
             let find = |window| self.find(window, &frame.path).map(|piece| piece.cloned()).collect();
-            (Part { path: frame.path.clone(), window, pieces: find(window), world: find(WHOLE_WORLD) }, weight)
+            (Part { path: frame.path.clone(), window, pieces: find(window), world: find(WHOLE_WORLD) }, *weight)
         };
         Some(PackedMoment(frames.iter().map(part).collect()))
     }
@@ -176,7 +196,8 @@ impl Pieces {
                 let shared_by_all_frames = webp::pack_gray(SIDE, SIDE * phases.len(), &pixels);
                 for path in index.paths(element) {
                     let id = PieceId { path, level: 0, x: x as u16, y: 0 };
-                    pieces.here.insert(id, shared_by_all_frames.clone());
+                    let piece = pieces.needed_just_now(shared_by_all_frames.clone());
+                    pieces.here.insert(id, piece);
                 }
             }
         }
@@ -317,6 +338,8 @@ impl Fields {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::weather::By;
+    use crate::map::world::View;
 
     const BRITAIN: DegreesAround = DegreesAround { west: -12.0, north: 60.0, east: 4.0, south: 48.0 };
 
@@ -360,6 +383,25 @@ mod tests {
         };
         assert!((west(vec![Some(piece(200)), None]) - 200.0).abs() < 0.5);
         assert!((west(vec![None, Some(piece(200))]) - 90.0).abs() < 1.5);
+    }
+
+    #[test]
+    fn the_piece_not_needed_for_longest_makes_room_for_a_new_one() {
+        let half_of_all_that_is_kept: Arc<[u8]> = vec![0; MOST_BYTES_KEPT / 2].into();
+        let frame = |path: &str| Frame { time: 0, path: path.into(), finest_level: 0, is_seen: true, by: By::Noaa };
+        let mut pieces = Pieces::default();
+        let bring = |pieces: &mut Pieces, path: &str| {
+            let id = PieceId { path: path.into(), level: 0, x: 0, y: 0 };
+            pieces.insert(id, half_of_all_that_is_kept.clone());
+        };
+        let is_here = |pieces: &Pieces, path: &str| pieces.here.keys().any(|id| *id.path == *path);
+        bring(&mut pieces, "shown");
+        bring(&mut pieces, "passed by");
+        let canvas = Canvas { view: View { center: [0.5; 2], zoom: 100.0 }, size: [100.0; 2], scale: 1.0 };
+        pieces.count_if_all_covered(&[(frame("shown"), 1.0)], &canvas);
+        bring(&mut pieces, "new");
+        assert_eq!(["shown", "passed by", "new"].map(|path| is_here(&pieces, path)), [true, false, true]);
+        assert_eq!(pieces.bytes, MOST_BYTES_KEPT);
     }
 
     #[test]

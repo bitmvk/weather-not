@@ -1,5 +1,5 @@
-use super::Choice;
 use super::painter::ATLAS_CANVAS;
+use super::{Choice, IsPageNew};
 use crate::map::world::{Canvas, View};
 use crate::map::{
     Element, Fetched, Fields, Frame, Index, Layers, PieceId, Pieces, Style, Tile, TileId, Tiles, fetch_pieces,
@@ -19,6 +19,13 @@ struct OnTheWay {
     list: bool,
     pieces: Vec<Vec<PieceId>>,
     tiles: HashSet<TileId>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reading {
+    pub element: Element,
+    pub time: UnixSeconds,
+    pub frames: Vec<(Frame, f32)>,
 }
 
 #[derive(Default)]
@@ -47,9 +54,12 @@ impl Stock {
         *list || !pieces.is_empty() || !tiles.is_empty()
     }
 
-    pub fn count_if_covered(&self, elements: &[Element], time: UnixSeconds, canvas: &Canvas) -> Option<usize> {
-        let frames: Vec<_> = elements.iter().flat_map(|&element| self.index.times(element).around(time)).collect();
-        self.pieces.count_if_all_covered(&frames, canvas)
+    pub fn reading(&self, element: Element, time: UnixSeconds) -> Reading {
+        Reading { element, time, frames: self.index.times(element).around(time) }
+    }
+
+    pub fn count_if_covered(&self, readings: &[Reading], canvas: &Canvas) -> Option<usize> {
+        readings.iter().map(|reading| self.pieces.count_if_all_covered(&reading.frames, canvas)).sum()
     }
 }
 
@@ -125,7 +135,7 @@ impl super::Map {
         own.chain(self.extras(layers, time))
     }
 
-    fn frames(&self, element: Element, time: UnixSeconds) -> impl Iterator<Item = &Frame> {
+    fn frames(&self, element: Element, time: UnixSeconds) -> impl Iterator<Item = Frame> + use<> {
         self.stock.index.times(element).around(time).into_iter().map(|(frame, _)| frame)
     }
 
@@ -135,9 +145,9 @@ impl super::Map {
         self.elements(layers, time).all(|(element, time)| {
             self.frames(element, time).all(|frame| {
                 let is_here_from_afar =
-                    !self.is_seen_from_afar(element) || pieces.missing_of_the_world(frame).is_empty();
+                    !self.is_seen_from_afar(element) || pieces.missing_of_the_world(&frame).is_empty();
                 let is_only_passing_by = !self.is_settled();
-                is_here_from_afar && (is_only_passing_by || pieces.missing_on_screen(frame, &canvas).is_empty())
+                is_here_from_afar && (is_only_passing_by || pieces.missing_on_screen(&frame, &canvas).is_empty())
             })
         })
     }
@@ -165,8 +175,8 @@ impl super::Map {
                 let from_afar = time_from_afar(element, at).filter(|_| is_playing || t == time);
                 let of_the_world = from_afar.into_iter().flat_map(|at| self.frames(element, at));
                 let on_screen = self.is_settled().then(|| self.frames(element, at)).into_iter().flatten();
-                let of_the_world = of_the_world.map(|frame| pieces.missing_of_the_world(frame));
-                let on_screen = on_screen.map(|frame| pieces.missing_on_screen(frame, &canvas));
+                let of_the_world = of_the_world.map(|frame| pieces.missing_of_the_world(&frame));
+                let on_screen = on_screen.map(|frame| pieces.missing_on_screen(&frame, &canvas));
                 of_the_world.chain(on_screen).find_map(|mut missing| {
                     missing.retain(|id| !on_the_way.iter().flatten().any(|coming| coming == id));
                     (!missing.is_empty()).then_some(missing)
@@ -182,12 +192,11 @@ impl State {
         &self,
         name: &str,
         work: impl FnOnce() -> T + Send + 'static,
-        then: impl FnOnce(&mut State, T, &mut Tx) + Send + 'static,
+        then: impl FnOnce(&mut State, T, &mut Tx) -> IsPageNew + Send + 'static,
     ) -> bool {
         self.in_background(name, work, |s, result, tx| {
-            then(s, result, tx);
-            s.tend_map();
-            tx.retained_only(s.map.region.token());
+            let is_page_new = then(s, result, tx);
+            s.show_the_map_after(is_page_new, tx);
         })
     }
 
@@ -201,13 +210,11 @@ impl State {
             let stock = &mut s.map.stock;
             stock.on_the_way.list = false;
             match index {
-                Ok(index) => {
-                    stock.pieces.keep_listed(&index);
-                    (stock.index, stock.listed_at) = (index, Some(s.now));
-                }
+                Ok(index) => (stock.index, stock.listed_at) = (index, Some(s.now)),
                 Err(_) if stock.listed_at.is_some() => stock.listed_at = Some(s.now),
                 Err(error) => s.map.failed = Some(error),
             }
+            IsPageNew(true)
         });
         self.map.stock.on_the_way.list = has_started;
     }
@@ -219,6 +226,7 @@ impl State {
             let has_started = self.in_background_for_the_map("map weather", work, |s, (fetched, ids), _| {
                 s.map.stock.on_the_way.pieces.retain(|coming| *coming != ids);
                 s.map.store(fetched, s.now);
+                IsPageNew(true)
             });
             if !has_started {
                 break;
@@ -229,11 +237,7 @@ impl State {
 
     fn take_in_a_tile(&mut self, id: TileId, tile: Result<Tile, Error>, tx: &mut Tx) {
         self.map.take_in(id, tile, self.map_style());
-        if self.tend_map() || self.map.failed.is_some() {
-            tx.retained_only(self.map.region.token());
-        } else {
-            tx.live_only();
-        }
+        self.show_the_map_after(IsPageNew(self.map.failed.is_some()), tx);
     }
 
     pub(super) fn ask_for_tiles(&mut self, style: Style) {
@@ -329,7 +333,7 @@ mod tests {
             assert!(s.map.can_play(choice.layers, next));
             let from_afar = s.map.time_of_the_wind_from_afar(time);
             let frame = s.map.frames(Element::Wind, from_afar).next().expect("a frame");
-            let of_the_world = s.map.stock.pieces.missing_of_the_world(frame);
+            let of_the_world = s.map.stock.pieces.missing_of_the_world(&frame);
             assert_eq!(s.map.next_pieces(choice), Some(of_the_world));
         });
     }

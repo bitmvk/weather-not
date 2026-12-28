@@ -1,5 +1,5 @@
 use super::camera::Camera;
-use super::marks::{FROM_A_TOWN_TO_ITS_NAME, Inks, dot, pinned, write_a_name_and_a_number};
+use super::marks::{Dot, FROM_A_TOWN_TO_ITS_NAME, Inks, pinned, write_a_name_and_a_number};
 use crate::map::look::{Lettering, StandsOut};
 use crate::map::world::{Canvas, EVERY_COPY_IN_REACH};
 use crate::map::{Town, towns_from_the_largest};
@@ -162,7 +162,7 @@ impl<'a> Signpost<'a> {
     }
 
     fn place_on_screen(&self, sign: &Sign) -> [f32; 2] {
-        self.camera.from_page_to_screen(self.camera.place_of_this_copy_on_page(sign.town.at))
+        self.camera.on_screen_from_page(self.camera.place_of_this_copy_on_page(sign.town.at))
     }
 
     fn runs_under_the_tape(&self, sign: &Sign) -> bool {
@@ -190,10 +190,9 @@ impl<'a> Sign<'a> {
         } else {
             words.absolute(FROM_A_TOWN_TO_ITS_NAME, -9.0)
         };
-        pinned(camera.place_of_this_copy_on_page(self.town.at))
+        let dots = [Dot::new(6.0, letters.around.alpha(0.5)), Dot::new(4.0, letters.ink)];
+        pinned(camera.place_of_this_copy_on_page(self.town.at), &dots)
             .key(format!("town {} {:.4}", self.town.name, self.town.at[0]))
-            .child(dot(6.0, letters.around.alpha(0.5)))
-            .child(dot(4.0, letters.ink))
             .child(words)
     }
 }

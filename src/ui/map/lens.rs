@@ -6,9 +6,6 @@ use crate::map::look::Lens;
 use crate::map::world::Canvas;
 use crate::ui::palette::Rgb;
 use crate::ui::shader::Parameters;
-use rune::{ElementShader, Live};
-
-pub const WIDTH_OF_A_HALF: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pattern {
@@ -60,92 +57,29 @@ impl Place {
     }
 }
 
-struct LivePlace {
-    corner: [Live<f32>; 2],
-    size: [Live<f32>; 2],
-}
-
-impl LivePlace {
-    fn new() -> LivePlace {
-        let still = || [Live::new(0.0), Live::new(0.0)];
-        LivePlace { corner: still(), size: still() }
-    }
-
-    fn snap(&self, Place { corner, size }: Place) {
-        snap_both(&self.corner, corner);
-        snap_both(&self.size, size);
-    }
-}
-
-pub struct Eyepiece {
-    pub offset_of_a_half: Live<[f32; 2]>,
-    zoom: Live<f32>,
-    grown: Live<f32>,
-    at_the_corner: [Live<f32>; 2],
-    at_the_corner_once_twice_as_fine: [Live<f32>; 2],
-    becomes_twice_as_fine: Live<f32>,
-    weather: LivePlace,
-    world: LivePlace,
-}
-
-impl Default for Eyepiece {
-    fn default() -> Eyepiece {
-        let still = || Live::new(0.0);
-        Eyepiece {
-            offset_of_a_half: Live::new([0.0; 2]),
-            zoom: still(),
-            grown: still(),
-            at_the_corner: [still(), still()],
-            at_the_corner_once_twice_as_fine: [still(), still()],
-            becomes_twice_as_fine: still(),
-            weather: LivePlace::new(),
-            world: LivePlace::new(),
-        }
-    }
-}
-
-fn snap_both(lives: &[Live<f32>; 2], values: [f32; 2]) {
-    for (live, value) in lives.iter().zip(values) {
-        live.snap(value);
-    }
-}
-
-impl Eyepiece {
-    pub fn follow(&self, camera: &Camera, weather: Option<&Canvas>) {
-        let pattern = Pattern::under(camera);
-        let [across, down] = camera.offset.get();
-        self.offset_of_a_half.snap([across * WIDTH_OF_A_HALF, down]);
-        self.zoom.snap(camera.view.zoom as f32);
-        self.grown.snap(pattern.grown);
-        snap_both(&self.at_the_corner, pattern.at_the_corner);
-        snap_both(&self.at_the_corner_once_twice_as_fine, pattern.at_the_corner_once_twice_as_fine);
-        self.becomes_twice_as_fine.snap(pattern.becomes_twice_as_fine);
-        self.weather.snap(weather.map(|canvas| Place::on_the_screen(camera, canvas)).unwrap_or_default());
-        self.world.snap(Place::on_the_screen(camera, &ATLAS_CANVAS));
-    }
-
-    pub fn seen_through(&self, lens: &'static Lens, space_past_the_poles: Rgb) -> ElementShader {
-        let streets = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR;
-        let parameters = Parameters::default()
-            .with_live("ZOOM", &self.zoom)
-            .with_live("GROWN", &self.grown)
-            .with_live("LEFT_OF_THE_PATTERN", &self.at_the_corner[0])
-            .with_live("TOP_OF_THE_PATTERN", &self.at_the_corner[1])
-            .with_live("LEFT_ONCE_TWICE_AS_FINE", &self.at_the_corner_once_twice_as_fine[0])
-            .with_live("TOP_ONCE_TWICE_AS_FINE", &self.at_the_corner_once_twice_as_fine[1])
-            .with_live("BECOMES_TWICE_AS_FINE", &self.becomes_twice_as_fine)
-            .with_live("LEFT_OF_THE_WEATHER", &self.weather.corner[0])
-            .with_live("TOP_OF_THE_WEATHER", &self.weather.corner[1])
-            .with_live("WIDTH_OF_THE_WEATHER", &self.weather.size[0])
-            .with_live("HEIGHT_OF_THE_WEATHER", &self.weather.size[1])
-            .with_live("LEFT_OF_THE_WORLD", &self.world.corner[0])
-            .with_live("TOP_OF_THE_WORLD", &self.world.corner[1])
-            .with("ZOOMS_WHERE_STREETS_APPEAR", &[streets.start as f32, streets.end as f32])
-            .with("SPACE_PAST_THE_POLES", &space_past_the_poles.0);
-        let parameters = lens.colors.iter().fold(parameters, |all, (name, color)| all.with(name, &color.0));
-        let parameters = lens.numbers.iter().fold(parameters, |all, (name, number)| all.with(name, &[*number]));
-        parameters.of(lens.source).hide_while_compiling()
-    }
+pub fn parameters(
+    lens: &'static Lens,
+    space_past_the_poles: Rgb,
+    camera: &Camera,
+    weather: Option<&Canvas>,
+) -> Parameters {
+    let pattern = Pattern::under(camera);
+    let weather = weather.map(|canvas| Place::on_the_screen(camera, canvas)).unwrap_or_default();
+    let world = Place::on_the_screen(camera, &ATLAS_CANVAS);
+    let streets = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR;
+    let parameters = Parameters::default()
+        .with("ZOOM", &[camera.view.zoom as f32])
+        .with("GROWN", &[pattern.grown])
+        .with("CORNER_OF_THE_PATTERN", &pattern.at_the_corner)
+        .with("CORNER_ONCE_TWICE_AS_FINE", &pattern.at_the_corner_once_twice_as_fine)
+        .with("BECOMES_TWICE_AS_FINE", &[pattern.becomes_twice_as_fine])
+        .with("CORNER_OF_THE_WEATHER", &weather.corner)
+        .with("SIZE_OF_THE_WEATHER", &weather.size)
+        .with("CORNER_OF_THE_WORLD", &world.corner)
+        .with("ZOOMS_WHERE_STREETS_APPEAR", &[streets.start as f32, streets.end as f32])
+        .with("SPACE_PAST_THE_POLES", &space_past_the_poles.0);
+    let parameters = lens.colors.iter().fold(parameters, |all, (name, color)| all.with(name, &color.0));
+    lens.numbers.iter().fold(parameters, |all, (name, number)| all.with(name, &[*number]))
 }
 
 #[cfg(test)]
