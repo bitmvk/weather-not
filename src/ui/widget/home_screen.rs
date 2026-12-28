@@ -1,10 +1,10 @@
 use super::{Kind, Painter, Phone, Picture, PictureSize, Placed, Spot, Widget};
 use crate::appearance::Appearance;
-use crate::barry::{Briefing, Level};
+use crate::barry::Level;
 use crate::place::Place;
 use crate::store::{self, Settings};
 use crate::ui::design;
-use crate::ui::desk::Desk;
+use crate::ui::desk::{Desk, News};
 use crate::ui::failures::Failures;
 use crate::units::UnixSeconds;
 use crate::weather::{FORECAST_GETS_STALE_AFTER, Forecast, Source};
@@ -115,8 +115,6 @@ pub fn fetch_what_is_due_blocking() {
 #[serde(default)]
 struct Notes {
     desk: Desk,
-    #[serde(rename = "level")]
-    wrote_at: Option<Level>,
     shown: Option<(Place, Source)>,
 }
 
@@ -196,15 +194,8 @@ impl HomeScreen {
 
     fn update(&self, notes: &mut Notes, showing: &Showing, level: Level, spot: &Spot) -> bool {
         let known = showing.place.as_ref().zip(showing.forecast.as_deref());
-        let briefing = known.map(|(place, f)| Briefing::new(f, place, self.settings.units(), self.now));
-        let has_no_story_to_stick_to = briefing.is_none();
-        let is_news = has_no_story_to_stick_to || briefing != notes.desk.briefing || notes.wrote_at != Some(level);
-        if is_news {
-            let error = self.wanted(spot).and_then(|place| self.failures.of(place, self.settings.source));
-            notes.desk.briefing = briefing;
-            notes.desk.write(level, error);
-            notes.wrote_at = Some(level);
-        }
+        let failure = self.wanted(spot).and_then(|place| self.failures.of(place, self.settings.source));
+        let is_news = notes.desk.keep_up(News::about(known, failure, self.settings.units(), self.now, level));
         let shown = known.map(|(place, forecast)| (place.clone(), forecast.source));
         let shows_something_else = shown != notes.shown;
         notes.shown = shown;
@@ -286,12 +277,9 @@ mod tests {
         home.now += 6 * HOUR;
         assert!(update(&home, &mut notes, Level::Drunk));
         assert!(!update(&home, &mut notes, Level::Drunk));
-        let read: Notes = serde_json::from_str(&serde_json::to_string(&notes).unwrap()).unwrap();
-        assert_eq!(
-            (read.desk.briefing, read.desk.script),
-            (notes.desk.briefing, notes.desk.script),
-            "lost in the file"
-        );
+        let mut read: Notes = serde_json::from_str(&serde_json::to_string(&notes).unwrap()).unwrap();
+        assert_eq!(read.desk.script, notes.desk.script, "lost in the file");
+        assert!(!update(&home, &mut read, Level::Drunk), "what it wrote for is lost in the file");
     }
 
     #[test]

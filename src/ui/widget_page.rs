@@ -1,10 +1,10 @@
 use super::app::State;
 use super::bar;
-use super::desk::Desk;
+use super::desk::{Desk, News};
 use super::palette::{Rgb, rgb};
 use super::theme::Theme;
 use super::widget::{Choice, Kind, Phone, Spot, Widget};
-use crate::barry::{Briefing, Level, SplitMix64};
+use crate::barry::{Level, SplitMix64};
 use crate::shown::Fact;
 use rune::{Cx, El, col, el, row};
 use std::f32::consts::PI;
@@ -102,10 +102,9 @@ fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {
     let forecast = place.as_ref().and_then(|place| s.forecast_for(place)).cloned();
     let error = place.as_ref().and_then(|place| s.failures.of(place, s.settings.source));
     let always_the_same_words = SplitMix64(7);
-    let mut desk = Desk { hand: id.unsigned_abs() as usize, random: always_the_same_words, ..Desk::default() };
+    let mut desk = Desk::in_the_hand(id.unsigned_abs() as usize, always_the_same_words);
     let known = place.as_ref().zip(forecast.as_deref());
-    desk.briefing = known.map(|(place, f)| Briefing::new(f, place, s.units(), s.now));
-    desk.write(choice.level.unwrap_or(s.level()), error);
+    desk.keep_up(News::about(known, error, s.units(), s.now, choice.level.unwrap_or(s.level())));
     Widget {
         design: s.design(),
         always_print: s.settings.always_print,

@@ -99,7 +99,6 @@ impl State {
         if let Some(place) = place::nearest_built_in_town(lat, lon) {
             *old = place;
             self.settings.save();
-            self.brief();
             self.refresh(false);
             self.hide_a_stale_forecast_behind_an_ad_break();
         }

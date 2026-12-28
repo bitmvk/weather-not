@@ -142,11 +142,8 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
     let mut state = super::app::State::new(None, crate::store::Settings::default());
     let (_, set) = super::demo::SCENES.iter().find(|(name, _)| *name == scene)?;
     set(&mut state);
-    let hand_the_scene_is_made_for = state.desk.hand;
-    if let Some(level) = choice.level {
-        state.desk.write(level, None);
-        state.desk.hand = hand_the_scene_is_made_for;
-    }
+    state.settings.level = choice.level.unwrap_or(state.settings.level);
+    state.keep_barry_up();
     Some(Widget {
         design: super::design::find_or_first(design_id),
         always_print: state.settings.always_print,

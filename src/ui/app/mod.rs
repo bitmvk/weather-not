@@ -11,21 +11,21 @@ pub use search::{Found, Search};
 use super::design::slide::Bubble;
 use super::design::small_pictures::{SmallPictures, Subject};
 use super::design::{ascii, classic, grouped, ink, one_ui, pixel, shadow_box, split_flap};
-use super::desk::{self, Desk};
+use super::desk::{self, Desk, News};
 use super::failures::Failures;
 use super::hand::Hand;
 use super::map::Map;
 use super::sky::Look;
 use super::widget::{self, Placed};
 use crate::appearance::{self, Appearance, LightOrDark};
-use crate::barry::{Briefing, Level};
+use crate::barry::Level;
 use crate::net::Error;
 use crate::place::Place;
 use crate::shown::{FactsToShow, PlaceForFacts};
 use crate::store::Settings;
 use crate::ui::what_is_shown::HeldFact;
 use crate::units::{SetOfUnits, Units, UnitsChosenOneByOne, UnixSeconds};
-use crate::weather::{Forecast, HOUR, MINUTE};
+use crate::weather::{Forecast, HOUR, MINUTE, Source};
 use rune::{AppHandle, TextEdit, Tx};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -79,6 +79,7 @@ pub struct State {
     pub ad: Option<AdBreak>,
 
     pub desk: Desk,
+    news_is_made_from: Option<WhatTheNewsIsMadeFrom>,
 
     pub hour: Option<UnixSeconds>,
     hour_to_open: Option<UnixSeconds>,
@@ -117,6 +118,7 @@ impl State {
             failures: Failures::default(),
             ad: None,
             desk: Desk::default(),
+            news_is_made_from: None,
             hour: None,
             hour_to_open: None,
             bubble: Bubble::default(),
@@ -138,7 +140,7 @@ impl State {
             settings,
         };
         state.load_forecasts_that_a_widget_updated();
-        state.brief();
+        state.keep_barry_up();
         state.hide_a_stale_forecast_behind_an_ad_break();
         state
     }
@@ -212,32 +214,31 @@ impl State {
         Some(Look::over(place, self.forecast()?, self.now))
     }
 
-    fn briefing(&self) -> Option<Briefing> {
-        Some(Briefing::new(self.forecast()?, self.place()?, self.units(), self.now))
-    }
-
-    fn brief(&mut self) {
-        self.desk.briefing = self.briefing();
-        self.write();
-    }
-
-    fn rebrief(&mut self) {
-        let fresh = self.briefing();
-        if fresh.is_some() && fresh != self.desk.briefing {
-            self.desk.briefing = fresh;
-            self.write();
+    fn what_the_news_is_made_from(&self) -> WhatTheNewsIsMadeFrom {
+        let forecast = self.place().zip(self.forecast()).map(|(place, f)| (place.key(), f.source, f.fetched));
+        WhatTheNewsIsMadeFrom {
+            failure: forecast.is_none().then(|| self.error().cloned()).flatten(),
+            forecast,
+            units: self.units(),
+            hour: self.now / HOUR,
+            level: self.level(),
         }
     }
 
-    fn write(&mut self) {
-        let error = self.error().cloned();
-        self.desk.write(self.settings.level, error.as_ref());
+    pub(in crate::ui) fn keep_barry_up(&mut self) -> bool {
+        let made_from = self.what_the_news_is_made_from();
+        if self.news_is_made_from.as_ref() == Some(&made_from) {
+            return false;
+        }
+        self.news_is_made_from = Some(made_from);
+        let known = self.place().zip(self.forecast().map(Rc::as_ref));
+        let news = News::about(known, self.error(), self.units(), self.now, self.level());
+        self.desk.keep_up(news)
     }
 
     pub fn set_level(&mut self, level: Level) {
         self.settings.level = level;
         self.settings.save();
-        self.write();
     }
 
     pub fn set_print(&mut self, on: bool) {
@@ -275,13 +276,11 @@ impl State {
     pub fn use_the_set_of_units(&mut self, set: SetOfUnits) {
         self.settings.use_the_set(set);
         self.settings.save();
-        self.brief();
     }
 
     pub fn set_units(&mut self, units: Units) {
         self.settings.units_chosen_one_by_one = UnitsChosenOneByOne::that_turn(self.settings.set_of_units, units);
         self.settings.save();
-        self.brief();
     }
 
     pub fn show_facts(&mut self, place: PlaceForFacts, facts: FactsToShow) {
@@ -299,7 +298,6 @@ impl State {
         self.step = None;
         self.settings.onboarded = true;
         self.settings.save();
-        self.write();
         self.refresh(false);
         self.hide_a_stale_forecast_behind_an_ad_break();
     }
@@ -310,7 +308,8 @@ impl State {
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
         self.forget_small_pictures_out_of_sight();
-        self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx)
+        let has_moved = self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx);
+        has_moved | self.keep_barry_up()
     }
 
     fn forget_small_pictures_out_of_sight(&mut self) {
@@ -342,7 +341,6 @@ impl State {
         self.now = now;
         if hour_passed {
             self.hour = None;
-            self.rebrief();
         }
         self.refresh(false);
         self.tend_map();
@@ -369,7 +367,7 @@ impl State {
         self.settings.places.clear();
         self.add_sample(place, forecast);
         self.settings.current = 0;
-        self.brief();
+        self.keep_barry_up();
         self.desk.hand = hand;
     }
 
@@ -383,8 +381,17 @@ impl State {
         if let Some(place) = self.place().cloned() {
             self.failures.note(&place, self.settings.source, Error::Offline("not asked".into()));
         }
-        self.brief();
+        self.keep_barry_up();
     }
+}
+
+#[derive(PartialEq)]
+struct WhatTheNewsIsMadeFrom {
+    forecast: Option<(String, Source, UnixSeconds)>,
+    failure: Option<Error>,
+    units: Units,
+    hour: i64,
+    level: Level,
 }
 
 fn unix_time() -> UnixSeconds {
@@ -433,6 +440,19 @@ mod tests {
             forecast.fetched = s.now;
             s.on_fetched(&place, s.settings.source, Ok(forecast));
         });
+    }
+
+    #[test]
+    fn barry_writes_again_only_for_another_level_and_not_for_the_one_he_wrote_at() {
+        let mut state = State::new(None, Settings::default());
+        demo::SCENES.iter().find(|(name, _)| *name == "rain").unwrap().1(&mut state);
+        let (written, level) = (state.desk.writing, state.level());
+        state.set_level(level);
+        assert!(!state.keep_barry_up());
+        assert_eq!(state.desk.writing, written);
+        state.set_level(Level::ALL.into_iter().find(|&other| other != level).unwrap());
+        assert!(state.keep_barry_up());
+        assert_ne!(state.desk.writing, written);
     }
 
     #[test]

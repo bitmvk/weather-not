@@ -1,12 +1,47 @@
 use super::hand::{HANDS, Hand, PRINT};
 use crate::barry::{Briefing, Facts, Level, SplitMix64, Spoken, lines};
 use crate::net::Error;
+use crate::place::Place;
+use crate::units::{Units, UnixSeconds};
+use crate::weather::Forecast;
 use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Story {
+    Weather(Briefing),
+    Loading,
+    NotCovered,
+    Offline,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct News {
+    pub story: Story,
+    pub level: Level,
+}
+
+impl News {
+    pub fn about(
+        known: Option<(&Place, &Forecast)>,
+        failure: Option<&Error>,
+        units: Units,
+        time: UnixSeconds,
+        level: Level,
+    ) -> News {
+        let story = match (known, failure) {
+            (Some((place, forecast)), _) => Story::Weather(Briefing::new(forecast, place, units, time)),
+            (None, None) => Story::Loading,
+            (None, Some(Error::NotCovered)) => Story::NotCovered,
+            (None, Some(_)) => Story::Offline,
+        };
+        News { story, level }
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Desk {
-    pub briefing: Option<Briefing>,
+    news: Option<News>,
     pub script: Spoken,
     pub hand: usize,
     pub writing: u64,
@@ -17,26 +52,34 @@ pub struct Desk {
 impl Default for Desk {
     fn default() -> Desk {
         let mut random = SplitMix64::seeded_by_the_clock();
-        let hand = random.below(HANDS.len());
-        Desk { briefing: None, script: Spoken::default(), hand, writing: 1, random }
+        Desk::in_the_hand(random.below(HANDS.len()), random)
     }
 }
 
 impl Desk {
-    pub fn write(&mut self, level: Level, error: Option<&Error>) {
-        self.script = match &self.briefing {
-            Some(briefing) => briefing.headline(level, &self.script.head, &mut self.random),
-            None => {
-                let sayings = match error {
-                    None => lines::LOADING,
-                    Some(Error::NotCovered) => lines::NOT_COVERED,
-                    Some(_) => lines::OFFLINE,
-                };
-                let first = sayings.at(level).next().and_then(|saying| saying.fill(&Facts::default()));
-                first.unwrap_or_default()
-            }
-        };
+    pub fn in_the_hand(hand: usize, random: SplitMix64) -> Desk {
+        Desk { news: None, script: Spoken::default(), hand, writing: 1, random }
+    }
+
+    pub fn keep_up(&mut self, news: News) -> bool {
+        if self.news.as_ref() == Some(&news) {
+            return false;
+        }
+        self.script = self.words_about(&news);
+        self.news = Some(news);
         self.change_hand();
+        true
+    }
+
+    fn words_about(&mut self, News { story, level }: &News) -> Spoken {
+        let sayings = match story {
+            Story::Weather(briefing) => return briefing.headline(*level, &self.script.head, &mut self.random),
+            Story::Loading => lines::LOADING,
+            Story::NotCovered => lines::NOT_COVERED,
+            Story::Offline => lines::OFFLINE,
+        };
+        let first = sayings.at(*level).next().and_then(|saying| saying.fill(&Facts::default()));
+        first.unwrap_or_default()
     }
 
     pub fn change_hand(&mut self) {

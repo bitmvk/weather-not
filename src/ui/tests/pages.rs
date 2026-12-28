@@ -89,10 +89,11 @@ fn a_day_opens_its_own_page_and_steps_to_others() {
 fn swiping_the_forecast_presses_nothing() {
     for (x, from) in [(180.0, 200.0), (180.0, 420.0), (180.0, 757.0), (42.0, 757.0), (318.0, 757.0)] {
         let mut rt = open("rain");
+        let written = rt.state.desk.writing;
         swipe(&mut rt, x, from, from - 200.0);
         wait(&mut rt, 60);
         let s = &rt.state;
-        assert!(s.pages.is_empty() && !s.cities_open && s.desk.writing == 3, "pressed something at {x}, {from}");
+        assert!(s.pages.is_empty() && !s.cities_open && s.desk.writing == written, "pressed something at {x}, {from}");
     }
 }
 

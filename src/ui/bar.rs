@@ -100,7 +100,7 @@ fn keep_taps_from_the_veil(_: &mut State) {}
 
 fn saved(s: &State, t: &Theme) -> El {
     let rows = s.settings.places.iter().enumerate().map(|(i, place)| {
-        let line = glance(s, place).unwrap_or_else(|| place.area.clone());
+        let line = glance(s, i, place).unwrap_or_else(|| place.area.clone());
         let temp = s.forecast_for(place).map_or(String::new(), |forecast| s.units().temp(forecast.at(s.now).temp));
         let name = row()
             .gap(6.0)
@@ -148,10 +148,13 @@ fn saved(s: &State, t: &Theme) -> El {
     col().w_full().gap(4.0).children(rows).children((!follows).then(|| locate_button(s, t)))
 }
 
-fn glance(s: &State, place: &Place) -> Option<String> {
+fn glance(s: &State, index: usize, place: &Place) -> Option<String> {
     let forecast = s.forecast_for(place)?;
     if let Some(alert) = forecast.severe_warning() {
         return Some(alert.title.clone());
+    }
+    if index == s.settings.current {
+        return Some(s.desk.script.head.join(" "));
     }
     let briefing = Briefing::new(forecast, place, s.units(), s.now);
     let hour = (s.now / HOUR) as u64;
@@ -191,4 +194,17 @@ pub fn found(s: &State, t: &Theme, on_pick: impl Fn(&mut State, Place) + Copy + 
             .child(t.on_one_line_if_letters_are_small(t.print(&place.area, 14.0, 400.0, t.soft_ink(0.75)).w_full()))
     });
     col().w_full().children(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::open;
+
+    #[test]
+    fn the_city_list_gives_the_city_on_the_screen_the_line_of_its_home_screen() {
+        let rt = open("cities");
+        let line = rt.state.desk.script.head.join(" ");
+        let words: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text).collect();
+        assert_eq!(words.iter().filter(|text| **text == line).count(), 1, "{line} is not once in {words:?}");
+    }
 }

@@ -50,7 +50,6 @@ impl State {
     pub(super) fn show_other_weather(&mut self) {
         (self.hour, self.hour_to_open) = (None, None);
         self.forget_the_error();
-        self.brief();
         self.refresh(false);
         self.ad = None;
         self.hide_a_stale_forecast_behind_an_ad_break();
@@ -77,7 +76,6 @@ impl State {
         }
         if !self.frozen && self.load_forecasts_that_a_widget_updated() {
             self.forget_the_error();
-            self.rebrief();
         }
         let seconds_to_keep =
             if someone_asked { FORECAST_IS_KEPT_WHEN_SOMEONE_ASKS_FOR } else { FORECAST_GETS_STALE_AFTER };
@@ -124,16 +122,8 @@ impl State {
                 if widgets_need_the_old_location_no_more {
                     store::delete_forecasts_nobody_shows(&self.settings);
                 }
-                if self.is_on_screen(place) {
-                    self.rebrief();
-                }
             }
-            Err(error) => {
-                self.failures.note(place, source, error);
-                if self.is_on_screen(place) && self.desk.briefing.is_none() {
-                    self.write();
-                }
-            }
+            Err(error) => self.failures.note(place, source, error),
         }
         self.end_the_ad_break_if_nothing_is_on_its_way();
     }
