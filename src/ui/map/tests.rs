@@ -525,7 +525,10 @@ fn every_map_has_its_own_choices() {
     rt.update(|s, tx| s.pick_kind(Kind::FeelsLike, tx));
     wait(&mut rt, 30);
     assert_eq!((tops(&rt, "grid").len(), tops(&rt, "Type").len()), (1, 1));
-    let extras = |rt: &Runtime<State>| rt.state.map.extras(rt.state.settings.map_layers, rt.state.now).len();
+    let extras = |rt: &Runtime<State>| {
+        let (map, layers) = (&rt.state.map, rt.state.settings.map_layers);
+        map.extras(painter::On::Picture, map.kind, layers, rt.state.now).count()
+    };
     assert_eq!(extras(&rt), 0, "clouds of the rain map");
     press(&mut rt, "switch Clouds");
     press(&mut rt, "switch Wind");

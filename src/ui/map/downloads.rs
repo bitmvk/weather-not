@@ -1,4 +1,5 @@
-use super::painter::ATLAS_CANVAS;
+use super::painter::{ATLAS_CANVAS, On};
+use super::readings::{Play, WantedReading};
 use super::{Choice, IsPageNew};
 use crate::map::world::{Canvas, View};
 use crate::map::{
@@ -7,7 +8,7 @@ use crate::map::{
 use crate::net::Error;
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
-use crate::weather::{HOUR, MINUTE};
+use crate::weather::MINUTE;
 use rune::Tx;
 use std::collections::HashSet;
 
@@ -116,40 +117,29 @@ impl super::Map {
         }
     }
 
-    pub(super) fn is_seen_from_afar(&self, element: Element) -> bool {
-        element == Element::Clouds || self.kind.made_of().contains(&element)
-    }
-
     fn is_settled(&self) -> bool {
         !self.fingers.are_zooming && !self.camera.is_moving()
-    }
-
-    pub(super) fn time_of_the_wind_from_afar(&self, time: UnixSeconds) -> UnixSeconds {
-        const RARELY_AS_IT_IS_LARGE: i64 = 12 * HOUR;
-        let nearest = (time + RARELY_AS_IT_IS_LARGE / 2).div_euclid(RARELY_AS_IT_IS_LARGE) * RARELY_AS_IT_IS_LARGE;
-        self.stock.index.times(Element::Wind).stop_near(nearest)
-    }
-
-    fn elements(&self, layers: Layers, time: UnixSeconds) -> impl Iterator<Item = (Element, UnixSeconds)> {
-        let own = self.kind.made_of().iter().map(move |&element| (element, time));
-        own.chain(self.extras(layers, time))
     }
 
     fn frames(&self, element: Element, time: UnixSeconds) -> impl Iterator<Item = Frame> + use<> {
         self.stock.index.times(element).around(time).into_iter().map(|(frame, _)| frame)
     }
 
+    fn is_here(&self, wanted: WantedReading, missing: impl Fn(&Frame) -> Vec<PieceId>) -> bool {
+        self.frames(wanted.element, wanted.time).all(|frame| missing(&frame).is_empty())
+    }
+
     pub(super) fn can_play(&self, layers: Layers, time: UnixSeconds) -> bool {
         let canvas = self.canvas_for_the_view();
         let pieces = &self.stock.pieces;
-        self.elements(layers, time).all(|(element, time)| {
-            self.frames(element, time).all(|frame| {
-                let is_here_from_afar =
-                    !self.is_seen_from_afar(element) || pieces.missing_of_the_world(&frame).is_empty();
-                let is_only_passing_by = !self.is_settled();
-                is_here_from_afar && (is_only_passing_by || pieces.missing_on_screen(&frame, &canvas).is_empty())
-            })
-        })
+        let is_only_passing_by = !self.is_settled();
+        let mut of_the_world = self.readings_wanted(On::Atlas, self.kind, layers, time);
+        let mut on_screen = self.readings_wanted(On::Picture, self.kind, layers, time);
+        let is_on_screen = |wanted| self.is_here(wanted, |frame| pieces.missing_on_screen(frame, &canvas));
+        let is_of_the_world = |wanted: WantedReading| {
+            wanted.play == Play::GoesOnWithoutIt || self.is_here(wanted, |frame| pieces.missing_of_the_world(frame))
+        };
+        of_the_world.all(is_of_the_world) && (is_only_passing_by || on_screen.all(is_on_screen))
     }
 
     fn next_pieces(&self, choice: Choice) -> Option<Vec<PieceId>> {
@@ -164,19 +154,22 @@ impl super::Map {
         let next = self.times().after(time).take(frames_ahead);
         let canvas = self.canvas_for_the_view();
         let pieces = &self.stock.pieces;
-        let time_from_afar = |element: Element, at: UnixSeconds| match element {
-            _ if !is_playing => Some(at),
-            _ if self.is_seen_from_afar(element) => Some(at),
-            Element::Wind => Some(self.time_of_the_wind_from_afar(at)),
-            _ => None,
+        let from_the_whole_world = |t: UnixSeconds, on_screen: WantedReading| {
+            let world_pieces_also_fill_gaps_on_screen = t == time;
+            if is_playing {
+                let mut of_the_world = self.readings_wanted(On::Atlas, self.kind, choice.layers, t);
+                of_the_world.find(|of_the_world| of_the_world.element == on_screen.element)
+            } else {
+                world_pieces_also_fill_gaps_on_screen.then_some(on_screen)
+            }
         };
         [time].into_iter().chain(next).chain(playing_from).find_map(|t| {
-            self.elements(choice.layers, t).find_map(|(element, at)| {
-                let from_afar = time_from_afar(element, at).filter(|_| is_playing || t == time);
-                let of_the_world = from_afar.into_iter().flat_map(|at| self.frames(element, at));
-                let on_screen = self.is_settled().then(|| self.frames(element, at)).into_iter().flatten();
+            self.readings_wanted(On::Picture, self.kind, choice.layers, t).find_map(|on_screen| {
+                let of_the_world = from_the_whole_world(t, on_screen).into_iter();
+                let of_the_world = of_the_world.flat_map(|wanted| self.frames(wanted.element, wanted.time));
+                let on_screen = self.is_settled().then(|| self.frames(on_screen.element, on_screen.time));
                 let of_the_world = of_the_world.map(|frame| pieces.missing_of_the_world(&frame));
-                let on_screen = on_screen.map(|frame| pieces.missing_on_screen(&frame, &canvas));
+                let on_screen = on_screen.into_iter().flatten().map(|frame| pieces.missing_on_screen(&frame, &canvas));
                 of_the_world.chain(on_screen).find_map(|mut missing| {
                     missing.retain(|id| !on_the_way.iter().flatten().any(|coming| coming == id));
                     (!missing.is_empty()).then_some(missing)
@@ -269,6 +262,7 @@ mod tests {
     use super::*;
     use crate::map::Layer;
     use crate::ui::tests::open_in_a_window;
+    use crate::weather::HOUR;
 
     const PIECES_OF_THE_WORLD: usize = 2;
 
@@ -308,7 +302,11 @@ mod tests {
         rt.update(|s, tx| {
             s.switch_layer(Layer::Wind);
             let choice = s.map_choice();
-            assert!(!s.map.is_seen_from_afar(Element::Wind));
+            let is_waited_for_from_afar = |wanted: &WantedReading| wanted.play == Play::WaitsForIt;
+            let of_the_world = s.map.readings_wanted(On::Atlas, s.map.kind, choice.layers, s.now).collect::<Vec<_>>();
+            let wind =
+                of_the_world.iter().find(|wanted| wanted.element == Element::Wind).expect("the wind of the world");
+            assert!(!is_waited_for_from_afar(wind));
             let next = s.map.times().after(s.now + HOUR).next().expect("a later time");
             let winds: Vec<_> = s.map.stock.index.paths(Element::Wind).collect();
             winds.iter().for_each(|path| s.map.stock.pieces.forget(path));
