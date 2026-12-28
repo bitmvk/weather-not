@@ -7,7 +7,7 @@ use crate::ui::palette::rgb;
 use crate::ui::parts::{FeltPress, Icon};
 use crate::ui::theme::{AS_DESIGNED, Surface, Theme};
 use crate::units::UnixSeconds;
-use crate::weather::{HOUR, MINUTE};
+use crate::weather::HOUR;
 use rune::{Drag, El, LineCap, Shape, Tx, canvas, el, row};
 
 pub const WIDTH: f32 = 50.0;
@@ -150,23 +150,13 @@ impl Face<'_> {
         Some(self.t.title(name, 11.0, 800.0, self.t.ink).absolute(6.0, self.y(midnight) + 2.0))
     }
 
-    fn time_on_the_label(&self) -> UnixSeconds {
-        let map = &self.s.map;
-        let time = map.time_shown(self.s.now);
-        if !map.tape.is_playing() {
-            return time;
-        }
-        let step = if time > self.latest { 30 * MINUTE } else { 10 * MINUTE };
-        time.div_euclid(step) * step
-    }
-
     fn time_in_words(&self) -> String {
         let (map, now) = (&self.s.map, self.s.now);
         let is_known_to_the_minute = map.times().last_seen.is_some();
         if map.time_shown(now) == self.latest && !is_known_to_the_minute {
             return "Now".into();
         }
-        let time = self.time_on_the_label();
+        let time = map.time_on_the_label(now);
         match &self.zone {
             Some(zone) if zone.midnight(time) != zone.midnight(now) => {
                 format!("{} {}", day_in_short(zone, time), self.clock(time))
@@ -185,7 +175,7 @@ impl Face<'_> {
         let t = &self.t;
         let storm = self.s.map.storm_on_card();
         let wind = storm
-            .and_then(|storm| storm.at(self.time_on_the_label()))
+            .and_then(|storm| storm.at(self.s.map.time_on_the_label(self.s.now)))
             .map(|fix| t.title(self.s.units().wind(fix.kmh()), 13.0, 850.0, t.ink_on_picked_over_the_map()));
         let label = row()
             .key("time")

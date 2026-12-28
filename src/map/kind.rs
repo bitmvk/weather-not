@@ -1,6 +1,7 @@
 use super::field::Moment;
 use super::scale::{WIND_METRES_PER_SECOND, celsius, heat_part, speed_part, wind_component, wind_kmh};
 use super::world::{Point, degrees};
+use crate::interpolation::lerp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -87,6 +88,17 @@ pub enum Number {
     Celsius(f32),
     Kmh(f32),
     Percent(f32),
+}
+
+impl Number {
+    pub fn on_the_way_to(self, next: Number, part: f32) -> Number {
+        match (self, next) {
+            (Number::Celsius(a), Number::Celsius(b)) => Number::Celsius(lerp(a, b, part)),
+            (Number::Kmh(a), Number::Kmh(b)) => Number::Kmh(lerp(a, b, part)),
+            (Number::Percent(a), Number::Percent(b)) => Number::Percent(lerp(a, b, part)),
+            _ => unreachable!("{self:?} never becomes {next:?}"),
+        }
+    }
 }
 
 impl Kind {

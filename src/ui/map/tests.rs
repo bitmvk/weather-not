@@ -371,6 +371,38 @@ fn night_moves_with_every_frame() {
 }
 
 #[test]
+fn a_map_that_plays_moves_its_weather_and_its_tape_with_every_frame() {
+    const TWO_DAYS_OF_FORECAST_IN_FRAMES: usize = 400;
+    let mut rt = open("map");
+    rt.update(|s, tx| {
+        s.map.time_unless_latest = Some(s.now + 6 * HOUR);
+        s.toggle_play(tx);
+    });
+    blow(&mut rt, 2);
+    let look = |rt: &Runtime<State>| {
+        let map = &rt.state.map;
+        let weather = map.picture.shown.as_ref().and_then(|shown| shown.weather_at(map.head(rt.state.now)));
+        let weather = weather.expect("weather");
+        (weather.first.weather.time(), weather.part_of_the_next, tops(rt, "tape")[0])
+    };
+    let mut before = look(&rt);
+    let mut pages = 0;
+    for frame in 0..TWO_DAYS_OF_FORECAST_IN_FRAMES {
+        rt.update(|s, tx| {
+            if s.move_map(tx.clock(), tx) {
+                pages += 1;
+                tx.retained_only(s.map.region.token());
+            }
+        });
+        rt.frame(FRAME);
+        let now = look(&rt);
+        assert!((now.0, now.1) > (before.0, before.1) && now.2 < before.2, "{frame}: {before:?} {now:?}");
+        before = now;
+    }
+    assert!(pages < TWO_DAYS_OF_FORECAST_IN_FRAMES / 3, "{pages} pages");
+}
+
+#[test]
 fn the_forecast_waits_under_the_map() {
     let mut rt = open("rain");
     swipe(&mut rt, 180.0, 700.0, 300.0);
@@ -773,7 +805,10 @@ fn the_weather_of_the_whole_world_plays_along_while_the_map_moves() {
             });
             blow(&mut rt, 1);
             let [of_the_picture, of_the_world] = rt.state.map.times_painted();
-            assert!(of_the_picture.is_some() && of_the_picture == of_the_world, "{of_the_picture:?} {of_the_world:?}");
+            assert!(
+                !of_the_picture.is_empty() && of_the_picture == of_the_world,
+                "{of_the_picture:?} {of_the_world:?}"
+            );
             times.push(of_the_world);
         }
         assert!(times.first() != times.last(), "it plays on");

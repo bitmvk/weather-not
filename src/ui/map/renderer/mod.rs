@@ -3,6 +3,7 @@ mod sight;
 
 use crate::map::{PaintedGround, Texels};
 use crate::ui::app::State;
+use crate::ui::map::stills::Between;
 use crate::ui::shader::MOST_PARAMETERS;
 use pipelines::{BYTES_OF_A_SLOT, Pipelines, Recipe, Work};
 use rune::compose::{Compositor, DeviceKey, Frame};
@@ -15,15 +16,14 @@ use rune::gpu::{
     TextureSampleType, TextureUsages, TextureView, TextureViewDimension, VertexFormat,
 };
 use rune::render::EffectSite;
-use sight::{PlacedPrint, Sight, ThroughALens, Wind};
+use sight::{PlacedPrint, Sharpness, Sight, Wind};
 use std::collections::HashMap;
 
 pub const SLOT_OF_THE_GROUND: u32 = 1;
 pub const SLOT_OF_THE_WIND: u32 = 2;
 
 const TEXTURES_OF_A_SQUARE: u32 = 2;
-const TEXTURES_OF_A_LENS: u32 = 6;
-const PIXELS_TO_A_POINT_OF_THE_FACTS: f32 = 2.0;
+const TEXTURES_OF_A_LENS: u32 = 8;
 const FORMAT_OF_TEXELS: TextureFormat = TextureFormat::Rgba8Unorm;
 const CORNERS_OF_A_QUAD: std::ops::Range<u32> = 0..4;
 const BYTES_OF_A_FLOAT: u64 = size_of::<f32>() as u64;
@@ -45,7 +45,9 @@ impl Compositor<State> for MapRenderer {
 
     fn render(&mut self, frame: &mut Frame<'_, State>) {
         let slot = frame.effect_slot(SLOT_OF_THE_GROUND).map(|slot| slot.scale);
-        let sight = slot.and_then(|pixels_to_a_point| Some((Sight::of(&frame.rt.state.map)?, pixels_to_a_point)));
+        let sight = slot.and_then(|pixels_to_a_point| {
+            Some((Sight::of(&frame.rt.state.map, frame.rt.state.now)?, pixels_to_a_point))
+        });
         self.has_drawn_a_map = sight.is_some();
         let Some((sight, pixels_to_a_point)) = sight else {
             self.engine.iter_mut().for_each(Engine::forget_every_print);
@@ -141,9 +143,9 @@ impl Squares {
     }
 }
 
-enum Ground {
-    Squares(Squares),
-    ThroughALens { pipeline: RenderPipeline, reads: BindGroup },
+struct Ground {
+    pipeline: RenderPipeline,
+    reads: BindGroup,
 }
 
 struct Streaks {
@@ -159,15 +161,11 @@ struct Ready {
 
 impl Ready {
     fn draw_the_ground(&self, pass: &mut RenderPass<'_>, slot: Slot) {
-        match &self.ground {
-            Some(Ground::Squares(squares)) => squares.draw(pass, slot),
-            Some(Ground::ThroughALens { pipeline, reads }) => {
-                pass.set_pipeline(pipeline);
-                slot.hand_to(pass);
-                pass.set_bind_group(0, reads, &[]);
-                pass.draw(CORNERS_OF_A_QUAD, 0..1);
-            }
-            None => {}
+        if let Some(Ground { pipeline, reads }) = &self.ground {
+            pass.set_pipeline(pipeline);
+            slot.hand_to(pass);
+            pass.set_bind_group(0, reads, &[]);
+            pass.draw(CORNERS_OF_A_QUAD, 0..1);
         }
     }
 
@@ -182,7 +180,7 @@ impl Ready {
 
 struct Facts {
     size: [u32; 2],
-    land_and_streets: [TextureView; 2],
+    land_and_lines: [TextureView; 2],
 }
 
 impl Facts {
@@ -191,7 +189,7 @@ impl Facts {
             let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
             texture(device, size, usage).create_view(&Default::default())
         };
-        Facts { size, land_and_streets: [sheet(), sheet()] }
+        Facts { size, land_and_lines: [sheet(), sheet()] }
     }
 }
 
@@ -279,24 +277,17 @@ impl Engine {
     fn get_ready(&mut self, frame: &mut Frame<'_, State>, sight: &Sight, pixels_to_a_point: f32) -> Ready {
         self.pipelines.take_in_what_is_finished(frame);
         self.forget_prints_that_nobody_else_keeps();
-        let ground = match &sight.through_a_lens {
-            Some(through) => self.look_through(frame, sight, through, pixels_to_a_point),
-            None => self.squares(frame, &sight.from_the_lowest, Work::Picture).map(Ground::Squares),
-        };
+        let ground = self.ground(frame, sight, pixels_to_a_point);
         Ready { ground, streaks: self.streaks(frame, &sight.wind, pixels_to_a_point) }
     }
 
-    fn squares(&mut self, frame: &mut Frame<'_, State>, prints: &[PlacedPrint], work: Work) -> Option<Squares> {
-        let (fragment, targets) = match work {
-            Work::Facts => ("facts", vec![FORMAT_OF_TEXELS; TEXTURES_OF_A_SQUARE as usize]),
-            _ => ("picture", vec![frame.format]),
-        };
-        let pipeline = self.pipelines.get(work, frame, || Recipe {
+    fn squares(&mut self, frame: &mut Frame<'_, State>, prints: &[PlacedPrint]) -> Option<Squares> {
+        let pipeline = self.pipelines.get(Work::Facts, frame, || Recipe {
             wgsl: include_str!("squares.wgsl").into(),
             vertex: "corner_of_a_square",
-            fragment,
+            fragment: "facts",
             floats_of_an_instance: PLACE_AND_OPACITY,
-            targets,
+            targets: vec![FORMAT_OF_TEXELS; TEXTURES_OF_A_SQUARE as usize],
             reads: self.layout_of_a_square.clone(),
         })?;
         let floats = prints
@@ -309,10 +300,10 @@ impl Engine {
 
     fn textures_of(&mut self, frame: &Frame<'_, State>, print: &PaintedGround) -> BindGroup {
         let (_, reads) = self.squares.entry(print.ground.address()).or_insert_with(|| {
-            let streets = print.streets.as_ref().unwrap_or(&self.see_through);
-            let [ground, streets] = [&print.ground, streets].map(|texels| upload(frame.device, frame.queue, texels));
+            let lines = print.lines.as_ref().unwrap_or(&self.see_through);
+            let [ground, lines] = [&print.ground, lines].map(|texels| upload(frame.device, frame.queue, texels));
             let smoothly = BindingResource::Sampler(&self.smoothly);
-            let textures = [&ground, &streets].map(BindingResource::TextureView);
+            let textures = [&ground, &lines].map(BindingResource::TextureView);
             let reads = bind(frame.device, &self.layout_of_a_square, [smoothly].into_iter().chain(textures));
             (print.clone(), reads)
         });
@@ -326,41 +317,53 @@ impl Engine {
         view.clone()
     }
 
-    fn look_through(
-        &mut self,
-        frame: &mut Frame<'_, State>,
-        sight: &Sight,
-        through: &ThroughALens,
-        pixels_to_a_point: f32,
-    ) -> Option<Ground> {
-        let ThroughALens { lens, parameters, weather_around_the_screen, weather_of_the_world } = through;
-        let address_of_its_source = std::ptr::from_ref(lens.source) as usize;
+    fn ground(&mut self, frame: &mut Frame<'_, State>, sight: &Sight, pixels_to_a_point: f32) -> Option<Ground> {
+        let Sight { source, parameters, .. } = sight;
+        let address_of_its_source = std::ptr::from_ref(*source) as usize;
         let pipeline = self.pipelines.get(Work::Lens { address_of_its_source }, frame, || Recipe {
-            wgsl: parameters.wgsl_of(lens.source),
+            wgsl: include_str!("../seen.wgsl").to_owned() + &parameters.wgsl_of(source),
             vertex: "over_the_whole_slot",
             fragment: "seen_through_the_lens",
             floats_of_an_instance: &[],
             targets: vec![frame.format],
             reads: self.layout_of_a_lens.clone(),
         });
-        let squares = self.squares(frame, &sight.from_the_lowest, Work::Facts);
+        for texels in &sight.weather_that_shows_soon {
+            self.texture(frame, Some(texels));
+        }
+        let squares = self.squares(frame, &sight.from_the_lowest);
         let (pipeline, squares) = pipeline.zip(squares)?;
         let [width, height] = sight.size;
         const UNTIL_IT_ENDS_ON_A_WHOLE_FOUR: f32 = 0.0;
         let floats: [f32; MOST_PARAMETERS] = parameters.now();
         let floats = floats.into_iter().chain([width, height, pixels_to_a_point, UNTIL_IT_ENDS_ON_A_WHOLE_FOUR]);
         let floats = self.floats_of_the_lens.with(frame, BufferUsages::UNIFORM, floats);
-        let [first, second] = lens.textures.map_or([None, None], |textures| textures().map(Some));
-        let others = [weather_around_the_screen, weather_of_the_world, &first, &second];
-        let others = others.map(|texels| self.texture(frame, texels.as_ref()));
-        let facts = self.gather_facts(frame, &squares, sight.size);
+        let first_and_next = |weather: &'_ Option<Between<Texels>>| match weather {
+            Some(Between { first, next, .. }) => [first, next].map(|texels| Some(texels.clone())),
+            None => [None, None],
+        };
+        let weather = [&sight.weather_around_the_screen, &sight.weather_of_the_world].map(first_and_next);
+        let its_own = sight.textures_of_its_own.clone().map_or([None, None], |its_own| its_own.map(Some));
+        let others: Vec<TextureView> =
+            weather.iter().chain([&its_own]).flatten().map(|texels| self.texture(frame, texels.as_ref())).collect();
+        let sharpness = match sight.sharpness_of_the_ground {
+            Sharpness::PixelsToAPoint(pixels) => pixels,
+            Sharpness::AsTheScreen => pixels_to_a_point,
+        };
+        let facts = self.gather_facts(frame, &squares, sight.size, sharpness);
         let textures = facts.iter().chain(&others).map(BindingResource::TextureView);
         let reads = [floats.as_entire_binding(), BindingResource::Sampler(&self.smoothly)].into_iter().chain(textures);
-        Some(Ground::ThroughALens { pipeline, reads: bind(frame.device, &self.layout_of_a_lens, reads) })
+        Some(Ground { pipeline, reads: bind(frame.device, &self.layout_of_a_lens, reads) })
     }
 
-    fn gather_facts(&mut self, frame: &mut Frame<'_, State>, squares: &Squares, size: [f32; 2]) -> [TextureView; 2] {
-        let pixels = size.map(|v| (v * PIXELS_TO_A_POINT_OF_THE_FACTS).round().max(1.0) as u32);
+    fn gather_facts(
+        &mut self,
+        frame: &mut Frame<'_, State>,
+        squares: &Squares,
+        size: [f32; 2],
+        pixels_to_a_point: f32,
+    ) -> [TextureView; 2] {
+        let pixels = size.map(|v| (v * pixels_to_a_point).round().max(1.0) as u32);
         self.facts.take_if(|facts| facts.size != pixels);
         let facts = self.facts.get_or_insert_with(|| Facts::new(frame.device, pixels));
         let sheet = |view| {
@@ -369,16 +372,12 @@ impl Engine {
         };
         let mut pass = frame.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("facts of the map"),
-            color_attachments: &facts.land_and_streets.each_ref().map(sheet),
+            color_attachments: &facts.land_and_lines.each_ref().map(sheet),
             ..Default::default()
         });
-        let whole_target = Slot {
-            corner: [0.0; 2],
-            size_of_the_target: pixels.map(|v| v as f32),
-            pixels_to_a_point: PIXELS_TO_A_POINT_OF_THE_FACTS,
-        };
+        let whole_target = Slot { corner: [0.0; 2], size_of_the_target: pixels.map(|v| v as f32), pixels_to_a_point };
         squares.draw(&mut pass, whole_target);
-        facts.land_and_streets.clone()
+        facts.land_and_lines.clone()
     }
 
     fn streaks(&mut self, frame: &mut Frame<'_, State>, wind: &Wind, pixels_to_a_point: f32) -> Option<Streaks> {

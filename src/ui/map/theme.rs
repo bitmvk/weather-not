@@ -125,8 +125,8 @@ mod tests {
                 tiles: vec![tiles[0].0],
                 finish: Finish::PictureWithOutlines,
             };
-            let PaintedGround { ground, streets } = Ground::new(site, &tiles).paint(None, None);
-            let streets = streets.expect("streets");
+            let PaintedGround { ground, lines } = Ground::new(site, &tiles).painted;
+            let streets = lines.expect("streets");
             let brightest = |facts: &Texels, x: usize| facts.rgba()[(200 * 400 + x) * 4..][..3].iter().copied().max();
             let is_land = |x: usize| ground.rgba()[(200 * 400 + x) * 4] > u8::MAX / 2;
             let [land, road, water] = [20, 100, 280];
@@ -148,14 +148,14 @@ mod tests {
             let spots = Spot::covering(view, [250.0, 200.0]);
             let canvases: Vec<Canvas> = spots.iter().map(|spot| spot.canvas(detail)).collect();
             let around = Canvas::around_all(canvases.iter().copied(), FURTHEST_A_LOOK_SEES_IN_POINTS);
-            let whole = Ground::new(site(around), tiles).paint(None, None);
+            let whole = Ground::new(site(around), tiles).painted;
             let width = around.pixels()[0] as usize;
             let drawn_alone = canvases.iter().flat_map(|canvas| Ground::drawn_at_once(vec![site(*canvas)], tiles));
             let drawn_together = Ground::drawn_at_once(canvases.iter().map(|canvas| site(*canvas)).collect(), tiles);
             for square in drawn_alone.chain(drawn_together) {
                 let [columns, rows] = around.pixels_of(&square.site.canvas);
-                let alone = square.paint(None, None);
-                let sheets = [(Some(alone.ground), Some(&whole.ground)), (alone.streets, whole.streets.as_ref())];
+                let alone = square.painted;
+                let sheets = [(Some(alone.ground), Some(&whole.ground)), (alone.lines, whole.lines.as_ref())];
                 for (sheet, whole) in sheets.into_iter().filter_map(|(sheet, whole)| sheet.zip(whole)) {
                     let (whole, _) = whole.rgba().as_chunks::<4>();
                     let expected = rows.clone().flat_map(|y| &whole[y * width..][columns.clone()]).flatten();

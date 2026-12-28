@@ -6,7 +6,7 @@ use super::motion::{DRAG_AFTER_A_FLICK, POINTS_OF_A_TAP, Stopwatch, left_after};
 use super::{Choice, IsPageNew, Map};
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
-use crate::weather::HOUR;
+use crate::weather::{HOUR, MINUTE};
 use rune::{Drag, Haptic, Live, Phase, Tx};
 
 const POINTS_FOR_AN_HOUR: f32 = 12.0;
@@ -87,6 +87,15 @@ impl Map {
         }
     }
 
+    pub fn time_on_the_label(&self, now: UnixSeconds) -> UnixSeconds {
+        let time = self.time_shown(now);
+        if !self.tape.is_playing() {
+            return time;
+        }
+        let step = if time > self.times().closest_to_now(now) { 30 * MINUTE } else { 10 * MINUTE };
+        time.div_euclid(step) * step
+    }
+
     fn roll_tape_to_its_time(&self, now: UnixSeconds) {
         let [first, _] = self.times().first_and_last(now);
         self.tape.shift.snap([0.0, -points_down_the_tape(first, self.head(now))]);
@@ -128,19 +137,20 @@ impl Map {
         let Motion::Playing(play) = &mut self.tape.motion else { return };
         let passed = play.stopwatch.lap(clock, LONGEST_STEP);
         if !is_at_the_end {
-            self.time_unless_latest = Some(self.head_after(passed, head, choice));
-            return;
+            self.time_unless_latest = Some(self.head_after(passed, head));
+            return self.roll_tape_to_its_time(choice.now);
         }
         play.seconds_at_the_end += passed;
         if play.seconds_at_the_end > 1.0 {
             play.seconds_at_the_end = 0.0;
             self.time_unless_latest = Some(play.from);
+            self.roll_tape_to_its_time(choice.now);
         }
     }
 
-    fn head_after(&self, passed: f64, mut head: UnixSeconds, choice: Choice) -> UnixSeconds {
+    fn head_after(&self, passed: f64, mut head: UnixSeconds) -> UnixSeconds {
         let mut seconds_left = passed;
-        while let Some(next) = self.times().after(head).next().filter(|&next| self.can_play(choice.layers, next)) {
+        while let Some(next) = self.times().after(head).next().filter(|&next| self.has_painted_the_way(head, next)) {
             let last = self.times().around(head).first().map_or(head, |(frame, _)| frame.time);
             let speed = seconds_of_weather_in_a_second(next - last);
             let seconds_to_next = (next - head) as f64 / speed;

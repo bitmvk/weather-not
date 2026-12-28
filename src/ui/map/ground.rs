@@ -88,12 +88,16 @@ impl Ground<'_> {
         self.layout.sheet().key("figures of the grid").children(figures)
     }
 
+    fn number(&self, kind: Kind, at: Point) -> Option<Number> {
+        self.shown.number(kind, at, self.s.map.head(self.s.now))
+    }
+
     fn temp(&self, at: Point) -> Option<String> {
         if !self.has_temps {
             return None;
         }
         let kind = self.shown.kind().filter(|kind| kind.is_degrees()).unwrap_or(Kind::Temperature);
-        Some(in_words(self.shown.number(kind, at)?, self.s.units()))
+        Some(in_words(self.number(kind, at)?, self.s.units()))
     }
 
     fn signs(&self, are_named: bool) -> Vec<El> {
@@ -118,7 +122,7 @@ impl Ground<'_> {
 
     fn city(&self, at: Point) -> El {
         let letters = self.inks.at(at);
-        let what_the_map_is_about = self.shown.kind().and_then(|kind| self.shown.number(kind, at));
+        let what_the_map_is_about = self.shown.kind().and_then(|kind| self.number(kind, at));
         let number = match what_the_map_is_about {
             Some(number) => Some(in_words(number, self.s.units())),
             None => self.temp(at),

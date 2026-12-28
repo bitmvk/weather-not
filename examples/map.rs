@@ -2,7 +2,7 @@ use std::time::Instant;
 use weather_not::map::world::{Canvas, View, world};
 use weather_not::map::{
     Fetched, Fields, Finish, Ground, Index, Kind, Pieces, STREETS_BY_DAY, STREETS_BY_NIGHT, Site, Style, TileId, Tiles,
-    fetch_pieces,
+    fetch_pieces, paint_weather,
 };
 use weather_not::small_map;
 use weather_not::weather::DAY;
@@ -85,7 +85,9 @@ fn paint_now_and_tomorrow(folder: &str, index: &Index, ground: &Ground, kind: Ki
         let unpack = |packed| fields.unpack(packed).map_err(|error| error.why).expect("weather that can be read");
         let moments: Vec<_> = packed.iter().map(unpack).collect();
         let unpacked = started.elapsed();
-        let picture = ground.paint(Some((kind, &moments.iter().collect::<Vec<_>>())), None).ground;
+        let moments: Vec<_> = moments.iter().collect();
+        let weather = paint_weather(canvas, ground.site.style, Some((kind, &moments)), None);
+        let picture = ground.as_one_picture(Some(&weather));
         let (unpacking, painting) = (unpacked - fetched, started.elapsed() - unpacked);
         println!(
             "  {kind:?} {name}: {count} pieces of {kilobytes} KB in {fetched:?}, unpacked in {unpacking:?}, painted in {painting:?}"

@@ -1,4 +1,5 @@
 use super::camera::Camera;
+use super::stills::Between;
 use crate::interpolation::lerp;
 use crate::map::world::{Canvas, Edges, Point, View};
 use crate::map::{Moment, wind_to_the_east_and_north};
@@ -61,9 +62,20 @@ impl Flow {
     }
 }
 
+impl Between<&Flow> {
+    fn at(self, at: Point) -> Option<[f32; 2]> {
+        let is_at_the_first = self.part_of_the_next <= 0.0;
+        if is_at_the_first {
+            return self.first.at(at);
+        }
+        let Between { first, next, part_of_the_next } = self.map(|flow| flow.at(at))?;
+        Some(std::array::from_fn(|i| lerp(first[i], next[i], part_of_the_next)))
+    }
+}
+
 pub struct Winds<'a> {
-    pub around_the_screen: Option<&'a Flow>,
-    pub of_the_world: Option<&'a Flow>,
+    pub around_the_screen: Option<Between<&'a Flow>>,
+    pub of_the_world: Option<Between<&'a Flow>>,
 }
 
 impl Winds<'_> {
@@ -356,7 +368,7 @@ mod tests {
     }
 
     fn only(flow: &Flow) -> Winds<'_> {
-        Winds { around_the_screen: Some(flow), of_the_world: None }
+        Winds { around_the_screen: Some(Between::only(flow)), of_the_world: None }
     }
 
     #[test]
@@ -365,7 +377,7 @@ mod tests {
         let around_another_place =
             Canvas { view: View { center: [0.4, 0.3], ..camera.view }, size: SCREEN, scale: 1.0 };
         let (near, world) = (steady_on(around_another_place, [9.0, 0.0]), steady([2.0, 1.0]));
-        let winds = Winds { around_the_screen: Some(&near), of_the_world: Some(&world) };
+        let winds = Winds { around_the_screen: Some(Between::only(&near)), of_the_world: Some(Between::only(&world)) };
         assert_eq!([[0.4, 0.3], [0.98, 0.3], [1.4, 0.3]].map(|at| winds.at(at).unwrap()[0]), [9.0, 2.0, 9.0]);
         let seconds_until_a_drop_is_seen = 1.0;
         let seen_with = |winds: &Winds| {
@@ -375,6 +387,13 @@ mod tests {
             breeze.drops.iter().filter(|drop| drop.age > FADE_SECONDS).count() as f32 / breeze.drops.len() as f32
         };
         assert!(seen_with(&winds) > 0.5 && seen_with(&only(&near)) <= 0.0);
+    }
+
+    #[test]
+    fn the_wind_turns_evenly_from_one_stop_of_the_forecast_to_the_next() {
+        let [first, next] = [[8.0, 0.0], [0.0, 4.0]].map(steady);
+        let between = Between { first: &first, next: &next, part_of_the_next: 0.25 };
+        assert_eq!(between.at([0.5, 0.5]), Some([6.0, 1.0]));
     }
 
     #[test]

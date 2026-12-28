@@ -16,6 +16,7 @@ mod page;
 mod painter;
 mod renderer;
 pub mod small;
+mod stills;
 mod storms;
 mod tape;
 pub mod theme;
@@ -38,7 +39,7 @@ use grid::Grid;
 use motion::Stopwatch;
 use names::NameGroup;
 use night::Night;
-use painter::{Print, Shown};
+use painter::Print;
 use rune::{Live, RetainedRegion, Tx};
 use std::cell::Cell;
 use std::sync::Arc;
@@ -174,14 +175,17 @@ impl Map {
         let passed = self.breeze_stopwatch.lap(clock, LONGEST_STEP) as f32;
         let has_lines = choice.layers.has(Layer::Wind, self.kind.topic());
         let shown = self.picture.shown.as_ref().filter(|_| has_lines);
-        let around_the_screen = shown.and_then(Shown::flow);
-        let winds = Winds { around_the_screen, of_the_world: self.atlas.shown.as_ref().and_then(Shown::flow) };
+        let head = self.head(choice.now);
+        let winds = Winds {
+            around_the_screen: shown.and_then(|shown| shown.flow(head)),
+            of_the_world: self.atlas.shown.as_ref().and_then(|shown| shown.flow(head)),
+        };
         match shown.filter(|_| !winds.are_unknown()) {
             None => self.breeze.clear(),
             Some(_) if !self.is_wind_standing(choice.layers) => {
                 self.breeze.advance(passed, &self.camera, &winds);
             }
-            Some(shown) if self.breeze.is_empty() => {
+            Some(shown) if self.breeze.is_empty() || self.tape.is_playing() => {
                 self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds);
             }
             Some(_) => {}
@@ -324,13 +328,12 @@ impl State {
         if !is_moving {
             return false;
         }
-        let was = map.time_shown(self.now);
+        let was = map.time_on_the_label(self.now);
         map.run_tape(choice, clock);
         let map = &self.map;
         let has_arrived = was_panning && !map.camera.is_moving();
-        let pictures_build_the_page = map.tape.is_playing();
-        let has_new_time = !pictures_build_the_page && map.time_shown(self.now) != was;
-        if !pictures_build_the_page {
+        let has_new_time = map.time_on_the_label(self.now) != was;
+        if !map.tape.is_playing() {
             self.tick_as_hours_pass(was, tx);
         }
         self.tend_map() | has_new_time | has_arrived

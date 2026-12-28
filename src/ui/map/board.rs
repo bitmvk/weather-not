@@ -2,7 +2,6 @@ use super::camera::Camera;
 use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Edges, View};
 use crate::map::{Ground, PaintedGround, Site, Style};
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 const SIDE_IN_POINTS: f32 = 128.0;
 const POINTS_THAT_LIE_UNDER_THE_NEXT_SQUARE: f32 = 1.0;
@@ -112,12 +111,9 @@ const ALL_THERE: f32 = 1.0;
 
 pub struct Square {
     pub site: Site,
-    pub ground: Option<Arc<Ground>>,
-    pub pieces: usize,
     pub print: PaintedGround,
     pub print_from_before: Option<PaintedGround>,
     pub opacity: f32,
-    pub shows_other_weather: bool,
 }
 
 impl Square {
@@ -141,12 +137,6 @@ impl Square {
     }
 }
 
-pub struct Painted {
-    pub ground: Arc<Ground>,
-    pub pieces: usize,
-    pub picture: PaintedGround,
-}
-
 pub struct Seen<'a> {
     pub squares: Vec<&'a Square>,
     pub cover_all_of_the_place: bool,
@@ -164,7 +154,7 @@ impl Board {
     }
 
     fn squares_from_the_lowest(&self, zoom: f64) -> impl Iterator<Item = &Square> {
-        let mut squares: Vec<&Square> = self.squares.iter().filter(|square| !square.shows_other_weather).collect();
+        let mut squares: Vec<&Square> = self.squares.iter().collect();
         let further = |square: &Square| (square.site.canvas.view.zoom / zoom).ln().abs();
         squares.sort_by(|a, b| {
             let blank_ones_first = b.waits_for_its_tiles().cmp(&a.waits_for_its_tiles());
@@ -173,34 +163,19 @@ impl Board {
         squares.into_iter()
     }
 
-    pub fn put_up(&mut self, painted: Vec<Painted>, style: Style, is_other_weather: bool) {
-        let mut others = std::mem::take(&mut self.squares);
-        others.retain(|square| square.site.style == style);
-        self.has_been_seen &= !others.is_empty();
-        for Painted { ground, pieces, picture } in painted {
-            let site = ground.site.clone();
-            let before = others.iter().position(|square| square.site.canvas.view == site.canvas.view);
-            let before = before.map(|i| others.swap_remove(i));
-            self.squares.push(match before {
-                Some(before) if before.ground.as_ref().is_some_and(|before| Arc::ptr_eq(before, &ground)) => {
-                    Square { pieces, print: picture, shows_other_weather: false, ..before }
-                }
-                before => Square {
-                    site,
-                    ground: Some(ground),
-                    pieces,
-                    print: picture,
-                    print_from_before: before.map(|before| before.print),
-                    opacity: if self.has_been_seen { 0.0 } else { ALL_THERE },
-                    shows_other_weather: false,
-                },
+    pub fn put_up(&mut self, drawn: Vec<Ground>, style: Style) {
+        self.squares.retain(|square| square.site.style == style);
+        self.has_been_seen &= !self.squares.is_empty();
+        for Ground { site, painted } in drawn {
+            let before = self.squares.iter().position(|square| square.site.canvas.view == site.canvas.view);
+            let before = before.map(|i| self.squares.swap_remove(i));
+            self.squares.push(Square {
+                site,
+                print: painted,
+                print_from_before: before.map(|before| before.print),
+                opacity: if self.has_been_seen { 0.0 } else { ALL_THERE },
             });
         }
-        if is_other_weather {
-            others.retain(|square| square.ground.is_some());
-            others.iter_mut().for_each(|square| square.shows_other_weather = true);
-        }
-        self.squares.append(&mut others);
     }
 
     pub fn is_appearing(&self) -> bool {
@@ -257,7 +232,6 @@ impl Board {
         let (mut seen, mut others): (Vec<Square>, Vec<Square>) = others.into_iter().partition(is_seen);
         others.truncate(wanted.len().saturating_sub(seen.len()));
         others.append(&mut seen);
-        others.iter_mut().for_each(|square| square.ground = None);
         squares.append(&mut others);
         self.squares = squares;
     }
@@ -316,12 +290,9 @@ mod tests {
                 tiles: Vec::new(),
                 finish: Finish::PictureWithOutlines,
             },
-            ground: None,
-            pieces: 0,
-            print: PaintedGround { ground: Texels::see_through(), streets: None },
+            print: PaintedGround { ground: Texels::see_through(), lines: None },
             print_from_before: None,
             opacity: ALL_THERE,
-            shows_other_weather: false,
         };
         Board { squares: spots.iter().map(square).collect(), has_been_seen: false }
     }
@@ -372,11 +343,9 @@ mod tests {
         board.has_been_seen = true;
         let ground = |detail: Detail| {
             let site = Site { canvas: spot.canvas(detail), ..board_of(&[spot]).squares[0].site.clone() };
-            Arc::new(Ground::new(site, &[]))
+            Ground::new(site, &[])
         };
-        let anew = ground(Detail::Sketch);
-        let picture = anew.paint(None, None);
-        board.put_up(vec![Painted { ground: anew, pieces: 0, picture }], Style::Night, false);
+        board.put_up(vec![ground(Detail::Sketch)], Style::Night);
         let square = |board: &Board| {
             let square = board.find(spot.view()).unwrap();
             (square.opacity, square.print_from_before.is_some(), square.hides_what_lies_beneath())

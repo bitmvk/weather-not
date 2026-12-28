@@ -1,11 +1,11 @@
 use super::camera::Camera;
 use super::painter::ATLAS_CANVAS;
 use crate::interpolation::smoothstep;
-use crate::map::ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR;
-use crate::map::look::Lens;
 use crate::map::world::Canvas;
-use crate::ui::palette::Rgb;
-use crate::ui::shader::Parameters;
+use crate::map::{Style, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
+use crate::ui::shader::{Parameters, Source};
+
+static A_PICTURE_AS_IT_IS: Source = Source::new(include_str!("picture.wgsl"), &[]);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pattern {
@@ -39,7 +39,7 @@ impl Pattern {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Place {
     corner: [f32; 2],
     size: [f32; 2],
@@ -57,14 +57,18 @@ impl Place {
     }
 }
 
-pub fn parameters(
-    lens: &'static Lens,
-    space_past_the_poles: Rgb,
-    camera: &Camera,
-    weather: Option<&Canvas>,
-) -> Parameters {
+pub fn source(style: Style) -> &'static Source {
+    style.lens().map_or(&A_PICTURE_AS_IT_IS, |lens| lens.source)
+}
+
+pub struct PartsOfTheNextWeather {
+    pub around_the_screen: f32,
+    pub of_the_world: f32,
+}
+
+pub fn parameters(style: Style, camera: &Camera, weather: &Canvas, next: PartsOfTheNextWeather) -> Parameters {
     let pattern = Pattern::under(camera);
-    let weather = weather.map(|canvas| Place::on_the_screen(camera, canvas)).unwrap_or_default();
+    let weather = Place::on_the_screen(camera, weather);
     let world = Place::on_the_screen(camera, &ATLAS_CANVAS);
     let streets = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR;
     let parameters = Parameters::default()
@@ -75,9 +79,15 @@ pub fn parameters(
         .with("BECOMES_TWICE_AS_FINE", &[pattern.becomes_twice_as_fine])
         .with("CORNER_OF_THE_WEATHER", &weather.corner)
         .with("SIZE_OF_THE_WEATHER", &weather.size)
+        .with("PART_OF_THE_NEXT_WEATHER", &[next.around_the_screen])
+        .with("PART_OF_THE_NEXT_WEATHER_OF_THE_WORLD", &[next.of_the_world])
         .with("CORNER_OF_THE_WORLD", &world.corner)
         .with("ZOOMS_WHERE_STREETS_APPEAR", &[streets.start as f32, streets.end as f32])
-        .with("SPACE_PAST_THE_POLES", &space_past_the_poles.0);
+        .with("SPACE_PAST_THE_POLES", &style.space_past_the_poles().0);
+    let parameters = style.coasts_and_borders().into_iter().fold(parameters, |all, (ink, strength)| {
+        all.with("INK_OF_THE_LINES", &ink.0).with("STRENGTH_OF_THE_LINES", &[strength])
+    });
+    let Some(lens) = style.lens() else { return parameters };
     let parameters = lens.colors.iter().fold(parameters, |all, (name, color)| all.with(name, &color.0));
     lens.numbers.iter().fold(parameters, |all, (name, number)| all.with(name, &[*number]))
 }

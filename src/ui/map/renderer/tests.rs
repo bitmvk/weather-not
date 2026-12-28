@@ -6,6 +6,7 @@ use crate::ui::palette::Rgb;
 use crate::ui::tests::open_in_a_window;
 use rune::Runtime;
 use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+use std::sync::Arc;
 
 const SCREEN: [u32; 2] = [360, 800];
 const MIDDLE_OF_THE_ATLANTIC: [f64; 2] = [0.38, 0.38];
@@ -111,6 +112,38 @@ fn the_ground_lies_under_the_point_the_camera_shows_it_at() {
     assert!(is(color_at(&mut rt, middle_of_england), style.land()));
     let once_around_the_world = [MIDDLE_OF_THE_ATLANTIC[0] + 1.0, MIDDLE_OF_THE_ATLANTIC[1]];
     assert!(is(color_at(&mut rt, once_around_the_world), style.water()));
+}
+
+#[test]
+fn weather_between_two_stops_of_the_forecast_is_mixed_for_every_frame() {
+    const FRAMES_BEFORE_THE_NEXT_STOP: usize = 20;
+    const OPEN_SEA_OF_THE_ATLANTIC: usize = (300 * SCREEN[0] + 20) as usize;
+    let mut window = Window::new();
+    for drawn_like in [DrawnLike::Always("pixel".into()), DrawnLike::Dark] {
+        let mut rt = open_a_map();
+        draw_like(&mut rt, Surface::Drawing, drawn_like.clone());
+        rt.update(|s, tx| {
+            let next_stop = s.map.times().after(s.now).next();
+            s.map.time_unless_latest = next_stop;
+            s.toggle_play(tx);
+            let print = s.map.picture.shown.as_mut().expect("a map");
+            assert!(print.stills.len() > 1, "the next stop is not painted ahead");
+            for (still, brightness) in print.stills.iter_mut().zip([0, u8::MAX]) {
+                let still = Arc::get_mut(still).expect("nobody else has it");
+                let size = still.picture.size();
+                let pixel = [brightness, brightness, brightness, u8::MAX];
+                still.picture = Texels::new(size, pixel.repeat((size[0] * size[1]) as usize));
+            }
+        });
+        for _ in 0..FRAMES_BEFORE_THE_NEXT_STOP {
+            rt.update(|s, tx| _ = s.move_map(tx.clock(), tx));
+            let [seen, ..] = window.show(&mut rt)[OPEN_SEA_OF_THE_ATLANTIC];
+            let map = &rt.state.map;
+            let weather = map.picture.shown.as_ref().and_then(|shown| shown.weather_at(map.head(rt.state.now)));
+            let part = weather.expect("weather").part_of_the_next;
+            assert!((f32::from(seen) - part * 255.0).abs() < 2.0, "{drawn_like:?}: {seen} at {part}");
+        }
+    }
 }
 
 #[test]

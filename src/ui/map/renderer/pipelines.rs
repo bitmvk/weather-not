@@ -14,7 +14,6 @@ pub const BYTES_OF_A_SLOT: u32 = 24;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Work {
     Facts,
-    Picture,
     Streaks,
     Lens { address_of_its_source: usize },
 }
