@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Story {
-    Weather(Briefing),
+    Weather(Box<Briefing>),
     Loading,
     NotCovered,
     Offline,
@@ -29,7 +29,7 @@ impl News {
         level: Level,
     ) -> News {
         let story = match (known, failure) {
-            (Some((place, forecast)), _) => Story::Weather(Briefing::new(forecast, place, units, time)),
+            (Some((place, forecast)), _) => Story::Weather(Box::new(Briefing::new(forecast, place, units, time))),
             (None, None) => Story::Loading,
             (None, Some(Error::NotCovered)) => Story::NotCovered,
             (None, Some(_)) => Story::Offline,
