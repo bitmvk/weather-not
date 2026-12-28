@@ -226,6 +226,11 @@ impl Marks {
         self.shown.replace(Some(next));
     }
 
+    #[cfg(test)]
+    pub fn hours_shown(&self) -> Option<Rc<Hours>> {
+        self.shown.borrow().as_ref().map(|shown| shown.hours.clone())
+    }
+
     pub fn forget(&self) {
         self.shown.take();
         for words in self.opacity_of_the_words.borrow().iter() {
@@ -384,7 +389,7 @@ mod tests {
         let window_where_the_hour_is_on_screen = (411.0, 2400.0);
         let rt = open_in_a_window("pixel", "pixel-hour", window_where_the_hour_is_on_screen);
         let marks = &rt.state.pixel.marks;
-        let hours = marks.shown.borrow().as_ref().expect("an open hour").hours.clone();
+        let hours = marks.hours_shown().expect("an open hour");
         let median = |step: &dyn Fn(usize)| {
             let mut taken: Vec<Duration> = (0..STEPS)
                 .map(|i| {

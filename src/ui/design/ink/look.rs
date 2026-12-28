@@ -69,11 +69,8 @@ impl Look {
         (self.inner() - 2.0 * PADDING).max(1.0)
     }
 
-    pub fn title_and_remark(&self, title: &str, remark: Option<&str>) -> El {
-        let within = self.within_a_card();
-        self.card(title, PAPER)
-            .child(self.poster.tell_within(within, title, TITLE, INK))
-            .children(remark.map(|words| self.caption.tell_in_even_lines(within, words, REMARK, INK)))
+    pub fn title_on_a_card(&self, title: &str) -> El {
+        self.card(title, PAPER).child(self.poster.tell_within(self.within_a_card(), title, TITLE, INK))
     }
 
     pub fn note(&self, words: impl Into<String>) -> El {

@@ -146,12 +146,8 @@ pub fn view(widget: &Widget, size: [f32; 2], look: Look) -> El {
     let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => page.forecast(),
-        Kind::Week if has_room_for_a_chart => {
-            page.side_by_side(face.report.about_week(), face.week(), LEAST_FOR_A_FINGER)
-        }
-        Kind::Hours if has_room_for_a_chart => {
-            page.side_by_side(face.report.about_hours(), face.hours(), page.least_width_of_an_hour())
-        }
+        Kind::Week if has_room_for_a_chart => page.side_by_side(face.week(), LEAST_FOR_A_FINGER),
+        Kind::Hours if has_room_for_a_chart => page.side_by_side(face.hours(), page.least_width_of_an_hour()),
         Kind::Graph if has_room_for_a_chart => page.graph(),
         Kind::Barry => page.barry(),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => page.small(),
@@ -330,13 +326,13 @@ impl Page<'_> {
             .child(self.columns(hours, tall, 1).absolute(SIDE, height - tall))
     }
 
-    fn side_by_side(&self, comment: Option<&str>, parts: Vec<Part>, least_width: f32) -> El {
+    fn side_by_side(&self, parts: Vec<Part>, least_width: f32) -> El {
         const GAP: f32 = 6.0;
         const SPACE_BETWEEN_ROWS: f32 = 8.0;
         let [width, height] = self.face.size;
         let room = width - 2.0 * SIDE;
         let count = (((room + LOST_BY_ROUNDING_TO_WHOLE_PIXELS) / least_width) as usize).clamp(1, parts.len());
-        let (head, above) = self.head(comment, room);
+        let (head, above) = self.name_and_warning(room);
         let top = if above > 0.0 { SIDE + above + GAP } else { SIDE / 2.0 };
         let (count_of_all, tall) = (parts.len(), height - top);
         let tall_enough = self.height_of_a_column(&parts) + SPACE_BETWEEN_ROWS;
@@ -355,25 +351,14 @@ impl Page<'_> {
         words + ICON + bar + 2.0 * SPACE_IN_A_COLUMN + BELOW_THE_COLUMNS
     }
 
-    fn head(&self, comment: Option<&str>, room: f32) -> (Vec<El>, f32) {
-        let Page { look, face } = self;
+    fn name_and_warning(&self, room: f32) -> (Vec<El>, f32) {
         let (name, above) = self.name();
-        let has_room_for_a_comment = face.size[1] - above >= 150.0;
-        let part = match (face.warning(), comment) {
-            (Some(title), _) => {
-                let tall = self.height_of_a_whole_warning(title, room);
-                Some((self.words([room, tall]), tall))
-            }
-            (None, Some(comment)) if has_room_for_a_comment => {
-                const PART_OF_THE_HEIGHT: f32 = 0.2;
-                let two_lines = 2.0 * look.letters_of_a_headline.height(look.body);
-                let tall = (face.size[1] * PART_OF_THE_HEIGHT).max(two_lines);
-                Some(look.headline(comment, look.inks.ink, [room, tall]))
-            }
-            _ => None,
-        };
-        let tall = above + part.as_ref().map_or(0.0, |part| part.1);
-        (name.into_iter().chain(part.map(|part| part.0)).collect(), tall)
+        let warning = self.face.warning().map(|title| {
+            let tall = self.height_of_a_whole_warning(title, room);
+            (self.words([room, tall]), tall)
+        });
+        let tall = above + warning.as_ref().map_or(0.0, |(_, tall)| *tall);
+        (name.into_iter().chain(warning.map(|(words, _)| words)).collect(), tall)
     }
 
     fn columns(&self, parts: Vec<Part>, tall: f32, rows: usize) -> El {
@@ -465,13 +450,10 @@ impl Page<'_> {
         let room = width - 2.0 * SIDE;
         let number = if face.is_low() { 28.0 } else { 36.0 };
         let beside = room - LEAST_FOR_A_NUMBER_AND_ITS_SKY - SIDE;
-        let has_words = beside >= LEAST_BESIDE_THE_NUMBER;
-        let (head, above) = if has_words || face.warning().is_some() || face.widget.place_to_name().is_some() {
-            self.head(face.report.about_hours(), if has_words { beside } else { room })
-        } else {
-            (Vec::new(), 0.0)
-        };
-        let has_number = has_words || above == 0.0;
+        let fits_beside_the_number = beside >= LEAST_BESIDE_THE_NUMBER;
+        let room_for_words = if fits_beside_the_number { beside } else { room };
+        let (head, above) = self.name_and_warning(room_for_words);
+        let has_number = fits_beside_the_number || above == 0.0;
         let foot = look.letters.height(look.small) + SIDE;
         let top = SIDE + above.max(if has_number { number } else { 0.0 });
         let room_for_the_line = (height - foot - top).max(1.0);
@@ -562,7 +544,7 @@ impl Page<'_> {
             .child(canvas(band).absolute(0.0, 0.0).size(width, height))
             .children(rain)
             .child(canvas(line).absolute(0.0, 0.0).size(width, height))
-            .child(col().absolute(SIDE, SIDE).size(if has_words { beside } else { room }, above).children(head))
+            .child(col().absolute(SIDE, SIDE).size(room_for_words, above).children(head))
             .children(reading)
             .children(scale.has_labels.then_some(ends).into_iter().flatten())
             .children(times)

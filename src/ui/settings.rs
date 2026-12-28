@@ -2,16 +2,13 @@ use super::app::{Page, State};
 use super::design::DESIGNS;
 use super::map::theme;
 use super::onboarding::units;
-use super::palette::{WHITE, rgb};
-use super::parts::{FeltPress, Icon};
-use super::theme::{Surface as Ground, Theme};
+use super::theme::Theme;
 use super::{what_is_shown, widget_page};
-use crate::barry::lines::{self, LevelBlocks, Sayings};
-use crate::barry::{DayTale, Facts, Level, Scene, Spoken, WeekTale};
+use crate::barry::Level;
 use crate::map_choice::{DrawnLike, Surface};
 use crate::units::{Clock, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units};
 use crate::weather::{Source, open_meteo};
-use rune::{Cx, El, col, el, row};
+use rune::{Cx, El, col, row};
 
 const CODE: &str = "https://github.com/bitmvk/weather-not";
 
@@ -60,11 +57,6 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
         .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))
         .child(t.section("Units").child(units(s, &t)).child(t.link("Each unit on its own", |s, _| s.open(Page::Units))))
         .child(source)
-        .child(
-            t.section("Developer options")
-                .child(t.link("All of Barry's lines", |s, _| s.open(Page::Lines)))
-                .child(t.note("Every line at every level. Tap one to see it big.")),
-        )
         .child(t.section("About").child(t.link("Licences and credits", |s, _| s.open(Page::About))).child(t.note(
             concat!("weather not ", env!("CARGO_PKG_VERSION"), ". Free software under the GNU GPL, version 3."),
         )));
@@ -162,129 +154,6 @@ pub fn each_unit(s: &State, cx: &Cx<State>) -> El {
         .child(section("Distance", distances))
         .child(section("Clock", clocks));
     t.page(cx, "Units", "each unit", content)
-}
-
-pub fn all_lines(s: &State, cx: &Cx<State>) -> El {
-    let t = &s.theme(cx);
-    let page =
-        LinesPage { theme: t, level: s.level_of_all_lines(), facts: Facts::made_up_to_show_every_line(s.units()) };
-    let levels = Level::ALL
-        .map(|level| t.chip(level.name(), page.level == level, move |s, _| s.level_of_all_lines = Some(level)));
-    let scenes = Scene::ALL.map(|scene| {
-        t.chip(scene.name(), s.scene_of_all_lines == Some(scene), move |s, _| {
-            s.scene_of_all_lines = if s.scene_of_all_lines == Some(scene) { None } else { Some(scene) };
-        })
-    });
-    let groups = match s.scene_of_all_lines {
-        Some(only) => vec![page.about_a_scene(only)],
-        None => Scene::ALL.into_iter().map(|scene| page.about_a_scene(scene)).chain(page.about_no_scene()).collect(),
-    };
-    let content = col()
-        .gap(14.0)
-        .child(t.note("Times, temperatures and days are made up. Tap a headline to see it big."))
-        .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(levels))
-        .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(scenes))
-        .children(groups);
-    t.page(cx, "All of Barry's lines", "lines", content)
-}
-
-struct LinesPage<'a> {
-    theme: &'a Theme,
-    level: Level,
-    facts: Facts,
-}
-
-impl LinesPage<'_> {
-    fn about_a_scene(&self, scene: Scene) -> El {
-        let row = |(index, saying): (usize, El)| {
-            saying
-                .key(format!("{} {index}", self.level.name()))
-                .role("button")
-                .press_scale(0.98)
-                .tap(move |s: &mut State, _| s.open(Page::Preview(scene, index)))
-        };
-        let sayings = self.sayings(lines::about_now(scene));
-        group(self.theme, scene.name(), sayings.len()).children(sayings.into_iter().enumerate().map(row))
-    }
-
-    fn about_no_scene(&self) -> Vec<El> {
-        let days = DayTale::ALL.map(|tale| {
-            self.comments(&format!("Next 24 hours: {}", tale.name().to_lowercase()), lines::about_next_day(tale))
-        });
-        let weeks = WeekTale::ALL
-            .map(|tale| self.comments(&format!("Week: {}", tale.name().to_lowercase()), lines::about_week(tale)));
-        let waiting =
-            [("Loading", lines::LOADING), ("No connection", lines::OFFLINE), ("Place not covered", lines::NOT_COVERED)]
-                .map(|(name, sayings)| {
-                    let sayings = self.sayings(sayings);
-                    group(self.theme, name, sayings.len()).children(sayings)
-                });
-        let severe = group(self.theme, "During a severe warning", 1).child(self.comment(lines::SEVERE_WARNING));
-        days.into_iter().chain(weeks).chain(waiting).chain([severe]).collect()
-    }
-
-    fn sayings(&self, sayings: Sayings) -> Vec<El> {
-        let spoken = |saying: lines::Saying| saying.fill(&self.facts).expect("every fact has a made-up value");
-        let row = |Spoken { head, tail }: Spoken| {
-            let head = head.join(" ");
-            said(self.theme, &head).child(line(self.theme, &head, true)).child(line(self.theme, &tail, false))
-        };
-        sayings.at(self.level).map(spoken).map(row).collect()
-    }
-
-    fn comments(&self, name: &str, comments: LevelBlocks) -> El {
-        let filled = |line: &str| self.facts.fill(line).expect("every fact has a made-up value");
-        let rows: Vec<El> = comments.at(self.level).map(|line| self.comment(&filled(line))).collect();
-        group(self.theme, name, rows.len()).children(rows)
-    }
-
-    fn comment(&self, words: &str) -> El {
-        said(self.theme, words).child(line(self.theme, words, false))
-    }
-}
-
-fn group(t: &Theme, name: &str, count: usize) -> El {
-    col().key(format!("group {name}")).w_full().pt(10.0).gap(6.0).child(
-        row()
-            .w_full()
-            .items_center()
-            .justify_between()
-            .child(t.title(name, 18.0, 800.0, t.ink).wrap().shrink())
-            .child(t.print(count.to_string(), 14.0, 400.0, t.soft_ink(0.7))),
-    )
-}
-
-fn said(t: &Theme, words: &str) -> El {
-    let ground = col().w_full().px(14.0).py(11.0).gap(2.0).radius(t.corner(14.0));
-    t.painted(ground, words, Ground::filled(t.tint(0.07)))
-}
-
-fn line(t: &Theme, words: &str, strong: bool) -> El {
-    let (size, weight) = if strong { (16.5, 700.0) } else { (15.0, 400.0) };
-    t.print(words, size, weight, if strong { t.ink.into() } else { t.soft_ink(0.85) }).wrap().w_full()
-}
-
-pub fn preview(s: &State, cx: &Cx<State>, scene: Scene, index: usize) -> El {
-    let facts = Facts::made_up_to_show_every_line(s.units());
-    let saying = lines::about_now(scene).at(s.level_of_all_lines()).nth(index);
-    let spoken = saying.and_then(|saying| saying.fill(&facts)).unwrap_or_default();
-    let shade_that_shows_on_any_sky = rgb(0x000000).alpha(0.25);
-    let close = el()
-        .absolute(10.0, cx.safe_area()[0] + 6.0)
-        .size(48.0, 48.0)
-        .radius(24.0)
-        .center()
-        .role("button")
-        .label("Close")
-        .tap(|s, _| {
-            s.back();
-        })
-        .fill(shade_that_shows_on_any_sky)
-        .child(Icon::Close.draw(24.0, WHITE));
-    el().key("preview")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .child((s.design().line)(s, cx, scene, &spoken))
-        .child(close)
 }
 
 pub fn alerts(s: &State, cx: &Cx<State>) -> El {

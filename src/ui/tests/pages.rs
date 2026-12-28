@@ -6,7 +6,7 @@ use rune::{Haptic, ImpactStrength};
 
 #[test]
 fn pages_keep_touches_from_the_forecast() {
-    for scene in ["settings", "lines", "about"] {
+    for scene in ["settings", "about"] {
         let mut rt = open(scene);
         let (before, pages) = (what_a_stray_press_on_the_forecast_changes(&rt), rt.state.pages.clone());
         const LEFT_OF_EVERY_BUTTON: f32 = 8.0;
@@ -21,16 +21,20 @@ fn pages_keep_touches_from_the_forecast() {
 }
 
 #[test]
-fn swiping_the_lines_scrolls_and_opens_nothing() {
-    let mut rt = open("lines");
-    let before = what_a_stray_press_on_the_forecast_changes(&rt);
+fn swiping_the_settings_scrolls_and_opens_nothing() {
+    let top_of_the_last_section = |rt: &Runtime<State>| {
+        let is_its_title = |e: &rune::ElementInfo| e.text.as_deref() == Some("About");
+        rt.elements().iter().find(|&e| is_its_title(e)).expect("a section about the app").rect[1]
+    };
     for y in (120..780).step_by(33) {
-        let list = tops(&rt, "group Rain")[0];
+        let mut rt = open("settings");
+        let before = what_a_stray_press_on_the_forecast_changes(&rt);
+        let (settings, top) = (rt.state.settings.clone(), top_of_the_last_section(&rt));
         swipe(&mut rt, 180.0, y as f32, y as f32 - 90.0);
         wait(&mut rt, 60);
-        assert!(tops(&rt, "group Rain")[0] < list - 50.0, "did not scroll from {y}");
-        assert_eq!(rt.state.pages, [Page::Settings, Page::Lines][1..], "opened something from {y}");
-        assert_eq!(rt.state.scene_of_all_lines, None, "picked a filter from {y}");
+        assert!(top_of_the_last_section(&rt) < top - 50.0, "did not scroll from {y}");
+        assert_eq!(rt.state.pages, [Page::Settings], "opened something from {y}");
+        assert_eq!(rt.state.settings, settings, "chose something from {y}");
         assert_eq!(what_a_stray_press_on_the_forecast_changes(&rt), before, "touched the forecast from {y}");
     }
 }

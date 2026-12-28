@@ -2,7 +2,7 @@ use super::look::{
     BODY, CORNER, Look, MARGIN, PADDING, SMALL, TEMPERATURE, TEXT_FROM_THE_EDGE, TITLE, TITLE_IN_THE_BAR,
     TITLE_OF_THE_PAGE, VALUE,
 };
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::report::{Detail, Headline, Report, Subject, problem};
 use crate::ui::app::{Page, State};
 use crate::ui::design::grouped::{
@@ -320,7 +320,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
         .children(trouble)
         .child(button.child(words_of_the_button));
     let hours = HoursInABlock {
-        title: look.title_of_a_block(report.about_hours().unwrap_or("Next 24 hours")),
+        title: look.title_of_a_block("Next 24 hours"),
         hours: &report.ahead,
         after_the_block,
         screen: Screen {
@@ -379,9 +379,7 @@ fn week(look: Look, report: &Report) -> El {
         row_that_opens_a_day(report, i).w_full().min_h(LEAST_FOR_A_FINGER).items_center().press_scale(0.98).child(words)
     });
     let block = col().w_full().radius(CORNER).fill(look.grouped.ground_of_a_block());
-    block
-        .child(look.title_of_a_block(report.about_week().unwrap_or("The week")))
-        .child(col().w_full().px(PADDING).pb(8.0).children(days))
+    block.child(look.title_of_a_block("The week")).child(col().w_full().px(PADDING).pb(8.0).children(days))
 }
 
 fn tiles(look: Look, details: &[Detail]) -> El {
@@ -426,17 +424,6 @@ fn gauge(look: Look, subject: Subject, share: ZeroToOne) -> El {
     let piece = |share: f32| el().flex_basis(0.0).grow(share.max(0.001)).h(TALL);
     let reached = piece(share).min_w(TALL).radius(TALL / 2.0).fill(look.colours.accent.into());
     track.fill(look.colours.ink.alpha(0.16)).child(row().w_full().child(reached).child(piece(1.0 - share)))
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let sky = sky::Look::sample(scene);
-    let look = Look::new(s, cx, &sky);
-    let weather = WeatherBehindAPage::default();
-    let words = barrys_line(look, &spoken.head, &spoken.tail);
-    el().w_full()
-        .h_full()
-        .child(sky_behind(look, cx, &sky, &weather, false))
-        .child(col().w_full().pt(cx.safe_area()[0] + APP_BAR).child(empty_sky(cx)).child(words))
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {

@@ -32,7 +32,6 @@ pub const DESIGN: Design = Design {
     bar: bar::bar,
     day: day::view,
     example_of_the_hours: home::example_of_the_hours,
-    line: home::line,
     widget: |widget, size, _| widget::view(widget, size),
     step: blend_the_card_without_building_the_page,
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/classic.webp")),

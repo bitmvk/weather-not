@@ -1,4 +1,4 @@
-use crate::barry::{Conditions, Scene, Script, lines};
+use crate::barry::{Conditions, Scene, Spoken, lines};
 use crate::net::Error;
 use crate::place::{Place, Zone};
 use crate::shown::{Fact, PlaceForFacts, Shown};
@@ -167,7 +167,7 @@ pub struct Fall {
 pub struct Report<'a> {
     pub place: &'a Place,
     pub forecast: &'a Forecast,
-    pub script: &'a Script,
+    pub script: &'a Spoken,
     pub units: Units,
     pub shown: &'a Shown,
     pub zone: Zone,
@@ -192,7 +192,7 @@ impl<'a> Report<'a> {
     pub fn new(
         place: &'a Place,
         forecast: &'a Forecast,
-        script: &'a Script,
+        script: &'a Spoken,
         units: Units,
         shown: &'a Shown,
         time: UnixSeconds,
@@ -220,14 +220,6 @@ impl<'a> Report<'a> {
 
     pub fn advisory(&self) -> Option<&'a Alert> {
         self.forecast.alerts.first().filter(|_| self.warning().is_none())
-    }
-
-    pub fn about_hours(&self) -> Option<&'a str> {
-        self.warning().is_none().then_some(&self.script.hours)
-    }
-
-    pub fn about_week(&self) -> Option<&'a str> {
-        self.warning().is_none().then_some(&self.script.week)
     }
 
     pub fn sky_and_fall_of(&self, hour: &Hour) -> [String; 2] {
@@ -893,7 +885,7 @@ mod tests {
 
     fn with_a_report<T>(hour: Hour, shown: &Shown, look: impl FnOnce(&Report) -> T) -> T {
         let glasgow = crate::place::nearest_built_in_town(55.86, -4.25).unwrap();
-        let (forecast, script) = (forecast_with(hour), Script::default());
+        let (forecast, script) = (forecast_with(hour), Spoken::default());
         look(&Report::new(&glasgow, &forecast, &script, SetOfUnits::Metric.units(), shown, 600))
     }
 
@@ -981,7 +973,7 @@ mod tests {
             });
         }
         let glasgow = crate::place::nearest_built_in_town(55.86, -4.25).unwrap();
-        let (mut forecast, script) = (forecast_with(hour_with_only_what_every_source_gives()), Script::default());
+        let (mut forecast, script) = (forecast_with(hour_with_only_what_every_source_gives()), Spoken::default());
         only_a_later_hour_knows(&mut forecast.hours);
         let report = Report::new(&glasgow, &forecast, &script, SetOfUnits::Metric.units(), Shown::THE_USUAL, 600);
         for place in [PlaceForFacts::TheHours, PlaceForFacts::AnOpenHour] {
@@ -995,7 +987,7 @@ mod tests {
         let drizzle = Hour { water: 0.1, ..hour_with_every_fact() };
         let amount = |units: Units| {
             let glasgow = crate::place::nearest_built_in_town(55.86, -4.25).unwrap();
-            let (forecast, script) = (forecast_with(drizzle.clone()), Script::default());
+            let (forecast, script) = (forecast_with(drizzle.clone()), Spoken::default());
             let report = Report::new(&glasgow, &forecast, &script, units, Shown::THE_USUAL, 600);
             report.column(Fact::AmountOfRain, &report.ahead).unwrap().values[0].clone()
         };
@@ -1095,7 +1087,7 @@ mod tests {
         const LONDON_NEW_YORK_AND_SYDNEY: [(f64, f64); 3] = [(51.51, -0.13), (40.71, -74.01), (-33.87, 151.21)];
         const HOURS_IN_A_YEAR: i64 = 365 * 24;
         const START_OF_2026: UnixSeconds = 1_767_225_600;
-        let (forecast, script) = (forecast_with(Hour::default()), Script::default());
+        let (forecast, script) = (forecast_with(Hour::default()), Spoken::default());
         for (lat, lon) in LONDON_NEW_YORK_AND_SYDNEY {
             let town = crate::place::nearest_built_in_town(lat, lon).unwrap();
             let report = Report::new(&town, &forecast, &script, SetOfUnits::Metric.units(), Shown::THE_USUAL, 600);

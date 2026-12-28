@@ -1,6 +1,6 @@
 use super::widget::{
     GAP_BESIDE_A_NAME, HEIGHT_OF_A_NAME, LEAST_WIDTH_OF_A_NAME, Surface, WARNING_SIZE, facts_under,
-    name_of_a_chosen_place, print_a_fact, print_width, rain_rising_from_the_bottom, warning_or_comment,
+    name_of_a_chosen_place, print_a_fact, print_width, rain_rising_from_the_bottom, title_of_the_warning,
     width_of_a_fact,
 };
 use crate::barry::Scene;
@@ -17,7 +17,7 @@ use crate::weather::{Day, Hour};
 use rune::{El, Shape, canvas, el, row};
 
 const LEAST_WIDTH_OF_A_COLUMN: f32 = 44.0;
-const HEIGHT_WITH_ROOM_FOR_A_COMMENT: f32 = 215.0;
+const HEIGHT_WITH_ROOM_FOR_A_TITLE_UNDER_THE_NAME: f32 = 215.0;
 
 pub fn week(face: &Face) -> El {
     let report = &face.report;
@@ -25,7 +25,7 @@ pub fn week(face: &Face) -> El {
         let noon = report.place.sun_at(day.noon());
         Look::of_day(report.place, report.forecast, day).mood.light_and_ground_under_the_hours(noon)
     };
-    ribbon(face, face.week(), LEAST_WIDTH_OF_A_COLUMN, report.days.iter().map(light).collect(), report.about_week())
+    ribbon(face, face.week(), LEAST_WIDTH_OF_A_COLUMN, report.days.iter().map(light).collect())
 }
 
 pub fn hours(face: &Face) -> El {
@@ -37,7 +37,7 @@ pub fn hours(face: &Face) -> El {
     };
     let as_forecast = report.forecast.next_24_hours(report.time);
     let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_A_COLUMN, width_of_a_fact);
-    ribbon(face, face.hours(), least_width, as_forecast.iter().map(light).collect(), report.about_hours())
+    ribbon(face, face.hours(), least_width, as_forecast.iter().map(light).collect())
 }
 
 struct Ribbon<'a> {
@@ -56,7 +56,7 @@ struct Ribbon<'a> {
     facts: Option<Vec<String>>,
 }
 
-fn ribbon(face: &Face, mut parts: Vec<Part>, least_width: f32, mut lights: Vec<[Rgb; 2]>, comment: Option<&str>) -> El {
+fn ribbon(face: &Face, mut parts: Vec<Part>, least_width: f32, mut lights: Vec<[Rgb; 2]>) -> El {
     let [width, height] = face.size;
     let that_fit = ((width / least_width) as usize).max(2);
     parts.truncate(that_fit);
@@ -71,7 +71,7 @@ fn ribbon(face: &Face, mut parts: Vec<Part>, least_width: f32, mut lights: Vec<[
         };
         sky::ground_running_right(color_at).absolute(0.0, 0.0).size(width, height)
     };
-    let (title_and_name, head) = title_and_name(face, comment);
+    let (title_and_name, head) = title_and_name(face);
     let ribbon = Ribbon::new(face, parts, head);
     let (highs, lows) = (ribbon.line(|part| part.high), ribbon.line(|part| part.low.unwrap_or(ribbon.coldest)));
     face.sheet_that_opens_the_app(skies_that_melt_into_each_other)
@@ -80,15 +80,14 @@ fn ribbon(face: &Face, mut parts: Vec<Part>, least_width: f32, mut lights: Vec<[
         .children(ribbon.columns(&lows, &highs))
 }
 
-fn title_and_name(face: &Face, comment: Option<&str>) -> (Vec<El>, f32) {
+fn title_and_name(face: &Face) -> (Vec<El>, f32) {
     let (most, ink) = (face.size[0] - 2.0 * EDGE, face.ink_on_a_chart());
-    let is_roomy = face.size[1] >= HEIGHT_WITH_ROOM_FOR_A_COMMENT;
+    let is_roomy = face.size[1] >= HEIGHT_WITH_ROOM_FOR_A_TITLE_UNDER_THE_NAME;
     let beside_a_warning = |title| most - print_width(title, WARNING_SIZE, 700.0) - GAP_BESIDE_A_NAME;
     let room = face.warning().filter(|_| !is_roomy).map_or(most, beside_a_warning);
     let name = name_of_a_chosen_place(face.widget, room.max(LEAST_WIDTH_OF_A_NAME), ink);
     let under_the_name = if name.is_some() { HEIGHT_OF_A_NAME + 3.0 } else { 0.0 };
-    let comment = comment.filter(|_| is_roomy && face.is_wide());
-    let title = |at, room| warning_or_comment(face, comment, 0.92, at, room);
+    let title = |at, room| title_of_the_warning(face, at, room);
     let title = match &name {
         _ if is_roomy => title([EDGE, 12.0 + under_the_name], [most, 38.0]),
         Some(name) => {

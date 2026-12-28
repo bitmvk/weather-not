@@ -1,6 +1,6 @@
 use super::sheet::{self, LIP, Sheet};
 use super::{SIDE, ad, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
@@ -13,7 +13,7 @@ use crate::ui::design::{
 };
 use crate::ui::hand::{Hand, PRINT as SERIOUS_PRINT};
 use crate::ui::palette::{Rgb, WHITE, heat, rgb};
-use crate::ui::parts::{FeltPress, Icon, family, print, sky_icon, style, wind_arrow};
+use crate::ui::parts::{Icon, family, print, sky_icon, style, wind_arrow};
 use crate::ui::sky::{self, Look};
 use crate::units::{Celsius, Extent};
 use crate::weather::{Alert, Day, Source};
@@ -48,13 +48,12 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             let is_hero_moving = is_moving && !is_covered && !s.classic.sky_hidden;
             let (hero, height) = hero(s, report, &look, [width, top], is_hero_moving);
             let sheet = sheet("forecast", height);
-            let hours =
-                strip::view(s, report, &report.ahead, "The next 24 hours", report.about_hours(), look.mood, sheet);
+            let hours = strip::view(s, report, &report.ahead, "The next 24 hours", look.mood, sheet);
             let rest = col()
                 .w_full()
                 .fill(foot.into())
                 .pb(bottom + ROOM_FOR_THE_BOTTOM_BAR)
-                .child(week(s, report, width))
+                .child(week(report, width))
                 .child(grid(&report.details()))
                 .child(footer(s, report));
             let content = col()
@@ -101,24 +100,6 @@ fn shade_behind_the_clock(top: f32, foot: Rgb) -> El {
         .h(top + 10.0)
         .linear_gradient(PI, [(0.0, foot.alpha(0.96)), (0.6, foot.alpha(0.9)), (1.0, foot.alpha(0.0))])
         .transition(Transition::opacity())
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let [top, _, bottom, _] = cx.safe_area();
-    let look = Look::sample(scene);
-    let hand = if s.settings.always_print {
-        String::new()
-    } else {
-        format!("{}. Tap the words for another hand.", s.hand().name)
-    };
-    let words = written(s, &spoken.head, &spoken.tail, &look, [cx.window_size().0, top + 60.0]);
-    let hand = print(hand, 14.5, 400.0, look.ink());
-    el().w_full()
-        .h_full()
-        .fill(look.sky.into())
-        .child(look.draw(!cx.is_reduced_motion()))
-        .child(words.absolute(0.0, 0.0).tap(|s, _| s.desk.change_hand()))
-        .child(row().pin(Some(24.0), None, Some(24.0), Some(bottom + 26.0)).justify_center().child(hand))
 }
 
 fn written(s: &State, head: &[String], tail: &str, look: &Look, size: [f32; 2]) -> El {
@@ -211,11 +192,8 @@ fn pill(advisory: &Alert, ink: Rgb) -> El {
         .child(Icon::Right.draw(15.0, ink))
 }
 
-fn week(s: &State, report: &Report, width: f32) -> El {
-    let title = match report.about_week() {
-        Some(words) => s.hand().remark(words, [width - 2.0 * SIDE, 90.0], 1.0, WHITE.into()),
-        None => print("The week", 19.0, 600.0, WHITE),
-    };
+fn week(report: &Report, width: f32) -> El {
+    let title = print("The week", 19.0, 600.0, WHITE);
     let ranges = Ranges::new(&report.days, width);
     let rows = (0..report.days.len()).map(|i| ranges.row_of(report, i));
     col().w_full().pt(6.0).child(el().px(SIDE).pb(10.0).child(title)).child(col().px(Ranges::MARGIN).children(rows))
@@ -326,6 +304,6 @@ pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &
         visible_from_top_to_bottom: screen.visible_from_top_to_bottom,
         is_covered: screen.is_covered,
     };
-    let strip = strip::view(s, report, hours, "For example", None, Look::of_report(report).mood, sheet);
+    let strip = strip::view(s, report, hours, "For example", Look::of_report(report).mood, sheet);
     el().w_full().pb(LIP).child(strip.view)
 }

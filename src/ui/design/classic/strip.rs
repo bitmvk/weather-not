@@ -27,17 +27,8 @@ pub struct Strip {
     pub bubble_that_reaches_past_the_hours: El,
 }
 
-pub fn view(
-    s: &State,
-    report: &Report,
-    hours: &[Hour],
-    name: &str,
-    comment: Option<&str>,
-    mood: Mood,
-    sheet: Sheet,
-) -> Strip {
-    let (three_handwritten_lines, one_printed_line) = (124.0, 72.0);
-    let top = if comment.is_some() { three_handwritten_lines } else { one_printed_line };
+pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, mood: Mood, sheet: Sheet) -> Strip {
+    const TOP_WITH_ROOM_FOR_THE_TITLE_AND_COLUMN_NAMES: f32 = 72.0;
     let (start, count) = (hours[0].time, hours.len());
     let columns = Columns::of(report, hours, sheet.width);
     let below = if columns.below.is_empty() { 0.0 } else { LINE_OF_FACTS_BELOW };
@@ -48,12 +39,18 @@ pub fn view(
         hours,
         mood,
         sheet,
-        rows: Rows::new(top, count, start, report.suns(start, start + count as i64 * HOUR), below),
+        rows: Rows::new(
+            TOP_WITH_ROOM_FOR_THE_TITLE_AND_COLUMN_NAMES,
+            count,
+            start,
+            report.suns(start, start + count as i64 * HOUR),
+            below,
+        ),
         has_likely_range: hours.iter().any(|h| h.margin.is_some()),
         temps: Extent::of(hours.iter().flat_map(|h| [h.temp - margin(h), h.temp + margin(h), h.feels])),
         columns,
     };
-    hours.draw(name, comment)
+    hours.draw(name)
 }
 
 struct Hours<'a> {
@@ -128,7 +125,7 @@ fn width_of_a_column(column: &Column) -> f32 {
 }
 
 impl Hours<'_> {
-    fn draw(&self, name: &str, comment: Option<&str>) -> Strip {
+    fn draw(&self, name: &str) -> Strip {
         let (s, sheet, marks) = (self.s, self.sheet, &self.s.classic.marks);
         let (width, height) = (sheet.width, self.rows.height());
         let temps = self.curve(|h| h.temp);
@@ -162,7 +159,7 @@ impl Hours<'_> {
             .size(width, height)
             .child(self.ground(height))
             .child(canvas(self.curves(&temps)).absolute(0.0, 0.0).size(width, height))
-            .child(self.title(name, comment))
+            .child(self.title(name))
             .children(self.column_names())
             .child(layer_that_stays_when_empty_so_nothing_after_it_moves().children(glow_and_dot))
             .children(rows)
@@ -242,12 +239,9 @@ impl Hours<'_> {
         Shape::new().triangles(mesh, [WATER.alpha(0.16)]).stroke(surface, 1.2, WATER.alpha(0.22))
     }
 
-    fn title(&self, name: &str, comment: Option<&str>) -> El {
+    fn title(&self, name: &str) -> El {
         let room = [self.sheet.width - 46.0, self.rows.top - 46.0];
-        let words = match comment {
-            Some(comment) => self.s.hand().remark(comment, room, 1.0, WHITE.into()),
-            None => print(name, 19.0, 600.0, WHITE),
-        };
+        let words = print(name, 19.0, 600.0, WHITE);
         el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words)
     }
 

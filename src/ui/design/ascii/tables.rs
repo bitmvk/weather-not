@@ -4,7 +4,7 @@ use super::roll::Roll;
 use super::vignettes::{COLUMNS_OF_A_SKY, Vignette};
 use crate::report::{Detail, NextTwoHours, Report};
 use crate::ui::design::row_that_opens_a_day;
-use crate::ui::design::wrapping::{after_a_comma, wrap, wrap_evenly};
+use crate::ui::design::wrapping::{after_a_comma, wrap};
 use crate::units::{Celsius, Extent};
 use crate::weather::Day;
 use crate::weather::forecast::temperatures_of_days;
@@ -16,19 +16,6 @@ pub fn title(roll: &mut Roll, paper: Paper, words: &str) {
     let rows = wrap(words, paper.inside().saturating_sub(COLUMNS_OF_THE_RULE_AROUND_A_TITLE).max(1));
     let mut block = Block::new(paper, 1 + rows.len());
     block.title_in_a_rule(1, &rows);
-    roll.print(block);
-}
-
-pub fn comment(roll: &mut Roll, paper: Paper, words: &str) {
-    let after_the_name = paper.first + count(BARRY) + 1;
-    let has_room_beside_the_name = paper.inside() >= 34;
-    let (left, top) = if has_room_beside_the_name { (after_the_name, 0) } else { (paper.first, 1) };
-    let rows = wrap_evenly(words, paper.end - left);
-    let mut block = Block::new(paper, top + rows.len());
-    block.say([paper.first, 0], BARRY, paper.inks.red);
-    for (i, row) in rows.iter().enumerate() {
-        block.say([left, top + i], row, paper.inks.black);
-    }
     roll.print(block);
 }
 

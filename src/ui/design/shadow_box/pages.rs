@@ -3,7 +3,7 @@ use super::hours;
 use super::look::{BODY, FOOT_OF_THE_SCENE, HEADLINE, Look, MARGIN, NAME, Shown, TITLE, TITLE_OF_THE_WEEK};
 use super::sheets::{self, HALF_OF_THE_OUTLINE, Window};
 use super::tables::{details, rain_soon, week};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
@@ -308,7 +308,6 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, is_covered:
     let after_the_hours = col()
         .w_full()
         .child(title(look, "The week", TITLE_OF_THE_WEEK).pt(14.0))
-        .children(report.about_week().map(|words| title(look, words, BODY).pt(2.0)))
         .child(el().h(8.0))
         .child(week(look, report))
         .child(details(look, title(look, "Right now", TITLE_OF_THE_WEEK).pt(BELOW_A_PART).pb(10.0), &report.details()))
@@ -329,30 +328,8 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, is_covered:
         .child(in_a_row_if_they_fit(look, &facts).pt(12.0))
         .child(always_in_its_place(advisory))
         .child(always_in_its_place(soon))
-        .child(title(look, report.about_hours().unwrap_or("Next 24 hours"), TITLE).pt(BELOW_A_PART + 8.0))
+        .child(title(look, "Next 24 hours", TITLE).pt(BELOW_A_PART + 8.0))
         .child(hours::view(s, *look, report, hours, &s.shadow_box.home.hole))
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let scenery = Scenery::default();
-    let shown = scenery.show(s, Sight::sample(scene));
-    let look = Look::new(shown.colours, cx);
-    let words = barry(&look, &spoken.head.join(" "), &spoken.tail).label(read_aloud(&spoken.head, &spoken.tail));
-    page(
-        cx,
-        &look,
-        Page {
-            key: "line",
-            scenery: &scenery,
-            find: |s| &mut s.shadow_box.day,
-            shown: &shown,
-            zoom: zoom_that_leaves_room_for_barry(cx),
-            is_covered: true,
-            words: [0.0, 0.0],
-            over_the_scene: el(),
-            on_the_front: words,
-        },
-    )
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {

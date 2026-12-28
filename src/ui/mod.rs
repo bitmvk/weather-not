@@ -79,8 +79,6 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             Page::MapThemes => settings::map_themes(s, cx),
             Page::WhatIsShown(place) => what_is_shown::page(s, cx, *place),
             Page::Units => settings::each_unit(s, cx),
-            Page::Lines => settings::all_lines(s, cx),
-            Page::Preview(scene, index) => settings::preview(s, cx, *scene, *index),
             Page::Alerts => settings::alerts(s, cx),
             Page::About => settings::about(s, cx),
             Page::Widget(id) => widget_page::view(s, cx, *id),

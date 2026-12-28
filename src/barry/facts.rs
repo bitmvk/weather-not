@@ -1,3 +1,4 @@
+#[cfg(test)]
 use crate::units::Units;
 use serde::{Deserialize, Serialize};
 
@@ -9,15 +10,13 @@ pub struct Facts {
     pub low: String,
     pub end: String,
     pub start: String,
-    pub back: String,
     pub peak: String,
     pub heavy: String,
     pub gust: String,
-    pub dry: String,
-    pub wet: String,
 }
 
 impl Facts {
+    #[cfg(test)]
     pub fn made_up_to_show_every_line(units: Units) -> Facts {
         Facts {
             temp: units.temp(4.0),
@@ -26,12 +25,9 @@ impl Facts {
             low: units.temp(-2.0),
             end: units.clock(18.0),
             start: units.clock(15.0),
-            back: units.clock(4.0),
             peak: units.clock(16.0),
             heavy: units.clock(5.0),
             gust: units.wind_with_unit(80.0),
-            dry: "Thursday".into(),
-            wet: "Saturday".into(),
         }
     }
 
@@ -43,12 +39,9 @@ impl Facts {
             "low" => &self.low,
             "end" => &self.end,
             "start" => &self.start,
-            "back" => &self.back,
             "peak" => &self.peak,
             "heavy" => &self.heavy,
             "gust" => &self.gust,
-            "dry" => &self.dry,
-            "wet" => &self.wet,
             _ => return None,
         };
         (!value.is_empty()).then_some(value.as_str())

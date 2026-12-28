@@ -6,12 +6,12 @@ mod story;
 pub use facts::Facts;
 pub use lines::{Spoken, read_aloud};
 pub use random::SplitMix64;
-pub use story::{Conditions, DayTale, Scene, WeekTale};
+pub use story::{Conditions, Scene};
 
 use crate::place::{Place, Zone};
 use crate::units::{Units, UnixSeconds};
 use crate::weather::forecast::temperatures;
-use crate::weather::{Day, Forecast, Hour};
+use crate::weather::{Forecast, Hour};
 use serde::{Deserialize, Serialize};
 use story::RainSpells;
 
@@ -55,21 +55,10 @@ impl Level {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Script {
-    pub head: Vec<String>,
-    pub tail: String,
-    pub hours: String,
-    pub week: String,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Briefing {
     pub scene: Scene,
-    pub day: DayTale,
-    pub week: WeekTale,
     now: Facts,
-    ahead: Facts,
 }
 
 impl Briefing {
@@ -77,25 +66,7 @@ impl Briefing {
         let zone = place.zone();
         let Conditions { now, next_24_hours: next_day, scene, .. } = Conditions::over(place, forecast, time);
         let rain = RainSpells::read(now.has_rain_falling(), next_day);
-        let every_day = forecast.days(&zone, time);
-        let after_today = every_day.get(1..).filter(|days| !days.is_empty()).unwrap_or(&every_day);
-        Briefing {
-            scene,
-            day: DayTale::of(next_day, &rain),
-            week: WeekTale::of(after_today),
-            now: facts_of_the_next_day(&now, next_day, &rain, &zone, units),
-            ahead: facts_of_the_week(after_today, &zone, units),
-        }
-    }
-
-    pub fn write(&self, level: Level, shown: &Script, random: &mut SplitMix64) -> Script {
-        let Spoken { head, tail } = self.headline(level, &shown.head, random);
-        Script {
-            head,
-            tail,
-            hours: pick_comment(lines::about_next_day(self.day), level, &self.now, &shown.hours, random),
-            week: pick_comment(lines::about_week(self.week), level, &self.ahead, &shown.week, random),
-        }
+        Briefing { scene, now: facts_of_the_next_day(&now, next_day, &rain, &zone, units) }
     }
 
     pub fn headline(&self, level: Level, shown: &[String], random: &mut SplitMix64) -> Spoken {
@@ -118,35 +89,10 @@ fn facts_of_the_next_day(now: &Hour, hours: &[Hour], rain: &RainSpells, zone: &Z
         low: units.temp(temperatures(hours).least),
         end: clock_if_known(rain.stops),
         start: clock_if_known(rain.starts),
-        back: clock_if_known(rain.returns),
         peak: clock(hottest.time),
         heavy: clock_if_known(snowiest.map(|h| h.time)),
         gust: gusts.reduce(f32::max).map(|gust| units.wind_with_unit(gust)).unwrap_or_default(),
-        ..Facts::default()
     }
-}
-
-fn facts_of_the_week(days: &[Day], zone: &Zone, units: Units) -> Facts {
-    let name = |day: Option<&Day>| day.map(|day| zone.weekday(day.noon()).to_owned()).unwrap_or_default();
-    let snowiest = days.iter().max_by(|a, b| a.snow.total_cmp(&b.snow)).filter(|day| day.is_snowy());
-    let wettest = days.iter().max_by(|a, b| a.water.total_cmp(&b.water));
-    Facts {
-        high: units.temp(days.iter().map(|day| day.high).fold(f32::MIN, f32::max)),
-        low: units.temp(days.iter().map(|day| day.low).fold(f32::MAX, f32::min)),
-        dry: name(days.iter().find(|day| !day.is_wet())),
-        wet: name(snowiest.or(wettest)),
-        ..Facts::default()
-    }
-}
-
-fn pick_comment(
-    lines: lines::LevelBlocks,
-    level: Level,
-    facts: &Facts,
-    shown: &str,
-    random: &mut SplitMix64,
-) -> String {
-    pick_another(lines.at(level).filter_map(|line| facts.fill(line)), |line| line == shown, random)
 }
 
 fn pick_another<T: Default>(
@@ -166,17 +112,14 @@ mod tests {
     use super::*;
     use crate::units::SetOfUnits;
 
-    fn briefing(scene: Scene, now: Facts) -> Briefing {
-        Briefing { scene, day: DayTale::Dry, week: WeekTale::Dry, now, ahead: Facts::default() }
-    }
-
     #[test]
     fn no_level_is_lost_for_words_when_only_temperatures_are_known() {
         let known = || "1°".to_owned();
         let bare = Facts { temp: known(), feels: known(), high: known(), low: known(), ..Facts::default() };
         for scene in Scene::ALL.into_iter().filter(|&scene| scene != Scene::RainLater) {
             for level in Level::ALL {
-                let Spoken { head, tail } = briefing(scene, bare.clone()).headline(level, &[], &mut SplitMix64(1));
+                let Spoken { head, tail } =
+                    Briefing { scene, now: bare.clone() }.headline(level, &[], &mut SplitMix64(1));
                 assert!(!head.is_empty() && !tail.is_empty(), "{scene:?} {level:?}");
             }
         }
@@ -184,7 +127,8 @@ mod tests {
 
     #[test]
     fn rewriting_changes_the_line() {
-        let briefing = briefing(Scene::Rain, Facts::made_up_to_show_every_line(SetOfUnits::Metric.units()));
+        let now = Facts::made_up_to_show_every_line(SetOfUnits::Metric.units());
+        let briefing = Briefing { scene: Scene::Rain, now };
         let mut random = SplitMix64(7);
         let mut shown = Vec::new();
         for _ in 0..50 {

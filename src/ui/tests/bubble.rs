@@ -64,7 +64,7 @@ fn the_bubble_turns_from_one_hour_to_the_next() {
 fn a_bubble_follows_its_hour_and_leaves_with_it() {
     let is_a_bubble_that_floats = |design: &&str| !DESIGNS_THAT_TURN_ROWS_OVER_INSTEAD.contains(design);
     for design in DESIGNS_WITH_A_BUBBLE.into_iter().filter(is_a_bubble_that_floats) {
-        let mut rt = open_with_the_hours_at(design, 0.0);
+        let mut rt = open_with_the_hours_at(design, 100.0);
         let on_screen = starts_and_middles_of_visible_hours(&rt);
         let &(time, y) = on_screen.last().expect("an hour on screen");
         tap(&mut rt, X_OF_THE_TIMES, y);

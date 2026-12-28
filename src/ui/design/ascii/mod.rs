@@ -39,7 +39,6 @@ pub const DESIGN: Design = Design {
     bar: pages::bar,
     day: pages::day,
     example_of_the_hours: pages::example_of_the_hours,
-    line: pages::line,
     widget: widget::view,
     step: |s, clock, tx| s.ascii.step(clock, tx),
     small_picture: SmallPicture::LightAndDark([

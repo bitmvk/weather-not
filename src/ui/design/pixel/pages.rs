@@ -6,7 +6,7 @@ use super::rain_soon::rain_soon;
 use super::sprite::Sprite;
 use super::stage::{Frame, View};
 use super::tables::{details, week};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
 use crate::ui::design::rhythm::tell_when_the_top_is_out_of_sight;
@@ -93,7 +93,7 @@ fn forecast(
     let hours = hours::list(s, cx, look, report, &report.ahead, screen);
     let after_the_hours = col()
         .w_full()
-        .child(look.heading(report.about_week().unwrap_or("The week")))
+        .child(look.heading("The week"))
         .child(week(s, look, report))
         .child(details(look, "Right now", &report.details()))
         .children(trouble)
@@ -102,7 +102,7 @@ fn forecast(
         .w_full()
         .child(landscape_and_what_goes_with_it(s, look, report, sight, [top, first_screen], is_moving))
         .child(always_in_its_place(rain))
-        .child(look.heading(report.about_hours().unwrap_or("Next 24 hours")))
+        .child(look.heading("Next 24 hours"))
         .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours))
 }
 
@@ -234,23 +234,6 @@ fn line_and_remark(look: Look, head: &[String], tail: &str) -> El {
         .label(read_aloud(head, tail))
         .child(line.draw(ink))
         .child(print(tail, 15.5, 500.0, ink).wrap().w_full())
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let sight = Sight::sample(scene);
-    let look = Look::new(cx, Colors::under(&sight));
-    let (width, height) = cx.window_size();
-    let tall = height * LANDSCAPE_OVER_WORDS_ALONE;
-    let frame = Frame {
-        wide: look.raster.dots_to_cover(width),
-        tall_landscape: look.raster.dots_to_cover(tall),
-        tall_with_the_bare_ground: look.raster.dots_to_cover(height),
-        number: None,
-    };
-    let landscape = s.pixel.day.borrow_mut().show(frame, View { sight, temperature: None }, false, look.raster);
-    let words = line_and_remark(look, &spoken.head, &spoken.tail);
-    let words = el().absolute(SIDE, tall + GAP_OVER_WORDS_ALONE).w(look.between_the_sides()).child(words);
-    el().w_full().h_full().child(landscape).child(words)
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {

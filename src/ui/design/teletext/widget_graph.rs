@@ -1,29 +1,24 @@
 use super::picture::heat;
-use super::widget::{
-    ALARM, HEAD, HEIGHT_OF_A_PLAIN_ROW, PLAIN, alarm, banner_with_the_temperature, ground, ink, plain_rows,
-};
+use super::widget::{ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground, ink};
 use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
 use crate::report::{greatest_chance_in, name_of_what_falls};
 use crate::ui::design::chart::LEAST_DEGREES_IN_A_GRAPH;
-use crate::ui::design::wrapping::wrap;
-use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE, on_tap};
+use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE};
 use crate::ui::palette::Rgb;
-use crate::ui::widget::Tap;
 use crate::units::Extent;
 use crate::weather::Hour;
-use rune::{El, Shape, canvas, col, el, row};
+use rune::{El, Shape, canvas, el, row};
 
 const ROW: f32 = 17.0;
 const BLOCK: f32 = 5.0;
 const HOURS_ON_A_NARROW_ONE: usize = 13;
-const LEAST_HEIGHT_FOR_A_COMMENT: f32 = 215.0;
 
 pub fn graph(face: &Face) -> El {
     let [width, height] = face.size;
     let ahead = &face.report.ahead;
     let hours = if face.is_wide() { &ahead[..] } else { &ahead[..ahead.len().min(HOURS_ON_A_NARROW_ONE)] };
     let temps = face.temperatures_of_the_next(hours.len());
-    let (over_the_facts, below) = warning_or_comment(face);
+    let (over_the_facts, below) = warning(face);
     let top = below + ROW + 9.0;
     let step = (width - 2.0 * SIDE) / hours.len() as f32;
     let piles = Piles { face, hours, temps, step, height: height - top - ROW - 6.0 };
@@ -40,19 +35,11 @@ pub fn graph(face: &Face) -> El {
         .children(face.taps_on_three_hours_each(hours, area_of))
 }
 
-fn warning_or_comment(face: &Face) -> (Option<El>, f32) {
-    let [width, height] = face.size;
-    if let Some(title) = face.warning() {
-        return (Some(alarm(title, [width, ALARM]).absolute(0.0, HEAD)), HEAD + ALARM);
+fn warning(face: &Face) -> (Option<El>, f32) {
+    match face.warning() {
+        Some(title) => (Some(alarm(title, [face.size[0], ALARM]).absolute(0.0, HEAD)), HEAD + ALARM),
+        None => (None, HEAD),
     }
-    if !face.is_wide() || height < LEAST_HEIGHT_FOR_A_COMMENT {
-        return (None, HEAD);
-    }
-    let comment = &face.widget.desk.script.hours;
-    let rows = wrap(comment, ((width - 2.0 * SIDE) / PLAIN.letter) as usize);
-    let tall = rows.len() as f32 * HEIGHT_OF_A_PLAIN_ROW + 6.0;
-    let words = col().absolute(SIDE, HEAD + 6.0).size(width - 2.0 * SIDE, tall).children(plain_rows(face, rows));
-    (Some(on_tap(words, Tap::Open, comment.clone())), HEAD + tall)
 }
 
 fn facts(face: &Face, hours: &[Hour], temps: Extent) -> El {

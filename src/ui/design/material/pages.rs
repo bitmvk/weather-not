@@ -3,7 +3,7 @@ use super::look::{
 };
 use super::shapes::{Outline, filled};
 use super::sky::{RoomAroundTheReading, ground, shapes};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::report::{Detail, Headline, Report, Subject, problem};
 use crate::ui::app::{Page, State};
 use crate::ui::design::grouped::{
@@ -332,12 +332,12 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
     let after_the_block = col()
         .w_full()
         .pt(GAP)
-        .child(days(look, report, Some(report.about_week().unwrap_or("The week")), None))
+        .child(days(look, report, Some("The week"), None))
         .child(tiles(look, &report.details()))
         .children(trouble)
         .child(button.min_h(LEAST_FOR_A_FINGER).mt(8.0).px(MARGIN).items_center().child(credit));
     let hours = HoursInABlock {
-        title: look.title_of_a_card(Icon::Clock, report.about_hours().unwrap_or("Next 24 hours")),
+        title: look.title_of_a_card(Icon::Clock, "Next 24 hours"),
         hours: &report.ahead,
         after_the_block,
         screen: Screen {
@@ -462,16 +462,6 @@ fn tiles(look: Look, details: &[Detail]) -> El {
 }
 
 const VALUE: Size = DISPLAY;
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let sky = sky::Look::sample(scene);
-    let look = Look::new(s, cx, &sky);
-    let top = cx.safe_area()[0] + APP_BAR + ABOVE_A_READING;
-    let (empty, room) = empty_sky(look, cx);
-    let words = barrys_line(look, &spoken.head, &spoken.tail);
-    let page = col().w_full().child(shapes(&sky, &look.sky, room, top)).child(empty.pt(top)).child(words);
-    el().w_full().h_full().child(ground(&look.sky)).child(page)
-}
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let sky = sky::Look::of_day(report.place, report.forecast, &report.days[index]);

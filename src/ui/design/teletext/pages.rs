@@ -1,7 +1,7 @@
 use super::picture::{rain, weather};
 use super::tables::{details, hours, week};
 use super::{BLACK, BLUE, CYAN, GREEN, Grid, RED, WHITE, YELLOW};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::read_aloud;
 use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
 use crate::ui::app::State;
@@ -60,7 +60,6 @@ fn top_row(g: Grid, page_number: usize, clock: Option<Clock>) -> El {
 }
 
 fn forecast(s: &State, g: Grid, report: &Report) -> El {
-    let comment = |words: &str| col().py(10.0).child(g.tell_across_the_page(words, CYAN));
     let gap = || el().h(20.0);
     let trouble = s.error().map(|error| g.tell_across_the_page(problem(error, report.forecast.source), WHITE));
     let (button, words) = button_that_updates_and_its_words(s, report);
@@ -72,11 +71,9 @@ fn forecast(s: &State, g: Grid, report: &Report) -> El {
         .child(now(g, report))
         .child(always_in_its_place(report.soon.as_ref().map(|soon| rain_soon(g, soon))))
         .child(g.band("Next 24 hours", 101, BLUE, WHITE))
-        .children(report.about_hours().map(comment))
         .child(hours(s.hour, g, report, &report.ahead))
         .child(gap())
         .child(g.band("The week", 102, BLUE, WHITE))
-        .children(report.about_week().map(comment))
         .child(week(g, report))
         .child(gap())
         .child(details(g, g.band("Right now", 103, BLUE, WHITE), &report.details()))
@@ -190,17 +187,6 @@ fn page_nobody_has_bought(g: Grid, head: &[String], tail: &str) -> El {
         .child(banner(g, "Advertisement"))
         .child(words(g, head, tail))
         .child(el().w_full().px(g.letter).child(sign))
-}
-
-pub fn line(_: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let g = Grid::of_a_page(cx.window_size().0);
-    col()
-        .w_full()
-        .h_full()
-        .fill(BLACK.into())
-        .pt(cx.safe_area()[0] + 64.0)
-        .child(g.band(scene.name(), FIRST_PAGE, BLUE, YELLOW))
-        .child(words(g, &spoken.head, &spoken.tail))
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {

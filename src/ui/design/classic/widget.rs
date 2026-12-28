@@ -162,26 +162,12 @@ impl<'a> Face<'a> {
     }
 }
 
-pub fn warning_or_comment(
-    face: &Face,
-    comment: Option<&str>,
-    scale_of_a_comment: f32,
-    [left, top]: [f32; 2],
-    room: [f32; 2],
-) -> Option<El> {
-    let ink = face.ink_on_a_chart();
-    let (words, tap, label) = match (face.warning(), comment) {
-        (Some(title), _) => {
-            let size_that_fits = WARNING_SIZE * room[0] / print_width(title, WARNING_SIZE, 700.0);
-            let size = size_that_fits.clamp(LEAST_WARNING_SIZE, WARNING_SIZE);
-            (print(title, size, 700.0, ink).max_w(room[0]).truncate(), Tap::Alerts, title)
-        }
-        (None, Some(comment)) => {
-            (face.widget.hand().remark(comment, room, scale_of_a_comment, ink.into()), Tap::Open, comment)
-        }
-        (None, None) => return None,
-    };
-    Some(on_tap(col().absolute(left, top).size(room[0], room[1]).child(words), tap, label.to_owned()))
+pub fn title_of_the_warning(face: &Face, [left, top]: [f32; 2], room: [f32; 2]) -> Option<El> {
+    let title = face.warning()?;
+    let size_that_fits = WARNING_SIZE * room[0] / print_width(title, WARNING_SIZE, 700.0);
+    let size = size_that_fits.clamp(LEAST_WARNING_SIZE, WARNING_SIZE);
+    let words = print(title, size, 700.0, face.ink_on_a_chart()).max_w(room[0]).truncate();
+    Some(on_tap(col().absolute(left, top).size(room[0], room[1]).child(words), Tap::Alerts, title.to_owned()))
 }
 
 pub fn print_width(words: &str, size: f32, weight: f32) -> f32 {

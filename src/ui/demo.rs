@@ -2,7 +2,7 @@ use super::app::{Page, State, Step};
 use super::map::Panel;
 use super::widget::{self, Placed};
 use crate::appearance::Palettes;
-use crate::barry::{Level, Scene};
+use crate::barry::Level;
 use crate::map::{Kind, Layers, Lines};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::place::Place;
@@ -301,19 +301,9 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         s.open(Page::Settings);
         s.open(Page::Designs);
     }),
-    ("lines", |s| {
-        rain(s, 2);
-        s.level_of_all_lines = Some(Level::Fired);
-        s.open(Page::Lines);
-    }),
     ("about", |s| {
         rain(s, 2);
         s.open(Page::About);
-    }),
-    ("preview", |s| {
-        rain(s, 2);
-        s.level_of_all_lines = Some(Level::Fired);
-        s.open(Page::Preview(Scene::Storm, 2));
     }),
     ("week", |s| spring_week_with_some_of_everything(s, 2)),
     ("loading", |s| {

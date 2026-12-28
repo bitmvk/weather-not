@@ -18,7 +18,7 @@ use super::map::Map;
 use super::sky::Look;
 use super::widget::{self, Placed};
 use crate::appearance::{self, Appearance};
-use crate::barry::{Briefing, Level, Scene};
+use crate::barry::{Briefing, Level};
 use crate::net::Error;
 use crate::place::Place;
 use crate::shown::{FactsToShow, PlaceForFacts};
@@ -40,8 +40,6 @@ pub enum Page {
     MapThemes,
     WhatIsShown(PlaceForFacts),
     Units,
-    Lines,
-    Preview(Scene, usize),
     Alerts,
     About,
     Widget(i32),
@@ -99,8 +97,6 @@ pub struct State {
     pub search: Search,
     pub locating: Locating,
     pub server: TextEdit,
-    pub level_of_all_lines: Option<Level>,
-    pub scene_of_all_lines: Option<Scene>,
     pub widgets: Vec<Placed>,
     pub held_fact: Option<HeldFact>,
 }
@@ -137,8 +133,6 @@ impl State {
             search: Search::default(),
             locating: Locating::Idle,
             server: TextEdit::new(settings.open_meteo_server.clone()),
-            level_of_all_lines: None,
-            scene_of_all_lines: None,
             held_fact: None,
             widgets: widget::placed(),
             settings,
@@ -181,10 +175,6 @@ impl State {
 
     pub fn level(&self) -> Level {
         self.settings.level
-    }
-
-    pub fn level_of_all_lines(&self) -> Level {
-        self.level_of_all_lines.unwrap_or(self.level())
     }
 
     pub fn place(&self) -> Option<&Place> {
@@ -246,7 +236,6 @@ impl State {
 
     pub fn set_level(&mut self, level: Level) {
         self.settings.level = level;
-        self.level_of_all_lines = None;
         self.settings.save();
         self.write();
     }

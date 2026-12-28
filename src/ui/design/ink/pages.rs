@@ -5,7 +5,7 @@ use super::look::{
 };
 use super::street::{self, Drawing, Window, ink_on_the_sky};
 use super::tables::{details, facts, rain_soon, week};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
@@ -293,7 +293,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
         col()
             .w_full()
             .gap(10.0)
-            .child(look.title_and_remark("The week", report.about_week()))
+            .child(look.title_on_a_card("The week"))
             .child(week(look, report, scenery))
             .child(details(look, look.poster.tell("Right now", TITLE, PAPER).pt(18.0), &report.details()))
             .children(trouble)
@@ -308,7 +308,6 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
             is_covered,
         },
     };
-    let about_the_hours = report.about_hours().unwrap_or("Next 24 hours");
     col()
         .w_full()
         .gap(GAP)
@@ -316,17 +315,8 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
         .child(in_the_margins(facts(look, &of_now)))
         .child(always_in_its_place(advisory))
         .child(always_in_its_place(soon))
-        .child(in_the_margins(strip_of_the_street(look, scenery, sight, about_the_hours)))
+        .child(in_the_margins(strip_of_the_street(look, scenery, sight, "Next 24 hours")))
         .child(hours::view(s, look, report, hours, &scenery.chart))
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let look = Look::new(cx);
-    let height = height_of_the_street(cx, &look);
-    let street = Panel { scenery: &s.ink.day, sight: Sight::sample(scene), height, is_moving: false };
-    let words = barry(&look, &spoken.head.join(" "), &spoken.tail).label(read_aloud(&spoken.head, &spoken.tail));
-    let content = col().w_full().px(MARGIN).gap(GAP).child(panel(&look, street, "", "")).child(words);
-    el().w_full().h_full().fill(INK.into()).child(content.pt(top_of_the_page(cx)))
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {

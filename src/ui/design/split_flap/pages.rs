@@ -10,7 +10,7 @@ use super::pace::{CHANGING, TURNING};
 use super::picture::{Picture, lines_of_a_whole_picture};
 use super::tables::{details, rain_soon, title, week};
 use super::wall::{Motion, Wall};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, Report, name_of_what_falls_on, problem};
 use crate::ui::app::State;
@@ -209,13 +209,10 @@ fn forecast(
         title(stack, &soon.sentence);
         rain_soon(stack, soon);
     }
-    match report.about_hours() {
-        Some(about) => title(stack, about),
-        None => stack.blank_line(),
-    }
+    title(stack, "Next 24 hours");
     hours::list(s, stack, report, &report.ahead, screen, |s| &s.split_flap.hours, turning);
 
-    title(stack, report.about_week().unwrap_or("The week"));
+    title(stack, "The week");
     week(stack, report);
     details(stack, "Right now", &report.details());
     if let Some(error) = s.error() {
@@ -249,17 +246,6 @@ fn quiet_night(
     let button = button_that_may_help(&theme, error);
     let lines = stack.bare_lines((height / stack.grid.flap.tall()).ceil() as usize);
     stack.press(button, lines);
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    const ABOVE_THE_PICTURE: f32 = 40.0;
-    let own = &s.split_flap;
-    let mut stack = Stack::new(Grid::of_the_window(cx), cx.safe_area()[0] + ABOVE_THE_PICTURE);
-    picture(s, cx, &mut stack, &own.wall_of_the_day, &Sight::sample(scene), Motion::default(), 1.0);
-    let place = headline(&mut stack, &spoken.head.join(" "), &spoken.tail, Look::USUAL);
-    stack.read_aloud(&read_aloud(&spoken.head, &spoken.tail), place);
-    let board = stack.print(&own.day, &own.signs, 0.0, None);
-    el().w_full().h_full().fill(BEHIND_THE_FLAPS.into()).child(board)
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {

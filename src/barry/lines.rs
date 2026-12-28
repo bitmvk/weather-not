@@ -1,16 +1,17 @@
-use super::{DayTale, Facts, Level, Scene, WeekTale};
+use super::{Facts, Level, Scene};
+use serde::{Deserialize, Serialize};
 
 pub const HEAD_ROW_BREAK: char = '|';
 pub const HEAD_AND_TAIL_BREAK: &str = " — ";
 const BLOCK_BREAK: &str = "\n\n";
 
-pub const LOADING: Sayings = Sayings(LevelBlocks(include_str!("script/loading.txt")));
-pub const OFFLINE: Sayings = Sayings(LevelBlocks(include_str!("script/offline.txt")));
-pub const NOT_COVERED: Sayings = Sayings(LevelBlocks(include_str!("script/not_covered.txt")));
+pub const LOADING: Sayings = Sayings(include_str!("script/loading.txt"));
+pub const OFFLINE: Sayings = Sayings(include_str!("script/offline.txt"));
+pub const NOT_COVERED: Sayings = Sayings(include_str!("script/not_covered.txt"));
 pub const SEVERE_WARNING: &str = "No jokes today. This warning is real. Tap to read it, and do what it says.";
 
 pub fn about_now(scene: Scene) -> Sayings {
-    Sayings(LevelBlocks(match scene {
+    Sayings(match scene {
         Scene::Storm => include_str!("script/scene/storm.txt"),
         Scene::Snow => include_str!("script/scene/snow.txt"),
         Scene::Ice => include_str!("script/scene/ice.txt"),
@@ -23,57 +24,26 @@ pub fn about_now(scene: Scene) -> Sayings {
         Scene::Sunny => include_str!("script/scene/sunny.txt"),
         Scene::Night => include_str!("script/scene/night.txt"),
         Scene::Cloudy => include_str!("script/scene/cloudy.txt"),
-    }))
-}
-
-pub fn about_next_day(tale: DayTale) -> LevelBlocks {
-    LevelBlocks(match tale {
-        DayTale::WetEnds => include_str!("script/hours/wet_ends.txt"),
-        DayTale::WetBack => include_str!("script/hours/wet_back.txt"),
-        DayTale::WetStarts => include_str!("script/hours/wet_starts.txt"),
-        DayTale::WetAll => include_str!("script/hours/wet_all.txt"),
-        DayTale::Snow => include_str!("script/hours/snow.txt"),
-        DayTale::Hot => include_str!("script/hours/hot.txt"),
-        DayTale::Cold => include_str!("script/hours/cold.txt"),
-        DayTale::Dry => include_str!("script/hours/dry.txt"),
-    })
-}
-
-pub fn about_week(tale: WeekTale) -> LevelBlocks {
-    LevelBlocks(match tale {
-        WeekTale::Dry => include_str!("script/week/dry.txt"),
-        WeekTale::OneDry => include_str!("script/week/one_dry.txt"),
-        WeekTale::Mixed => include_str!("script/week/mixed.txt"),
-        WeekTale::Wet => include_str!("script/week/wet.txt"),
-        WeekTale::Snow => include_str!("script/week/snow.txt"),
-        WeekTale::Hot => include_str!("script/week/hot.txt"),
-        WeekTale::Cold => include_str!("script/week/cold.txt"),
     })
 }
 
 #[derive(Clone, Copy)]
-pub struct LevelBlocks(&'static str);
+pub struct Sayings(&'static str);
 
-impl LevelBlocks {
-    pub fn at(self, level: Level) -> impl Iterator<Item = &'static str> {
+impl Sayings {
+    pub fn at(self, level: Level) -> impl Iterator<Item = Saying> {
+        self.lines_at(level)
+            .filter_map(|line| line.split_once(HEAD_AND_TAIL_BREAK))
+            .map(|(head, tail)| Saying { head, tail })
+    }
+
+    fn lines_at(self, level: Level) -> impl Iterator<Item = &'static str> {
         self.0
             .split(BLOCK_BREAK)
             .filter_map(|block| block.strip_prefix('[')?.split_once("]\n"))
             .find_map(|(name, lines)| (name == level.name()).then_some(lines))
             .unwrap_or_default()
             .lines()
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct Sayings(LevelBlocks);
-
-impl Sayings {
-    pub fn at(self, level: Level) -> impl Iterator<Item = Saying> {
-        self.0
-            .at(level)
-            .filter_map(|line| line.split_once(HEAD_AND_TAIL_BREAK))
-            .map(|(head, tail)| Saying { head, tail })
     }
 }
 
@@ -94,7 +64,7 @@ pub fn read_aloud(head: &[String], tail: &str) -> String {
     format!("{} {tail}", head.join(" "))
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spoken {
     pub head: Vec<String>,
     pub tail: String,
@@ -114,21 +84,16 @@ mod tests {
     const LONGEST_HEAD_ROW: usize = 18;
     const LONGEST_TAIL: usize = 104;
 
-    fn every_saying() -> Vec<(&'static str, Sayings)> {
-        let scenes = Scene::ALL.map(|scene| (scene.name(), about_now(scene)));
+    fn every_saying() -> Vec<(String, Sayings)> {
+        let scenes = Scene::ALL.map(|scene| (format!("{scene:?}"), about_now(scene)));
         let others = [("Loading", LOADING), ("Offline", OFFLINE), ("Not covered", NOT_COVERED)];
+        let others = others.map(|(name, sayings)| (name.to_owned(), sayings));
         scenes.into_iter().chain(others).collect()
-    }
-
-    fn every_comment() -> Vec<(&'static str, LevelBlocks)> {
-        let days = DayTale::ALL.map(|tale| (tale.name(), about_next_day(tale)));
-        days.into_iter().chain(WeekTale::ALL.map(|tale| (tale.name(), about_week(tale)))).collect()
     }
 
     fn every_line_at(level: Level) -> impl Iterator<Item = &'static str> {
         let sayings = every_saying().into_iter().flat_map(move |(_, sayings)| sayings.at(level));
-        let comments = every_comment().into_iter().flat_map(move |(_, blocks)| blocks.at(level));
-        sayings.flat_map(|saying| [saying.head, saying.tail]).chain(comments)
+        sayings.flat_map(|saying| [saying.head, saying.tail])
     }
 
     fn words(line: &str) -> Vec<String> {
@@ -137,18 +102,15 @@ mod tests {
 
     #[test]
     fn every_file_has_one_block_for_each_level_and_every_line_is_read() {
-        let sayings = every_saying().into_iter().map(|(name, Sayings(blocks))| (name, blocks));
-        for (name, blocks) in sayings.chain(every_comment()) {
-            let headings: Vec<&str> = blocks.0.lines().filter(|line| line.starts_with('[')).collect();
-            assert_eq!(headings, Level::ALL.map(|level| format!("[{}]", level.name())), "{name}");
-            let read: usize = Level::ALL.map(|level| blocks.at(level).count()).iter().sum();
-            let written = blocks.0.lines().filter(|line| !line.is_empty()).count() - headings.len();
-            assert_eq!(read, written, "{name}");
-            assert!(Level::ALL.iter().all(|&level| blocks.at(level).next().is_some()), "{name}");
-        }
         for (name, sayings) in every_saying() {
+            let headings: Vec<&str> = sayings.0.lines().filter(|line| line.starts_with('[')).collect();
+            assert_eq!(headings, Level::ALL.map(|level| format!("[{}]", level.name())), "{name}");
+            let read: usize = Level::ALL.map(|level| sayings.lines_at(level).count()).iter().sum();
+            let written = sayings.0.lines().filter(|line| !line.is_empty()).count() - headings.len();
+            assert_eq!(read, written, "{name}");
             for level in Level::ALL {
-                assert_eq!(sayings.at(level).count(), sayings.0.at(level).count(), "{name}: a line has no remark");
+                assert!(sayings.at(level).next().is_some(), "{name}");
+                assert_eq!(sayings.at(level).count(), sayings.lines_at(level).count(), "{name}: a line has no remark");
             }
         }
     }
@@ -168,9 +130,6 @@ mod tests {
                 let fits = head.split(HEAD_ROW_BREAK).all(|row| row.chars().count() <= LONGEST_HEAD_ROW);
                 assert!(fits, "row too long: {head}");
                 assert!(fill(saying.tail).chars().count() <= LONGEST_TAIL, "too long: {}", saying.tail);
-            }
-            for line in every_comment().into_iter().flat_map(|(_, blocks)| blocks.at(level)) {
-                assert!(fill(line).chars().count() <= LONGEST_TAIL, "too long: {line}");
             }
         }
     }

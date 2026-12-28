@@ -1,6 +1,6 @@
 use super::strip::light_averaged_around;
 use super::widget::{
-    GAP_BESIDE_A_NAME, Surface, WARNING_SIZE, print_width, rain_rising_from_the_bottom, warning_or_comment,
+    GAP_BESIDE_A_NAME, Surface, WARNING_SIZE, print_width, rain_rising_from_the_bottom, title_of_the_warning,
 };
 use crate::interpolation::curve_past_hours;
 use crate::ui::design::chart::{curve_without_overshoot, likely_range, line_coloured_by_heat, values_under_a_label};
@@ -33,8 +33,7 @@ pub fn view(face: &Face) -> El {
     let reading =
         face.reading_in_the_top_corner(if face.is_low() { 26.0 } else { 34.0 }, graph.ink, room_for_the_title(face));
     let room = [width - 2.0 * EDGE - reading.width - GAP_BESIDE_A_NAME, graph.head - 14.0];
-    let comment = face.report.about_hours().filter(|_| room[0] >= 100.0);
-    let title = warning_or_comment(face, comment, 0.88, [EDGE, 10.0], room);
+    let title = title_of_the_warning(face, [EDGE, 10.0], room);
     let taps = face.taps_on_three_hours_each(graph.hours, |hours| {
         let left = hours.start as f32 * graph.hour_width;
         let wide = (hours.len() as f32 * graph.hour_width).min(width - left).max(0.0);
@@ -175,10 +174,5 @@ fn hourly(hours: &[Hour], hour_width: f32, value: impl Fn(&Hour) -> f32) -> Vec<
 }
 
 fn room_for_the_title(face: &Face) -> f32 {
-    let fits_no_comment = face.is_low() && face.size[0] < 290.0;
-    match face.warning() {
-        Some(title) => print_width(title, WARNING_SIZE, 700.0) + GAP_BESIDE_A_NAME,
-        None if fits_no_comment => 0.0,
-        None => 116.0 + GAP_BESIDE_A_NAME,
-    }
+    face.warning().map_or(0.0, |title| print_width(title, WARNING_SIZE, 700.0) + GAP_BESIDE_A_NAME)
 }

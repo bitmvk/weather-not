@@ -30,7 +30,6 @@ use super::app::{AdBreak, Page, State};
 use super::parts::FeltPress;
 use super::theme::Theme;
 use super::widget::Widget;
-use crate::barry::{Scene, Spoken};
 use crate::map::look::Look;
 use crate::net::Error;
 use crate::report::Report;
@@ -48,7 +47,6 @@ pub struct Design {
     pub bar: fn(&State, &Cx<State>) -> El,
     pub day: fn(&State, &Cx<State>, &Report, usize) -> El,
     pub example_of_the_hours: fn(&State, &Cx<State>, &Report, &[Hour]) -> El,
-    pub line: fn(&State, &Cx<State>, Scene, &Spoken) -> El,
     pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
     pub small_picture: SmallPicture,

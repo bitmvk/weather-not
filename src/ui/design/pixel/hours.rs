@@ -16,13 +16,14 @@ use crate::ui::parts::wind_arrow;
 use crate::units::{Celsius, DegreesFromNorth, Extent, UnixSeconds, ZeroToOne};
 use crate::weather::{HOUR, Hour};
 use rune::{Cx, El, el, row};
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 use std::rc::Rc;
 
 pub const ROW: i32 = 17;
 pub const LINE_BELOW: i32 = 12;
 pub const WORDS_IN_A_ROW: [i32; 2] = [5, 12];
-const COLUMN_NAMES: i32 = ROW;
+const COLUMN_NAMES: i32 = ROW + 4;
+const FADE_INTO_THE_PAGE: i32 = 10;
 
 const TEMP_ENDS: f32 = 108.0;
 const FEELS_ENDS: f32 = 144.0;
@@ -181,7 +182,8 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     grip.settle_unless_held(s);
 
     let light_and_rain = hours.painted();
-    let height = hours.y_on_the_page(light_and_rain.tall as f32);
+    let painted = hours.painted_from_to();
+    let height = hours.y_on_the_page(painted.end as f32);
     let picture = light_and_rain.keep_in(&s.pixel.album, screen.key, raster);
     let open = grip.open_row(s);
     let (is_open, ink) = (open.is_some(), look.colors.ink());
@@ -210,8 +212,8 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     let view = el()
         .key("strip")
         .size(look.width, height)
+        .child(picture.absolute(0.0, hours.y_on_the_page(painted.start as f32)))
         .children(hours.columns.heads(look))
-        .child(picture.absolute(0.0, hours.y_on_the_page(0.0)))
         .child(
             layer_that_stays_when_empty_so_nothing_after_it_moves()
                 .children(light_and_picked_row.into_iter().flatten()),
@@ -272,8 +274,18 @@ impl Hours {
         [self.columns.line[1], self.look.width]
     }
 
-    pub fn tall(&self) -> i32 {
+    fn tall(&self) -> i32 {
         self.line.len() as i32
+    }
+
+    pub fn painted_from_to(&self) -> Range<i32> {
+        -FADE_INTO_THE_PAGE..self.tall() + FADE_INTO_THE_PAGE
+    }
+
+    pub fn is_dissolved_into_the_page(&self, x: i32, y: i32) -> bool {
+        let Range { start, end } = self.painted_from_to();
+        let from_the_nearest_end = (y - start).min(end - 1 - y) as f32 + 0.5;
+        threshold(x, y) > from_the_nearest_end / (2 * FADE_INTO_THE_PAGE) as f32
     }
 
     pub fn y_on_the_page(&self, dots: f32) -> f32 {
@@ -290,13 +302,17 @@ impl Hours {
     }
 
     pub fn line_without_gaps(&self, y: i32) -> RangeInclusive<i32> {
-        let at = |y: i32| self.line[y.max(0) as usize].round() as i32;
+        let at = |y: i32| self.line[y.clamp(0, self.tall() - 1) as usize].round() as i32;
         let (here, above) = (at(y), at(y - 1));
         here.min(above)..=here.max(above) + 1
     }
 
+    fn index_of_the_row_at(&self, y: i32) -> usize {
+        self.rows.iter().rposition(|row| row.top <= y).unwrap_or(0)
+    }
+
     pub fn row_at(&self, y: i32) -> &Row {
-        self.rows.iter().rfind(|row| row.top <= y).unwrap_or(&self.rows[0])
+        &self.rows[self.index_of_the_row_at(y)]
     }
 
     pub fn has_words_below_the_numbers(&self, x: i32, y: i32) -> bool {
@@ -307,32 +323,33 @@ impl Hours {
         const LIGHT_REACHES: ZeroToOne = 0.42;
         const RAIN_REACHES: ZeroToOne = 0.28;
         let wide_in_dots = self.look.raster.dots_to_cover(self.look.width);
-        let mut dots = Dots::see_through(wide_in_dots, self.tall() as usize);
+        let painted = self.painted_from_to();
+        let mut dots = Dots::see_through(wide_in_dots, painted.len());
         let (wide, last) = (wide_in_dots as f32, self.rows.len() - 1);
-        for (i, row) in self.rows.iter().enumerate() {
-            for y in row.top..row.end() {
-                let from_the_middle = (y - row.top) as f32 / row.tall as f32 - 0.5;
-                let neighbour = if from_the_middle < 0.0 { i.saturating_sub(1) } else { (i + 1).min(last) };
-                let (neighbour, share_of_the_neighbour) = (&self.rows[neighbour], from_the_middle.abs());
-                let wetness = lerp(row.face.wetness, neighbour.face.wetness, share_of_the_neighbour);
-                let rain_starts = wide * (1.0 - wetness * RAIN_REACHES);
-                let likely = lerp(row.margin, neighbour.margin, share_of_the_neighbour) * self.dots_per_degree;
-                let (line, middle_of_the_line) = (self.line_without_gaps(y), self.middle_of_the_line(y as f32));
-                for x in 0..dots.wide {
-                    let (across, threshold) = (x as f32, threshold(x, y));
-                    let colors = if threshold < share_of_the_neighbour { neighbour } else { row }.face.colors;
-                    let is_likely = (across + 0.5 - middle_of_the_line).abs() < likely;
-                    let is_dotted = is_likely || across > rain_starts;
-                    let light = (1.0 - across / (LIGHT_REACHES * wide)) * 0.8;
-                    let color = if line.contains(&x) {
-                        colors.ink()
-                    } else if light > threshold || (is_dotted && is_on_the_chequerboard(x, y)) {
-                        colors.deep()
-                    } else {
-                        colors.ground()
-                    };
-                    dots.set(x, y, color);
-                }
+        for y in painted.clone() {
+            let i = self.index_of_the_row_at(y);
+            let row = &self.rows[i];
+            let from_the_middle = (y - row.top) as f32 / row.tall as f32 - 0.5;
+            let neighbour = if from_the_middle < 0.0 { i.saturating_sub(1) } else { (i + 1).min(last) };
+            let (neighbour, share_of_the_neighbour) = (&self.rows[neighbour], from_the_middle.abs());
+            let wetness = lerp(row.face.wetness, neighbour.face.wetness, share_of_the_neighbour);
+            let rain_starts = wide * (1.0 - wetness * RAIN_REACHES);
+            let likely = lerp(row.margin, neighbour.margin, share_of_the_neighbour) * self.dots_per_degree;
+            let (line, middle_of_the_line) = (self.line_without_gaps(y), self.middle_of_the_line(y as f32));
+            for x in (0..dots.wide).filter(|&x| !self.is_dissolved_into_the_page(x, y)) {
+                let (across, threshold) = (x as f32, threshold(x, y));
+                let colors = if threshold < share_of_the_neighbour { neighbour } else { row }.face.colors;
+                let is_likely = (across + 0.5 - middle_of_the_line).abs() < likely;
+                let is_dotted = is_likely || across > rain_starts;
+                let light = (1.0 - across / (LIGHT_REACHES * wide)) * 0.8;
+                let color = if line.contains(&x) {
+                    colors.ink()
+                } else if light > threshold || (is_dotted && is_on_the_chequerboard(x, y)) {
+                    colors.deep()
+                } else {
+                    colors.ground()
+                };
+                dots.set(x, y - painted.start, color);
             }
         }
         dots
@@ -388,5 +405,25 @@ impl Hours {
             .child(self.feels(row, NEARLY_WHITE, Emphasis::Picked))
             .child(self.numbers_at_the_right(row, NEARLY_WHITE, Emphasis::Picked))
             .child(self.lines_below(row, NEARLY_WHITE).absolute(0.0, self.look.raster.points(ROW)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::open_in_a_window;
+
+    #[test]
+    fn the_hours_dissolve_into_the_page_above_and_below() {
+        let rt = open_in_a_window("pixel", "pixel-hour", (411.0, 2400.0));
+        let hours = rt.state.pixel.marks.hours_shown().expect("an open hour");
+        let dots_left = |y: i32| (0..8).filter(|&x| !hours.is_dissolved_into_the_page(x, y)).count();
+        let Range { start, end } = hours.painted_from_to();
+        let dots_left_in = |rows: Range<i32>| rows.map(dots_left).sum::<usize>();
+        for [outer, inner] in [[start..start + 8, start + 8..start + 16], [end - 8..end, end - 16..end - 8]] {
+            let (outer, inner) = (dots_left_in(outer), dots_left_in(inner));
+            assert!(0 < outer && outer < inner && inner < 64, "{outer} of 64 dots, then {inner}");
+        }
+        assert_eq!(dots_left_in(FADE_INTO_THE_PAGE..FADE_INTO_THE_PAGE + 8), 64);
     }
 }

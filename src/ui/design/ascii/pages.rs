@@ -5,10 +5,10 @@ use super::roll::Roll;
 use super::scene::Scene as Picture;
 use super::severe_title::SevereTitle;
 use super::stage::Motion;
-use super::tables::{BARRY, comment, details, rain_soon, title, week};
+use super::tables::{BARRY, details, rain_soon, title, week};
 use super::vignettes::Vignette;
 use super::{inks_on_screen, paper_for_a_bar, paper_for_a_page};
-use crate::barry::{Scene, Spoken, read_aloud};
+use crate::barry::{Scene, read_aloud};
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
@@ -117,9 +117,6 @@ fn forecast<'a>(
     }
 
     title(&mut roll, paper, "Next 24 hours");
-    if let Some(about) = report.about_hours() {
-        comment(&mut roll, paper, about);
-    }
     let screen = Screen {
         key: "forecast",
         visible_from_top_to_bottom: [top + FROM_THE_EDGE, height - bar - FROM_THE_EDGE],
@@ -128,9 +125,6 @@ fn forecast<'a>(
     let picked = hours_and_their_card(&mut roll, s, paper, report, &report.ahead, screen);
 
     title(&mut roll, paper, "The week");
-    if let Some(about) = report.about_week() {
-        comment(&mut roll, paper, about);
-    }
     roll.skip(1);
     week(&mut roll, paper, report);
     details(&mut roll, paper, "Right now", &report.details());
@@ -337,22 +331,6 @@ fn barry_in_a_quiet_night<'a>(
     }
     roll.skip(1 + paper.rows_to_cover(height_of_the_bar(s, cx)));
     (roll, first_stripe)
-}
-
-pub fn line(s: &State, cx: &Cx<State>, scene: Scene, spoken: &Spoken) -> El {
-    let own = &s.ascii;
-    let sight = Sight::sample(scene);
-    let paper = paper_for_a_page(cx, Inks::under(&sight, s.appearance.is_dark));
-    let mut roll = Roll::new(paper, &own.album, "line");
-    roll.skip(paper.rows_to_cover(cx.safe_area()[0]));
-    let first_stripe = roll.rows();
-    let rows = rows_of_the_picture(&paper, cx.window_size().1);
-    let view = own.day.borrow_mut().show(picture(&sight, &paper, String::new(), rows), paper, Motion::None, &own.album);
-    roll.add(el().child(view), rows);
-    roll.skip(1);
-    let is_typing = false;
-    barry(s, &mut roll, paper, &spoken.head, &spoken.tail, is_typing);
-    el().w_full().h_full().fill(paper.inks.paper.into()).child(roll.on_striped_paper(first_stripe, cx.window_size().1))
 }
 
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
