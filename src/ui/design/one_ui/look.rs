@@ -158,7 +158,7 @@ pub struct Look {
 impl Look {
     pub fn new(s: &State, cx: &Cx<State>, sky: &sky::Look) -> Look {
         const SECONDS: f32 = 0.4;
-        let colours = Colours::of(&s.appearance(), sky);
+        let colours = Colours::of(&s.appearance_on_screen(), sky);
         let Colours { block, ink, quiet, accent, .. } = colours;
         let in_a_block = Pair { ground: block, ink, quiet };
         let grouped = grouped::Look {
