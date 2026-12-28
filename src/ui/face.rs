@@ -3,6 +3,7 @@ use super::widget::{Tap, Widget};
 use crate::report::{FactBesideTheTemperature, FactOnAWidget, Headline, Report};
 use crate::shown::{Fact, Shown};
 use crate::units::{Celsius, Extent, ZeroToOne, chance_worth_saying};
+use crate::weather::forecast::temperatures;
 use crate::weather::{Day, Hour, Sky};
 use rune::{El, el};
 use std::ops::Range;
@@ -81,14 +82,14 @@ impl<'a> Face<'a> {
     }
 
     pub fn hours(&self) -> Vec<Part> {
-        let part = |(i, hour): (usize, &Hour)| {
+        let part = |hour: &Hour| {
             let name = self.report.name_of(hour);
             let in_an_hour_or_day = |fact| self.report.fact_under_an_hour(fact, hour);
             let facts = self.facts_read_aloud(in_an_hour_or_day);
             Part {
                 label: format!("{name}, {}{facts}", self.report.units.temp(hour.temp)),
                 name,
-                sky: if i == 0 { self.report.now.sky } else { hour.sky },
+                sky: self.report.sky_measured_now_if_it_is_the_first(hour),
                 is_dark: self.report.is_dark(hour),
                 chance: hour.chance,
                 high: hour.temp,
@@ -97,7 +98,7 @@ impl<'a> Face<'a> {
                 fact: in_an_hour_or_day(self.widget.choice.fact_under_every_hour_or_day()),
             }
         };
-        self.report.ahead.iter().enumerate().map(part).collect()
+        self.report.ahead.iter().map(part).collect()
     }
 
     fn facts_read_aloud(&self, in_an_hour_or_day: impl Fn(Fact) -> FactOnAWidget) -> String {
@@ -175,9 +176,7 @@ impl<'a> Face<'a> {
     }
 
     pub fn temperatures_of_the_next(&self, count_of_hours: usize) -> Extent {
-        let report = &self.report;
-        let hours = &report.forecast.next_24_hours(report.time)[..count_of_hours];
-        Extent::of(hours.iter().chain([&report.now]).map(|hour| hour.temp))
+        temperatures(&self.report.ahead[..count_of_hours])
     }
 
     pub fn temperature_now(&self) -> String {

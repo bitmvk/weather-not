@@ -198,10 +198,8 @@ impl<'a> Report<'a> {
         time: UnixSeconds,
     ) -> Self {
         let zone = place.zone();
-        let Conditions { now, next_24_hours: next, sun, scene, .. } = Conditions::over(place, forecast, time);
-        let Extent { least: low, most: high } = Extent::of(next.iter().chain([&now]).map(|h| h.temp));
-        let mut ahead = next.to_vec();
-        (ahead[0].temp, ahead[0].feels) = (now.temp, now.feels);
+        let Conditions { now, ahead, temperatures_ahead, sun, scene, .. } = Conditions::over(place, forecast, time);
+        let Extent { least: low, most: high } = temperatures_ahead;
         let days = forecast.days(&zone, time);
         let soon = soon(forecast, &now, time);
         Report { place, forecast, script, units, shown, zone, time, now, sun, scene, ahead, days, high, low, soon }
@@ -262,6 +260,10 @@ impl<'a> Report<'a> {
     pub fn is_now(&self, hour: &Hour) -> bool {
         let first_that_has_not_ended = self.ahead.iter().find(|ahead| ahead.time + HOUR > self.time);
         first_that_has_not_ended.is_some_and(|first| first.time == hour.time)
+    }
+
+    pub fn sky_measured_now_if_it_is_the_first(&self, hour: &Hour) -> Sky {
+        if hour.time == self.ahead[0].time { self.now.sky } else { hour.sky }
     }
 
     pub fn name_of(&self, hour: &Hour) -> String {

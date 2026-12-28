@@ -1,5 +1,6 @@
 use crate::place::Place;
-use crate::units::UnixSeconds;
+use crate::units::{Extent, UnixSeconds};
+use crate::weather::forecast::temperatures;
 use crate::weather::sun::SunHeight;
 use crate::weather::{Forecast, Hour, Sky};
 use serde::{Deserialize, Serialize};
@@ -70,21 +71,29 @@ impl Scene {
     }
 }
 
-pub struct Conditions<'a> {
+pub struct Conditions {
     pub time: UnixSeconds,
     pub now: Hour,
-    pub next_24_hours: &'a [Hour],
+    pub ahead: Vec<Hour>,
+    pub temperatures_ahead: Extent,
     pub sun: SunHeight,
     pub scene: Scene,
 }
 
-impl<'a> Conditions<'a> {
-    pub fn over(place: &Place, forecast: &'a Forecast, time: UnixSeconds) -> Conditions<'a> {
+impl Conditions {
+    pub fn over(place: &Place, forecast: &Forecast, time: UnixSeconds) -> Conditions {
         let now = forecast.at(time);
-        let (next_24_hours, sun) = (forecast.next_24_hours(time), place.sun_at(time));
-        let scene = Scene::most_noteworthy(&now, next_24_hours, sun.is_dark());
-        Conditions { time, now, next_24_hours, sun, scene }
+        let ahead = with_the_temperature_measured_now(&now, forecast.next_24_hours(time));
+        let sun = place.sun_at(time);
+        let scene = Scene::most_noteworthy(&now, &ahead, sun.is_dark());
+        Conditions { time, temperatures_ahead: temperatures(&ahead), now, ahead, sun, scene }
     }
+}
+
+fn with_the_temperature_measured_now(now: &Hour, next_24_hours: &[Hour]) -> Vec<Hour> {
+    let mut ahead = next_24_hours.to_vec();
+    (ahead[0].temp, ahead[0].feels) = (now.temp, now.feels);
+    ahead
 }
 
 pub(super) struct RainSpells {

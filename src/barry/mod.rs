@@ -10,8 +10,7 @@ pub use story::{Conditions, Scene};
 
 use crate::place::{Place, Zone};
 use crate::units::{Units, UnixSeconds};
-use crate::weather::forecast::temperatures;
-use crate::weather::{Forecast, Hour};
+use crate::weather::Forecast;
 use serde::{Deserialize, Serialize};
 use story::RainSpells;
 
@@ -63,10 +62,9 @@ pub struct Briefing {
 
 impl Briefing {
     pub fn new(forecast: &Forecast, place: &Place, units: Units, time: UnixSeconds) -> Briefing {
-        let zone = place.zone();
-        let Conditions { now, next_24_hours: next_day, scene, .. } = Conditions::over(place, forecast, time);
-        let rain = RainSpells::read(now.has_rain_falling(), next_day);
-        Briefing { scene, now: facts_of_the_next_day(&now, next_day, &rain, &zone, units) }
+        let conditions = Conditions::over(place, forecast, time);
+        let rain = RainSpells::read(conditions.now.has_rain_falling(), &conditions.ahead);
+        Briefing { scene: conditions.scene, now: facts_of_the_next_day(&conditions, &rain, &place.zone(), units) }
     }
 
     pub fn headline(&self, level: Level, shown: &[String], random: &mut SplitMix64) -> Spoken {
@@ -75,8 +73,9 @@ impl Briefing {
     }
 }
 
-fn facts_of_the_next_day(now: &Hour, hours: &[Hour], rain: &RainSpells, zone: &Zone, units: Units) -> Facts {
+fn facts_of_the_next_day(conditions: &Conditions, rain: &RainSpells, zone: &Zone, units: Units) -> Facts {
     const HOURS_TO_WATCH_FOR_GUSTS: usize = 6;
+    let (now, hours) = (&conditions.now, &conditions.ahead);
     let clock = |time: UnixSeconds| units.clock(zone.hour(time));
     let clock_if_known = |time: Option<UnixSeconds>| time.map(clock).unwrap_or_default();
     let hottest = hours.iter().max_by(|a, b| a.temp.total_cmp(&b.temp)).expect("there is always a next day");
@@ -85,8 +84,8 @@ fn facts_of_the_next_day(now: &Hour, hours: &[Hour], rain: &RainSpells, zone: &Z
     Facts {
         temp: units.temp(now.temp),
         feels: units.temp(now.feels),
-        high: units.temp(hottest.temp),
-        low: units.temp(temperatures(hours).least),
+        high: units.temp(conditions.temperatures_ahead.most),
+        low: units.temp(conditions.temperatures_ahead.least),
         end: clock_if_known(rain.stops),
         start: clock_if_known(rain.starts),
         peak: clock(hottest.time),
@@ -123,6 +122,34 @@ mod tests {
                 assert!(!head.is_empty() && !tail.is_empty(), "{scene:?} {level:?}");
             }
         }
+    }
+
+    #[test]
+    fn barry_names_the_high_and_low_that_are_on_the_screen() {
+        use crate::report::Report;
+        use crate::shown::Shown;
+        use crate::weather::{HOUR, Hour, Source};
+        let forecast_says_it_is_hottest_now = |i: i64| if i == 0 { 30.0 } else { 12.0 + (i % 5) as f32 };
+        let hours =
+            (0..48).map(|i| Hour { time: i * HOUR, temp: forecast_says_it_is_hottest_now(i), ..Hour::default() });
+        let measured = Hour { time: 0, temp: 9.0, ..Hour::default() };
+        let forecast = Forecast {
+            source: Source::OpenMeteo,
+            fetched: 0,
+            expires: None,
+            hours: hours.collect(),
+            current: Some(measured),
+            soon: None,
+            air: None,
+            alerts: Vec::new(),
+        };
+        let glasgow = crate::place::nearest_built_in_town(55.86, -4.25).unwrap();
+        let units = SetOfUnits::Metric.units();
+        let (script, time) = (Spoken::default(), 600);
+        let report = Report::new(&glasgow, &forecast, &script, units, Shown::THE_USUAL, time);
+        let Briefing { now, .. } = Briefing::new(&forecast, &glasgow, units, time);
+        assert_eq!([now.high, now.low], [report.high, report.low].map(|celsius| units.temp(celsius)));
+        assert_eq!([report.high, report.low], [16.0, 9.0]);
     }
 
     #[test]
