@@ -944,10 +944,8 @@ fn time_every_ground() {
         for map in every_map() {
             rt.update(|s, _| map.put_up(s));
             let style = rt.state.map_style();
-            let wanted = TileId::covering(style, &canvas);
-            let mut tiles = Tiles::default();
-            wanted.iter().for_each(|&id| tiles.insert(id, id.fetch().expect("a network"), &wanted));
-            let tiles = tiles.best_from_the_coarsest(&wanted);
+            let (tiles, failed) = Tiles::fetch_the_best(style, &canvas);
+            assert!(failed.is_empty(), "a network: {failed:?}");
             let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
             let draw = |size: [f32; 2], detail: Detail| {
                 let spots = Spot::covering(view, size);

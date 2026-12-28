@@ -1,7 +1,7 @@
 use std::time::Instant;
 use weather_not::map::world::{Canvas, View, world};
 use weather_not::map::{
-    Fetched, Fields, Finish, Ground, Index, Kind, Pieces, STREETS_BY_DAY, STREETS_BY_NIGHT, Site, Style, TileId, Tiles,
+    Fetched, Fields, Finish, Ground, Index, Kind, Pieces, STREETS_BY_DAY, STREETS_BY_NIGHT, Site, Style, Tiles,
     fetch_pieces, paint_weather,
 };
 use weather_not::small_map;
@@ -47,19 +47,13 @@ fn draw_small_pictures(folder: &str) {
 
 fn download_ground(canvas: Canvas, style: Style) -> Ground {
     let started = Instant::now();
-    let (wanted, mut tiles) = (TileId::covering(style, &canvas), Tiles::default());
-    for &id in &wanted {
-        match id.fetch() {
-            Ok(tile) => tiles.insert(id, tile, &wanted),
-            Err(error) => println!("{id:?}: {error:?}"),
-        }
-    }
+    let (tiles, failed) = Tiles::fetch_the_best(style, &canvas);
+    failed.iter().for_each(|(id, error)| println!("{id:?}: {error:?}"));
     let fetched = started.elapsed();
-    let tiles = tiles.best_from_the_coarsest(&wanted);
     let site =
         Site { canvas, style, tiles: tiles.iter().map(|(id, _)| *id).collect(), finish: Finish::PictureWithOutlines };
     let ground = Ground::new(site, &tiles);
-    println!("{style:?}: {} tiles in {fetched:?}, drawn in {:?}", wanted.len(), started.elapsed() - fetched);
+    println!("{style:?}: {} tiles in {fetched:?}, drawn in {:?}", tiles.len(), started.elapsed() - fetched);
     ground
 }
 
