@@ -1,12 +1,22 @@
 pub fn wrap(words: &str, columns: usize) -> Vec<String> {
-    let mut rows: Vec<String> = Vec::new();
-    for word in words.split_whitespace() {
+    const SPACE: f32 = 1.0;
+    let words = words.split_whitespace().map(|word| (word, word.chars().count() as f32));
+    wrap_within(words, SPACE, columns as f32)
+}
+
+pub fn wrap_within<'a>(words: impl IntoIterator<Item = (&'a str, f32)>, space: f32, room: f32) -> Vec<String> {
+    let (mut rows, mut used): (Vec<String>, f32) = (Vec::new(), 0.0);
+    for (word, long) in words {
         match rows.last_mut() {
-            Some(row) if row.chars().count() + 1 + word.chars().count() <= columns => {
+            Some(row) if used + space + long <= room => {
                 row.push(' ');
                 row.push_str(word);
+                used += space + long;
             }
-            _ => rows.push(word.to_owned()),
+            _ => {
+                rows.push(word.to_owned());
+                used = long;
+            }
         }
     }
     rows

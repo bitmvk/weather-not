@@ -1,3 +1,5 @@
+use crate::ui::design::typist::typed_in_rows;
+use crate::ui::design::wrapping::wrap_within;
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{family, style};
 use rune::text::measure;
@@ -90,7 +92,9 @@ impl Setting {
             .collect();
         let mut size = letters.sharp_size_up_to(most);
         loop {
-            let Wrapped { rows, has_a_word_too_long } = wrap(&words, space * size, size, width);
+            let rows =
+                wrap_within(words.iter().map(|word| (word.letters, word.width_per_size * size)), space * size, width);
+            let has_a_word_too_long = words.iter().any(|word| word.width_per_size * size > width);
             let fits = !has_a_word_too_long && rows.len() as f32 * letters.height_of_a_row(size) <= height;
             let smaller = size - letters.step_between_sharp_sizes();
             if fits || smaller < SMALLEST_ANYONE_CAN_READ {
@@ -109,13 +113,9 @@ impl Setting {
     }
 
     pub fn draw_the_first(&self, letters: usize, ink: Rgb) -> El {
-        let mut left = letters;
-        let rows = self.rows.iter().map(|row| {
-            let typed: String = row.chars().take(left).collect();
-            left = left.saturating_sub(row.chars().count());
-            let height_even_when_nothing_is_typed = self.letters.height_of_a_row(self.size);
-            self.letters.write(typed, self.size, ink).h(height_even_when_nothing_is_typed)
-        });
+        let height_even_when_nothing_is_typed = self.letters.height_of_a_row(self.size);
+        let rows = typed_in_rows(&self.rows, letters)
+            .map(|typed| self.letters.write(typed, self.size, ink).h(height_even_when_nothing_is_typed));
         col().children(rows.collect::<Vec<_>>())
     }
 }
@@ -123,32 +123,6 @@ impl Setting {
 struct Word<'a> {
     letters: &'a str,
     width_per_size: f32,
-}
-
-struct Wrapped {
-    rows: Vec<String>,
-    has_a_word_too_long: bool,
-}
-
-fn wrap(words: &[Word], space: f32, size: f32, width: f32) -> Wrapped {
-    let mut wrapped = Wrapped { rows: Vec::new(), has_a_word_too_long: false };
-    let mut used = 0.0;
-    for word in words {
-        let long = word.width_per_size * size;
-        match wrapped.rows.last_mut() {
-            Some(row) if used + space + long <= width => {
-                row.push(' ');
-                row.push_str(word.letters);
-                used += space + long;
-            }
-            _ => {
-                wrapped.rows.push(word.letters.to_owned());
-                wrapped.has_a_word_too_long |= long > width;
-                used = long;
-            }
-        }
-    }
-    wrapped
 }
 
 #[cfg(test)]
@@ -165,12 +139,5 @@ mod tests {
                 assert!((pixels - pixels.round()).abs() < 1e-3 && pixels >= 0.99, "{pixels} at {size}");
             }
         }
-    }
-
-    #[test]
-    fn a_word_longer_than_a_row_gets_one_to_itself() {
-        let word = |letters: &'static str| Word { letters, width_per_size: letters.len() as f32 };
-        let Wrapped { rows, has_a_word_too_long } = wrap(&["a", "thunderstorm", "by", "tea"].map(word), 1.0, 1.0, 8.0);
-        assert_eq!((rows.join("|").as_str(), has_a_word_too_long), ("a|thunderstorm|by tea", true));
     }
 }

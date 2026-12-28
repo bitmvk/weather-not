@@ -27,6 +27,15 @@ impl Typist {
     }
 }
 
+pub fn typed_in_rows(rows: &[String], letters: usize) -> impl Iterator<Item = String> {
+    let mut left = letters;
+    rows.iter().map(move |row| {
+        let typed = row.chars().take(left).collect();
+        left = left.saturating_sub(row.chars().count());
+        typed
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -38,5 +47,12 @@ mod tests {
         assert!(typist.types_on() && typist.types_on() && !typist.types_on());
         assert_eq!(typist.letters_typed_of("Rain".into(), false), usize::MAX);
         assert!(!typist.types_on());
+    }
+
+    #[test]
+    fn letters_are_typed_row_after_row() {
+        let rows = ["Rain".to_owned(), "by tea".to_owned()];
+        assert_eq!(typed_in_rows(&rows, 6).collect::<Vec<_>>(), ["Rain", "by"]);
+        assert_eq!(typed_in_rows(&rows, usize::MAX).collect::<Vec<_>>(), rows);
     }
 }
