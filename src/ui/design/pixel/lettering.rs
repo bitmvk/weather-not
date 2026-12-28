@@ -140,4 +140,15 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn the_given_rows_are_kept_unless_filling_the_room_makes_the_letters_much_larger() {
+        const MOST: f32 = 40.0;
+        let kept = |given: &[&str], room| {
+            let given: Vec<String> = given.iter().map(|row| row.to_string()).collect();
+            Setting::keeping_the_rows_if_large_enough(&given, room, MOST, Letters::Print { weight: 700.0 }).rows
+        };
+        assert_eq!(kept(&["NO", "RAIN TODAY"], [300.0, 120.0]), ["NO", "RAIN TODAY"]);
+        assert_eq!(kept(&["NO", "RAIN", "TODAY"], [300.0, 60.0]), ["NO RAIN TODAY"]);
+    }
 }
