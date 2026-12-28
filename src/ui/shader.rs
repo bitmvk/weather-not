@@ -70,6 +70,10 @@ impl Parameters {
         ElementShader::new(compiled).uniforms(uniforms)
     }
 
+    pub fn layout(&self) -> &[(&'static str, usize)] {
+        &self.first_index_by_name
+    }
+
     pub fn now(&self) -> [f32; MOST_PARAMETERS] {
         std::array::from_fn(|i| match self.values.get(i) {
             Some(Value::Still(value)) => *value,

@@ -15,7 +15,7 @@ pub const BYTES_OF_A_SLOT: u32 = 24;
 pub enum Work {
     Facts,
     Streaks,
-    Lens { address_of_its_source: usize },
+    Lens { address_of_its_source: usize, layout_of_its_parameters: usize },
 }
 
 pub struct Recipe {
