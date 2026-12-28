@@ -29,6 +29,18 @@ pub enum Weather {
 }
 
 impl Weather {
+    pub fn is_cloudless(self) -> bool {
+        matches!(self, Weather::Clear | Weather::Hot | Weather::Cold)
+    }
+
+    pub fn is_fair(self) -> bool {
+        self.is_cloudless() || self == Weather::Partly
+    }
+
+    pub fn shows_an_open_sky(self) -> bool {
+        self.is_fair() || self == Weather::Wind
+    }
+
     fn of(hour: &Hour) -> Weather {
         let the_dark_is_up_to_the_sight = false;
         match (Tide::of(hour, the_dark_is_up_to_the_sight), hour.sky) {
@@ -123,7 +135,7 @@ impl Sight {
         let warmth = 1.0 - smoothstep((from_the_horizon / SHARE_OF_THE_DAY).min(1.0));
         match self.weather {
             _ if self.is_dark => 0.0,
-            Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold | Weather::Wind => warmth,
+            weather if weather.shows_an_open_sky() => warmth,
             _ => warmth * THROUGH_CLOUDS,
         }
     }

@@ -114,7 +114,7 @@ impl Inks {
 
     pub fn under(sight: &Sight, is_dark: bool) -> Inks {
         let on = |inks: Inks, [paper, stripe]: [u32; 2]| Inks { paper: rgb(paper), stripe: rgb(stripe), ..inks };
-        let is_fair = matches!(sight.weather, Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold);
+        let is_fair = sight.weather.is_fair();
         match (is_dark, sight.weather) {
             (true, Weather::Storm) => ON_CARBON_PAPER,
             (true, _) if is_fair => ON_CARBON_PAPER,
