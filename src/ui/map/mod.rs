@@ -167,10 +167,7 @@ impl Map {
             Some(_) if !self.is_wind_standing(choice.layers) => {
                 self.breeze.advance(passed, &self.camera, &winds);
             }
-            Some(shown) if self.breeze.is_empty() || self.tape.is_playing() => {
-                self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds);
-            }
-            Some(_) => {}
+            Some(shown) => self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds),
         }
     }
 
@@ -274,9 +271,6 @@ impl State {
     }
 
     fn switch_layer(&mut self, layer: Layer) {
-        if layer == Layer::Wind {
-            self.map.breeze.clear();
-        }
         let topic = self.map.kind.topic();
         self.change_layers(|layers| layers.switch(layer, topic));
     }

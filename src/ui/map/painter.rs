@@ -7,7 +7,7 @@ use super::{Choice, IsPageNew, Map, names};
 use crate::map::look::FURTHEST_A_LOOK_SEES_IN_POINTS;
 use crate::map::world::{Canvas, Point, View};
 use crate::map::{
-    Between, Element, Fields, Finish, Ground, Kind, Layers, Number, PackedMoment, Placed, Site, Style, TileId, Town,
+    Between, Element, Fields, Finish, Ground, Kind, Number, PackedMoment, Placed, Site, Style, TileId, Town,
     Unreadable, towns_on,
 };
 use crate::ui::app::State;
@@ -435,7 +435,7 @@ impl Map {
         }
     }
 
-    fn hang(&mut self, on: On, finished: Finished, layers: Layers) -> IsPageNew {
+    fn hang(&mut self, on: On, finished: Finished) -> IsPageNew {
         let Finished { scene, towns, drawn, stills, unreadable } = finished;
         let has_failed = !unreadable.is_empty();
         for Unreadable { path, why } in unreadable {
@@ -449,7 +449,7 @@ impl Map {
         let shown = self.picture.shown.as_ref().map(|shown| &shown.scene);
         let is_page_new = has_failed || (on == On::Picture && shown != Some(&scene));
         if on == On::Picture {
-            self.build_the_page_around(&scene, towns.as_deref(), layers);
+            self.build_the_page_around(&scene, towns.as_deref());
             let wanted = self.wanted(&scene.canvas).all();
             self.picture.board.keep_what_is_wanted_or_seen_and_some_more(&wanted, &self.camera.screen());
         }
@@ -457,7 +457,7 @@ impl Map {
         IsPageNew(is_page_new)
     }
 
-    fn build_the_page_around(&mut self, scene: &Scene, towns: Option<&[Town]>, layers: Layers) {
+    fn build_the_page_around(&mut self, scene: &Scene, towns: Option<&[Town]>) {
         let last = self.picture.shown.as_ref().map(|last| &last.scene);
         if last == Some(scene) {
             return;
@@ -465,9 +465,6 @@ impl Map {
         let Scene { canvas, style, tiles, .. } = scene;
         let is_on_the_same_ground =
             last.is_some_and(|last| (&last.canvas, &last.style, &last.tiles) == (canvas, style, tiles));
-        if self.is_wind_standing(layers) {
-            self.breeze.clear();
-        }
         if !is_on_the_same_ground {
             let was = self.camera.base;
             self.camera.rebase(canvas.view);
@@ -485,12 +482,12 @@ impl State {
             while let Some(order) = self.map.next_order(on, choice) {
                 let paints_right_here = self.handle().is_none();
                 if paints_right_here {
-                    let IsPageNew(is_new) = self.map.hang(on, order.carry_out(), choice.layers);
+                    let IsPageNew(is_new) = self.map.hang(on, order.carry_out());
                     is_page_new |= is_new;
                     continue;
                 }
                 let hang = move |s: &mut State, finished: Finished, tx: &mut Tx| {
-                    let is_page_new = s.map.hang(on, finished, s.settings.map_layers);
+                    let is_page_new = s.map.hang(on, finished);
                     tx.wake_at(tx.clock());
                     tx.instant();
                     is_page_new
@@ -635,7 +632,7 @@ mod tests {
                 s.map.time_unless_latest = Some(s.now + 24 * HOUR + minutes * MINUTE);
                 while let Some(order) = s.map.next_picture(choice) {
                     painted += order.stills.iter().filter(|still| matches!(still, StillInHand::ToPaint(_))).count();
-                    s.map.hang(On::Picture, order.carry_out(), choice.layers);
+                    s.map.hang(On::Picture, order.carry_out());
                 }
                 assert!(s.map.picture.weather().all(|weather| stops.contains(&weather.time())));
             }

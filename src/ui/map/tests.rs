@@ -346,6 +346,27 @@ fn the_wind_blows() {
 }
 
 #[test]
+fn wind_lines_that_stand_stand_again_after_a_new_scene() {
+    let mut rt = open("map-wind");
+    rt.update(|s, _| (0..2).for_each(|_| s.switch_layer(Layer::Wind)));
+    assert_eq!(rt.state.settings.map_layers.over_wind.lines, Lines::Still);
+    blow(&mut rt, 30);
+    let scene = |rt: &Runtime<State>| rt.state.map.picture.shown.as_ref().expect("a map").scene.clone();
+    let drops = |rt: &Runtime<State>| rt.state.map.breeze.places().collect::<Vec<_>>();
+    let (scene_before, before) = (scene(&rt), drops(&rt));
+    rt.update(|s, _| {
+        s.map.camera.jump(View { center: [0.2, 0.4], ..s.map.camera.view });
+        s.tend_map();
+    });
+    blow(&mut rt, 30);
+    let after = drops(&rt);
+    assert!(scene(&rt) != scene_before && !after.is_empty() && after != before);
+    rt.update(|s, _| s.map.breeze.clear());
+    blow(&mut rt, 1);
+    assert_eq!(after, drops(&rt), "they stand as if they stood for the first time");
+}
+
+#[test]
 fn night_moves_with_every_frame() {
     let mut rt = open("map");
     rt.update(|s, tx| {
