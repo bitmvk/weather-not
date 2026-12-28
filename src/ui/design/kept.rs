@@ -14,10 +14,6 @@ impl<From: Clone + PartialEq, Made> Kept<From, Made> {
     pub fn get(&self, from: &From, make: impl FnOnce(&From) -> Made) -> Rc<Made> {
         self.0.borrow_mut().get(from, |from| Rc::new(make(from)))
     }
-
-    pub fn all(&self, is_so: impl Fn(&Made) -> bool) -> bool {
-        self.0.borrow().kept.iter().all(|(_, made)| is_so(made))
-    }
 }
 
 pub struct LastUsed<From, Made> {

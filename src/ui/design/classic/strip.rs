@@ -126,7 +126,7 @@ fn width_of_a_column(column: &Column) -> f32 {
 
 impl Hours<'_> {
     fn draw(&self, name: &str) -> Strip {
-        let (s, sheet, marks) = (self.s, self.sheet, &self.s.classic.marks);
+        let (s, sheet, marks) = (self.s, self.sheet, &self.s.designs.classic.marks);
         let (width, height) = (sheet.width, self.rows.height());
         let temps = self.curve(|h| h.temp);
         let point = |&[y, temp]: &[f32; 2]| PointOnTheLine { y, x: self.x(temp), temp };
@@ -260,7 +260,7 @@ impl Hours<'_> {
     }
 
     fn glow_and_dot(&self) -> [El; 2] {
-        let marks = &self.s.classic.marks;
+        let marks = &self.s.designs.classic.marks;
         let glow = el()
             .key("picked")
             .absolute(0.0, 0.0)

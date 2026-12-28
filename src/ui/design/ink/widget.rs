@@ -4,8 +4,7 @@ use super::street::{self, Drawing};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, Reading, number_beside_its_sky};
 use crate::ui::design::grouped::{Letters, Pair, Size};
-use crate::ui::design::sight::Sight;
-use crate::ui::face::Face;
+use crate::ui::design::sight::{Sight, WeatherInSight};
 use crate::ui::parts::{SkyInks, family};
 use crate::ui::widget::Widget;
 use rune::{El, el};
@@ -21,8 +20,7 @@ const HEADLINES: &[Size] = &[
 ];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
-    let sight = Face::once_there_is_a_forecast(widget, size)
-        .map_or_else(|| Sight::sample(crate::barry::Scene::Night), |face| Sight::of_report(&face.report));
+    let sight = WeatherInSight::of_a_widget(widget).sight();
     let letters = |family| Letters { family, times: 1.0 };
     let look = widget::Look {
         letters: letters(family::BOOK),

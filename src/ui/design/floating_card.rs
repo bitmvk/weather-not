@@ -1,10 +1,10 @@
-use super::{button_that_closes_the_details_and_reads_them_aloud, slide};
+use super::{button_that_closes_the_details_and_reads_them_aloud, details_of_the_hour, slide};
 use crate::interpolation::{lerp, neighbours_and_part_between};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::tide::Side;
 use crate::weather::Hour;
-use rune::{Curve, Cx, El, Live, Transition, el};
+use rune::{Curve, El, Live, Transition, el};
 use std::rc::Rc;
 
 pub const FROM_THE_ROW: f32 = 8.0;
@@ -112,16 +112,16 @@ pub fn card(s: &State, card: Card, words: impl Fn(&Report, &Hour) -> El + 'stati
     let marks = &s.bubble.marks;
     let Card { look, left, size: [wide, tall], more_away_from_the_row: [more_above, more_below], glide } = card;
     let whole = more_above + tall + more_below;
-    let details = s.bubble.details.view("details", move |s: &State, _: &mut Cx<State>| {
-        let Some(report) = s.report() else { return el() };
-        let hour = s.hour.and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
-        hour.map_or_else(el, |hour| {
-            button_that_closes_the_details_and_reads_them_aloud(&report, hour)
+    let details = details_of_the_hour(
+        s,
+        |s| s.hour,
+        move |_, _, report, hour| {
+            button_that_closes_the_details_and_reads_them_aloud(report, hour)
                 .key("bubble")
                 .size(wide, whole)
-                .child(words(&report, hour).size(wide, tall))
-        })
-    });
+                .child(words(report, hour).size(wide, tall))
+        },
+    );
     let look = look
         .absolute(0.0, -more_above)
         .size(wide, whole)

@@ -7,9 +7,9 @@ struct MovingPicture {
 }
 
 const MOVING_PICTURES: [MovingPicture; 3] = [
-    MovingPicture { design: "pixel", drawn: |s| s.pixel.beats(), in_a_second_of_rain: 9..=13 },
-    MovingPicture { design: "ascii", drawn: |s| s.ascii.beats(), in_a_second_of_rain: 7..=9 },
-    MovingPicture { design: "split-flap", drawn: |s| s.split_flap.beats(), in_a_second_of_rain: 4..=5 },
+    MovingPicture { design: "pixel", drawn: |s| s.designs.pixel.beats(), in_a_second_of_rain: 9..=13 },
+    MovingPicture { design: "ascii", drawn: |s| s.designs.ascii.beats(), in_a_second_of_rain: 7..=9 },
+    MovingPicture { design: "split-flap", drawn: |s| s.designs.split_flap.beats(), in_a_second_of_rain: 4..=5 },
 ];
 
 const TYPED: [&str; 2] = ["pixel", "ascii"];
@@ -28,8 +28,8 @@ fn barrys_line_is_typed_a_few_letters_at_a_time() {
         assert!(whole + 1 >= line.len(), "{design}: a picture of a scene has the whole line");
         rt.update(|s, _| {
             s.plays_the_opening = true;
-            s.pixel = design::pixel::Own::default();
-            s.ascii = design::ascii::Own::default();
+            s.designs.pixel = design::pixel::Own::default();
+            s.designs.ascii = design::ascii::Own::default();
         });
         let mut typed = Vec::new();
         for _ in 0..2 {
@@ -86,13 +86,13 @@ fn a_new_city_turns_the_flaps_unless_motion_is_reduced() {
         rt.poll = Some(State::before_every_frame);
         rt.set_system_reduced_motion(is_motion_reduced);
         wait(&mut rt, 90);
-        assert!(!rt.state.split_flap.is_turning(), "it stops by itself");
+        assert!(!rt.state.designs.split_flap.is_turning(), "it stops by itself");
         rt.update(|s, _| s.show_place(1));
         wait(&mut rt, 5);
-        assert_eq!(rt.state.split_flap.is_turning(), !is_motion_reduced);
+        assert_eq!(rt.state.designs.split_flap.is_turning(), !is_motion_reduced);
         let names_the_city = labels(&rt).iter().any(|label| label.contains("Glasgow"));
         assert!(names_the_city, "screen readers and tests find the new words at once");
         wait(&mut rt, 90);
-        assert!(!rt.state.split_flap.is_turning());
+        assert!(!rt.state.designs.split_flap.is_turning());
     }
 }

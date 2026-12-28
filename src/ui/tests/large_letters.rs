@@ -21,7 +21,7 @@ fn open_with_large_letters(design: &str, scene: &str, width: f32, times: f32) ->
 
 fn words_of_the_page_on_top(rt: &Runtime<State>) -> Vec<(String, [f32; 4])> {
     let elements = rt.elements();
-    let start = elements.iter().position(|e| e.key.as_deref() == Some("day page")).unwrap_or(0);
+    let start = elements.iter().position(|e| e.key.as_deref() == Some(design::KEY_OF_THE_PAGE_OF_A_DAY)).unwrap_or(0);
     let is_on_the_page = |e: &&ElementInfo| !["tabs", "bar"].iter().any(|key| e.path.contains(key));
     let words = |e: &ElementInfo| Some((e.text.clone().filter(|text| !text.is_empty())?, e.rect));
     elements[start..].iter().filter(is_on_the_page).filter_map(words).collect()

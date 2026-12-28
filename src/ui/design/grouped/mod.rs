@@ -4,10 +4,7 @@ mod hours;
 mod letters;
 pub mod widget;
 
-pub use air::{
-    Climate, FindTheWeather, WeatherBehindAPage, WeatherBehindEveryPage, sky_over,
-    weather_that_leaves_as_the_page_scrolls,
-};
+pub use air::{Climate, WEATHER_IS_GONE_AFTER};
 pub use hours::{HoursInABlock, hours_in_a_block};
 pub use letters::{Letters, Size};
 
@@ -19,6 +16,7 @@ use crate::units::DegreesFromNorth;
 use rune::{Color, Curve, El, col, el, row};
 
 pub const LEAST_FOR_A_FINGER: f32 = 48.0;
+pub const GAP: f32 = 12.0;
 const ARROW_OR_DROP: f32 = 16.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,6 +88,26 @@ impl Look {
 
     pub fn width_of_a_group(&self) -> f32 {
         (self.width - 2.0 * self.margin).max(1.0)
+    }
+
+    pub fn say(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
+        self.letters.say(words, size, ink)
+    }
+
+    pub fn tell(&self, words: impl Into<String>, size: Size, ink: Rgb) -> El {
+        self.letters.tell(words, size, ink)
+    }
+
+    pub fn tell_within_a_group(&self, padding: f32, words: impl Into<String>, size: Size, ink: Rgb) -> El {
+        self.letters.tell_within(self.width_of_a_group() - 2.0 * padding, words, size, ink)
+    }
+
+    pub fn letters_no_larger_than(&self, most: f32) -> Letters {
+        Letters { times: self.letters.times.min(most), ..self.letters }
+    }
+
+    pub fn beside_the_edges(&self, block: El) -> El {
+        el().w_full().px(self.margin).pb(GAP).child(block)
     }
 
     pub fn has_letters_that_need_the_whole_width(&self) -> bool {

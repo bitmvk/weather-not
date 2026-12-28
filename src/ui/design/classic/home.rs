@@ -1,11 +1,13 @@
 use super::sheet::{self, LIP, Sheet};
 use super::{SIDE, ad, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::interpolation::lerp;
 use crate::net::Error;
 use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::State;
 use crate::ui::bar;
+use crate::ui::design::scroll::Scroll;
+use crate::ui::design::sight::WeatherInSight;
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, button_that_may_help, button_that_updates_and_its_words, row_that_opens_a_day,
@@ -32,22 +34,22 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let (width, height) = cx.window_size();
     let is_moving = !cx.is_reduced_motion();
     let room = [top + 6.0, height - bar::reach(bottom) - 6.0];
-    let sheet = |key, start_of_the_hours| Sheet {
-        key,
+    let sheet = |scroll, start_of_the_hours| Sheet {
+        scroll,
         width,
         y_on_screen: 0.0,
         start_of_the_hours,
         visible_from_top_to_bottom: room,
         is_covered,
     };
-    let night = Look::sample(Scene::Night);
+    let night = WeatherInSight::NONE.sky();
     match home {
         Home::Weather(report) => {
             let look = Look::of_report(report);
             let foot = look.mood.foot();
-            let is_hero_moving = is_moving && !is_covered && !s.classic.sky_hidden;
+            let is_hero_moving = s.designs.top_of_home.moves(cx, is_covered);
             let (hero, height) = hero(s, report, &look, [width, top], is_hero_moving);
-            let sheet = sheet("forecast", height);
+            let sheet = sheet(Scroll::Forecast, height);
             let hours = strip::view(s, report, &report.ahead, "The next 24 hours", look.mood, sheet);
             let rest = col()
                 .w_full()
@@ -62,18 +64,17 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 .child(hours.view)
                 .child(rest)
                 .child(hours.bubble_that_reaches_past_the_hours);
-            let has_words_under_the_clock = s.classic.sky_hidden && top > 0.0;
+            let has_words_under_the_clock = s.designs.top_of_home.is_out_of_sight() && top > 0.0;
             sheet::view(s, sheet, &look, is_moving, content)
                 .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
         }
         Home::WaitingForAForecast(error) => {
             let content = waiting(s, cx, *error, &night, [width, top]);
-            sheet::view(s, sheet("forecast", HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, content)
+            sheet::view(s, sheet(Scroll::Forecast, HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, content)
         }
         Home::AdBreak(ad) => {
-            let own_scroll_that_starts_at_the_top = "break";
             let content = ad::view(s, ad, &night, [width, height], [top, bottom]);
-            sheet::view(s, sheet(own_scroll_that_starts_at_the_top, height), &night, is_moving, content)
+            sheet::view(s, sheet(Scroll::AdBreak, height), &night, is_moving, content)
         }
     }
 }
@@ -297,7 +298,7 @@ fn footer(s: &State, report: &Report) -> El {
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
     let screen = Screen::OF_AN_EXAMPLE;
     let sheet = Sheet {
-        key: screen.key,
+        scroll: screen.scroll,
         width: cx.window_size().0,
         y_on_screen: 0.0,
         start_of_the_hours: 0.0,

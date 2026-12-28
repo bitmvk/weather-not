@@ -1,4 +1,5 @@
 use super::{Locating, Page, Search, State, Step};
+use crate::ui::design::scroll::Scroll;
 use crate::ui::widget::{self, Tap};
 use crate::units::UnixSeconds;
 use crate::weather::Forecast;
@@ -18,7 +19,7 @@ impl State {
         }
         let has_closed_something_on_the_page = match self.pages.last() {
             Some(Page::Map) => self.map.close(),
-            None => std::mem::take(&mut self.one_ui.is_menu_open) || self.hour.take().is_some(),
+            None => self.designs.close_what_is_open() || self.hour.take().is_some(),
             Some(Page::Day(_)) => self.hour.take().is_some(),
             Some(_) => false,
         };
@@ -57,7 +58,7 @@ impl State {
 
     pub fn open_day(&mut self, start: UnixSeconds) {
         self.pages.retain(|page| !matches!(page, Page::Day(_)));
-        (self.hour, self.classic.sky_hidden) = (None, false);
+        self.hour = None;
         self.open(Page::Day(start));
     }
 
@@ -126,7 +127,7 @@ impl State {
         if is_ahead {
             self.hour = Some(time);
             self.bubble.appear_beside_the_row();
-            tx.scroll_center_in_instant("forecast", format!("hour{time}"));
+            tx.scroll_center_in_instant(Scroll::Forecast.key(), format!("hour{time}"));
         }
         true
     }

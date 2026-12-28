@@ -2,11 +2,12 @@ use crate::barry::{Conditions, Scene};
 use crate::interpolation::smoothstep;
 use crate::place::{Place, Zone};
 use crate::report::Report;
-use crate::ui::app::State;
+use crate::ui::sky;
 use crate::ui::tide::Tide;
+use crate::ui::widget::Widget;
 use crate::units::{UnixSeconds, ZeroToOne};
 use crate::weather::sun::Daylight;
-use crate::weather::{DAY as SECONDS_IN_A_DAY, Day, Hour, Sky};
+use crate::weather::{DAY as SECONDS_IN_A_DAY, Day, Forecast, Hour, Sky};
 use std::f32::consts::PI;
 
 const AT_NOON: f32 = 0.45;
@@ -28,6 +29,18 @@ pub enum Weather {
 }
 
 impl Weather {
+    pub fn is_cloudless(self) -> bool {
+        matches!(self, Weather::Clear | Weather::Hot | Weather::Cold)
+    }
+
+    pub fn is_fair(self) -> bool {
+        self.is_cloudless() || self == Weather::Partly
+    }
+
+    pub fn shows_an_open_sky(self) -> bool {
+        self.is_fair() || self == Weather::Wind
+    }
+
     fn of(hour: &Hour) -> Weather {
         let the_dark_is_up_to_the_sight = false;
         match (Tide::of(hour, the_dark_is_up_to_the_sight), hour.sky) {
@@ -70,13 +83,6 @@ impl Sight {
     pub fn under(conditions: &Conditions, place: &Place) -> Sight {
         let weather = Weather::of_what_barry_talks_about(&conditions.now, conditions.scene);
         Sight::at(place, &place.zone(), conditions.time, weather)
-    }
-
-    pub fn on_screen(s: &State) -> Sight {
-        match (s.place(), s.forecast(), &s.ad) {
-            (Some(place), Some(forecast), None) => Sight::under(&Conditions::over(place, forecast, s.now), place),
-            _ => Sight::sample(Scene::Night),
-        }
     }
 
     pub fn of_report(report: &Report) -> Sight {
@@ -129,7 +135,7 @@ impl Sight {
         let warmth = 1.0 - smoothstep((from_the_horizon / SHARE_OF_THE_DAY).min(1.0));
         match self.weather {
             _ if self.is_dark => 0.0,
-            Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold | Weather::Wind => warmth,
+            weather if weather.shows_an_open_sky() => warmth,
             _ => warmth * THROUGH_CLOUDS,
         }
     }
@@ -148,6 +154,35 @@ impl Sight {
             Scene::Sunny | Scene::Night => Weather::Clear,
         };
         Sight { weather, from_sunrise_to_sunset: AT_NOON, from_sunset_to_sunrise: 0.3, is_dark: scene == Scene::Night }
+    }
+}
+
+pub struct WeatherInSight<'a>(Option<(&'a Place, Conditions)>);
+
+impl<'a> WeatherInSight<'a> {
+    pub const NONE: WeatherInSight<'static> = WeatherInSight(None);
+    const SCENE_WITHOUT_WEATHER: Scene = Scene::Night;
+
+    pub fn over(place: Option<&'a Place>, forecast: Option<&Forecast>, time: UnixSeconds) -> WeatherInSight<'a> {
+        WeatherInSight(place.zip(forecast).map(|(place, forecast)| (place, Conditions::over(place, forecast, time))))
+    }
+
+    pub fn of_a_widget(widget: &'a Widget) -> WeatherInSight<'a> {
+        WeatherInSight::over(widget.place.as_ref(), widget.forecast.as_deref(), widget.now)
+    }
+
+    pub fn sight(&self) -> Sight {
+        match &self.0 {
+            Some((place, conditions)) => Sight::under(conditions, place),
+            None => Sight::sample(Self::SCENE_WITHOUT_WEATHER),
+        }
+    }
+
+    pub fn sky(&self) -> sky::Look {
+        match &self.0 {
+            Some((_, Conditions { now, scene, sun, .. })) => sky::Look::of(now, *scene, *sun),
+            None => sky::Look::sample(Self::SCENE_WITHOUT_WEATHER),
+        }
     }
 }
 

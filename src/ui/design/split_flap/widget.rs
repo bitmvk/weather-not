@@ -31,9 +31,8 @@ const LINES_BELOW_A_PICTURE: usize = 5;
 pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -> El {
     let mut case = Case::new(widget, size, pixels_per_point);
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
-        let pick = ["Tap to pick a place".to_owned()];
-        let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
-        let words = Words { head: &head.join(" "), remark: "", look: Look::USUAL };
+        let head = widget.words_until_there_is_a_forecast().join(" ");
+        let words = Words { head: &head, remark: "", look: Look::USUAL };
         case.add(words.as_large_as_fits(case.columns(), case.lines_left()));
         return case.finish(|ground| on_tap(sheet(widget, size, ground), Tap::Open, "weather not".into()));
     };

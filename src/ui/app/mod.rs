@@ -8,14 +8,14 @@ mod widgets;
 pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
+use super::design::Designs;
+use super::design::sight::WeatherInSight;
 use super::design::slide::Bubble;
-use super::design::small_pictures::{SmallPictures, Subject};
-use super::design::{ascii, classic, grouped, ink, one_ui, pixel, shadow_box, split_flap};
+use super::design::small_pictures::{self, SmallPictures, Subject};
 use super::desk::{self, Desk, News};
 use super::failures::Failures;
 use super::hand::Hand;
 use super::map::Map;
-use super::sky::Look;
 use super::widget::{self, Placed};
 use crate::appearance::{self, Appearance, LightOrDark};
 use crate::barry::Level;
@@ -84,15 +84,8 @@ pub struct State {
     pub hour: Option<UnixSeconds>,
     hour_to_open: Option<UnixSeconds>,
     pub bubble: Bubble,
-    pub classic: classic::Own,
-    pub pixel: pixel::Own,
-    pub ascii: ascii::Own,
-    pub split_flap: split_flap::Own,
-    pub ink: ink::Own,
-    pub shadow_box: shadow_box::Own,
+    pub designs: Designs,
     pub small_pictures: SmallPictures,
-    pub grouped: grouped::WeatherBehindEveryPage,
-    pub one_ui: one_ui::Own,
     pub map: Map,
 
     pub search: Search,
@@ -122,15 +115,8 @@ impl State {
             hour: None,
             hour_to_open: None,
             bubble: Bubble::default(),
-            classic: classic::Own::new(),
-            pixel: pixel::Own::default(),
-            ascii: ascii::Own::default(),
-            split_flap: split_flap::Own::default(),
-            ink: ink::Own::default(),
-            shadow_box: shadow_box::Own::default(),
+            designs: Designs::default(),
             small_pictures: SmallPictures::default(),
-            grouped: grouped::WeatherBehindEveryPage::default(),
-            one_ui: one_ui::Own::default(),
             map: Map::new(),
             search: Search::default(),
             locating: Locating::Idle,
@@ -209,9 +195,13 @@ impl State {
         self.place().is_some_and(|p| self.fetching.contains(&p.key()))
     }
 
-    pub fn look(&self) -> Option<Look> {
-        let place = self.place()?;
-        Some(Look::over(place, self.forecast()?, self.now))
+    pub fn weather_in_sight(&self) -> WeatherInSight<'_> {
+        let forecast = self.forecast().filter(|_| self.ad.is_none());
+        WeatherInSight::over(self.place(), forecast.map(Rc::as_ref), self.now)
+    }
+
+    pub fn weather_under_the_ad_break(&self) -> WeatherInSight<'_> {
+        WeatherInSight::over(self.place(), self.forecast().map(Rc::as_ref), self.now)
     }
 
     fn what_the_news_is_made_from(&self) -> WhatTheNewsIsMadeFrom {
@@ -250,11 +240,7 @@ impl State {
     pub fn set_design(&mut self, id: &str) {
         self.settings.design_id = id.to_owned();
         self.settings.save();
-        (self.hour, self.classic, self.pixel) = (None, classic::Own::new(), pixel::Own::default());
-        self.ascii = ascii::Own::default();
-        self.split_flap = split_flap::Own::default();
-        self.ink = ink::Own::default();
-        self.shadow_box = shadow_box::Own::default();
+        (self.hour, self.designs) = (None, Designs::default());
         self.tend_map();
     }
 
@@ -303,7 +289,7 @@ impl State {
     }
 
     pub fn has_every_picture(&self) -> bool {
-        !self.is_map_incomplete() && self.small_pictures.are_all_drawn() && self.ink.is_drawn()
+        !self.is_map_incomplete() && small_pictures::nothing_is_still_drawn_in_the_background()
     }
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {

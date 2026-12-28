@@ -523,11 +523,10 @@ impl Scene {
     }
 
     pub fn has_stars(&self) -> bool {
-        self.is_night && matches!(self.weather, Weather::Clear | Weather::Hot | Weather::Cold | Weather::Partly)
+        self.is_night && self.weather.is_fair()
     }
 
     pub fn has_two_poses(&self) -> bool {
-        let is_fair = matches!(self.weather, Weather::Clear | Weather::Hot | Weather::Cold | Weather::Partly);
-        (is_fair && !self.is_night) || matches!(self.weather, Weather::Storm | Weather::Wind)
+        (self.weather.is_fair() && !self.is_night) || matches!(self.weather, Weather::Storm | Weather::Wind)
     }
 }

@@ -107,7 +107,7 @@ fn light_of(sight: &Sight) -> Light {
         };
     }
     match sight.weather {
-        Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold | Weather::Wind => Light {
+        weather if weather.shows_an_open_sky() => Light {
             lamps: [
                 lamp([-6.0, -3.0, 6.0], [0.0, 0.0, -2.0], 2.0, 520.0, 0xFFF3E0),
                 lamp([3.0, 7.0, 8.0], [0.0, 1.0, -2.0], 4.0, 260.0, 0xEAF3FA),
@@ -268,13 +268,12 @@ pub fn scene(sight: &Sight, is_in_dark_mode: bool) -> Box {
     let is_dimmed = is_in_dark_mode && !is_dark;
     let by_day = papers_of(sight.weather);
     let papers = match sight.weather {
-        Weather::Clear | Weather::Hot | Weather::Cold if is_dark => NIGHT,
+        weather if weather.is_cloudless() && is_dark => NIGHT,
         _ if is_dark => by_day.at_night(),
         _ => by_day,
     };
     let (warmth, brightness) = (sight.warmth_of_the_evening(), brightness_of(sight, is_dimmed));
-    let has_an_open_sky =
-        matches!(sight.weather, Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold | Weather::Wind);
+    let has_an_open_sky = sight.weather.shows_an_open_sky();
     let mut sheets = match sight.weather {
         Weather::Storm => vec![torn_by_lightning(closed_sky(sight, &papers))],
         _ if !has_an_open_sky => vec![closed_sky(sight, &papers)],

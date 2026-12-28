@@ -18,7 +18,6 @@ mod widget_graph;
 
 use super::album::Album;
 use super::rhythm::Rhythm;
-use super::sight::Sight;
 use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::ui::app::State;
@@ -40,7 +39,7 @@ pub const DESIGN: Design = Design {
     day: pages::day,
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
-    step: |s, clock, tx| s.ascii.step(clock, tx),
+    step: |s, clock, tx| s.designs.ascii.step(clock, tx),
     small_picture: SmallPicture::LightAndDark([
         include_bytes!("../../../../assets/designs/ascii.webp"),
         include_bytes!("../../../../assets/designs/ascii-dark.webp"),
@@ -51,7 +50,6 @@ pub const DESIGN: Design = Design {
 
 #[derive(Default)]
 pub struct Own {
-    is_picture_out_of_sight: bool,
     home: RefCell<Stage>,
     day: RefCell<Stage>,
     typist: RefCell<Typist>,
@@ -75,7 +73,7 @@ impl Own {
 }
 
 fn inks_on_screen(s: &State) -> Inks {
-    Inks::under(&Sight::on_screen(s), s.appearance_on_screen().is_dark)
+    Inks::under(&s.weather_in_sight().sight(), s.appearance_on_screen().is_dark)
 }
 
 const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;

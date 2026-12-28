@@ -3,7 +3,9 @@ use super::sheet::{self, LIP, Sheet};
 use super::{SIDE, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::report::Report;
 use crate::ui::app::State;
-use crate::ui::design::tab_of_a_day;
+use crate::ui::design::page_of_a_day;
+use crate::ui::design::scroll::Scroll;
+use crate::ui::design::{button_that_leaves_the_day, tab_of_a_day};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{Icon, family, print, sky_icon, style};
 use crate::ui::sky::Look;
@@ -20,7 +22,7 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let (width, height) = cx.window_size();
     let room = [6.0, height - top - CALENDAR - bottom.max(6.0) - 6.0];
     let sheet = Sheet {
-        key: "day",
+        scroll: Scroll::Day,
         width,
         y_on_screen: top + CALENDAR,
         start_of_the_hours: HERO,
@@ -42,22 +44,19 @@ pub fn view(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(rest)
         .child(hours.bubble_that_reaches_past_the_hours);
     let below = sheet::view(s, sheet, &look, !cx.is_reduced_motion(), content);
-    el().key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .transition(Transition::move_edge(Edge::Trailing).fade_last(0.01))
-        .child(
-            col()
-                .w_full()
-                .h_full()
-                .child(calendar(s, cx, report, index, look.mood.foot(), top))
-                .child(el().w_full().grow(1.0).min_h(0.0).child(below)),
-        )
+    page_of_a_day(el()).transition(Transition::move_edge(Edge::Trailing).fade_last(0.01)).child(
+        col()
+            .w_full()
+            .h_full()
+            .child(calendar(s, cx, report, index, look.mood.foot(), top))
+            .child(el().w_full().grow(1.0).min_h(0.0).child(below)),
+    )
 }
 
 fn calendar(s: &State, cx: &Cx<State>, report: &Report, shown: usize, foot: Rgb, top: f32) -> El {
-    let back = s.theme(cx).icon_button(Icon::Back, "Back to now", |s, _| {
-        s.leave_the_day();
-    });
+    let back = button_that_leaves_the_day(el().size(52.0, 52.0))
+        .press_scale(0.9)
+        .child(Icon::Back.draw(24.0, s.theme(cx).ink));
     row()
         .w_full()
         .h(top + CALENDAR)

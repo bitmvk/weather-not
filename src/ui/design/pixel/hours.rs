@@ -164,7 +164,7 @@ pub struct List {
 
 pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hour], screen: Screen) -> List {
     let hours = Rc::new(Hours::new(look, report, hours, !cx.is_reduced_motion()));
-    let (raster, marks) = (look.raster, &s.pixel.marks);
+    let (raster, marks) = (look.raster, &s.designs.pixel.marks);
     let place = |i: usize| PlaceOfAnHour {
         time: hours.rows[i].time,
         y: hours.y_on_the_page(hours.rows[i].top as f32),
@@ -184,7 +184,7 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     let light_and_rain = hours.painted();
     let painted = hours.painted_from_to();
     let height = hours.y_on_the_page(painted.end as f32);
-    let picture = light_and_rain.keep_in(&s.pixel.album, screen.key, raster);
+    let picture = light_and_rain.keep_in(&s.designs.pixel.album, screen.scroll.key(), raster);
     let open = grip.open_row(s);
     let (is_open, ink) = (open.is_some(), look.colors.ink());
     let layer_that_stays_when_empty_so_nothing_after_it_moves = || el().key("marks").absolute(0.0, 0.0);
@@ -416,7 +416,7 @@ mod tests {
     #[test]
     fn the_hours_dissolve_into_the_page_above_and_below() {
         let rt = open_in_a_window("pixel", "pixel-hour", (411.0, 2400.0));
-        let hours = rt.state.pixel.marks.hours_shown().expect("an open hour");
+        let hours = rt.state.designs.pixel.marks.hours_shown().expect("an open hour");
         let dots_left = |y: i32| (0..8).filter(|&x| !hours.is_dissolved_into_the_page(x, y)).count();
         let Range { start, end } = hours.painted_from_to();
         let dots_left_in = |rows: Range<i32>| rows.map(dots_left).sum::<usize>();

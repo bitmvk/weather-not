@@ -1,14 +1,15 @@
 use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::report::{FactBesideTheTemperature, Headline, title_in_two_rows};
 use crate::ui::design::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
+use crate::ui::design::sight::WeatherInSight;
 use crate::ui::face::{
     Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES as EDGE, facts_as_wide_as, on_tap, sheet,
 };
 use crate::ui::hand::{Hand, PRINT};
 use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
 use crate::ui::parts::{Icon, family, print, style};
-use crate::ui::sky::{self, Look};
+use crate::ui::sky::{self};
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::units::Celsius;
 use rune::text::measure;
@@ -49,17 +50,14 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
 }
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2]) -> El {
-    let look = Look::sample(Scene::Night);
+    let look = WeatherInSight::NONE.sky();
     let ink = if widget.choice.see_through { ink_on_the_wallpaper(widget) } else { look.ink() };
     let page = on_tap(sheet(widget, size, || look.draw(false)), Tap::Open, "weather not".into());
     let name = name_in_the_bottom_corner(widget, size, size[0] - 2.0 * EDGE, ink);
     let under = if name.is_some() { HEIGHT_OF_A_NAME } else { 0.0 };
     let room = [size[0], size[1] - 2.0 * ROOM_FOR_LINES_THAT_CLIMB - under];
-    let words = if widget.place.is_some() {
-        widget.hand().headline(&widget.desk.script.head, "", room, ink.into(), widget.desk.writing)
-    } else {
-        PRINT.headline(&["Tap to pick".into(), "a place".into()], "", room, ink.into(), 0)
-    };
+    let (hand, writing) = if widget.place.is_some() { (widget.hand(), widget.desk.writing) } else { (&PRINT, 0) };
+    let words = hand.headline(&widget.words_until_there_is_a_forecast(), "", room, ink.into(), writing);
     page.child(words.absolute(0.0, ROOM_FOR_LINES_THAT_CLIMB)).children(name.map(|name| name.view))
 }
 

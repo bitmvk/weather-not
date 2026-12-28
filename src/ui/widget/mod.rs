@@ -70,6 +70,14 @@ pub struct Widget {
 }
 
 impl Widget {
+    pub fn words_until_there_is_a_forecast(&self) -> Vec<String> {
+        const WORDS_THAT_ASK_FOR_A_PLACE: [&str; 2] = ["Tap to pick", "a place"];
+        match self.place {
+            Some(_) => self.desk.script.head.clone(),
+            None => WORDS_THAT_ASK_FOR_A_PLACE.map(str::to_owned).to_vec(),
+        }
+    }
+
     pub fn place_to_name(&self) -> Option<&Place> {
         self.place.as_ref().filter(|_| self.choice.spot != Spot::App)
     }

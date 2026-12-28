@@ -202,8 +202,7 @@ pub fn view(sight: &Sight, window: Window) -> El {
         Weather::Ice => (0.9, 0.38),
         _ => (0.0, 1.0),
     };
-    let has_an_open_night_sky =
-        is_dark && matches!(weather, Weather::Clear | Weather::Partly | Weather::Hot | Weather::Cold | Weather::Wind);
+    let has_an_open_night_sky = is_dark && weather.shows_an_open_sky();
     let lines_in_the_sky = match weather {
         _ if !is_dark => PAPER,
         Weather::Partly => PENCIL,
@@ -240,7 +239,7 @@ pub fn view(sight: &Sight, window: Window) -> El {
         .with("SNOW", &share(weather == Weather::Snow))
         .of(&STREET)
         .texture(drawing);
-    let has_something_that_moves = !matches!(weather, Weather::Clear | Weather::Hot | Weather::Cold);
+    let has_something_that_moves = !weather.is_cloudless();
     let shader = if is_moving && has_something_that_moves { shader.with_clock() } else { shader };
     el().size(wide, tall).image_filter(ImageFilter::Nearest).shader(shader)
 }

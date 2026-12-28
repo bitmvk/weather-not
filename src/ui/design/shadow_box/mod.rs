@@ -11,7 +11,6 @@ mod tables;
 mod widget;
 
 use super::Design;
-use super::sight::Sight;
 use crate::ui::app::State;
 use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
@@ -46,7 +45,7 @@ pub struct Own {
 
 fn theme(s: &State) -> Theme {
     const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (24.0, 400.0);
-    let colours = s.shadow_box.home.show(s, Sight::on_screen(s)).colours;
+    let colours = s.designs.shadow_box.home.show(s, s.weather_in_sight().sight()).colours;
     let switch_that_is_off = colours.card.mix(colours.on_the_card.ink, 0.05);
     let inks = Inks::on(&[colours.front, colours.card, switch_that_is_off], colours.tint);
     Theme {

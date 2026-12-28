@@ -218,7 +218,7 @@ impl Hours {
         let (Some(report), Some(i)) = (s.report(), self.rows.iter().position(|row| Some(row.time) == s.hour)) else {
             return el();
         };
-        let (row, album) = (&self.rows[i], &s.ascii.album);
+        let (row, album) = (&self.rows[i], &s.designs.ascii.album);
         let inverted = self.paper.with_inks(self.paper.inks.inverted());
         let tall = self.columns.rows_of_an_hour();
         let hour = self.block_of_an_hour(i, inverted, Mark::HeldHour).print(album, "picked hour");
@@ -298,7 +298,7 @@ pub fn list(s: &State, paper: Paper, report: &Report, hours: &[Hour], screen: Sc
         );
     }
     let count_of_rows = all.rows();
-    let view = all.print(&s.ascii.album, screen.key).key("strip").children(rows);
+    let view = all.print(&s.designs.ascii.album, screen.scroll.key()).key("strip").children(rows);
     let picked = open.is_some().then(|| {
         s.bubble
             .details

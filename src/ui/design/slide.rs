@@ -1,3 +1,4 @@
+use super::scroll::Scroll;
 use super::{floating_card, row_of_an_hour};
 use crate::ui::app::State;
 use crate::ui::parts::FeltPress;
@@ -15,7 +16,7 @@ pub struct Bubble {
     has_a_side: bool,
     pub details: RetainedRegion,
     pub marks: floating_card::Marks,
-    y_of_the_hours_on_screen: HashMap<&'static str, f32>,
+    y_of_the_hours_on_screen: HashMap<Scroll, f32>,
 }
 
 impl Bubble {
@@ -43,14 +44,14 @@ pub trait Marks: Clone + 'static {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Screen {
-    pub key: &'static str,
+    pub scroll: Scroll,
     pub visible_from_top_to_bottom: [f32; 2],
     pub is_covered: bool,
 }
 
 impl Screen {
     pub const OF_AN_EXAMPLE: Screen =
-        Screen { key: "example", visible_from_top_to_bottom: [0.0, 0.0], is_covered: true };
+        Screen { scroll: Scroll::Example, visible_from_top_to_bottom: [0.0, 0.0], is_covered: true };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -127,7 +128,7 @@ impl<M: Marks> Grip<M> {
     pub fn watch_where_the_hours_are(&self, hours: El) -> El {
         let grip = self.clone();
         hours.on_layout_tx(move |s: &mut State, [_, y, _, _], tx| {
-            s.bubble.y_of_the_hours_on_screen.insert(grip.screen.key, y);
+            s.bubble.y_of_the_hours_on_screen.insert(grip.screen.scroll, y);
             let Some(row) = grip.open_row(s) else { return tx.live_only() };
             let last = s.bubble.side_or(grip.marks.side_that_comes_first());
             s.bubble.has_a_side = true;
@@ -187,7 +188,7 @@ impl<M: Marks> Grip<M> {
     }
 
     fn side_of_the_bubble(&self, s: &State, row: usize, last: Side) -> Option<Side> {
-        let y_of_the_hours = *s.bubble.y_of_the_hours_on_screen.get(self.screen.key)?;
+        let y_of_the_hours = *s.bubble.y_of_the_hours_on_screen.get(&self.screen.scroll)?;
         self.hours[row].side_of_the_bubble(y_of_the_hours, self.row, self.screen, last)
     }
 
@@ -261,7 +262,8 @@ mod tests {
 
     const ROW: f32 = 25.0;
     const BUBBLE: f32 = 110.0;
-    const SCREEN: Screen = Screen { key: "", visible_from_top_to_bottom: [30.0, 730.0], is_covered: false };
+    const SCREEN: Screen =
+        Screen { scroll: Scroll::Forecast, visible_from_top_to_bottom: [30.0, 730.0], is_covered: false };
 
     fn side(y_on_screen: f32, above: Option<f32>, last: Side) -> Option<Side> {
         let hour = PlaceOfAnHour { time: 0, y: 700.0, room: RoomForABubble { above, below: BUBBLE } };

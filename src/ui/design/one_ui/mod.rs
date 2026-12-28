@@ -4,7 +4,7 @@ mod pages;
 mod widget;
 
 use super::Design;
-use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
+use super::grouped::LEAST_FOR_A_FINGER;
 use crate::ui::app::State;
 use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
@@ -38,7 +38,7 @@ pub struct Own {
 const CORNER_OF_A_BUTTON: f32 = 18.0;
 
 fn theme(s: &State) -> Theme {
-    let colours = Colours::of(&s.appearance_on_screen(), &sky_over(s));
+    let colours = Colours::of(&s.appearance_on_screen(), &s.weather_under_the_ad_break().sky());
     Theme {
         page: colours.page,
         bar_and_cities: colours.page,

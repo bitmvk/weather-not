@@ -37,7 +37,7 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
     step: |s, clock, tx| {
-        s.split_flap.step(clock, tx);
+        s.designs.split_flap.step(clock, tx);
         false
     },
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),
@@ -49,7 +49,6 @@ const BEHIND_THE_FLAPS: Rgb = rgb(0x0A0A0B);
 
 #[derive(Default)]
 pub struct Own {
-    is_wall_out_of_sight: bool,
     signs: RefCell<Signs>,
     home: RefCell<Board>,
     wall: RefCell<Wall>,

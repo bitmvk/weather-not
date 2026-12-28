@@ -128,7 +128,7 @@ impl Picture {
         let is_under_the_cloud = middle[1] >= FIRST_SPOT_UNDER_THE_CLOUD;
         let light = if self.is_dark { 0.92 } else { 1.0 };
         match self.weather {
-            Weather::Clear | Weather::Hot | Weather::Cold | Weather::Partly if self.is_dark => {
+            weather if weather.is_fair() && self.is_dark => {
                 const DARK_ENOUGH_FOR_A_STAR: f32 = 0.2;
                 if shape < DARK_ENOUGH_FOR_A_STAR { shape.max(star(leaf, beat)) } else { shape }
             }

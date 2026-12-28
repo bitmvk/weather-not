@@ -4,10 +4,10 @@ use super::lettering::{Letters, Setting, print, print_width};
 use super::number::{Number, Turn};
 use super::stage::{Cutout, View};
 use super::widget_charts::{graph, hours, table, week};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::PixelsPerPoint;
-use crate::ui::design::sight::Sight;
+use crate::ui::design::sight::{Sight, WeatherInSight};
 use crate::ui::face::{
     Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, facts_as_wide_as, on_tap, sheet,
 };
@@ -86,9 +86,8 @@ pub fn height_of_the_name(widget: &Widget) -> f32 {
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2], raster: Raster) -> El {
     let brush = Brush::new(widget, NIGHT, raster);
-    let pick = ["Tap to pick".to_owned(), "a place".to_owned()];
-    let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
-    let view = View { sight: Sight::sample(Scene::Night), temperature: None };
+    let head = &widget.words_until_there_is_a_forecast();
+    let view = View { sight: WeatherInSight::NONE.sight(), temperature: None };
     let layout = Layout::new(size, height_of_the_name(widget), &view, brush);
     on_tap(sheet(widget, size, || brush.ground()), Tap::Open, "weather not".into())
         .children(layout.landscape(&view, brush))
