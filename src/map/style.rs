@@ -1,5 +1,6 @@
+use super::ground::Finish;
 use super::land::DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
-use super::look::{Lettering, Look, StandsOut};
+use super::look::{Lens, Lettering, Look, StandsOut};
 use super::tiles::Source;
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, WHITE, rgb};
@@ -45,6 +46,17 @@ impl Style {
             Style::Street | Style::Designed(_) => DEEPEST_ZOOM_OF_STREETS,
             Style::Satellite => DEEPEST_ZOOM_OF_PHOTOS,
         }
+    }
+
+    pub fn lens(self) -> Option<&'static Lens> {
+        match self {
+            Style::Designed(look) => look.lens,
+            Style::Night | Style::Street | Style::Satellite => None,
+        }
+    }
+
+    pub fn finish_on_screen(self, picture: Finish) -> Finish {
+        if self.lens().is_some() { Finish::FactsForALens } else { picture }
     }
 
     pub fn is_light(self) -> bool {

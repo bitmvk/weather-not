@@ -1,6 +1,6 @@
 use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
 use crate::interpolation::lerp;
-use crate::map::world::{Point, View, copy_nearest_to};
+use crate::map::world::{Canvas, Point, View, copy_nearest_to};
 use rune::Live;
 
 const PULL: f64 = 9.0;
@@ -42,6 +42,10 @@ impl Camera {
             points_a_second_of_the_finger: [0.0; 2],
             stopwatch,
         }
+    }
+
+    pub fn screen(&self) -> Canvas {
+        Canvas { view: self.view, size: self.size, scale: 1.0 }
     }
 
     pub fn is_moving(&self) -> bool {

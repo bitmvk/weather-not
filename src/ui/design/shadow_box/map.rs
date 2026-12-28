@@ -50,6 +50,7 @@ pub static LIGHT: Look = Look {
     space_past_the_poles: LIGHT_PAPERS.from_the_floor[FLOOR],
     lettering: lettering(DARK_INK, rgb(0xFBF9F2)),
     draw: |terrain| draw(terrain, &LIGHT_PAPERS),
+    lens: None,
 };
 
 pub static DARK: Look = Look {
@@ -59,6 +60,7 @@ pub static DARK: Look = Look {
     space_past_the_poles: DARK_PAPERS.from_the_floor[FLOOR],
     lettering: lettering(LIGHT_INK, rgb(0x26374A)),
     draw: |terrain| draw(terrain, &DARK_PAPERS),
+    lens: None,
 };
 
 const fn lettering(ink: Rgb, around: Rgb) -> Lettering {

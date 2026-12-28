@@ -6,6 +6,7 @@ use super::names::Signpost;
 use super::page::Layout;
 use super::painter::{ATLAS_CANVAS, Shown};
 use super::{Map, tape, tracks};
+use crate::map::look::Lens;
 use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Point};
 use crate::map::{Kind, Layer, Number};
 use crate::ui::app::State;
@@ -22,8 +23,8 @@ fn in_words(number: Number, units: Units) -> String {
 
 pub fn view(s: &State, layout: &Layout) -> El {
     let Map { camera, picture, .. } = &s.map;
-    let world = layout.sheet().origin(0.0, 0.0).live_scale(&camera.scale).live_offset(&camera.offset);
-    let Some(shown) = &picture.shown else { return world };
+    let everything = layout.sheet();
+    let Some(shown) = &picture.shown else { return everything };
     let has = |layer: Layer| s.settings.map_layers.has(layer, s.map.kind.topic());
     let ground = Ground {
         s,
@@ -36,9 +37,12 @@ pub fn view(s: &State, layout: &Layout) -> El {
     let overlay = |key: &str, shape: &LiveShape| {
         canvas_live(shape).key(key.to_owned()).absolute(0.0, 0.0).size(layout.width, layout.height)
     };
-    let world = world
-        .child(ground.atlas())
-        .children(ground.squares())
+    let below_the_overlays = match shown.scene.style.lens() {
+        Some(lens) => ground.seen_through(lens),
+        None => ground.pictures(),
+    };
+    let overlays = ground
+        .moves_with_the_camera("overlays")
         .children(has(Layer::Night).then(|| overlay("night", &s.map.night.shape)))
         .children(has(Layer::Grid).then(|| ground.grid()))
         .children(has(Layer::Wind).then(|| overlay("streaks", &s.map.breeze.shape)))
@@ -48,7 +52,7 @@ pub fn view(s: &State, layout: &Layout) -> El {
         .children(has(Layer::Tropical).then(|| tracks::marks(s, &ground.inks)).into_iter().flatten());
     s.map.page_laid_out_for.set(Some(camera.view));
     s.map.reveal_what_fits_the_view();
-    world
+    everything.child(below_the_overlays).child(overlays)
 }
 
 struct Ground<'a> {
@@ -65,6 +69,23 @@ impl Ground<'_> {
         &self.s.map.camera
     }
 
+    fn moves_with_the_camera(&self, name: &str) -> El {
+        let Camera { scale, offset, .. } = self.camera();
+        self.layout.sheet().key(name.to_owned()).origin(0.0, 0.0).live_scale(scale).live_offset(offset)
+    }
+
+    fn seen_through(&self, lens: &'static Lens) -> El {
+        let Map { dots, picture, atlas, .. } = &self.s.map;
+        let space = self.shown.scene.style.space_past_the_poles();
+        let shader = dots.seen_through(lens, space);
+        let shader = shader.texture(&picture.weather_for_a_lens).texture(&atlas.weather_for_a_lens);
+        self.layout.sheet().key("lens").child(self.pictures()).shader(shader)
+    }
+
+    fn pictures(&self) -> El {
+        self.moves_with_the_camera("ground").child(self.atlas()).children(self.squares())
+    }
+
     fn squares(&self) -> [El; 2] {
         let camera = self.camera();
         let square = |square: &Square| {
@@ -75,10 +96,8 @@ impl Ground<'_> {
             });
             let [width, height] = square.site.canvas.at_zoom(camera.base.zoom).size;
             let [x, y] = view.center;
-            el().key(format!("square {x} {y} {}", view.zoom))
-                .absolute(left, top)
-                .size(width, height)
-                .pixels(&square.pixels)
+            let place = el().key(format!("square {x} {y} {}", view.zoom)).absolute(left, top).size(width, height);
+            place.pixels(&square.pixels)
         };
         let map = &self.s.map;
         let on_top = nearest_zoom_that_is_drawn(camera.view.zoom);

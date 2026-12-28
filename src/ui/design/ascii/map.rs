@@ -40,6 +40,7 @@ const fn look(inks: &Inks, FromAfar { land, water }: FromAfar, draw: fn(&Terrain
             stands_out: StandsOut::OnAPlate { edge: Edge::None, corner: 0.0, padding: 2.0, is_lifted: false },
         },
         draw,
+        lens: None,
     }
 }
 

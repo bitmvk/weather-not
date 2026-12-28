@@ -29,6 +29,7 @@ pub static LOOK: Look = Look {
         },
     },
     draw,
+    lens: None,
 };
 
 const BETWEEN_WAVES: f32 = 3.4;

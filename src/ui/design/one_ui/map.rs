@@ -42,6 +42,7 @@ pub static LIGHT: Look = Look {
     space_past_the_poles: LIGHT_TONES.sea,
     lettering: lettering(rgb(0x17171A), rgb(0xFFFFFF)),
     draw: |terrain| draw(terrain, &LIGHT_TONES),
+    lens: None,
 };
 
 pub static DARK: Look = Look {
@@ -51,6 +52,7 @@ pub static DARK: Look = Look {
     space_past_the_poles: DARK_TONES.sea,
     lettering: lettering(rgb(0xFAFAFA), rgb(0x000000)),
     draw: |terrain| draw(terrain, &DARK_TONES),
+    lens: None,
 };
 
 const fn lettering(ink: Rgb, around: Rgb) -> Lettering {

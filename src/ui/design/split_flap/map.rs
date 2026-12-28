@@ -29,6 +29,7 @@ pub static LOOK: Look = Look {
         stands_out: StandsOut::OnAPlate { edge: Edge::Line(rgb(0x050505)), corner: 2.0, padding: 4.0, is_lifted: true },
     },
     draw,
+    lens: None,
 };
 
 const WIDTH: i64 = 14;

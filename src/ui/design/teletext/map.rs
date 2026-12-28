@@ -17,6 +17,7 @@ pub static LOOK: Look = Look {
         stands_out: StandsOut::OnAPlate { edge: Edge::None, corner: 0.0, padding: 2.0, is_lifted: false },
     },
     draw,
+    lens: None,
 };
 
 const BLACK_WITH_GREEN_POINTS_FROM_AFAR: Rgb = rgb(0x001B00);

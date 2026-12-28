@@ -1,6 +1,8 @@
 use std::time::Instant;
 use weather_not::map::world::{Canvas, View, world};
-use weather_not::map::{Fetched, Fields, Ground, Index, Kind, Pieces, Site, Style, TileId, Tiles, fetch_pieces};
+use weather_not::map::{
+    Fetched, Fields, Finish, Ground, Index, Kind, Pieces, Site, Style, TileId, Tiles, fetch_pieces,
+};
 use weather_not::small_map;
 use weather_not::weather::DAY;
 
@@ -49,7 +51,8 @@ fn download_ground(canvas: Canvas, style: Style) -> Ground {
     }
     let fetched = started.elapsed();
     let tiles = tiles.best_from_the_coarsest(&wanted);
-    let site = Site { canvas, style, tiles: tiles.iter().map(|(id, _)| *id).collect(), has_outlines: true };
+    let site =
+        Site { canvas, style, tiles: tiles.iter().map(|(id, _)| *id).collect(), finish: Finish::PictureWithOutlines };
     let ground = Ground::new(site, &tiles);
     println!("{style:?}: {} tiles in {fetched:?}, drawn in {:?}", wanted.len(), started.elapsed() - fetched);
     ground

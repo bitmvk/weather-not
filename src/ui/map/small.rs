@@ -4,7 +4,7 @@ use super::names;
 use crate::map::look::{Edge, Lettering, StandsOut};
 use crate::map::webp::Picture;
 use crate::map::world::{Canvas, View, world};
-use crate::map::{Ground, Site, Style};
+use crate::map::{Finish, Ground, Site, Style};
 use crate::ui::design::letterpress::Typeface;
 use crate::ui::design::small_pictures::{WIDTH_BY_HEIGHT, unpack};
 use crate::ui::fonts;
@@ -25,7 +25,7 @@ pub fn picture_of(style: Style) -> Picture {
         Style::Street => unpack(STREETS),
         Style::Satellite => unpack(SATELLITE),
         Style::Night | Style::Designed(_) => {
-            let site = Site { canvas: canvas(), style, tiles: Vec::new(), has_outlines: true };
+            let site = Site { canvas: canvas(), style, tiles: Vec::new(), finish: Finish::PictureWithOutlines };
             draw(&Ground::new(site, &[]))
         }
     }

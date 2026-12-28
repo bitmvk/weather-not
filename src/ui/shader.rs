@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 
 const MOST_FLOATS_THAT_RUNE_SENDS: usize = 64;
 
+#[derive(Debug)]
 pub struct Source {
     wgsl: &'static str,
     constants: &'static [(&'static str, f32)],

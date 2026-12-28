@@ -1,6 +1,6 @@
 use super::Style;
 use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
-use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Terrain};
+use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Terrain, facts};
 use super::street::{self, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
@@ -8,12 +8,19 @@ use crate::ui::palette::Rgb;
 use std::ops::Range;
 use tiny_skia::PixmapMut;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Finish {
+    PictureWithOutlines,
+    PictureWithoutOutlines,
+    FactsForALens,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Site {
     pub canvas: Canvas,
     pub style: Style,
     pub tiles: Vec<TileId>,
-    pub has_outlines: bool,
+    pub finish: Finish,
 }
 
 pub struct Ground {
@@ -65,6 +72,10 @@ impl Ground {
         draw(&site, tiles, everywhere).on(site)
     }
 
+    pub fn facts(&self) -> Option<Vec<u8>> {
+        (self.site.finish == Finish::FactsForALens).then(|| self.base.as_flattened().to_vec())
+    }
+
     pub fn drawn_at_once(sites: Vec<Site>, tiles: &[Placed]) -> Vec<Ground> {
         let Some(first) = sites.first() else { return Vec::new() };
         let canvases = sites.iter().map(|site| site.canvas);
@@ -82,7 +93,12 @@ fn draw(site: &Site, tiles: &[Placed], shown: [Range<usize>; 2]) -> Drawn {
     let land = Land::on(&site.canvas);
     let streets = street_tiles(tiles);
     match site.style {
-        Style::Designed(look) if site.has_outlines => {
+        _ if site.finish == Finish::FactsForALens => {
+            let terrain = Terrain::new(&site.canvas, &land, &streets, shown);
+            let base = facts(&terrain, site.canvas.view.zoom);
+            Drawn { base, over_the_weather: OverTheWeather::Nothing }
+        }
+        Style::Designed(look) if site.finish == Finish::PictureWithOutlines => {
             let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets, shown));
             let over_the_weather = OverTheWeather::Drawn(drawing.over_the_weather);
             Drawn { base: drawing.under_the_weather, over_the_weather }
@@ -110,7 +126,7 @@ fn coasts_and_borders(land: &Land, site: &Site) -> OverTheWeather {
     let is_too_deep_for_our_coasts = site.canvas.view.zoom > DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
     let has_finer_coasts = is_too_deep_for_our_coasts && (site.style == Style::Satellite || !site.tiles.is_empty());
     match site.style.coasts_and_borders() {
-        Some((color, strength)) if site.has_outlines && !has_finer_coasts => {
+        Some((color, strength)) if site.finish == Finish::PictureWithOutlines && !has_finer_coasts => {
             OverTheWeather::Lines { cover: land.coasts_and_borders(), color, strength }
         }
         _ => OverTheWeather::Nothing,
@@ -203,7 +219,7 @@ mod tests {
         let red = Arc::new(Tile::Photo([200, 30, 20].repeat(PHOTO_SIDE * PHOTO_SIDE)));
         let north_west_quarter_up_to_greenwich = TileId { source: Source::Photos, depth: 1, x: 0, y: 0 };
         let tiles = vec![north_west_quarter_up_to_greenwich];
-        let site = Site { canvas, style: Style::Satellite, tiles, has_outlines: false };
+        let site = Site { canvas, style: Style::Satellite, tiles, finish: Finish::PictureWithoutOutlines };
         let ground = Ground::new(site, &[(north_west_quarter_up_to_greenwich, red)]);
         let red_at = |lon: f64| {
             let [x, y] = canvas.pixel(world(lon, 56.0)).map(|v| v as usize);

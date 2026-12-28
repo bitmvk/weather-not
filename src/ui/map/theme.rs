@@ -70,7 +70,7 @@ mod tests {
     use crate::map::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Look};
     use crate::map::street::StreetTile;
     use crate::map::world::{Canvas, Point, View, world};
-    use crate::map::{Ground, Placed, Site, Source, Tile, TileId};
+    use crate::map::{Finish, Ground, Placed, Site, Source, Tile, TileId};
     use crate::ui::design::DESIGNS;
     use crate::ui::map::board::{Detail, Spot};
     use crate::ui::tests::for_each_at_the_same_time;
@@ -102,7 +102,8 @@ mod tests {
         let north_pole_in_the_middle = View { center: [0.5, 0.0], zoom: 360.0 };
         let canvas = Canvas { view: north_pole_in_the_middle, size: [360.0, 400.0], scale: 1.0 };
         for look in looks() {
-            let site = Site { canvas, style: Style::Designed(look), tiles: Vec::new(), has_outlines: true };
+            let site =
+                Site { canvas, style: Style::Designed(look), tiles: Vec::new(), finish: Finish::PictureWithOutlines };
             let picture = Ground::new(site, &[]).paint(None, None);
             let (rows, _) = picture.as_chunks::<{ 360 * 4 }>();
             let (past_the_pole, world) = (&rows[..198], &rows[202..]);
@@ -127,7 +128,12 @@ mod tests {
         let tile_fills_the_picture = View { center, zoom };
         let canvas = Canvas { view: tile_fills_the_picture, size: [400.0; 2], scale: 1.0 };
         for look in looks() {
-            let site = Site { canvas, style: Style::Designed(look), tiles: vec![tiles[0].0], has_outlines: true };
+            let site = Site {
+                canvas,
+                style: Style::Designed(look),
+                tiles: vec![tiles[0].0],
+                finish: Finish::PictureWithOutlines,
+            };
             let picture = Ground::new(site, &tiles).paint(None, None);
             let (pixels, _) = picture.as_chunks::<4>();
             let mean_color = |from: usize| -> [f32; 3] {
@@ -146,8 +152,12 @@ mod tests {
     fn assert_that_no_square_shows(look: &'static Look, view: View, tiles: &[Placed]) {
         const BARELY_SEEN: u8 = 3;
         let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
-        let site =
-            |canvas: Canvas| Site { canvas, style: Style::Designed(look), tiles: ids.clone(), has_outlines: true };
+        let site = |canvas: Canvas| Site {
+            canvas,
+            style: Style::Designed(look),
+            tiles: ids.clone(),
+            finish: Finish::PictureWithOutlines,
+        };
         for detail in [Detail::Sketch, Detail::Full] {
             let spots = Spot::covering(view, [250.0, 200.0]);
             let canvases: Vec<Canvas> = spots.iter().map(|spot| spot.canvas(detail)).collect();

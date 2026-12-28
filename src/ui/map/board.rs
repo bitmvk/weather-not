@@ -1,5 +1,5 @@
 use super::camera::Camera;
-use crate::map::world::{Canvas, Edges, Point, View};
+use crate::map::world::{Canvas, Edges, View};
 use crate::map::{Ground, Site, Style};
 use rune::Pixels;
 use std::sync::Arc;
@@ -161,8 +161,26 @@ impl Board {
         }
     }
 
-    pub fn keep_what_is_wanted_and_as_much_more(&mut self, wanted: &[Spot], center: Point) {
+    fn views_seen_on(&self, screen: &Canvas) -> Vec<View> {
+        let on_top = nearest_zoom_that_is_drawn(screen.view.zoom);
+        let mut from_the_furthest: Vec<&Square> = self.furthest_zoom_first(on_top).collect();
+        let mut not_covered_yet = vec![screen.edges()];
+        let mut seen = Vec::new();
+        while let Some(nearest) = from_the_furthest.pop() {
+            let square = nearest.site.canvas.edges();
+            if not_covered_yet.iter().any(|part| part.overlaps(&square)) {
+                seen.push(nearest.site.canvas.view);
+                not_covered_yet = not_covered_yet.iter().flat_map(|part| part.without(&square)).collect();
+            }
+        }
+        seen
+    }
+
+    pub fn keep_what_is_wanted_or_seen_and_some_more(&mut self, wanted: &[Spot], screen: &Canvas) {
+        let center = screen.view.center;
+        let seen = self.views_seen_on(screen);
         let is_wanted = |square: &Square| wanted.iter().any(|spot| spot.view() == square.site.canvas.view);
+        let is_seen = |square: &Square| seen.contains(&square.site.canvas.view);
         let is_missed_less = |square: &Square| {
             let View { center: middle, zoom } = square.site.canvas.view;
             let [x, y] = std::array::from_fn(|i| (middle[i] - center[i]) * zoom);
@@ -173,7 +191,9 @@ impl Board {
         let (mut squares, mut others): (Vec<Square>, Vec<Square>) =
             std::mem::take(&mut self.squares).into_iter().partition(is_wanted);
         others.sort_by(|a, b| is_missed_less(a).total_cmp(&is_missed_less(b)));
-        others.truncate(wanted.len());
+        let (mut seen, mut others): (Vec<Square>, Vec<Square>) = others.into_iter().partition(is_seen);
+        others.truncate(wanted.len().saturating_sub(seen.len()));
+        others.append(&mut seen);
         others.iter_mut().for_each(|square| square.ground = None);
         squares.append(&mut others);
         self.squares = squares;
@@ -183,6 +203,7 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::Finish;
 
     const HOME: View = View { center: [0.49, 0.31], zoom: Camera::HOME_ZOOM };
 
@@ -202,6 +223,42 @@ mod tests {
     fn nothing_is_drawn_past_the_poles() {
         let spots = Spot::covering(View { center: [0.5, 0.0], zoom: 2250.0 }, [360.0, 800.0]);
         assert!(!spots.is_empty() && spots.iter().all(|spot| spot.row >= 0));
+    }
+
+    fn board_of(spots: &[Spot]) -> Board {
+        let square = |spot: &Spot| Square {
+            site: Site {
+                canvas: spot.canvas(Detail::Full),
+                style: Style::Night,
+                tiles: Vec::new(),
+                finish: Finish::PictureWithOutlines,
+            },
+            ground: None,
+            pieces: 0,
+            pixels: Pixels::default(),
+            shows_other_weather: false,
+        };
+        Board { squares: spots.iter().map(square).collect() }
+    }
+
+    #[test]
+    fn a_square_stays_until_sharper_ones_cover_all_of_it_that_is_on_the_screen() {
+        let size = [360.0, 800.0];
+        let closer = View { zoom: HOME.zoom * 2.0, ..HOME };
+        let (screen, wanted) = (Canvas { view: closer, size, scale: 1.0 }, Spot::covering(closer, size));
+        let before = Spot::covering(HOME, size);
+        let is_on_the_screen = |spot: &&Spot| spot.canvas(Detail::Full).edges().overlaps(&screen.edges());
+        let on_the_screen: Vec<Spot> = before.iter().filter(is_on_the_screen).copied().collect();
+        let coarser = Spot::covering(View { zoom: HOME.zoom / 8.0, ..HOME }, [900.0, 900.0]);
+        let few_are_wanted = &wanted[..4];
+
+        let mut board = board_of(&[before.clone(), coarser.clone()].concat());
+        board.keep_what_is_wanted_or_seen_and_some_more(few_are_wanted, &screen);
+        assert!(board.has_all(&on_the_screen), "coarser squares push out what is on the screen");
+
+        let mut board = board_of(&[before, coarser, wanted.clone()].concat());
+        board.keep_what_is_wanted_or_seen_and_some_more(&wanted, &screen);
+        assert!(board.has_all(&wanted) && board.squares.len() <= 2 * wanted.len());
     }
 
     #[test]

@@ -54,6 +54,26 @@ pub struct Edges {
     pub bottom: f64,
 }
 
+impl Edges {
+    pub fn overlaps(&self, other: &Edges) -> bool {
+        self.left < other.right && other.left < self.right && self.top < other.bottom && other.top < self.bottom
+    }
+
+    pub fn without(&self, hole: &Edges) -> impl Iterator<Item = Edges> {
+        let (top, bottom) = (self.top.max(hole.top), self.bottom.min(hole.bottom));
+        let parts = if self.overlaps(hole) {
+            let above = Edges { bottom: top, ..*self };
+            let below = Edges { top: bottom, ..*self };
+            let to_the_left = Edges { right: hole.left, top, bottom, ..*self };
+            let to_the_right = Edges { left: hole.right, top, bottom, ..*self };
+            [Some(above), Some(below), Some(to_the_left), Some(to_the_right)]
+        } else {
+            [Some(*self), None, None, None]
+        };
+        parts.into_iter().flatten().filter(|part| part.left < part.right && part.top < part.bottom)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct DegreesAround {
     pub west: f64,
@@ -153,6 +173,17 @@ mod tests {
             assert!((f64::from(a) - lon).abs() < 0.001 && (f64::from(b) - lat).abs() < 0.001, "{lon} {lat}: {a} {b}");
         }
         assert_eq!(canvas.pixels(), [1080, 2080]);
+    }
+
+    #[test]
+    fn what_is_left_around_a_hole_and_the_hole_make_the_whole() {
+        let whole = Edges { left: 0.0, top: 0.0, right: 4.0, bottom: 4.0 };
+        let area = |edges: &Edges| (edges.right - edges.left) * (edges.bottom - edges.top);
+        let left_over = |hole: Edges| whole.without(&hole).map(|part| area(&part)).sum::<f64>();
+        assert_eq!(left_over(Edges { left: 1.0, top: 1.0, right: 2.0, bottom: 3.0 }), 14.0);
+        assert_eq!(left_over(Edges { left: -1.0, top: 2.0, right: 9.0, bottom: 9.0 }), 8.0);
+        assert_eq!(left_over(Edges { left: 4.0, top: 0.0, right: 5.0, bottom: 4.0 }), 16.0);
+        assert_eq!(left_over(whole), 0.0);
     }
 
     #[test]

@@ -14,7 +14,7 @@ mod onboarding;
 pub mod palette;
 mod parts;
 mod settings;
-mod shader;
+pub mod shader;
 mod sky;
 mod theme;
 mod tide;

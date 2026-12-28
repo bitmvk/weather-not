@@ -26,6 +26,7 @@ pub static LOOK: Look = Look {
         stands_out: StandsOut::ByItsOutline,
     },
     draw,
+    lens: None,
 };
 
 const FURTHEST_THE_HAND_STRAYS: f32 = 1.6;

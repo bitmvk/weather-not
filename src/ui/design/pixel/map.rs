@@ -1,8 +1,11 @@
 use super::dots::threshold;
-use crate::map::look::{Cell, Drawing, Edge, Grid, Lettering, Look, Paint, StandsOut, Terrain, rises};
+use crate::map::look::{
+    Cell, Drawing, Edge, Grid, HOW_FACTS_ARE_WRITTEN, Lens, Lettering, Look, Paint, StandsOut, Terrain, rises,
+};
 use crate::ui::design::noise::noise_with_smaller_waves;
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, rgb};
+use crate::ui::shader::Source;
 
 const FROM_DARK_TO_LIGHT: [Rgb; 4] = [rgb(0x10263A), rgb(0x2B5568), rgb(0x7FA58E), rgb(0xF4EDCF)];
 const DARKEST: Rgb = FROM_DARK_TO_LIGHT[0];
@@ -26,6 +29,15 @@ pub static LOOK: Look = Look {
         stands_out: StandsOut::OnAPlate { edge: Edge::None, corner: 0.0, padding: 3.0, is_lifted: false },
     },
     draw,
+    lens: Some(&LENS),
+};
+
+static LENS: Lens = Lens {
+    source: Source::new(
+        concat!(include_str!("../../map/facts.wgsl"), include_str!("map.wgsl")),
+        &HOW_FACTS_ARE_WRITTEN,
+    ),
+    colors: &FROM_DARK_TO_LIGHT,
 };
 
 const SIDE_OF_A_DOT: i64 = 4;

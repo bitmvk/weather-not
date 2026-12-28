@@ -7,6 +7,7 @@ mod gestures;
 mod grid;
 mod ground;
 mod key;
+mod lens;
 mod marks;
 mod motion;
 mod names;
@@ -31,6 +32,7 @@ use breeze::Breeze;
 use camera::Camera;
 use downloads::Stock;
 use gestures::Fingers;
+use lens::Dots;
 use motion::Stopwatch;
 use names::NameGroup;
 use night::Night;
@@ -79,6 +81,7 @@ pub struct Map {
     breeze: Breeze,
     breeze_stopwatch: Stopwatch,
     night: Night,
+    dots: Dots,
     has_reduced_motion: Cell<bool>,
 }
 
@@ -110,6 +113,7 @@ impl Map {
             breeze: Breeze::default(),
             breeze_stopwatch: Stopwatch::default(),
             night: Night::default(),
+            dots: Dots::default(),
             has_reduced_motion: Cell::new(false),
         }
     }
@@ -154,6 +158,7 @@ impl Map {
         let is_laid_out = self.page_laid_out_for.get() == Some(self.camera.view);
         self.opacity_of_what_is_laid_out_for_a_view.snap(opacity(is_laid_out));
         names::fade(&self.names, self.camera.scale.get());
+        self.dots.follow(&self.camera, self.picture.shown.as_ref().map(|shown| &shown.scene.canvas));
     }
 
     fn blow(&mut self, choice: Choice, clock: f64) {

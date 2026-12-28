@@ -2,7 +2,7 @@ use super::board::{Detail, Spot, nearest_zoom_that_is_drawn};
 use super::*;
 use crate::appearance::Appearance;
 use crate::map::world::Canvas;
-use crate::map::{Ground, Site, Source, TileId, Tiles};
+use crate::map::{Finish, Ground, Site, Source, TileId, Tiles};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::store::Settings;
 use crate::ui::design::DESIGNS;
@@ -216,6 +216,25 @@ fn what_lies_beneath_shows_only_where_the_squares_on_top_leave_gaps() {
     assert_eq!(opacities(&rt), [1.0, 1.0]);
     wait(&mut rt, 2);
     assert_eq!(opacities(&rt), [0.0, 0.0]);
+}
+
+#[test]
+fn numbers_beside_the_cities_leave_the_squares_as_they_are() {
+    let mut rt = open("map");
+    let has_temps = |s: &State| s.map.has_room_for_city_temps();
+    rt.update(|s, _| {
+        s.map.camera.zoom(0.5, [WIDTH / 2.0, HEIGHT / 2.0]);
+        s.tend_map();
+    });
+    wait(&mut rt, 2);
+    assert!(!has_temps(&rt.state));
+    rt.update(|s, _| {
+        let without_numbers = Spot::covering(s.map.camera.view, s.map.camera.size);
+        s.map.camera.zoom(2.0, [WIDTH / 2.0, HEIGHT / 2.0]);
+        s.tend_map();
+        assert!(has_temps(s));
+        assert!(s.map.picture.board.has_all(&without_numbers), "squares of the same weather are hidden");
+    });
 }
 
 #[test]
@@ -787,8 +806,12 @@ fn time_every_ground() {
             let ids: Vec<TileId> = tiles.iter().map(|(id, _)| *id).collect();
             let draw = |size: [f32; 2], detail: Detail| {
                 let spots = Spot::covering(view, size);
-                let site =
-                    |spot: &Spot| Site { canvas: spot.canvas(detail), style, tiles: ids.clone(), has_outlines: true };
+                let site = |spot: &Spot| Site {
+                    canvas: spot.canvas(detail),
+                    style,
+                    tiles: ids.clone(),
+                    finish: Finish::PictureWithOutlines,
+                };
                 let work = || drop(Ground::drawn_at_once(spots.iter().map(site).collect(), &tiles));
                 median_of_the_time_it_takes(5, work).as_secs_f64() * 1e3
             };

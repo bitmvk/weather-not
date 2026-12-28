@@ -5,12 +5,12 @@ use super::{Choice, Map, names};
 use crate::map::look::FURTHEST_A_LOOK_SEES_IN_POINTS;
 use crate::map::world::{Canvas, Point, View};
 use crate::map::{
-    Element, Fields, Ground, Kind, Layers, Moment, Number, PackedMoment, Placed, Site, Style, TileId, Town, Unreadable,
-    each_in_parallel, towns_on,
+    Element, Fields, Finish, Ground, Kind, Layers, Moment, Number, PackedMoment, Placed, Site, Style, TileId, Town,
+    Unreadable, each_in_parallel, paint_weather, towns_on,
 };
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
-use rune::Tx;
+use rune::{Pixels, Tx};
 use std::sync::Arc;
 
 const SECONDS_AHEAD: f64 = 0.35;
@@ -34,6 +34,25 @@ impl WeatherAtHand {
     fn elements(&self) -> impl Iterator<Item = (Element, UnixSeconds)> {
         self.kind.made_of().iter().map(|&element| (element, self.time)).chain(self.extras.iter().copied())
     }
+
+    fn painted_on_squares(&self) -> WeatherOnSquares {
+        let clouds = self.extras.iter().find(|(element, _)| *element == Element::Clouds);
+        WeatherOnSquares { kind: self.kind, time: self.time, time_of_the_clouds: clouds.map(|(_, time)| *time) }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct WeatherOnSquares {
+    kind: Kind,
+    time: UnixSeconds,
+    time_of_the_clouds: Option<UnixSeconds>,
+}
+
+impl WeatherOnSquares {
+    fn elements(self) -> impl Iterator<Item = (Element, UnixSeconds)> {
+        let own = self.kind.made_of().iter().map(move |&element| (element, self.time));
+        own.chain(self.time_of_the_clouds.map(|time| (Element::Clouds, time)))
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -43,6 +62,13 @@ pub struct Scene {
     tiles: Vec<TileId>,
     weather: Option<WeatherAtHand>,
     pieces: usize,
+}
+
+impl Scene {
+    fn weather_on_squares(&self) -> Option<WeatherOnSquares> {
+        let is_seen_through_a_lens = self.style.lens().is_some();
+        self.weather.as_ref().filter(|_| !is_seen_through_a_lens).map(WeatherAtHand::painted_on_squares)
+    }
 }
 
 pub struct Shown {
@@ -83,6 +109,7 @@ pub struct Situation {
 pub struct Print {
     pub board: Board,
     pub shown: Option<Shown>,
+    pub weather_for_a_lens: Pixels,
     is_being_painted: bool,
     had_nothing_to_do_in: Option<Situation>,
 }
@@ -96,9 +123,13 @@ impl Print {
         self.shown.as_ref()?.scene.weather.as_ref()
     }
 
+    fn weather_on_squares(&self) -> Option<WeatherOnSquares> {
+        self.shown.as_ref()?.scene.weather_on_squares()
+    }
+
     fn shows_the_same(&self, scene: &Scene) -> bool {
-        let shown = self.shown.as_ref().map(|shown| &shown.scene);
-        shown.is_some_and(|shown| (shown.style, &shown.weather) == (scene.style, &scene.weather))
+        let is_of_the_same_style = self.shown.as_ref().is_some_and(|shown| shown.scene.style == scene.style);
+        is_of_the_same_style && self.weather_on_squares() == scene.weather_on_squares()
     }
 }
 
@@ -125,6 +156,7 @@ struct Order {
 struct Finished {
     shown: Shown,
     painted: Vec<Painted>,
+    weather_for_a_lens: Option<Vec<u8>>,
     unreadable: Vec<Unreadable>,
 }
 
@@ -144,14 +176,16 @@ impl Order {
         }
         let flow = find(&moments, Element::Wind).map(|wind| Flow::new(&scene.canvas, wind));
         let map = scene.weather.as_ref().and_then(|weather| Some((weather.kind, find_all(&moments, weather.kind)?)));
+        let map = map.as_ref().map(|(kind, moments)| (*kind, moments.as_slice()));
         let clouds = find(&moments, Element::Clouds);
         let painted = each_in_parallel(&grounds, |(ground, pieces)| Painted {
             ground: ground.clone(),
             pieces: *pieces,
-            picture: ground.paint(map.as_ref().map(|(kind, moments)| (*kind, moments.as_slice())), clouds),
+            picture: ground.facts().unwrap_or_else(|| ground.paint(map, clouds)),
         });
+        let weather_for_a_lens = scene.style.lens().map(|_| paint_weather(&scene.canvas, scene.style, map, clouds));
         let shown = Shown { towns: towns_on(&tiles), scene, flow, moments };
-        Finished { shown, painted, unreadable }
+        Finished { shown, painted, weather_for_a_lens, unreadable }
     }
 }
 
@@ -214,8 +248,7 @@ impl Map {
         Some(WeatherAtHand { kind: self.kind, time: painted_time, extras: extras.collect() })
     }
 
-    fn pieces_at_hand(&self, weather: Option<&WeatherAtHand>, canvas: &Canvas) -> usize {
-        let elements = weather.into_iter().flat_map(WeatherAtHand::elements);
+    fn pieces_at_hand(&self, elements: impl Iterator<Item = (Element, UnixSeconds)>, canvas: &Canvas) -> usize {
         elements.filter_map(|(element, time)| self.stock.count_if_covered(&[element], time, canvas)).sum()
     }
 
@@ -238,7 +271,7 @@ impl Map {
     fn scene(&self, canvas: Canvas, choice: Choice, weather: Option<WeatherAtHand>) -> (Scene, Vec<Placed>) {
         let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(choice.style, &canvas));
         let ids = tiles.iter().map(|(id, _)| *id).collect();
-        let pieces = self.pieces_at_hand(weather.as_ref(), &canvas);
+        let pieces = self.pieces_at_hand(weather.iter().flat_map(WeatherAtHand::elements), &canvas);
         (Scene { canvas, style: choice.style, tiles: ids, weather, pieces }, tiles)
     }
 
@@ -288,13 +321,23 @@ impl Map {
         let canvas = spot.canvas(Detail::Full);
         let with_all_that_shows_on_it = Canvas::around_all([canvas].into_iter(), FURTHEST_A_LOOK_SEES_IN_POINTS);
         let tiles = self.stock.tiles.best_from_the_coarsest(&TileId::covering(style, &with_all_that_shows_on_it));
-        Site { canvas, style, tiles: tiles.iter().map(|(id, _)| *id).collect(), has_outlines: true }
+        Site {
+            canvas,
+            style,
+            tiles: tiles.iter().map(|(id, _)| *id).collect(),
+            finish: style.finish_on_screen(Finish::PictureWithOutlines),
+        }
+    }
+
+    fn pieces_on_a_square(&self, square: &Canvas, scene: &Scene) -> usize {
+        let elements = scene.weather_on_squares().into_iter().flat_map(WeatherOnSquares::elements);
+        self.pieces_at_hand(elements, &square.at_zoom(scene.canvas.view.zoom))
     }
 
     fn patch(&self, spots: &[Spot], detail: Detail, scene: &Scene) -> Patch {
         let site = |&spot: &Spot| {
             let site = self.site(spot, scene.style);
-            let pieces = self.pieces_at_hand(scene.weather.as_ref(), &site.canvas.at_zoom(scene.canvas.view.zoom));
+            let pieces = self.pieces_on_a_square(&site.canvas, scene);
             (Site { canvas: spot.canvas(detail), ..site }, pieces)
         };
         let sites_and_pieces: Vec<(Site, usize)> = spots.iter().map(site).collect();
@@ -372,12 +415,11 @@ impl Map {
             let mut sites = drawn.iter().flat_map(|patch| &patch.sites_and_pieces);
             sites.any(|(site, _)| site.canvas.view == view)
         };
-        let is_other_weather = self.picture.weather() != scene.weather.as_ref();
+        let is_other_weather = self.picture.weather_on_squares() != scene.weather_on_squares();
         let again = |spots: &[Spot]| -> Vec<(Arc<Ground>, usize)> {
             let views = spots.iter().map(|spot| spot.view()).filter(|view| !is_drawn_anew(*view));
             let squares = views.filter_map(|view| self.picture.board.find(view)).filter_map(|square| {
-                let canvas = square.site.canvas.at_zoom(scene.canvas.view.zoom);
-                let pieces = self.pieces_at_hand(scene.weather.as_ref(), &canvas);
+                let pieces = self.pieces_on_a_square(&square.site.canvas, scene);
                 let is_out_of_date = is_other_weather || square.shows_other_weather || square.pieces != pieces;
                 let ground = square.ground.clone().filter(|ground| ground.site.style == scene.style);
                 Some((ground.filter(|_| is_out_of_date)?, pieces))
@@ -434,12 +476,12 @@ impl Map {
         if shown == Some(&scene) {
             return None;
         }
-        let has_outlines_though_it_is_enlarged = false;
+        let has_no_outlines_as_it_is_enlarged = Finish::PictureWithoutOutlines;
         let site = Site {
             canvas: ATLAS_CANVAS,
             style: scene.style,
             tiles: scene.tiles.clone(),
-            has_outlines: has_outlines_though_it_is_enlarged,
+            finish: scene.style.finish_on_screen(has_no_outlines_as_it_is_enlarged),
         };
         let ground = self.atlas.board.find(ATLAS_CANVAS.view).filter(|square| square.site == site);
         let ground = ground.and_then(|square| square.ground.clone());
@@ -488,20 +530,24 @@ impl Map {
     }
 
     fn hang(&mut self, on: On, finished: Finished, layers: Layers) {
-        let Finished { shown, painted, unreadable } = finished;
+        let Finished { shown, painted, weather_for_a_lens, unreadable } = finished;
         for Unreadable { path, why } in unreadable {
             self.stock.pieces.forget(&path);
             self.failed = Some(why);
         }
         let print = self.print_mut(on);
-        let is_other_weather = print.weather() != shown.scene.weather.as_ref();
+        let is_other_weather = print.weather_on_squares() != shown.scene.weather_on_squares();
         print.board.put_up(painted, shown.scene.style, is_other_weather);
+        if let Some(weather) = weather_for_a_lens {
+            let [width, height] = shown.scene.canvas.pixels();
+            print.weather_for_a_lens.set(width, height, weather);
+        }
         print.is_being_painted = false;
         print.had_nothing_to_do_in = None;
         if on == On::Picture {
             self.build_the_page_around(&shown, layers);
             let wanted = self.wanted(&shown.scene.canvas).all();
-            self.picture.board.keep_what_is_wanted_and_as_much_more(&wanted, self.camera.view.center);
+            self.picture.board.keep_what_is_wanted_or_seen_and_some_more(&wanted, &self.camera.screen());
         }
         self.print_mut(on).shown = Some(shown);
     }
@@ -551,5 +597,22 @@ impl State {
             }
         }
         is_page_new
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::ui::tests::open_in_a_window;
+    use crate::weather::HOUR;
+
+    #[test]
+    fn another_hour_seen_through_a_lens_paints_no_squares() {
+        let mut rt = open_in_a_window("pixel", "map", (360.0, 800.0));
+        rt.update(|s, _| {
+            s.map.time_unless_latest = Some(s.map.time_shown(s.now) - 6 * HOUR);
+            let order = s.map.next_picture(s.map_choice()).expect("the weather of that hour");
+            assert!(order.to_draw.is_empty(), "squares are drawn");
+            assert!(order.to_paint_again.is_empty(), "squares are painted again");
+        });
     }
 }
