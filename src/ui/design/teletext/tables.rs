@@ -195,15 +195,13 @@ pub fn details(g: Grid, band: El, details: &[Detail]) -> El {
 mod tests {
     use super::*;
     use crate::shown::FactsToShow;
-    use crate::ui::app::State;
-    use crate::ui::demo::SCENES;
+    use crate::store::Settings;
+    use crate::ui::demo::scene;
 
     type Placed = (Vec<(&'static str, Columns)>, Vec<&'static str>);
 
     fn placed_in_the_rain(facts: Vec<Fact>) -> Placed {
-        let mut state = State::new(None, crate::store::Settings::default());
-        let (_, rain) = SCENES.iter().find(|(name, _)| *name == "rain").expect("a scene of rain");
-        rain(&mut state);
+        let mut state = scene("rain").expect("a scene of rain").state(Settings::default());
         state.settings.shown.in_the_hours = FactsToShow::Chosen(facts);
         let report = state.report().expect("a report");
         let columns = ColumnsOfTheHours::of(&report, &report.ahead);
