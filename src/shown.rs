@@ -81,18 +81,15 @@ impl PlaceForFacts {
         }
     }
 
-    fn facts_that_may_be_usual(self) -> &'static [Fact] {
-        let all = self.facts_from_the_most_usual_on();
+    fn shows_only_when_chosen(self, fact: Fact) -> bool {
+        use Fact::*;
         match self {
-            PlaceForFacts::TheHours => &all[..self.usual_number()],
+            PlaceForFacts::TheHours => !matches!(fact, FeelsLike | ChanceOfRain | Wind),
             PlaceForFacts::AnOpenHour => {
-                let wind_and_feels_like_are_in_its_row = 2;
-                &all[..all.len() - wind_and_feels_like_are_in_its_row]
+                let are_in_the_row_of_the_hour = matches!(fact, Wind | FeelsLike);
+                are_in_the_row_of_the_hour
             }
-            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => {
-                let the_moon_comes_only_when_chosen = 1;
-                &all[..all.len() - the_moon_comes_only_when_chosen]
-            }
+            PlaceForFacts::BelowTheWeek | PlaceForFacts::ADaysPage => fact == Moon,
         }
     }
 
@@ -212,7 +209,8 @@ impl Shown {
     pub fn known_facts<T>(&self, place: PlaceForFacts, if_known: impl Fn(Fact) -> Option<T>) -> Vec<T> {
         match self.at(place) {
             FactsToShow::TheUsual => {
-                let usual = place.facts_that_may_be_usual().iter();
+                let usual =
+                    place.facts_from_the_most_usual_on().iter().filter(|&&fact| !place.shows_only_when_chosen(fact));
                 usual.filter_map(|&fact| if_known(fact)).take(place.usual_number()).collect()
             }
             FactsToShow::Chosen(facts) => {
