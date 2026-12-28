@@ -44,6 +44,11 @@ pub fn across<K: PartialEq>(placed: &[(K, [usize; 2])], what: K) -> Option<[usiz
     placed.iter().find(|(placed, _)| *placed == what).map(|&(_, across)| across)
 }
 
+pub fn longest_start_that_fits<K>(line: &[(K, Cell)], wide: usize) -> &[(K, Cell)] {
+    let count = (0..=line.len()).take_while(|&count| fit(&line[..count], wide)).last().unwrap_or(0);
+    &line[..count]
+}
+
 pub struct Fitted<K> {
     pub shown: Vec<(K, Cell)>,
     pub left_out: Vec<K>,
@@ -114,6 +119,12 @@ mod tests {
         let shown: Vec<char> = fitted.shown.iter().map(|&(what, _)| what).collect();
         assert_eq!((shown, fitted.left_out), (vec!['a', 'c', 'd'], vec!['b']));
         assert_eq!(most_by_rank(&line, rank, 2, 2).shown, [line[0], line[2]]);
+    }
+
+    #[test]
+    fn the_longest_start_of_a_line_leaves_out_all_after_the_first_that_does_not_fit() {
+        let line = named(&[3, 9, 1].map(|least| Cell::of(least).after_a_gap(1)));
+        assert_eq!([2, 3, 12, 13, 15].map(|wide| longest_start_that_fits(&line, wide).len()), [0, 1, 1, 2, 3]);
     }
 
     #[test]

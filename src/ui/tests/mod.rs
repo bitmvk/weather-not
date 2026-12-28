@@ -157,6 +157,7 @@ fn every_design_draws_every_scene() {
     };
     for_each_at_the_same_time(&every_design_with(scenes_of), |&(design, scene)| {
         let mut rt = open_in(design, scene);
+        rt.frame(FRAME);
         let words = rt.state.desk.script.head.join(" ");
         let s = &rt.state;
         let is_home = s.pages.is_empty() && s.step.is_none() && s.ad.is_none();
@@ -166,6 +167,7 @@ fn every_design_draws_every_scene() {
         }
         swipe(&mut rt, 180.0, 700.0, 100.0);
         wait(&mut rt, 30);
+        rt.frame(FRAME);
         assert!(rt.elements().len() > 10, "{design} {scene}");
     });
 }

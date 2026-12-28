@@ -353,10 +353,6 @@ impl Units {
         }
     }
 
-    pub fn rain_number_where_room_is_short(self, amount: Millimetres) -> String {
-        self.rain_rounded_where_room_is_short(amount).to_string()
-    }
-
     pub fn rain(self, amount: Millimetres) -> String {
         format!("{} {}", self.rain_number(amount), self.rain_unit())
     }

@@ -1,9 +1,9 @@
 use super::palette::{Mood, Rgb, WATER};
 use super::shader::{Parameters, Source};
-use crate::barry::{Conditions, Scene};
+use crate::barry::Scene;
 use crate::place::Place;
 use crate::report::Report;
-use crate::units::{UnixSeconds, ZeroToOne};
+use crate::units::ZeroToOne;
 use crate::weather::sun::SunHeight;
 use crate::weather::{Day, Forecast, Hour, Sky};
 use rune::{Color, El, Live, el};
@@ -69,11 +69,6 @@ impl Effects {
 }
 
 impl Look {
-    pub fn over(place: &Place, forecast: &Forecast, time: UnixSeconds) -> Look {
-        let Conditions { now, sun, scene, .. } = Conditions::over(place, forecast, time);
-        Look::of(&now, scene, sun)
-    }
-
     pub fn of_report(report: &Report) -> Look {
         Look::of(&report.now, report.scene, report.sun)
     }

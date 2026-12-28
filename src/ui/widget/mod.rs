@@ -12,7 +12,7 @@ pub use home_screen::{
 pub use link::{Tap, read_link};
 
 use super::design::Design;
-use super::desk::{self, Desk};
+use super::desk::{self, Desk, News};
 use super::face::ROUND;
 use super::hand::Hand;
 use super::parts::family;
@@ -148,8 +148,8 @@ fn zones(runtime: &Runtime<Rc<Widget>>, size: &PictureSize) -> Vec<Zone> {
 
 pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
     let mut state = super::demo::scene(scene)?.state(crate::store::Settings::default());
-    state.settings.level = choice.level.unwrap_or(state.settings.level);
-    state.keep_barry_up();
+    let news = News { level: choice.level.unwrap_or(state.level()), ..state.news() };
+    state.desk.keep_up_in_the_same_hand(news);
     Some(Widget {
         design: super::design::find_or_first(design_id),
         always_print: state.settings.always_print,
@@ -170,6 +170,7 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::barry::Level;
     use crate::ui::design::{DESIGNS, Design};
     use crate::ui::tests::overlap;
 
@@ -187,6 +188,14 @@ mod tests {
 
     fn one_pixel_per_point(pixels: [u32; 2]) -> PictureSize {
         PictureSize { pixels, pixels_per_point: 1.0 }
+    }
+
+    #[test]
+    fn a_sample_keeps_the_hand_of_its_scene_at_every_level() {
+        for level in Level::ALL {
+            let widget = sample("rain", "", Choice { level: Some(level), ..Choice::default() }).unwrap();
+            assert_eq!(widget.desk.hand, sample("rain", "", Choice::default()).unwrap().desk.hand);
+        }
     }
 
     #[test]

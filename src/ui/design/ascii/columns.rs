@@ -158,8 +158,7 @@ impl Columns {
                 (Shows::Fact(fact), Cell::of(facts[fact].columns_with_its_head()).after_a_gap(gap_before(fact)))
             });
             let line: Vec<_> = always.into_iter().chain(beside).collect();
-            let as_they_stand = |_| ();
-            cells::most_by_rank(&line, as_they_stand, paper.inside(), 0).shown
+            cells::longest_start_that_fits(&line, paper.inside()).to_vec()
         };
         let [apart, close] = [2 * SPACE, SPACE].map(line_with);
         let line = if apart.len() == close.len() { apart } else { close };

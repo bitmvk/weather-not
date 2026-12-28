@@ -75,6 +75,13 @@ impl Desk {
         true
     }
 
+    pub fn keep_up_in_the_same_hand(&mut self, news: News) -> bool {
+        let hand = self.hand;
+        let is_news = self.keep_up(news);
+        self.hand = hand;
+        is_news
+    }
+
     fn words_about(&mut self, News { story, level }: &News) -> Spoken {
         let sayings = match story {
             Story::Weather(briefing) => return briefing.headline(*level, &self.script.head, &mut self.random),

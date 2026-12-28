@@ -221,9 +221,12 @@ impl State {
             return false;
         }
         self.news_is_made_from = Some(made_from);
+        self.desk.keep_up(self.news())
+    }
+
+    pub(in crate::ui) fn news(&self) -> News {
         let known = self.place().zip(self.forecast().map(Rc::as_ref));
-        let news = News::about(known, self.error(), self.units(), self.now, self.level());
-        self.desk.keep_up(news)
+        News::about(known, self.error(), self.units(), self.now, self.level())
     }
 
     pub fn set_level(&mut self, level: Level) {
