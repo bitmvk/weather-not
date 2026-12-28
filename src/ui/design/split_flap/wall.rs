@@ -1,14 +1,14 @@
-use super::board::{Board, FlapSize, Turning, wakes_up_once};
+use super::board::{Board, FlapSize, Turning};
 use super::face::{Face, Line, SIGNAL};
 use super::pace::BEATING;
 use super::picture::{Picture, Tip};
 use super::signs::Signs;
 use crate::ui::design::Seconds;
+use crate::ui::design::rhythm::Rhythm;
 use crate::ui::design::sight::Weather;
 use crate::ui::palette::Rgb;
 use rune::{El, Tx, el};
 use std::cell::RefCell;
-use std::time::Duration;
 
 const LEAVES_OF_A_FLAP: usize = 2;
 
@@ -24,11 +24,8 @@ pub struct Wall {
     picture: Option<Picture>,
     size: [usize; 2],
     flap: FlapSize,
-    goes_on_moving: bool,
     beat: i32,
-    has_a_whole_beat_ahead: bool,
-    next_beat_is_due: Seconds,
-    pub beats: u32,
+    pub rhythm: Rhythm,
 }
 
 impl Wall {
@@ -40,31 +37,24 @@ impl Wall {
         flap: FlapSize,
         motion: Motion,
     ) -> El {
-        self.goes_on_moving = motion.goes_on && picture.moves();
+        self.rhythm.is_moving = motion.goes_on && picture.moves();
         if self.picture.replace(picture) != Some(picture) {
-            (self.beat, self.has_a_whole_beat_ahead) = (0, true);
+            self.beat = 0;
+            self.rhythm.waits_a_whole_beat();
         }
         (self.size, self.flap) = (size, flap);
         let flaps = self.board.show(signs, &lines_of(picture, size, self.beat), flap, motion.turning);
-        let wakes_up = self.goes_on_moving.then(|| wakes_up_once("moving".to_owned()));
-        el().child(flaps).child(el().absolute(0.0, 0.0).children(wakes_up))
+        el().child(flaps).child(el().absolute(0.0, 0.0).children(self.rhythm.first_wake_up()))
     }
 
     pub fn step(&mut self, signs: &RefCell<Signs>, clock: Seconds, tx: &mut Tx) {
         self.board.step(signs, clock, tx);
-        let Some(picture) = self.picture.filter(|_| self.goes_on_moving) else { return };
-        let has_just_come = std::mem::take(&mut self.has_a_whole_beat_ahead);
-        let is_due = clock >= self.next_beat_is_due;
-        if has_just_come || is_due {
-            self.next_beat_is_due = clock + seconds_of_a_beat(picture.weather);
-        }
-        if is_due && !has_just_come {
+        let Some(picture) = self.picture else { return };
+        if self.rhythm.has_a_new_beat(seconds_of_a_beat(picture.weather), clock, tx) {
             self.beat += 1;
-            self.beats = self.beats.wrapping_add(1);
             self.board.turn_to(signs, &lines_of(picture, self.size, self.beat), self.flap, Some(&BEATING));
             self.board.step(signs, clock, tx);
         }
-        tx.wake_after(Duration::from_secs_f64(self.next_beat_is_due - clock));
     }
 }
 
