@@ -21,12 +21,11 @@ pub const HEIGHT_OF_A_PLAIN_ROW: f32 = 15.0;
 
 pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else { return without_a_forecast(widget, size) };
-    let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face),
-        Kind::Week if has_room_for_a_chart => widget_table::week(&face),
-        Kind::Hours if has_room_for_a_chart => widget_table::hours(&face),
-        Kind::Graph if has_room_for_a_chart => graph(&face),
+        Kind::Week if face.has_room_for_a_chart() => widget_table::week(&face),
+        Kind::Hours if face.has_room_for_a_chart() => widget_table::hours(&face),
+        Kind::Graph if face.has_room_for_a_chart() => graph(&face),
         Kind::Barry => barry(&face),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => small(&face),
     }

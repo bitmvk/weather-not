@@ -142,12 +142,11 @@ pub fn view(widget: &Widget, size: [f32; 2], look: Look) -> El {
         return without_a_forecast(widget, size, look);
     };
     let page = Page { look, face: &face };
-    let has_room_for_a_chart = face.warning().is_none() || !face.is_low();
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => page.forecast(),
-        Kind::Week if has_room_for_a_chart => page.side_by_side(face.week(), LEAST_FOR_A_FINGER),
-        Kind::Hours if has_room_for_a_chart => page.side_by_side(face.hours(), page.least_width_of_an_hour()),
-        Kind::Graph if has_room_for_a_chart => page.graph(),
+        Kind::Week if face.has_room_for_a_chart() => page.side_by_side(face.week(), LEAST_FOR_A_FINGER),
+        Kind::Hours if face.has_room_for_a_chart() => page.side_by_side(face.hours(), page.least_width_of_an_hour()),
+        Kind::Graph if face.has_room_for_a_chart() => page.graph(),
         Kind::Barry => page.barry(),
         Kind::Forecast | Kind::Week | Kind::Hours | Kind::Graph | Kind::Small => page.small(),
     }
