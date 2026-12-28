@@ -1,8 +1,8 @@
 use super::block::{Block, SignAt};
 use super::paper::{Column, Inks, Row};
 use crate::interpolation::{curve_past_hours, value_on_a_curve};
-use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
-use crate::units::{Celsius, Extent};
+use crate::ui::design::chart::RuleOfTheScale;
+use crate::units::Celsius;
 use crate::weather::Hour;
 
 const SIGNS_OF_THE_LINE: usize = 2;
@@ -27,8 +27,7 @@ pub struct Range {
 impl Range {
     pub fn new(hours: &[(Row, &Hour)], rows_of_an_hour: usize, [from, to]: [Column; 2], finer: usize) -> Range {
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
-        let ends = hours.iter().flat_map(|(_, hour)| [hour.temp - margin(hour), hour.temp + margin(hour)]);
-        let temps = Extent::of(ends);
+        let scale = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(hours.iter().map(|(_, hour)| *hour));
         let curve_of = |value: &dyn Fn(&Hour) -> f32| {
             let points: Vec<_> = hours.iter().map(|(row, hour)| [*row as f32, value(hour)]).collect();
             curve_past_hours(&points, rows_of_an_hour as f32)
@@ -38,8 +37,8 @@ impl Range {
             temperatures: curve_of(&|hour| hour.temp),
             margins: curve_of(&margin),
             has_margins: hours.iter().any(|(_, hour)| hour.margin.is_some()),
-            coldest: temps.least,
-            signs_of_a_degree: (signs - SIGNS_OF_THE_LINE) as f32 / temps.length().max(LEAST_DEGREES_IN_THE_HOURS),
+            coldest: scale.shown.least,
+            signs_of_a_degree: (signs - SIGNS_OF_THE_LINE) as f32 / scale.degrees,
             first: from * finer,
             signs,
             finer,

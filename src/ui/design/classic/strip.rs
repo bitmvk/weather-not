@@ -6,13 +6,15 @@ use crate::interpolation::{curve_past_hours, lerp, smoothstep};
 use crate::report::{Report, SunEvent};
 use crate::shown::Fact;
 use crate::ui::app::State;
-use crate::ui::design::chart::{likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve};
+use crate::ui::design::chart::{
+    RuleOfTheScale, Scale, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve,
+};
 use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, RoomForABubble};
 use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
 use crate::ui::parts::{print, sun_on_the_horizon, wind_arrow};
 use crate::ui::sky;
-use crate::units::{Celsius, Extent, UnixSeconds};
+use crate::units::{Celsius, UnixSeconds};
 use crate::weather::sun::SunHeight;
 use crate::weather::{HOUR, Hour};
 use rune::{El, LineCap, Shape, Transition, canvas, el, row};
@@ -34,7 +36,6 @@ pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, mood: Mood, 
     let columns = report.columns(hours).into_iter().filter(|column| !column.has_nothing_to_say()).collect();
     let columns = ColumnsBesideTheLine::of_the_hours(columns, NUMBERS_BESIDE_THE_LINE, sheet.width - SIDE);
     let below = if columns.below.is_empty() { 0.0 } else { LINE_OF_FACTS_BELOW };
-    let margin = |h: &Hour| h.margin.unwrap_or(0.0);
     let hours = Hours {
         s,
         report,
@@ -49,7 +50,7 @@ pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, mood: Mood, 
             below,
         ),
         has_likely_range: hours.iter().any(|h| h.margin.is_some()),
-        temps: Extent::of(hours.iter().flat_map(|h| [h.temp - margin(h), h.temp + margin(h), h.feels])),
+        scale: SCALE.of_the_hours(hours),
         columns,
     };
     hours.draw(name)
@@ -64,9 +65,10 @@ struct Hours<'a> {
     rows: Rows,
     columns: ColumnsBesideTheLine,
     has_likely_range: bool,
-    temps: Extent,
+    scale: Scale,
 }
 
+const SCALE: RuleOfTheScale = RuleOfTheScale { least_degrees: 1.0, is_centred: false, takes_in_the_feeling: true };
 const END_OF_THE_TEMPERATURE: f32 = 100.0;
 const SIDE: f32 = 22.0;
 const NUMBERS_BESIDE_THE_LINE: NumbersBesideTheLine = NumbersBesideTheLine {
@@ -128,9 +130,7 @@ impl Hours<'_> {
     }
 
     fn x(&self, temp: Celsius) -> f32 {
-        let part = (temp - self.temps.least) / self.temps.length().max(1.0);
-        let [left, right] = self.columns.line;
-        left + part * (right - left)
+        self.scale.x(temp, self.columns.line)
     }
 
     fn curve(&self, value: fn(&Hour) -> f32) -> Vec<[f32; 2]> {

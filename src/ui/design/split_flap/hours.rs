@@ -11,7 +11,7 @@ use crate::report::Report;
 use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
-use crate::ui::design::chart::LEAST_DEGREES_IN_THE_HOURS;
+use crate::ui::design::chart::RuleOfTheScale;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::tide::Side;
 use crate::units::{Celsius, Extent};
@@ -83,10 +83,7 @@ fn hour_alone(name: &str) -> String {
 }
 
 fn temperatures_of(hours: &[Hour]) -> Extent {
-    let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
-    let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
-    let missing = (LEAST_DEGREES_IN_THE_HOURS - temps.length()).max(0.0) / 2.0;
-    Extent { least: temps.least - missing, most: temps.most + missing }
+    RuleOfTheScale::CENTRED.of_the_hours(hours).shown
 }
 
 pub fn flap_of(celsius: Celsius, all: Extent, count: usize) -> usize {

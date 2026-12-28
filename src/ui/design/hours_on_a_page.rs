@@ -1,4 +1,4 @@
-use super::chart::LEAST_DEGREES_IN_THE_HOURS;
+use super::chart::{RuleOfTheScale, Scale};
 use super::floating_card::{self, FROM_THE_ROW, Line, room_for_a_card};
 use super::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
 use super::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
@@ -10,7 +10,7 @@ use crate::ui::app::State;
 use crate::ui::palette::Rgb;
 use crate::ui::parts::{Icon, sun_on_the_horizon_in};
 use crate::ui::tide::Side;
-use crate::units::{Celsius, Extent};
+use crate::units::Celsius;
 use crate::weather::Hour;
 use rune::{Curve, El, Transition, col, el, row};
 use std::ops::Range;
@@ -265,7 +265,7 @@ pub struct Columns {
     below: FactsBelow,
     end_of_the_temperature: f32,
     end_of_the_feeling: f32,
-    temps: Extent,
+    scale: Scale,
 }
 
 struct FactsBelow {
@@ -335,8 +335,6 @@ impl Columns {
             AtTheRight { column, ends_at, wide }
         });
         let at_the_right = at_the_right.collect();
-        let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
-        let temps = Extent::of(hours.iter().flat_map(|hour| [hour.temp - margin(hour), hour.temp + margin(hour)]));
         Columns {
             line,
             feels,
@@ -350,7 +348,7 @@ impl Columns {
             },
             end_of_the_temperature,
             end_of_the_feeling,
-            temps,
+            scale: RuleOfTheScale::CENTRED.of_the_hours(hours),
         }
     }
 
@@ -381,10 +379,7 @@ impl Columns {
     }
 
     fn x(&self, temp: Celsius) -> f32 {
-        let [from, to] = self.line;
-        let degrees = self.temps.length().max(LEAST_DEGREES_IN_THE_HOURS);
-        let unused = (degrees - self.temps.length()) / 2.0;
-        from + (temp - self.temps.least + unused) / degrees * (to - from)
+        self.scale.x(temp, self.line)
     }
 
     fn heads(&self, look: &Look) -> El {
