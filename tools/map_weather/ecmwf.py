@@ -33,24 +33,24 @@ def best_settled_run(newest, t):
     return min(newest, rounded_down(t - HOURS_FOR_A_RUN_TO_SETTLE * HOUR, FORECAST_RUNS_EVERY))
 
 
-def read_fields(url, names, shape, **wanted):
+def read_fields(kept, url, names, shape, **wanted):
     byte_ranges = {}
-    for line in fetch(url + ".index").splitlines():
+    for line in kept.fetch(url + ".index").splitlines():
         entry = json.loads(line)
         if entry["param"] in names and all(entry.get(key) == value for key, value in wanted.items()):
             byte_ranges[entry["param"]] = entry["_offset"], entry["_offset"] + entry["_length"] - 1
     return [
-        values_from_date_line_and_north_pole(fetch(url + ".grib2", *byte_ranges[name]), shape) for name in names
+        values_from_date_line_and_north_pole(kept.fetch(url + ".grib2", *byte_ranges[name]), shape) for name in names
     ]
 
 
-def surface(run, hours, *names):
-    return read_fields(forecast_url(run, hours, "0p1", "fc-sfc"), names, SURFACE_SHAPE, levtype="sfc")
+def surface(kept, run, hours, *names):
+    return read_fields(kept, forecast_url(run, hours, "0p1", "fc-sfc"), names, SURFACE_SHAPE, levtype="sfc")
 
 
-def high_wind_east_and_north(run, hours, hectopascals):
+def high_wind_east_and_north(kept, run, hours, hectopascals):
     url = forecast_url(run, hours, "0p25", "fc")
-    parts = read_fields(url, ("u", "v"), HIGH_WIND_SHAPE, levtype="pl", levelist=str(hectopascals))
+    parts = read_fields(kept, url, ("u", "v"), HIGH_WIND_SHAPE, levtype="pl", levelist=str(hectopascals))
     return np.stack(parts).astype("f4")
 
 
@@ -58,13 +58,13 @@ def clouds_as_satellites_see_heat(watts):
     return (255 - watts) / 140
 
 
-def rain_mm_per_hour(run, hours):
-    return surface(run, hours, "tprate")[0] * 3600
+def rain_mm_per_hour(kept, run, hours):
+    return surface(kept, run, hours, "tprate")[0] * 3600
 
 
-def clouds_of_three_hours_until(run, hours):
-    joules = surface(run, hours, "ttr")[0]
-    joules_before = surface(run, hours - 3, "ttr")[0] if hours > 3 else 0
+def clouds_of_three_hours_until(kept, run, hours):
+    joules = surface(kept, run, hours, "ttr")[0]
+    joules_before = surface(kept, run, hours - 3, "ttr")[0] if hours > 3 else 0
     return clouds_as_satellites_see_heat((joules_before - joules) / FORECAST_STEPS_EVERY)
 
 
@@ -72,21 +72,21 @@ def vapour_pressure_by_magnus_with_alduchov_and_eskridge(kelvin):
     return np.exp(17.625 * (kelvin - 273.15) / (kelvin - 30.11))
 
 
-def relative_humidity(run, hours):
-    air, dew_point = surface(run, hours, "2t", "2d")
+def relative_humidity(kept, run, hours):
+    air, dew_point = surface(kept, run, hours, "2t", "2d")
     pressure = vapour_pressure_by_magnus_with_alduchov_and_eskridge
     return pressure(dew_point) / pressure(air)
 
 
-def strongest_gusts_of_three_hours_until(run, hours):
-    return surface(run, hours, "10fg" if hours <= LAST_HOUR_WITH_GUSTS_AS_10FG else "10fg3")
+def strongest_gusts_of_three_hours_until(kept, run, hours):
+    return surface(kept, run, hours, "10fg" if hours <= LAST_HOUR_WITH_GUSTS_AS_10FG else "10fg3")
 
 
 PLANES = {
-    "rain": lambda run, hours: [rain_mm_per_hour(run, hours)],
-    "clouds": lambda run, hours: [clouds_of_three_hours_until(run, hours)],
-    "temperature": lambda run, hours: [surface(run, hours, "2t")[0] - 273.15],
-    "wind": lambda run, hours: surface(run, hours, "10u", "10v"),
+    "rain": lambda kept, run, hours: [rain_mm_per_hour(kept, run, hours)],
+    "clouds": lambda kept, run, hours: [clouds_of_three_hours_until(kept, run, hours)],
+    "temperature": lambda kept, run, hours: [surface(kept, run, hours, "2t")[0] - 273.15],
+    "wind": lambda kept, run, hours: surface(kept, run, hours, "10u", "10v"),
     "gusts": strongest_gusts_of_three_hours_until,
-    "humidity": lambda run, hours: [relative_humidity(run, hours)],
+    "humidity": lambda kept, run, hours: [relative_humidity(kept, run, hours)],
 }

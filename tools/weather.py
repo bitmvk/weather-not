@@ -8,6 +8,7 @@ import time
 
 from map_weather import ecmwf, forecast, satellites
 from map_weather.clock import AHEAD, FORECAST_STEPS_EVERY, rounded_down, stamp
+from map_weather.download import KeptDownloads
 from map_weather.handover import SEEN_LAYERS, LastPicture
 from map_weather.icon import Icon
 from map_weather.pyramid import LAYERS
@@ -20,10 +21,10 @@ def shortened(error):
     return repr(error)[:200]
 
 
-def newest_icon(now, folder):
+def newest_icon(now, kept):
     try:
         run = Icon.newest_run(now)
-        return Icon(run, folder) if run else None
+        return Icon(run, kept) if run else None
     except Exception as error:
         print("without ICON", shortened(error))
         return None
@@ -40,13 +41,13 @@ def add_finished_frames(jobs, frames_by_layer):
             frames_by_layer[layer].append(frame)
 
 
-def last_pictures_seen(frames_by_layer, root, newest_forecast, folder):
+def last_pictures_seen(frames_by_layer, root, newest_forecast, kept):
     last_pictures = {}
     for layer in SEEN_LAYERS:
         try:
             frame = max(frames_by_layer[layer], key=lambda frame: frame["time"])
             run = ecmwf.best_settled_run(newest_forecast, frame["time"])
-            last_pictures[layer] = LastPicture(layer, root, frame, run, folder)
+            last_pictures[layer] = LastPicture(layer, root, frame, run, kept)
         except Exception as error:
             print("without the last", layer, shortened(error))
     return last_pictures
@@ -57,10 +58,11 @@ def frames_of_every_layer(now, root):
     newest = ecmwf.newest_run(now, rounded_down(now, FORECAST_STEPS_EVERY) + AHEAD)
     print("forecast of", stamp(newest, "%Y-%m-%d %H:%M"))
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ProcessPoolExecutor() as pool:
-        icon = newest_icon(now, folder)
-        add_finished_frames([*satellites.jobs(now, newest, pool, root)], frames_by_layer)
-        last_pictures = last_pictures_seen(frames_by_layer, root, newest, folder)
-        jobs = [*forecast.jobs(now, newest, icon, last_pictures, pool, root)]
+        kept = KeptDownloads(folder)
+        icon = newest_icon(now, kept)
+        add_finished_frames([*satellites.jobs(now, newest, pool, root, kept)], frames_by_layer)
+        last_pictures = last_pictures_seen(frames_by_layer, root, newest, kept)
+        jobs = [*forecast.jobs(now, newest, icon, last_pictures, pool, root, kept)]
         if icon:
             print("ICON of", stamp(icon.run, "%Y-%m-%d %H:%M"))
             jobs += icon.jobs(now, newest, last_pictures, pool, root)

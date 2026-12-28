@@ -73,8 +73,18 @@ class Grid:
     west: float = WEST_EDGE
 
 
+def cell_degrees(level):
+    return COARSEST_CELL_DEGREES / 2**level
+
+
+def level_with_cells_of(degrees):
+    level = round(np.log2(COARSEST_CELL_DEGREES / degrees))
+    assert np.isclose(cell_degrees(level), degrees), f"no level has cells of {degrees} degrees"
+    return level
+
+
 def resampled(plane, grid, level):
-    cell = COARSEST_CELL_DEGREES / 2**level
+    cell = cell_degrees(level)
     across, down = 2 * PIECE_SIDE * 2**level, PIECE_SIDE * 2**level
     room_past_date_line = int(np.ceil(cell / grid.step)) + 1
     room = (room_past_date_line, room_past_date_line)

@@ -403,26 +403,19 @@ fn unix_time() -> UnixSeconds {
 mod tests {
     use super::*;
     use crate::store;
-    use crate::ui::{demo, view};
+    use crate::ui::demo;
+    use crate::ui::tests::{FRAMES_A_SECOND, PHONE, runtime_of, wait};
     use crate::weather::{FORECAST_GETS_STALE_AFTER as STALE, Source};
-    use rune::{Env, Runtime};
+    use rune::Runtime;
 
     fn aged(age: i64) -> Runtime<State> {
-        let mut state = State::new(None, Settings::default());
-        let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == "rain").unwrap();
-        set(&mut state);
+        let mut state = demo::scene("rain").unwrap().state(Settings::default());
         let key = state.place().unwrap().key();
         let forecast = Rc::make_mut(state.forecasts.get_mut(&key).unwrap());
         (forecast.fetched, forecast.expires) = (state.now - age, None);
-        let mut rt = Runtime::new(state, view, (360.0, 800.0), Env::new(true, 1.0));
+        let mut rt = runtime_of(state, PHONE);
         rt.poll = Some(State::before_every_frame);
         rt
-    }
-
-    fn wait(rt: &mut Runtime<State>, seconds: f64) {
-        for _ in 0..(seconds * 60.0) as usize {
-            rt.frame(1.0 / 60.0);
-        }
     }
 
     fn reopen(rt: &mut Runtime<State>, fetching: bool) {
@@ -445,8 +438,7 @@ mod tests {
 
     #[test]
     fn barry_writes_again_only_for_another_level_and_not_for_the_one_he_wrote_at() {
-        let mut state = State::new(None, Settings::default());
-        demo::SCENES.iter().find(|(name, _)| *name == "rain").unwrap().1(&mut state);
+        let mut state = demo::scene("rain").unwrap().state(Settings::default());
         let (written, level) = (state.desk.writing, state.level());
         state.set_level(level);
         assert!(!state.keep_barry_up());
@@ -461,10 +453,10 @@ mod tests {
         let mut rt = aged(STALE + 60);
         reopen(&mut rt, true);
         assert!(rt.state.ad.is_some());
-        wait(&mut rt, 5.0);
+        wait(&mut rt, 5 * FRAMES_A_SECOND);
         assert!(rt.state.ad.is_some(), "ended with the download still out");
         arrive(&mut rt);
-        wait(&mut rt, 0.1);
+        wait(&mut rt, FRAMES_A_SECOND / 10);
         assert!(rt.state.ad.is_none());
     }
 
@@ -512,11 +504,11 @@ mod tests {
     fn the_ad_break_holds_for_two_seconds() {
         let mut rt = aged(STALE + 60);
         reopen(&mut rt, true);
-        wait(&mut rt, 0.1);
+        wait(&mut rt, FRAMES_A_SECOND / 10);
         arrive(&mut rt);
-        wait(&mut rt, 1.6);
+        wait(&mut rt, FRAMES_A_SECOND * 16 / 10);
         assert!(rt.state.ad.is_some(), "cut short");
-        wait(&mut rt, 0.6);
+        wait(&mut rt, FRAMES_A_SECOND * 6 / 10);
         assert!(rt.state.ad.is_none(), "overran");
     }
 

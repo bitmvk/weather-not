@@ -1,26 +1,27 @@
 from . import ecmwf
 from .clock import AHEAD, BEHIND, FORECAST_STEPS_EVERY, HOUR, rounded_down, stamp
 from .handover import SEEN_LAYERS, is_seen, path_that_changes_with_the_last_picture
-from .icon import Icon
+from .icon import LAYERS_ICON_MAKES, Icon
 from .pyramid import LAYERS, Grid, frame, write
 
 PAST_LEVEL = 1
 
 
-def write_step(root, run, hours, frames, last_pictures):
+def write_step(kept, root, run, hours, frames, last_pictures):
     for layer, wanted in frames:
         path = root / wanted["path"]
         if path.exists():
             continue
-        planes = ecmwf.PLANES[layer](run, hours)
+        planes = ecmwf.PLANES[layer](kept, run, hours)
         if layer in last_pictures:
             planes = [last_pictures[layer].lead_into(planes[0], run + hours * HOUR)]
         write(path, layer, Grid(planes, ecmwf.SURFACE_STEP_DEGREES), wanted["level"])
 
 
-def jobs(now, newest, icon, last_pictures, pool, root):
+def jobs(now, newest, icon, last_pictures, pool, root, kept):
     this_step = rounded_down(now, FORECAST_STEPS_EVERY)
     unseen_layers = [layer for layer in LAYERS if layer not in SEEN_LAYERS]
+    layers_icon_leaves = [layer for layer in LAYERS if layer not in LAYERS_ICON_MAKES]
     for t in range(this_step - BEHIND, this_step + AHEAD + 1, FORECAST_STEPS_EVERY):
         run = ecmwf.best_settled_run(newest, t)
         hours = (t - run) // HOUR
@@ -39,7 +40,7 @@ def jobs(now, newest, icon, last_pictures, pool, root):
                         "ecmwf",
                     ),
                 )
-                for layer in (unseen_layers if has_icon else LAYERS)
+                for layer in (layers_icon_leaves if has_icon else LAYERS)
                 if not is_seen(last_pictures, layer, t)
             ]
-        yield frames, pool.submit(write_step, root, run, hours, frames, last_pictures)
+        yield frames, pool.submit(write_step, kept, root, run, hours, frames, last_pictures)

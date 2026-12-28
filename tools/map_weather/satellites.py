@@ -92,7 +92,7 @@ def trust_in_picture(grey, latitudes):
     return np.clip(blurred / 127.5 - 1, 0, 1) * seen_from_above[:, None]
 
 
-def write_clouds(path, level, seconds, run):
+def write_clouds(path, level, seconds, run, kept):
     if path.exists():
         return
     key = newest_key(CLOUDS, f"GMGSI_LW/{stamp(seconds, '%Y/%m/%d/%H')}/")
@@ -108,7 +108,7 @@ def write_clouds(path, level, seconds, run):
     seen = np.clip((grey - WARM_GROUND_GREY) / GREYS_FROM_GROUND_TO_HIGHEST_CLOUDS, 0, 1)
     trust = trust_in_picture(grey, latitudes)
     end_of_step = rounded_down(seconds - run, FORECAST_STEPS_EVERY) + FORECAST_STEPS_EVERY
-    forecast = np.clip(ecmwf.clouds_of_three_hours_until(run, end_of_step // HOUR), 0, 1).astype("f4")
+    forecast = np.clip(ecmwf.clouds_of_three_hours_until(kept, run, end_of_step // HOUR), 0, 1).astype("f4")
     without_half_rows_at_poles = (0, 0.5, 3600, 1800.5)
     forecast = np.asarray(
         Image.fromarray(forecast).resize((across, down), Image.Resampling.BILINEAR, without_half_rows_at_poles)
@@ -116,7 +116,7 @@ def write_clouds(path, level, seconds, run):
     write(path, "clouds", Grid([seen * trust + forecast * (1 - trust)], step, north=latitudes[0]), level)
 
 
-def jobs(now, newest_forecast, pool, root):
+def jobs(now, newest_forecast, pool, root, kept):
     this_hour = rounded_down(now, HOUR)
     fine_clouds_from = this_hour - FINE_CLOUDS_FOR
     rain = [
@@ -137,5 +137,5 @@ def jobs(now, newest_forecast, pool, root):
         yield [("rain", frame(t, path, level, "noaa", seen=True))], pool.submit(write_rain, root / path, level, t, key)
     for t, path, level in clouds:
         run = ecmwf.best_settled_run(newest_forecast, t)
-        job = pool.submit(write_clouds, root / path, level, t, run)
+        job = pool.submit(write_clouds, root / path, level, t, run, kept)
         yield [("clouds", frame(t, path, level, "noaa", seen=True))], job

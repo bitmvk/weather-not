@@ -43,7 +43,7 @@ pub fn start() {
     spec.on_key = Some(State::on_key);
     #[cfg(debug_assertions)]
     {
-        spec.scenes = &demo::SCENES;
+        spec.scenes = &demo::NAMES_AND_SET_UPS;
     }
     let app = App::new(spec);
     let handle = app.handle();
