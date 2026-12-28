@@ -1,3 +1,5 @@
+import hashlib
+import pathlib
 import re
 import time
 import urllib.error
@@ -30,6 +32,19 @@ def fetch(url, first=None, last=None):
             if is_last_attempt:
                 raise
         time.sleep(2**attempt)
+
+
+class KeptDownloads:
+    def __init__(self, folder):
+        self.folder = pathlib.Path(folder)
+
+    def fetch(self, url, first=None, last=None):
+        kept = self.folder / hashlib.sha256(repr((url, first, last)).encode()).hexdigest()
+        if not kept.exists():
+            unfinished = kept.with_name(f"{kept.name}.{time.monotonic_ns()}")
+            unfinished.write_bytes(fetch(url, first, last))
+            unfinished.rename(kept)
+        return kept.read_bytes()
 
 
 def first_published(runs, ask):

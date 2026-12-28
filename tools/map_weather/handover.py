@@ -1,4 +1,3 @@
-import pathlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -7,33 +6,53 @@ from scipy.ndimage import map_coordinates
 
 from . import ecmwf
 from .clock import FORECAST_STEPS_EVERY, HOUR, rounded_down, stamp
-from .pyramid import LAYERS, rain_from_scale, read_level, unchanged
+from .pyramid import LAYERS, level_with_cells_of, rain_from_scale, read_level, unchanged
 
 LAST_PICTURE_SHOWS_FOR = 6 * HOUR
-LEVEL_LIKE_THE_FORECAST = 2
+LEVEL_LIKE_THE_FORECAST = level_with_cells_of(ecmwf.SURFACE_STEP_DEGREES)
 METRES_PER_DEGREE = 111_195
 NARROWEST_DEGREE_EAST = 0.1
+
+
+def trust_in_rain_satellites(rows, freshness):
+    latitude = (90 - ecmwf.SURFACE_STEP_DEGREES * np.arange(rows, dtype="f4"))[:, None]
+    where_rain_is_seen = np.clip(np.minimum(68 - latitude, latitude + 60) / 6, 0, 1)
+    where_drizzle_and_snow_are_rare = np.clip((45 - np.abs(latitude)) / 20, 0, 1)
+    return where_rain_is_seen, np.maximum(freshness, where_drizzle_and_snow_are_rare) * where_rain_is_seen
+
+
+def trust_everywhere(rows, freshness):
+    return np.float32(1), np.float32(1)
 
 
 @dataclass(frozen=True)
 class Seen:
     carried_by_wind_at_hectopascals: int
     from_scale: Callable
+    trust_and_likeness_by_row: Callable
 
 
 SEEN_LAYERS = {
-    "rain": Seen(carried_by_wind_at_hectopascals=700, from_scale=rain_from_scale),
-    "clouds": Seen(carried_by_wind_at_hectopascals=500, from_scale=unchanged),
+    "rain": Seen(
+        carried_by_wind_at_hectopascals=700,
+        from_scale=rain_from_scale,
+        trust_and_likeness_by_row=trust_in_rain_satellites,
+    ),
+    "clouds": Seen(
+        carried_by_wind_at_hectopascals=500,
+        from_scale=unchanged,
+        trust_and_likeness_by_row=trust_everywhere,
+    ),
 }
 
 
 class LastPicture:
-    def __init__(self, layer, root, frame, run, folder):
-        self.layer, self.time, self.file = layer, frame["time"], pathlib.Path(folder) / f"last-{layer}.npz"
+    def __init__(self, layer, root, frame, run, kept):
+        self.layer, self.time, self.file = layer, frame["time"], kept.folder / f"last-{layer}.npz"
         seen = read_level(root / frame["path"], LEVEL_LIKE_THE_FORECAST)
         seen_with_south_pole = np.vstack([seen, seen[-1:]])
         hours = max(rounded_down(self.time - run, FORECAST_STEPS_EVERY) // HOUR, 0)
-        wind = ecmwf.high_wind_east_and_north(run, hours, SEEN_LAYERS[layer].carried_by_wind_at_hectopascals)
+        wind = ecmwf.high_wind_east_and_north(kept, run, hours, SEEN_LAYERS[layer].carried_by_wind_at_hectopascals)
         np.savez(self.file, seen=seen_with_south_pole, wind=wind)
 
     def lead_into(self, forecast, t):
@@ -41,22 +60,13 @@ class LastPicture:
             seen, wind = file["seen"], file["wind"]
         expected = np.clip(LAYERS[self.layer].to_scale(forecast), 0, 1).astype("f4")
         freshness = np.float32(np.clip(1 - (t - self.time) / LAST_PICTURE_SHOWS_FOR, 0, 1))
-        trust, alike = trust_in_satellites(self.layer, len(forecast), freshness)
+        trust, alike = SEEN_LAYERS[self.layer].trust_and_likeness_by_row(len(forecast), freshness)
         expected += (with_as_much_as(seen, expected) - expected) * alike
         if freshness > 0:
             part = freshness * trust
             mix = carried_by_wind(seen, wind, t - self.time) * part + expected * (1 - part)
             expected = with_as_much_as(expected, mix)
         return SEEN_LAYERS[self.layer].from_scale(expected)
-
-
-def trust_in_satellites(layer, rows, freshness):
-    if layer != "rain":
-        return np.float32(1), np.float32(1)
-    latitude = (90 - ecmwf.SURFACE_STEP_DEGREES * np.arange(rows, dtype="f4"))[:, None]
-    where_rain_is_seen = np.clip(np.minimum(68 - latitude, latitude + 60) / 6, 0, 1)
-    where_drizzle_and_snow_are_rare = np.clip((45 - np.abs(latitude)) / 20, 0, 1)
-    return where_rain_is_seen, np.maximum(freshness, where_drizzle_and_snow_are_rare) * where_rain_is_seen
 
 
 def is_seen(last_pictures, layer, t):

@@ -1,4 +1,3 @@
-import io
 import unittest
 import urllib.error
 from unittest import mock
@@ -11,7 +10,7 @@ URL = "https://example.invalid/forecast"
 
 def answering(code):
     def urlopen(request, timeout):
-        raise urllib.error.HTTPError(request.full_url, code, "answer", {}, io.BytesIO())
+        raise urllib.error.HTTPError(request.full_url, code, "answer", {}, None)
 
     return urlopen
 
@@ -45,7 +44,7 @@ class ForecastsNotPublishedYet(unittest.TestCase):
 
     def test_a_failing_server_is_not_taken_for_a_run_not_published_yet(self):
         def ask(run):
-            raise urllib.error.HTTPError(URL, 500, "failing", {}, io.BytesIO())
+            raise urllib.error.HTTPError(URL, 500, "failing", {}, None)
 
         with self.assertRaises(urllib.error.HTTPError):
             first_published([2, 1], ask)
