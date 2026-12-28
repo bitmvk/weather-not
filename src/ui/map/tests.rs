@@ -2,7 +2,7 @@ use super::board::{Detail, Spot, nearest_zoom_that_is_drawn};
 use super::*;
 use crate::appearance::Appearance;
 use crate::map::world::Canvas;
-use crate::map::{Finish, Ground, Site, Source, TileId, Tiles};
+use crate::map::{Finish, Ground, Site, Source, TileId, Tiles, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::store::Settings;
 use crate::ui::design::DESIGNS;
@@ -202,20 +202,26 @@ fn no_part_of_the_screen_waits_for_detail_while_the_map_flies() {
 }
 
 #[test]
-fn what_lies_beneath_shows_only_where_the_squares_on_top_leave_gaps() {
+fn new_squares_fade_in_over_what_was_there() {
     let mut rt = open("map");
-    let opacities = |rt: &Runtime<State>| {
-        let Map { atlas_opacity, opacity_of_the_squares_beneath, .. } = &rt.state.map;
-        [atlas_opacity.get(), opacity_of_the_squares_beneath.get()]
+    let least_there = |rt: &Runtime<State>| {
+        let Map { camera, picture, .. } = &rt.state.map;
+        let opacity = |spot: Spot| picture.board.find(spot.view()).expect("a square").opacity.get();
+        Spot::covering(camera.view, camera.size).into_iter().map(opacity).fold(1.0, f32::min)
     };
-    assert_eq!(opacities(&rt), [0.0, 0.0]);
-    rt.update(|s, _| {
-        s.map.camera.zoom(0.02, [WIDTH / 2.0, HEIGHT / 2.0]);
+    blow(&mut rt, 2);
+    assert_eq!(least_there(&rt), 1.0);
+    rt.update(|s, tx| {
+        s.map.camera.zoom(1.6, [WIDTH / 2.0, HEIGHT / 2.0]);
         s.tend_map();
+        tx.wake_at(tx.clock());
     });
-    assert_eq!(opacities(&rt), [1.0, 1.0]);
-    wait(&mut rt, 2);
-    assert_eq!(opacities(&rt), [0.0, 0.0]);
+    blow(&mut rt, 3);
+    let soon = least_there(&rt);
+    assert!(soon > 0.0 && soon < 0.5, "{soon}");
+    blow(&mut rt, 20);
+    assert_eq!(least_there(&rt), 1.0);
+    assert!(!rt.state.map.has_new_squares());
 }
 
 #[test]
@@ -233,7 +239,8 @@ fn numbers_beside_the_cities_leave_the_squares_as_they_are() {
         s.map.camera.zoom(2.0, [WIDTH / 2.0, HEIGHT / 2.0]);
         s.tend_map();
         assert!(has_temps(s));
-        assert!(s.map.picture.board.has_all(&without_numbers), "squares of the same weather are hidden");
+        let is_there = |spot: &Spot| s.map.picture.board.find(spot.view()).is_some();
+        assert!(without_numbers.iter().all(is_there), "squares of the same weather are hidden");
     });
 }
 
@@ -853,4 +860,21 @@ fn time_a_drag_on_every_map() {
             println!("{};{:.3}", map.name, median_of_the_time_it_takes(200, frame).as_secs_f64() * 1e3);
         }
     }
+}
+
+#[test]
+fn a_map_like_a_design_asks_for_streets_before_they_show_and_from_further_away() {
+    let mut rt = open("map");
+    let depths_asked_for = |rt: &mut Runtime<State>, zoom: f64| {
+        rt.state.map.camera.jump(View { zoom, ..rt.state.map.camera.view });
+        let ids = rt.state.map.tiles_wanted(rt.state.map_style());
+        let mut depths: Vec<u8> = ids.iter().map(|id| id.depth).collect();
+        depths.dedup();
+        depths
+    };
+    let streets_appear_from = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR.start;
+    assert!(depths_asked_for(&mut rt, Camera::HOME_ZOOM).is_empty());
+    assert!(!depths_asked_for(&mut rt, streets_appear_from * 0.8).is_empty());
+    let [near, further] = depths_asked_for(&mut rt, 900_000.0)[..] else { panic!("only one depth is asked for") };
+    assert!(further < near);
 }

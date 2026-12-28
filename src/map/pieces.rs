@@ -150,11 +150,19 @@ impl Pieces {
     }
 
     pub fn sample(index: &Index) -> Pieces {
-        use super::Element;
         let wave = |column: usize, y: usize, phase: f32| {
             let (x, y) = (column as f32 * 2.4, y as f32 * 2.8);
             0.5 + 0.25 * ((x + y).to_radians() + phase).sin() + 0.25 * ((2.0 * x - y).to_radians()).cos()
         };
+        Pieces::filled(index, |column, y, phase| (wave(column, y, phase) * 255.0) as u8)
+    }
+
+    pub fn sample_without_any_weather(index: &Index) -> Pieces {
+        Pieces::filled(index, |_, _, _| 0)
+    }
+
+    fn filled(index: &Index, value: impl Fn(usize, usize, f32) -> u8) -> Pieces {
+        use super::Element;
         let mut pieces = Pieces::default();
         for element in Element::ALL {
             let phases = &[0.0, 1.5][..element.planes()];
@@ -163,7 +171,8 @@ impl Pieces {
                 let rows = phases.iter().flat_map(|&phase| (0..SIDE).map(move |y| (y, phase)));
                 let pixels: Vec<u8> = rows
                     .flat_map(|(y, phase)| {
-                        columns_from_greenwich.clone().map(move |column| (wave(column, y, phase) * 255.0) as u8)
+                        let value = &value;
+                        columns_from_greenwich.clone().map(move |column| value(column, y, phase))
                     })
                     .collect();
                 let shared_by_all_frames = webp::pack_gray(SIDE, SIDE * phases.len(), &pixels);

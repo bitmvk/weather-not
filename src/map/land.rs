@@ -82,16 +82,21 @@ impl Land<'_> {
     }
 
     pub fn coasts_and_borders(&self) -> Vec<u8> {
-        self.traced([(self.coasts.clone(), u8::MAX)].into_iter().chain(self.borders_and_their_strengths()))
+        const STRENGTH_OF_A_BORDER: u8 = 150;
+        const STRENGTH_OF_A_DISPUTED_BORDER: u8 = 70;
+        self.traced([
+            (self.coasts.clone(), u8::MAX),
+            (self.borders(), STRENGTH_OF_A_BORDER),
+            (self.disputed_borders(), STRENGTH_OF_A_DISPUTED_BORDER),
+        ])
     }
 
-    pub fn borders(&self) -> Vec<u8> {
-        self.traced(self.borders_and_their_strengths())
+    pub fn borders(&self) -> Option<Path> {
+        outline(self.canvas, &[&shapes().borders], Ends::Open)
     }
 
-    fn borders_and_their_strengths(&self) -> [(Option<Path>, u8); 2] {
-        [(&shapes().borders, 150), (&shapes().disputed_borders, 70)]
-            .map(|(lines, strength)| (outline(self.canvas, &[lines], Ends::Open), strength))
+    pub fn disputed_borders(&self) -> Option<Path> {
+        outline(self.canvas, &[&shapes().disputed_borders], Ends::Open)
     }
 
     fn traced(&self, lines_and_strengths: impl IntoIterator<Item = (Option<Path>, u8)>) -> Vec<u8> {

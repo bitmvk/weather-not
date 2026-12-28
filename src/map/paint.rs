@@ -1,7 +1,8 @@
 use super::bands::in_parallel_bands;
 use super::colors::{COVER, Ramp};
 use super::field::Moment;
-use super::ground::{Ground, OverTheWeather, Site};
+use super::ground::{Drawn, Ground, Outlines, Site};
+use super::look::Facts;
 use super::world::Canvas;
 use super::{Element, Kind, Style};
 use crate::interpolation::lerp;
@@ -17,27 +18,35 @@ pub fn paint_weather(canvas: &Canvas, style: Style, map: Weather, clouds: Option
     paint_rows(canvas, style, &sheets_from_the_lowest(canvas, style, map, clouds), None)
 }
 
-impl Ground {
-    pub fn paint(&self, map: Weather, clouds: Option<&Moment>) -> Vec<u8> {
-        let Site { canvas, style, .. } = &self.site;
-        paint_rows(canvas, *style, &sheets_from_the_lowest(canvas, *style, map, clouds), Some(self))
-    }
+pub struct PaintedGround {
+    pub ground: Vec<u8>,
+    pub streets: Option<Vec<u8>>,
+}
 
-    fn lay_over_the_weather(&self, y: usize, colors: &mut [Premultiplied]) {
+impl Ground {
+    pub fn paint(&self, map: Weather, clouds: Option<&Moment>) -> PaintedGround {
+        let Site { canvas, style, .. } = &self.site;
+        match &self.drawn {
+            Drawn::Facts(Facts { land, streets }) => {
+                let bytes = |facts: &Vec<[u8; 4]>| facts.as_flattened().to_vec();
+                PaintedGround { ground: bytes(land), streets: streets.as_ref().map(bytes) }
+            }
+            Drawn::Picture { base, outlines } => {
+                let sheets = sheets_from_the_lowest(canvas, *style, map, clouds);
+                let below_and_above = Some((base.as_slice(), outlines.as_ref()));
+                PaintedGround { ground: paint_rows(canvas, *style, &sheets, below_and_above), streets: None }
+            }
+        }
+    }
+}
+
+impl Outlines {
+    fn lay_over_row(&self, y: usize, colors: &mut [Premultiplied]) {
+        let Outlines { cover, color: Rgb(ink), strength } = self;
         let first = y * colors.len();
-        match &self.over_the_weather {
-            OverTheWeather::Nothing => {}
-            OverTheWeather::Lines { cover, color: Rgb(ink), strength } => {
-                let [r, g, b] = ink.map(|v| v * 255.0);
-                for (color, &cover) in colors.iter_mut().zip(&cover[first..]).filter(|(_, cover)| **cover > 0) {
-                    lay_over(color, [r, g, b, f32::from(cover) / 255.0 * strength]);
-                }
-            }
-            OverTheWeather::Drawn(drawing) => {
-                for (color, &[r, g, b, cover]) in colors.iter_mut().zip(&drawing[first..]) {
-                    lay_over(color, [f32::from(r), f32::from(g), f32::from(b), f32::from(cover) / 255.0]);
-                }
-            }
+        let [r, g, b] = ink.map(|v| v * 255.0);
+        for (color, &cover) in colors.iter_mut().zip(&cover[first..]).filter(|(_, cover)| **cover > 0) {
+            lay_over(color, [r, g, b, f32::from(cover) / 255.0 * strength]);
         }
     }
 }
@@ -58,7 +67,14 @@ fn sheets_from_the_lowest(canvas: &Canvas, style: Style, map: Weather, clouds: O
     }
 }
 
-fn paint_rows(canvas: &Canvas, style: Style, sheets_from_the_lowest: &[Sheet], ground: Option<&Ground>) -> Vec<u8> {
+type BelowAndAbove<'a> = (&'a [[u8; 4]], Option<&'a Outlines>);
+
+fn paint_rows(
+    canvas: &Canvas,
+    style: Style,
+    sheets_from_the_lowest: &[Sheet],
+    below_and_above: Option<BelowAndAbove>,
+) -> Vec<u8> {
     let [width, height] = canvas.pixels().map(|v| v as usize);
     let mut picture = vec![[0; 4]; width * height];
     in_parallel_bands(&mut picture, width, |first_row, band| {
@@ -69,16 +85,16 @@ fn paint_rows(canvas: &Canvas, style: Style, sheets_from_the_lowest: &[Sheet], g
                 line.fill(opaque(style.space_past_the_poles().0.map(|v| v * 255.0)));
                 continue;
             }
-            match ground {
-                Some(ground) => {
-                    let base = &ground.base[y * width..][..width];
+            match below_and_above {
+                Some((base, _)) => {
+                    let base = &base[y * width..][..width];
                     colors.iter_mut().zip(base).for_each(|(color, base)| *color = base.map(f32::from));
                 }
                 None => colors.fill(SEE_THROUGH),
             }
             sheets_from_the_lowest.iter().for_each(|sheet| sheet.lay_over_row(y, &mut colors, &mut values));
-            if let Some(ground) = ground {
-                ground.lay_over_the_weather(y, &mut colors);
+            if let Some((_, Some(outlines))) = below_and_above {
+                outlines.lay_over_row(y, &mut colors);
             }
             line.iter_mut().zip(&colors).for_each(|(pixel, &color)| *pixel = straight(color));
         }
@@ -220,11 +236,11 @@ mod tests {
         let pixel = |lon: f64, lat: f64| ground.site.canvas.pixel(world(lon, lat)).map(|v| v as usize);
         let (land, sea) = (Style::Night.land(), Style::Night.water());
         let (highlands, atlantic, lough_neagh) = (pixel(-3.9, 57.0), pixel(-10.0, 56.0), pixel(-6.42, 54.6));
-        let plain = ground.paint(None, None);
+        let plain = ground.paint(None, None).ground;
         assert!(is_near(&plain, highlands, land) && is_near(&plain, atlantic, sea));
         assert!(is_near(&plain, lough_neagh, sea), "lakes are water");
         let downpour = everywhere(255);
-        let wet = ground.paint(Some((Kind::Rain, &[&downpour])), None);
+        let wet = ground.paint(Some((Kind::Rain, &[&downpour])), None).ground;
         assert!(is_near(&wet, atlantic, sea.mix(rgb(0xFF5A78), 0.98)));
     }
 
@@ -233,9 +249,9 @@ mod tests {
         let ground = ground(world(GLASGOW[0], GLASGOW[1]), 9000.0, Style::Night);
         let atlantic = ground.site.canvas.pixel(world(-10.0, 56.0)).map(|v| v as usize);
         let (full, clouds) = (everywhere(255), rgb(0xF4F8FC));
-        let rain = ground.paint(Some((Kind::Rain, &[&full])), Some(&full));
+        let rain = ground.paint(Some((Kind::Rain, &[&full])), Some(&full)).ground;
         assert!(is_near(&rain, atlantic, Style::Night.water().mix(clouds, 0.82).mix(rgb(0xFF5A78), 0.98)));
-        let humidity = ground.paint(Some((Kind::Humidity, &[&full])), Some(&full));
+        let humidity = ground.paint(Some((Kind::Humidity, &[&full])), Some(&full)).ground;
         let wet_air = Style::Night.water().mix(rgb(0x5454A8), 0.7);
         assert!(is_near(&humidity, atlantic, wet_air.mix(clouds, 0.82 * CLOUDS_LEFT_OVER_A_MAP_FULL_OF_COLOR)));
     }
@@ -246,7 +262,7 @@ mod tests {
         let atlantic = ground.site.canvas.pixel(world(-10.0, 56.0)).map(|v| v as usize);
         let half = everywhere(90);
         let map: Option<(Kind, &[&Moment])> = Some((Kind::Rain, &[&half]));
-        let at_once = ground.paint(map, Some(&half));
+        let at_once = ground.paint(map, Some(&half)).ground;
         let alone = paint_weather(&ground.site.canvas, Style::Night, map, Some(&half));
         let [r, g, b, cover] = alone.as_chunks::<4>().0[atlantic[1] * 360 + atlantic[0]].map(|v| f32::from(v) / 255.0);
         assert!(cover > 0.1 && cover < 0.9, "{cover}");
@@ -257,7 +273,7 @@ mod tests {
     fn there_is_space_past_the_poles() {
         for style in [Style::Night, Style::Street, Style::Satellite] {
             let north_pole_in_the_middle = [0.5, 0.0];
-            let picture = ground(north_pole_in_the_middle, 360.0, style).paint(None, None);
+            let picture = ground(north_pole_in_the_middle, 360.0, style).paint(None, None).ground;
             let is_space = |y: usize| is_near(&picture, [180, y], style.space_past_the_poles());
             assert!(is_space(20) && is_space(195) && !is_space(205), "{style:?}");
         }

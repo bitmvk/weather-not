@@ -1,6 +1,6 @@
 use super::Style;
 use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
-use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Terrain, facts};
+use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Facts, Terrain, facts};
 use super::street::{self, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
@@ -12,7 +12,6 @@ use tiny_skia::PixmapMut;
 pub enum Finish {
     PictureWithOutlines,
     PictureWithoutOutlines,
-    FactsForALens,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,24 +24,32 @@ pub struct Site {
 
 pub struct Ground {
     pub site: Site,
-    pub(super) base: Vec<[u8; 4]>,
-    pub(super) over_the_weather: OverTheWeather,
+    pub(super) drawn: Drawn,
 }
 
-pub(super) enum OverTheWeather {
-    Nothing,
-    Lines { cover: Vec<u8>, color: Rgb, strength: f32 },
-    Drawn(Vec<[u8; 4]>),
+pub(super) enum Drawn {
+    Picture { base: Vec<[u8; 4]>, outlines: Option<Outlines> },
+    Facts(Facts),
 }
 
-impl OverTheWeather {
-    fn cut(&self, width: usize, part: &[Range<usize>; 2]) -> OverTheWeather {
+pub(super) struct Outlines {
+    pub cover: Vec<u8>,
+    pub color: Rgb,
+    pub strength: f32,
+}
+
+impl Drawn {
+    fn cut(&self, width: usize, part: &[Range<usize>; 2]) -> Drawn {
         match self {
-            OverTheWeather::Nothing => OverTheWeather::Nothing,
-            OverTheWeather::Lines { cover, color, strength } => {
-                OverTheWeather::Lines { cover: cut(cover, width, part), color: *color, strength: *strength }
+            Drawn::Picture { base, outlines } => {
+                let outlines = outlines.as_ref();
+                let outlines = outlines.map(|all| Outlines { cover: cut(&all.cover, width, part), ..*all });
+                Drawn::Picture { base: cut(base, width, part), outlines }
             }
-            OverTheWeather::Drawn(drawing) => OverTheWeather::Drawn(cut(drawing, width, part)),
+            Drawn::Facts(Facts { land, streets }) => {
+                let streets = streets.as_ref().map(|streets| cut(streets, width, part));
+                Drawn::Facts(Facts { land: cut(land, width, part), streets })
+            }
         }
     }
 }
@@ -51,29 +58,10 @@ fn cut<T: Copy>(pixels: &[T], width: usize, [columns, rows]: &[Range<usize>; 2])
     rows.clone().flat_map(|y| &pixels[y * width..][columns.clone()]).copied().collect()
 }
 
-struct Drawn {
-    base: Vec<[u8; 4]>,
-    over_the_weather: OverTheWeather,
-}
-
-impl Drawn {
-    fn cut(&self, width: usize, part: &[Range<usize>; 2]) -> Drawn {
-        Drawn { base: cut(&self.base, width, part), over_the_weather: self.over_the_weather.cut(width, part) }
-    }
-
-    fn on(self, site: Site) -> Ground {
-        Ground { site, base: self.base, over_the_weather: self.over_the_weather }
-    }
-}
-
 impl Ground {
     pub fn new(site: Site, tiles: &[Placed]) -> Ground {
         let everywhere = site.canvas.pixels().map(|v| 0..v as usize);
-        draw(&site, tiles, everywhere).on(site)
-    }
-
-    pub fn facts(&self) -> Option<Vec<u8>> {
-        (self.site.finish == Finish::FactsForALens).then(|| self.base.as_flattened().to_vec())
+        Ground { drawn: draw(&site, tiles, everywhere), site }
     }
 
     pub fn drawn_at_once(sites: Vec<Site>, tiles: &[Placed]) -> Vec<Ground> {
@@ -84,7 +72,8 @@ impl Ground {
         let ids = tiles.iter().map(|(id, _)| *id).collect();
         let all = draw(&Site { canvas, tiles: ids, ..first.clone() }, tiles, canvas.pixels_of(&shown));
         let width = shown.pixels()[0] as usize;
-        sites.into_iter().map(|site| all.cut(width, &shown.pixels_of(&site.canvas)).on(site)).collect()
+        let part = |site: Site| Ground { drawn: all.cut(width, &shown.pixels_of(&site.canvas)), site };
+        sites.into_iter().map(part).collect()
     }
 }
 
@@ -93,22 +82,15 @@ fn draw(site: &Site, tiles: &[Placed], shown: [Range<usize>; 2]) -> Drawn {
     let land = Land::on(&site.canvas);
     let streets = street_tiles(tiles);
     match site.style {
-        _ if site.finish == Finish::FactsForALens => {
-            let terrain = Terrain::new(&site.canvas, &land, &streets, shown);
-            let base = facts(&terrain, site.canvas.view.zoom);
-            Drawn { base, over_the_weather: OverTheWeather::Nothing }
-        }
-        Style::Designed(look) if site.finish == Finish::PictureWithOutlines => {
-            let drawing = (look.draw)(&Terrain::new(&site.canvas, &land, &streets, shown));
-            let over_the_weather = OverTheWeather::Drawn(drawing.over_the_weather);
-            Drawn { base: drawing.under_the_weather, over_the_weather }
+        Style::Designed(_) => {
+            Drawn::Facts(facts(&Terrain::new(&site.canvas, &land, &streets, shown), site.canvas.view.zoom))
         }
         style => {
             let mut base = flat_ground(&land, style);
             draw_streets(&mut base, &site.canvas, &streets);
             draw_photos(&mut base, &site.canvas, tiles);
-            let over_the_weather = coasts_and_borders(&land, site);
-            Drawn { base, over_the_weather }.cut(site.canvas.pixels()[0] as usize, &shown)
+            let outlines = coasts_and_borders(&land, site);
+            Drawn::Picture { base, outlines }.cut(site.canvas.pixels()[0] as usize, &shown)
         }
     }
 }
@@ -122,14 +104,14 @@ fn flat_ground(land: &Land, style: Style) -> Vec<[u8; 4]> {
     land.cover().iter().map(|&cover| colors[usize::from(cover)]).collect()
 }
 
-fn coasts_and_borders(land: &Land, site: &Site) -> OverTheWeather {
+fn coasts_and_borders(land: &Land, site: &Site) -> Option<Outlines> {
     let is_too_deep_for_our_coasts = site.canvas.view.zoom > DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
     let has_finer_coasts = is_too_deep_for_our_coasts && (site.style == Style::Satellite || !site.tiles.is_empty());
     match site.style.coasts_and_borders() {
         Some((color, strength)) if site.finish == Finish::PictureWithOutlines && !has_finer_coasts => {
-            OverTheWeather::Lines { cover: land.coasts_and_borders(), color, strength }
+            Some(Outlines { cover: land.coasts_and_borders(), color, strength })
         }
-        _ => OverTheWeather::Nothing,
+        _ => None,
     }
 }
 
@@ -221,9 +203,10 @@ mod tests {
         let tiles = vec![north_west_quarter_up_to_greenwich];
         let site = Site { canvas, style: Style::Satellite, tiles, finish: Finish::PictureWithoutOutlines };
         let ground = Ground::new(site, &[(north_west_quarter_up_to_greenwich, red)]);
+        let Drawn::Picture { base, .. } = ground.drawn else { panic!("a photo is a picture") };
         let red_at = |lon: f64| {
             let [x, y] = canvas.pixel(world(lon, 56.0)).map(|v| v as usize);
-            ground.base[y * 360 + x][0]
+            base[y * 360 + x][0]
         };
         assert!(red_at(-10.0) >= 199 && red_at(1.5) < 100, "{} {}", red_at(-10.0), red_at(1.5));
     }

@@ -1,7 +1,7 @@
 use super::camera::Camera;
-use super::marks::{FROM_A_TOWN_TO_ITS_NAME, SHADOW_FALLS_BY, SIZE_OF_A_NAME, WEIGHT_OF_A_NAME, WIDTH_OF_AN_OUTLINE};
+use super::marks::{FROM_A_TOWN_TO_ITS_NAME, SHADOW_FALLS_BY, SIZE_OF_A_NAME, WEIGHT_OF_A_NAME};
 use super::names;
-use crate::map::look::{Edge, Lettering, StandsOut};
+use crate::map::look::{Lettering, StandsOut};
 use crate::map::webp::Picture;
 use crate::map::world::{Canvas, View, world};
 use crate::map::{Finish, Ground, Site, Style};
@@ -9,9 +9,7 @@ use crate::ui::design::letterpress::Typeface;
 use crate::ui::design::small_pictures::{WIDTH_BY_HEIGHT, unpack};
 use crate::ui::fonts;
 use crate::ui::palette::Rgb;
-use tiny_skia::{
-    Color, FillRule, FilterQuality, LineJoin, Paint, Path, Pixmap, PixmapMut, PixmapPaint, Rect, Stroke, Transform,
-};
+use tiny_skia::{Color, FillRule, FilterQuality, Paint, Path, Pixmap, PixmapMut, PixmapPaint, Transform};
 
 const STREETS: &[u8] = include_bytes!("../../../assets/maps/streets.webp");
 const SATELLITE: &[u8] = include_bytes!("../../../assets/maps/satellite.webp");
@@ -24,7 +22,8 @@ pub fn picture_of(style: Style) -> Picture {
     match style {
         Style::Street => unpack(STREETS),
         Style::Satellite => unpack(SATELLITE),
-        Style::Night | Style::Designed(_) => {
+        Style::Designed(look) => unpack(look.small_picture),
+        Style::Night => {
             let site = Site { canvas: canvas(), style, tiles: Vec::new(), finish: Finish::PictureWithOutlines };
             draw(&Ground::new(site, &[]))
         }
@@ -40,7 +39,7 @@ pub fn canvas() -> Canvas {
 pub fn draw(ground: &Ground) -> Picture {
     let canvas = &ground.site.canvas;
     let [width, height] = canvas.pixels();
-    let mut bytes = ground.paint(None, None);
+    let mut bytes = ground.paint(None, None).ground;
     let mut large = PixmapMut::from_bytes(&mut bytes, width, height).expect("a small map has a size");
     let mut camera = Camera::new(canvas.view.center, canvas.view.zoom);
     camera.set_size(canvas.size);
@@ -65,26 +64,9 @@ fn write(picture: &mut PixmapMut, letters: &Lettering, name: &str, [x, y]: [f32;
     };
     let Some(left) = left_edge_of_a_name([x, y], [width, size], [picture.width(), picture.height()]) else { return };
     let words = words.transform(Transform::from_translate(left, 0.0)).expect("a name that fits the picture");
-    match letters.stands_out {
-        StandsOut::ByItsShadow => {
-            let [right, down] = SHADOW_FALLS_BY.map(|v| v * PIXELS_TO_A_POINT);
-            fill(picture, &words, letters.around, Transform::from_translate(right, down));
-        }
-        StandsOut::ByItsOutline => {
-            let on_both_sides = 2.0 * WIDTH_OF_AN_OUTLINE * PIXELS_TO_A_POINT;
-            outline(picture, &words, letters.around, on_both_sides);
-        }
-        StandsOut::OnAPlate { edge, padding, .. } => {
-            let padding = padding * PIXELS_TO_A_POINT;
-            let half = size * 0.65;
-            let plate = Rect::from_xywh(left - padding, y - half, width + 2.0 * padding, 2.0 * half);
-            let plate = tiny_skia::PathBuilder::from_rect(plate.expect("a plate has a size"));
-            if let Edge::Line(color) | Edge::DrawnWithABrush(color) = edge {
-                outline(picture, &plate, color, 2.0 * PIXELS_TO_A_POINT);
-            }
-            fill(picture, &plate, letters.around, Transform::identity());
-        }
-    }
+    assert!(letters.stands_out == StandsOut::ByItsShadow, "a map like a design brings its own small picture");
+    let [right, down] = SHADOW_FALLS_BY.map(|v| v * PIXELS_TO_A_POINT);
+    fill(picture, &words, letters.around, Transform::from_translate(right, down));
     fill(picture, &words, letters.ink, Transform::identity());
 }
 
@@ -104,11 +86,6 @@ fn paint(Rgb([r, g, b]): Rgb) -> Paint<'static> {
 
 fn fill(picture: &mut PixmapMut, path: &Path, color: Rgb, moved: Transform) {
     picture.fill_path(path, &paint(color), FillRule::Winding, moved, None);
-}
-
-fn outline(picture: &mut PixmapMut, path: &Path, color: Rgb, width: f32) {
-    let stroke = Stroke { width, line_join: LineJoin::Round, ..Stroke::default() };
-    picture.stroke_path(path, &paint(color), &stroke, Transform::identity(), None);
 }
 
 #[cfg(test)]

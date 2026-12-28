@@ -16,6 +16,7 @@ pub struct Camera {
     pub view: View,
     pub base: View,
     pub size: [f32; 2],
+    pub turns_around_the_world: f64,
     deepest: f64,
     pub offset: Live<[f32; 2]>,
     pub scale: Live<f32>,
@@ -35,6 +36,7 @@ impl Camera {
             view,
             base: view,
             size: [0.0; 2],
+            turns_around_the_world: 0.0,
             deepest,
             offset,
             scale,
@@ -156,6 +158,7 @@ impl Camera {
     pub fn rebase(&mut self, base: View) -> f64 {
         let turns_around_the_world = self.view.center[0].floor();
         self.view.center[0] -= turns_around_the_world;
+        self.turns_around_the_world += turns_around_the_world;
         if let Some(Motion::Approach(to)) = &mut self.motion {
             to.center[0] -= turns_around_the_world;
         }

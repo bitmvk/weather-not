@@ -1,9 +1,9 @@
-use super::ground::Finish;
 use super::land::DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
 use super::look::{Lens, Lettering, Look, StandsOut};
 use super::tiles::Source;
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, WHITE, rgb};
+use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Style {
@@ -26,7 +26,8 @@ const fn letters_with_a_shadow(ink: Rgb, around: Rgb) -> Lettering {
     Lettering { ink, around, font, times_the_size: 1.0, heaviest: 900.0, stands_out }
 }
 
-const LEAST_ZOOM_WHERE_A_DESIGN_SHOWS_STREETS: f64 = 60_000.0;
+const LEAST_ZOOM_WHERE_A_DESIGN_KNOWS_STREETS: f64 = 40_000.0;
+pub const ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR: Range<f64> = 60_000.0..110_000.0;
 const DEEPEST_ZOOM_OF_STREETS: f64 = 2_000_000.0;
 const DEEPEST_ZOOM_OF_PHOTOS: f64 = 1_000_000.0;
 
@@ -36,7 +37,14 @@ impl Style {
             Style::Night => None,
             Style::Street => Some(Source::Streets),
             Style::Satellite => Some(Source::Photos),
-            Style::Designed(_) => (zoom >= LEAST_ZOOM_WHERE_A_DESIGN_SHOWS_STREETS).then_some(Source::Streets),
+            Style::Designed(_) => (zoom >= self.least_zoom_with_tiles()).then_some(Source::Streets),
+        }
+    }
+
+    pub fn least_zoom_with_tiles(self) -> f64 {
+        match self {
+            Style::Night | Style::Street | Style::Satellite => 0.0,
+            Style::Designed(_) => LEAST_ZOOM_WHERE_A_DESIGN_KNOWS_STREETS,
         }
     }
 
@@ -50,13 +58,9 @@ impl Style {
 
     pub fn lens(self) -> Option<&'static Lens> {
         match self {
-            Style::Designed(look) => look.lens,
+            Style::Designed(look) => Some(&look.lens),
             Style::Night | Style::Street | Style::Satellite => None,
         }
-    }
-
-    pub fn finish_on_screen(self, picture: Finish) -> Finish {
-        if self.lens().is_some() { Finish::FactsForALens } else { picture }
     }
 
     pub fn is_light(self) -> bool {

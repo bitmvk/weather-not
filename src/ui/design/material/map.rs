@@ -1,6 +1,7 @@
-use crate::map::look::{Drawing, Lettering, Look, Paint, StandsOut, Terrain, part, width_of_a_line};
+use crate::map::look::{HOW_FACTS_ARE_WRITTEN, Lens, Lettering, Look, StandsOut};
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, rgb};
+use crate::ui::shader::Source;
 
 struct Tones {
     deep_sea: Rgb,
@@ -12,6 +13,22 @@ struct Tones {
     road: Rgb,
     main_road: Rgb,
     line: Rgb,
+}
+
+impl Tones {
+    const fn named(&self) -> [(&'static str, Rgb); 9] {
+        [
+            ("DEEP_SEA", self.deep_sea),
+            ("SEA", self.sea),
+            ("SHALLOWS", self.shallows),
+            ("PLAIN_LAND", self.land),
+            ("GREENERY", self.green),
+            ("BUILT", self.built),
+            ("ROAD", self.road),
+            ("MAIN_ROAD", self.main_road),
+            ("LINE", self.line),
+        ]
+    }
 }
 
 const LIGHT_TONES: Tones = Tones {
@@ -44,8 +61,8 @@ pub static LIGHT: Look = Look {
     water: LIGHT_TONES.sea,
     space_past_the_poles: LIGHT_TONES.deep_sea,
     lettering: lettering(rgb(0x1D1B26), rgb(0xFFFFFF)),
-    draw: |terrain| draw(terrain, &LIGHT_TONES),
-    lens: None,
+    lens: Lens { source: &SOURCE, colors: &LIGHT_TONES.named(), numbers: &[], textures: None },
+    small_picture: include_bytes!("../../../../assets/maps/material.webp"),
 };
 
 pub static DARK: Look = Look {
@@ -54,8 +71,8 @@ pub static DARK: Look = Look {
     water: DARK_TONES.sea,
     space_past_the_poles: DARK_TONES.deep_sea,
     lettering: lettering(rgb(0xECE6F5), rgb(0x14131C)),
-    draw: |terrain| draw(terrain, &DARK_TONES),
-    lens: None,
+    lens: Lens { source: &SOURCE, colors: &DARK_TONES.named(), numbers: &[], textures: None },
+    small_picture: include_bytes!("../../../../assets/maps/material-dark.webp"),
 };
 
 const fn lettering(ink: Rgb, around: Rgb) -> Lettering {
@@ -63,36 +80,5 @@ const fn lettering(ink: Rgb, around: Rgb) -> Lettering {
     Lettering { ink, around, font, times_the_size: 1.04, heaviest: 700.0, stands_out }
 }
 
-fn draw(terrain: &Terrain, tones: &Tones) -> Drawing {
-    const SEA_STARTS: f32 = -26.0;
-    const SHALLOWS_START: f32 = -9.0;
-    let scale = terrain.pixels_per_point;
-    let (is_close, streets) = (terrain.is_close(), terrain.streets.as_ref());
-    let inland = terrain.points_inland();
-    let rounded = inland.blurred(if is_close { 0.6 } else { 1.7 } * scale);
-    let depths = inland.blurred(7.0 * scale);
-    Drawing::pixel_by_pixel(terrain, |x, y| {
-        let here = terrain.pixel(x, y);
-        let far_inland = rounded.at(x as f32, y as f32);
-        let is_land = (far_inland * scale + 0.5).clamp(0.0, 1.0);
-        let mut ground = tones.land;
-        let mut over = Paint::NONE;
-        if let Some(streets) = streets {
-            ground = ground.mix(tones.built, part(&streets.built, here)).mix(tones.green, part(&streets.green, here));
-            over = over.under(tones.road, part(&streets.small, here) * 0.8);
-            over = over.under(tones.road, part(&streets.side, here));
-            over = over.under(tones.main_road, part(&streets.main, here) * 0.75);
-            over = over.under(tones.main_road, part(&streets.motorway, here)).times(is_land);
-        } else {
-            over = over.under(tones.line, width_of_a_line(far_inland, 0.35, scale) * 0.5);
-        }
-        over = over.under(tones.line, part(&terrain.borders, here) * 0.8);
-        if is_land < 1.0 {
-            let depth = depths.at(x as f32, y as f32);
-            let is_past = |start: f32| ((depth - start) * scale + 0.5).clamp(0.0, 1.0);
-            let sea = tones.deep_sea.mix(tones.sea, is_past(SEA_STARTS)).mix(tones.shallows, is_past(SHALLOWS_START));
-            ground = sea.mix(ground, is_land);
-        }
-        (ground, over)
-    })
-}
+static SOURCE: Source =
+    Source::new(concat!(include_str!("../../map/lens.wgsl"), include_str!("map.wgsl")), &HOW_FACTS_ARE_WRITTEN);

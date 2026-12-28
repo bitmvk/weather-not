@@ -4,35 +4,74 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 SMALL_PICTURES = ROOT / "assets/designs"
-SMALL_MAPS_FROM_THE_NETWORK = ROOT / "assets/maps"
+SMALL_MAPS = ROOT / "assets/maps"
 APP = ROOT / "target/debug/weather-not"
-WINDOW = "360x640"
-SIZE = (360, 450)
+PIXELS_TO_A_POINT = 2
 PARTS_OF_A_PICTURE = (8, 10)
 MOST_A_PART_DIFFERS_BETWEEN_TWO_GRAPHICS_CHIPS = 4
 
 
-def scene(name: str) -> str:
+@dataclass(frozen=True)
+class Kind:
+    folder: Path
+    scene: str
+    window: tuple[int, int]
+    size: tuple[int, int]
+    part_shown: Callable[[Image.Image], Image.Image]
+    from_the_network: frozenset[str] = frozenset()
+
+    def files(self) -> list[Path]:
+        return sorted(file for file in self.folder.glob("*.webp") if file.stem not in self.from_the_network)
+
+
+def top_of_the_page(page: Image.Image) -> Image.Image:
+    width, height = SIZE_OF_A_DESIGN
+    return page.crop((0, 0, page.width, page.width * height // width))
+
+
+def middle_of_the_page(page: Image.Image) -> Image.Image:
+    width, height = (points * PIXELS_TO_A_POINT for points in SIZE_OF_A_MAP)
+    left, top = (page.width - width) // 2, (page.height - height) // 2
+    return page.crop((left, top, left + width, top + height))
+
+
+SIZE_OF_A_DESIGN = (360, 450)
+SIZE_OF_A_MAP = (280, 350)
+SO_LARGE_THAT_NO_BUTTON_COVERS_THE_MIDDLE = (1000, 1000)
+DESIGNS = Kind(SMALL_PICTURES, "small-picture", (360, 640), SIZE_OF_A_DESIGN, top_of_the_page)
+MAPS = Kind(
+    SMALL_MAPS,
+    "small-map",
+    SO_LARGE_THAT_NO_BUTTON_COVERS_THE_MIDDLE,
+    SIZE_OF_A_MAP,
+    middle_of_the_page,
+    from_the_network=frozenset({"streets", "satellite"}),
+)
+
+
+def scene(name: str, kind: Kind) -> str:
     design = name.removesuffix("-dark")
-    return f"{design}-small-picture{name.removeprefix(design)}"
+    return f"{design}-{kind.scene}{name.removeprefix(design)}"
 
 
-def home_screen(name: str) -> Image.Image:
+def on_the_screen(name: str, kind: Kind) -> Image.Image:
     with tempfile.TemporaryDirectory() as folder_without_settings:
-        picture = Path(folder_without_settings) / "home.png"
-        command = [str(APP), "--scene", scene(name), "--snap", str(picture), "--size", WINDOW, "--scale", "2", "--settle"]
+        picture = Path(folder_without_settings) / "page.png"
+        window = "x".join(map(str, kind.window))
+        look = ["--size", window, "--scale", str(PIXELS_TO_A_POINT), "--settle"]
+        command = [str(APP), "--scene", scene(name, kind), "--snap", str(picture), *look]
         subprocess.run(command, env=os.environ | {"TMPDIR": folder_without_settings}, check=True, capture_output=True)
-        home = Image.open(picture).convert("RGB")
-    width, height = SIZE
-    return home.crop((0, 0, home.width, home.width * height // width)).resize(SIZE, Image.Resampling.LANCZOS)
+        page = Image.open(picture).convert("RGB")
+    return kind.part_shown(page).resize(kind.size, Image.Resampling.LANCZOS)
 
 
 def as_shipped(picture: Image.Image) -> bytes:
@@ -43,9 +82,10 @@ def as_shipped(picture: Image.Image) -> bytes:
 
 def drawn_now() -> Iterator[tuple[Path, bytes]]:
     subprocess.run(["cargo", "build", "--bin", APP.name], cwd=ROOT, check=True)
-    files = sorted(SMALL_PICTURES.glob("*.webp"))
+    files = [(file, kind) for kind in (DESIGNS, MAPS) for file in kind.files()]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        yield from zip(files, pool.map(lambda file: as_shipped(home_screen(file.stem)), files), strict=True)
+        pictures = pool.map(lambda each: as_shipped(on_the_screen(each[0].stem, each[1])), files)
+        yield from zip((file for file, _ in files), pictures, strict=True)
 
 
 def most_a_part_differs(one: bytes, other: bytes) -> int:
@@ -55,7 +95,7 @@ def most_a_part_differs(one: bytes, other: bytes) -> int:
 
 
 def out_of_date() -> list[str]:
-    differences = [(file.name, most_a_part_differs(file.read_bytes(), now)) for file, now in drawn_now()]
+    differences = [(str(file.relative_to(ROOT)), most_a_part_differs(file.read_bytes(), now)) for file, now in drawn_now()]
     return [
         f"{name}: a part differs by {difference} of 255"
         for name, difference in differences
@@ -73,7 +113,7 @@ def draw_the_small_maps_from_the_network() -> None:
         draw = ["cargo", "run", "--example", "map", "--", "--small-pictures", folder]
         subprocess.run(draw, cwd=ROOT, check=True)
         for drawn in sorted(Path(folder).glob("*.ppm")):
-            file = SMALL_MAPS_FROM_THE_NETWORK / f"{drawn.stem}.webp"
+            file = SMALL_MAPS / f"{drawn.stem}.webp"
             file.write_bytes(as_shipped(Image.open(drawn)))
             print(file.name, file.stat().st_size)
 
@@ -91,7 +131,7 @@ def main() -> None:
         return
     for file, now in drawn_now():
         file.write_bytes(now)
-        print(file.name, len(now))
+        print(file.relative_to(ROOT), len(now))
 
 
 if __name__ == "__main__":

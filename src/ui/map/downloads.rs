@@ -1,6 +1,6 @@
 use super::Choice;
 use super::painter::ATLAS_CANVAS;
-use crate::map::world::Canvas;
+use crate::map::world::{Canvas, View};
 use crate::map::{Element, Fetched, Fields, Index, PieceId, Pieces, Style, Tile, TileId, Tiles, fetch_pieces};
 use crate::net::Error;
 use crate::ui::app::State;
@@ -35,6 +35,11 @@ impl Stock {
         Stock { pieces: Pieces::sample(&index), index, listed_at: Some(now), ..Stock::default() }
     }
 
+    pub fn sample_without_any_weather(now: UnixSeconds) -> Stock {
+        let index = Index::sample(now);
+        Stock { pieces: Pieces::sample_without_any_weather(&index), ..Stock::sample(now) }
+    }
+
     pub fn awaits_a_download(&self) -> bool {
         let OnTheWay { list, pieces, tiles } = &self.on_the_way;
         *list || !pieces.is_empty() || !tiles.is_empty()
@@ -47,9 +52,24 @@ impl Stock {
 }
 
 impl super::Map {
+    fn view_from_further_away(&self, style: Style) -> View {
+        const TIMES_FURTHER_AWAY: f64 = 4.0;
+        let View { center, zoom } = self.camera.view;
+        let furthest = style.least_zoom_with_tiles().min(zoom);
+        View { center, zoom: (zoom / TIMES_FURTHER_AWAY).max(furthest) }
+    }
+
     pub(super) fn tiles_wanted(&self, style: Style) -> Vec<TileId> {
-        let mut wanted = TileId::covering(style, &self.canvas_for_the_view());
-        wanted.extend(TileId::covering(style, &ATLAS_CANVAS));
+        let screen = self.camera.screen();
+        let from_further_away = Canvas { view: self.view_from_further_away(style), ..screen };
+        let mut wanted = Vec::new();
+        for canvas in [self.canvas_for_the_view(), from_further_away, ATLAS_CANVAS] {
+            for id in TileId::covering(style, &canvas) {
+                if !wanted.contains(&id) {
+                    wanted.push(id);
+                }
+            }
+        }
         wanted
     }
 
@@ -156,6 +176,15 @@ impl State {
         }
     }
 
+    fn take_in_a_tile(&mut self, id: TileId, tile: Result<Tile, Error>, tx: &mut Tx) {
+        self.map.take_in(id, tile, self.map_style());
+        if self.tend_map() || self.map.failed.is_some() {
+            tx.retained_only(self.map.region.token());
+        } else {
+            tx.live_only();
+        }
+    }
+
     pub(super) fn ask_for_tiles(&mut self, style: Style) {
         for id in self.map.tiles_wanted(style) {
             let stock = &self.map.stock;
@@ -165,10 +194,12 @@ impl State {
             if stock.tiles.contains(id) || stock.on_the_way.tiles.contains(&id) {
                 continue;
             }
-            let has_started = self.in_background_for_the_map(
+            let has_started = self.in_background(
                 "map tile",
                 move || id.fetch(),
-                move |s, tile, _| s.map.take_in(id, tile, s.map_style()),
+                move |s, tile, tx| {
+                    s.take_in_a_tile(id, tile, tx);
+                },
             );
             if !has_started {
                 break;

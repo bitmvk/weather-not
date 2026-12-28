@@ -80,7 +80,7 @@ fn paint_now_and_tomorrow(folder: &str, index: &Index, ground: &Ground, kind: Ki
         let unpack = |packed| fields.unpack(packed).map_err(|error| error.why).expect("weather that can be read");
         let moments: Vec<_> = packed.iter().map(unpack).collect();
         let unpacked = started.elapsed();
-        let picture = ground.paint(Some((kind, &moments.iter().collect::<Vec<_>>())), None);
+        let picture = ground.paint(Some((kind, &moments.iter().collect::<Vec<_>>())), None).ground;
         let (unpacking, painting) = (unpacked - fetched, started.elapsed() - unpacked);
         println!(
             "  {kind:?} {name}: {count} pieces of {kilobytes} KB in {fetched:?}, unpacked in {unpacking:?}, painted in {painting:?}"

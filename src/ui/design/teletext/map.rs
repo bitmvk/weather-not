@@ -1,7 +1,8 @@
 use super::{BLACK, BLUE, CYAN, GREEN, YELLOW};
-use crate::map::look::{Cell, Drawing, Edge, Grid, Lettering, Look, Paint, StandsOut, Terrain};
+use crate::map::look::{Edge, HOW_FACTS_ARE_WRITTEN, Lens, Lettering, Look, StandsOut};
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, WHITE, rgb};
+use crate::ui::shader::Source;
 
 pub static LOOK: Look = Look {
     is_light: false,
@@ -16,62 +17,23 @@ pub static LOOK: Look = Look {
         heaviest: 400.0,
         stands_out: StandsOut::OnAPlate { edge: Edge::None, corner: 0.0, padding: 2.0, is_lifted: false },
     },
-    draw,
-    lens: None,
+    lens: Lens {
+        source: &SOURCE,
+        colors: &[
+            ("BLACK", BLACK),
+            ("WHITE", WHITE),
+            ("GREEN_BLOCK", GREEN),
+            ("BLUE", BLUE),
+            ("CYAN", CYAN),
+            ("YELLOW", YELLOW),
+        ],
+        numbers: &[],
+        textures: None,
+    },
+    small_picture: include_bytes!("../../../../assets/maps/teletext.webp"),
 };
 
 const BLACK_WITH_GREEN_POINTS_FROM_AFAR: Rgb = rgb(0x001B00);
-const BLOCK: [i64; 2] = [9, 10];
 
-#[derive(Clone, Copy)]
-struct Block {
-    ground: Rgb,
-    ink: Rgb,
-    strength: f32,
-    pixels_around_it: i64,
-}
-
-impl Block {
-    const EMPTY: Block = Block { ground: BLACK, ink: BLACK, strength: 0.0, pixels_around_it: 0 };
-
-    const fn full(ink: Rgb) -> Block {
-        Block { ink, strength: 1.0, pixels_around_it: 1, ..Block::EMPTY }
-    }
-
-    const fn smaller(ink: Rgb) -> Block {
-        Block { pixels_around_it: 2, ..Block::full(ink) }
-    }
-
-    const fn point(ink: Rgb) -> Block {
-        Block { pixels_around_it: 3, ..Block::full(ink) }
-    }
-
-    const fn flooded(ground: Rgb) -> Block {
-        Block { ground, ..Block::EMPTY }
-    }
-}
-
-fn draw(terrain: &Terrain) -> Drawing {
-    let grid = Grid::of(terrain, BLOCK);
-    let has = |mask: &[u8], cell: Cell, least: f32| terrain.mean(mask, cell.corner, BLOCK) > least;
-    let is_land = grid.fill(false, |cell| has(&terrain.land, cell, 0.5));
-    let is_at_a_coast = |cell: Cell| grid.beside(cell).any(|other| is_land[other.index] != is_land[cell.index]);
-    let blocks = grid.fill(Block::EMPTY, |cell| match (&terrain.streets, is_land[cell.index]) {
-        (None, false) => Block::EMPTY,
-        (None, true) if is_at_a_coast(cell) => Block::full(GREEN),
-        (None, true) if has(&terrain.borders, cell, 0.07) => Block::smaller(WHITE),
-        (None, true) => Block { strength: 0.75, ..Block::point(GREEN) },
-        (Some(_), false) => Block::flooded(BLUE),
-        (Some(streets), true) if has(&streets.motorway, cell, 0.2) => Block::full(YELLOW),
-        (Some(streets), true) if has(&streets.main, cell, 0.2) => Block::smaller(WHITE),
-        (Some(streets), true) if has(&streets.side, cell, 0.22) => Block::point(CYAN),
-        (Some(streets), true) if has(&streets.green, cell, 0.5) => Block::point(GREEN),
-        (Some(_), true) => Block::EMPTY,
-    });
-    Drawing::pixel_by_pixel(terrain, |x, y| {
-        let (index, inside) = grid.cell_under(x, y);
-        let Block { ground, ink, strength, pixels_around_it } = blocks[index];
-        let is_inked = (0..2).all(|i| (pixels_around_it..BLOCK[i] - pixels_around_it).contains(&inside[i]));
-        (ground, if is_inked { Paint { color: ink, cover: strength } } else { Paint::NONE })
-    })
-}
+static SOURCE: Source =
+    Source::new(concat!(include_str!("../../map/lens.wgsl"), include_str!("map.wgsl")), &HOW_FACTS_ARE_WRITTEN);

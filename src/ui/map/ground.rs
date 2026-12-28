@@ -1,6 +1,7 @@
-use super::board::{Square, nearest_zoom_that_is_drawn};
+use super::board::{Prints, Square, nearest_zoom_that_is_drawn};
 use super::camera::Camera;
 use super::grid::Grid;
+use super::lens::WIDTH_OF_A_HALF;
 use super::marks::{Inks, dot, pinned, write};
 use super::names::Signpost;
 use super::page::Layout;
@@ -11,7 +12,7 @@ use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Point};
 use crate::map::{Kind, Layer, Number};
 use crate::ui::app::State;
 use crate::units::Units;
-use rune::{El, LiveShape, canvas, canvas_live, el};
+use rune::{El, LiveShape, Pixels, canvas, canvas_live, el};
 
 fn in_words(number: Number, units: Units) -> String {
     match number {
@@ -39,7 +40,10 @@ pub fn view(s: &State, layout: &Layout) -> El {
     };
     let below_the_overlays = match shown.scene.style.lens() {
         Some(lens) => ground.seen_through(lens),
-        None => ground.pictures(),
+        None => {
+            let everything = 1.0;
+            ground.moves_with_the_camera("ground").children(ground.pictures(everything, |prints| Some(&prints.ground)))
+        }
     };
     let overlays = ground
         .moves_with_the_camera("overlays")
@@ -75,55 +79,62 @@ impl Ground<'_> {
     }
 
     fn seen_through(&self, lens: &'static Lens) -> El {
-        let Map { dots, picture, atlas, .. } = &self.s.map;
+        let Map { eyepiece, picture, atlas, camera, .. } = &self.s.map;
         let space = self.shown.scene.style.space_past_the_poles();
-        let shader = dots.seen_through(lens, space);
+        let shader = eyepiece.seen_through(lens, space);
         let shader = shader.texture(&picture.weather_for_a_lens).texture(&atlas.weather_for_a_lens);
-        self.layout.sheet().key("lens").child(self.pictures()).shader(shader)
-    }
-
-    fn pictures(&self) -> El {
-        self.moves_with_the_camera("ground").child(self.atlas()).children(self.squares())
-    }
-
-    fn squares(&self) -> [El; 2] {
-        let camera = self.camera();
-        let square = |square: &Square| {
-            let Canvas { view, size, .. } = square.site.canvas;
-            let [left, top] = std::array::from_fn(|i| {
-                let middle = (view.center[i] - camera.base.center[i]) * camera.base.zoom;
-                (middle - f64::from(size[i]) / 2.0 * camera.base.zoom / view.zoom) as f32 + camera.size[i] / 2.0
-            });
-            let [width, height] = square.site.canvas.at_zoom(camera.base.zoom).size;
-            let [x, y] = view.center;
-            let place = el().key(format!("square {x} {y} {}", view.zoom)).absolute(left, top).size(width, height);
-            place.pixels(&square.pixels)
+        let of_its_own = lens.textures.map_or_else(Vec::new, |textures| textures().to_vec());
+        let shader = of_its_own.iter().fold(shader, |shader, texture| shader.texture(texture));
+        let [width, height] = [self.layout.width * WIDTH_OF_A_HALF, self.layout.height];
+        let half = |name: &str, left: f32, children: Vec<El>| {
+            let moves_with_the_camera = el()
+                .absolute(0.0, 0.0)
+                .size(width, height)
+                .origin(0.0, 0.0)
+                .live_scale(&camera.scale)
+                .live_offset(&eyepiece.offset_of_a_half);
+            let half = el().key(name.to_owned()).absolute(left, 0.0).size(width, height).clip_rounded(0.0);
+            half.child(moves_with_the_camera.children(children))
         };
-        let map = &self.s.map;
+        let land = self.pictures(WIDTH_OF_A_HALF, |prints| Some(&prints.ground));
+        let streets = self.pictures(WIDTH_OF_A_HALF, |prints| prints.streets.as_ref());
+        let both = self.layout.sheet().child(half("land", 0.0, land)).child(half("streets", width, streets));
+        self.layout.sheet().key("lens").child(both).shader(shader)
+    }
+
+    fn pictures(&self, times_the_width: f32, print: impl Fn(&Prints) -> Option<&Pixels>) -> Vec<El> {
+        let Map { camera, picture, atlas, .. } = &self.s.map;
         let on_top = nearest_zoom_that_is_drawn(camera.view.zoom);
-        let (top, beneath): (Vec<&Square>, Vec<&Square>) =
-            map.picture.board.furthest_zoom_first(on_top).partition(|square| square.site.canvas.view.zoom == on_top);
-        map.zoom_of_the_squares_on_top.set(on_top);
-        let sheet = |name: &str, squares: Vec<&Square>| {
-            self.layout.sheet().key(name.to_owned()).children(squares.into_iter().map(square))
-        };
-        let beneath = sheet("squares beneath", beneath).live_opacity(&map.opacity_of_the_squares_beneath);
-        [beneath, sheet("picture", top)]
+        let world = atlas.board.find(ATLAS_CANVAS.view);
+        let copies = world.into_iter().flat_map(|world| EVERY_COPY_IN_REACH.map(|turn| (world, turn)));
+        let squares = picture.board.from_the_lowest(on_top).map(|square| (square, 0.0));
+        let from_the_lowest = copies.chain(squares);
+        from_the_lowest.flat_map(|(square, turn)| self.square(square, turn, times_the_width, &print)).collect()
     }
 
-    fn atlas(&self) -> El {
-        let atlas = &self.s.map.atlas;
-        let base = self.camera().base;
-        let side = base.zoom as f32;
-        let [left, top] = [0, 1].map(|i| (-base.center[i] * base.zoom) as f32);
-        let copy = |turn: f64, square: &Square| {
-            let left = left + self.layout.width / 2.0 + turn as f32 * side;
-            el().absolute(left, top + self.layout.height / 2.0).size(side, side).pixels(&square.pixels)
+    fn square(
+        &self,
+        square: &Square,
+        turn: f64,
+        times_the_width: f32,
+        print: &impl Fn(&Prints) -> Option<&Pixels>,
+    ) -> Vec<El> {
+        let camera = self.camera();
+        let Canvas { view, size, .. } = square.site.canvas;
+        let [left, top] = std::array::from_fn(|i| {
+            let turned = if i == 0 { turn } else { 0.0 };
+            let middle = (view.center[i] + turned - camera.base.center[i]) * camera.base.zoom;
+            (middle - f64::from(size[i]) / 2.0 * camera.base.zoom / view.zoom) as f32 + camera.size[i] / 2.0
+        });
+        let [width, height] = square.site.canvas.at_zoom(camera.base.zoom).size;
+        let [x, y] = view.center;
+        let put_up = |name: &str, pixels: &Pixels| {
+            let place = el().key(format!("{name} {x} {y} {} {turn}", view.zoom));
+            place.absolute(left * times_the_width, top).size(width * times_the_width, height).pixels(pixels)
         };
-        let world = atlas.board.find(ATLAS_CANVAS.view);
-        let copies = world.map(|world| EVERY_COPY_IN_REACH.map(|turn| copy(turn, world)));
-        let sheet = self.layout.sheet().key("atlas").live_opacity(&self.s.map.atlas_opacity);
-        sheet.children(copies.into_iter().flatten())
+        let before = square.prints_from_before.as_ref().and_then(print).map(|pixels| put_up("square before", pixels));
+        let now = print(&square.prints).map(|pixels| put_up("square", pixels).live_opacity(&square.opacity));
+        before.into_iter().chain(now).collect()
     }
 
     fn grid(&self) -> El {

@@ -247,6 +247,7 @@ fn town(tags: &Tags, at: [f32; 2]) -> Option<TownOnTile> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::look::{Borders, PixelsToALine};
     use crate::map::tiles::Source;
     use crate::map::world::{Canvas, View};
     use tiny_skia::Pixmap;
@@ -314,16 +315,26 @@ mod tests {
         let tile = StreetTile::sample_with_water_in_the_east_and_a_road_down_the_west();
         let north_west_quarter = TileId { source: Source::Streets, depth: 1, x: 0, y: 0 };
         let canvas = Canvas { view: View { center: [0.5; 2], zoom: 100.0 }, size: [100.0; 2], scale: 1.0 };
-        let (mut land, mut borders) = (vec![255; 100 * 100], vec![200; 100 * 100]);
+        const NEAR: f32 = 3.0;
+        let near_everywhere = || {
+            let mut pixels = PixelsToALine::nowhere_near([100, 100], 5.0);
+            pixels.values_mut().fill(NEAR);
+            pixels
+        };
+        let mut land = vec![255; 100 * 100];
+        let mut borders = Borders { recognised: near_everywhere(), disputed: near_everywhere() };
         let streets = Streets::on(&canvas, &[(north_west_quarter, &tile)], &mut land, &mut borders);
         let at = |mask: &[u8], x: usize, y: usize| mask[y * 100 + x];
         let (west_of_the_tile, its_road, its_water) = ((5, 25), (12, 25), (40, 25));
         let outside = [(75, 25), (25, 75), (75, 75)];
         assert_eq!([west_of_the_tile, its_road, its_water].map(|(x, y)| at(&land, x, y)), [255, 255, 0]);
         assert!(at(&streets.main, its_road.0, its_road.1) > 0 && at(&streets.main, its_water.0, its_water.1) == 0);
-        assert_eq!(at(&borders, its_water.0, its_water.1), 0, "the tile has no border here");
+        let to_a_border =
+            |(x, y): (usize, usize)| [&borders.recognised, &borders.disputed].map(|to| to.at(y * 100 + x));
+        assert_eq!(to_a_border(its_water), [PixelsToALine::OUT_OF_REACH; 2], "the tile has no border here");
         for (x, y) in outside {
-            assert_eq!((at(&land, x, y), at(&borders, x, y), at(&streets.main, x, y)), (255, 200, 0), "{x} {y}");
+            assert_eq!((at(&land, x, y), at(&streets.main, x, y)), (255, 0), "{x} {y}");
+            assert_eq!(to_a_border((x, y)), [NEAR; 2], "{x} {y}");
         }
     }
 }

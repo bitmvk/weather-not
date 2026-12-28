@@ -86,6 +86,7 @@ pub fn drawn_in_the_background(draw: impl FnOnce() -> Picture + Send + 'static) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::look::Look;
     use crate::ui::design::DESIGNS;
     use std::collections::HashSet;
 
@@ -94,6 +95,18 @@ mod tests {
         for (design, is_dark) in DESIGNS.iter().flat_map(|design| [(design, false), (design, true)]) {
             let picture = webp::unpack(design.small_picture.file(is_dark)).unwrap();
             assert_eq!(picture.width as f32 / picture.height as f32, WIDTH_BY_HEIGHT, "{} {is_dark}", design.id);
+        }
+    }
+
+    #[test]
+    fn every_design_has_a_small_map_of_its_own_and_of_the_same_shape() {
+        let looks = DESIGNS.iter().flat_map(|design| design.map_by_day_and_by_night);
+        let mut design_of_a_file = std::collections::HashMap::new();
+        for look in looks {
+            let picture = webp::unpack(look.small_picture).unwrap();
+            assert_eq!(picture.width as f32 / picture.height as f32, WIDTH_BY_HEIGHT);
+            let first: &Look = design_of_a_file.entry(look.small_picture).or_insert(look);
+            assert!(first == look, "two maps have the same small picture: {:?}", look.lettering);
         }
     }
 

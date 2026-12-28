@@ -105,6 +105,15 @@ macro_rules! scenes_of_a_design {
     };
 }
 
+macro_rules! small_pictures {
+    ($design:literal $looks:ident) => {
+        $looks! { $design:
+            "-small-picture" => rain_in_clean_words,
+            "-small-map" => only_land_and_sea_and_names,
+        }
+    };
+}
+
 macro_rules! live_maps {
     ($design:literal $looks:ident) => {
         $looks! { $design:
@@ -318,15 +327,15 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
 ];
 
 pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
-    in_light_and_dark! { "classic": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "teletext": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "pixel": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "material": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "one-ui": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "ascii": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "split-flap": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "ink": "-small-picture" => rain_in_clean_words, },
-    in_light_and_dark! { "shadow-box": "-small-picture" => rain_in_clean_words, },
+    small_pictures!("classic" in_light_and_dark),
+    small_pictures!("teletext" in_light_and_dark),
+    small_pictures!("pixel" in_light_and_dark),
+    small_pictures!("material" in_light_and_dark),
+    small_pictures!("one-ui" in_light_and_dark),
+    small_pictures!("ascii" in_light_and_dark),
+    small_pictures!("split-flap" in_light_and_dark),
+    small_pictures!("ink" in_light_and_dark),
+    small_pictures!("shadow-box" in_light_and_dark),
     few_and_many_facts!("classic" in_light_and_dark),
     few_and_many_facts!("teletext" in_light_and_dark),
     few_and_many_facts!("pixel" in_light_and_dark),
@@ -575,6 +584,14 @@ fn live_map(s: &mut State, surface: Surface) {
     s.frozen = false;
     s.settings.map_surface = surface;
     s.open_map();
+}
+
+fn only_land_and_sea_and_names(s: &mut State) {
+    const SO_FAR_AWAY_THAT_ITS_MARK_IS_NOT_SEEN: [f64; 2] = [-36.85, 174.76];
+    rain(s, 2);
+    [s.settings.places[0].lat, s.settings.places[0].lon] = SO_FAR_AWAY_THAT_ITS_MARK_IS_NOT_SEEN;
+    (s.settings.map_layers.temps, s.settings.map_layers.tropical) = (false, false);
+    s.show_the_map_of_a_small_picture();
 }
 
 fn time(text: &str) -> i64 {

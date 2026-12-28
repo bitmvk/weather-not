@@ -32,11 +32,11 @@ use breeze::Breeze;
 use camera::Camera;
 use downloads::Stock;
 use gestures::Fingers;
-use lens::Dots;
+use lens::Eyepiece;
 use motion::Stopwatch;
 use names::NameGroup;
 use night::Night;
-use painter::Print;
+use painter::{Print, Shown};
 use rune::{Live, RetainedRegion, Tx};
 use std::cell::Cell;
 use std::sync::Arc;
@@ -68,9 +68,6 @@ pub struct Map {
     tape: Tape,
     picture: Print,
     atlas: Print,
-    atlas_opacity: Live<f32>,
-    opacity_of_the_squares_beneath: Live<f32>,
-    zoom_of_the_squares_on_top: Cell<f64>,
     names: [NameGroup; names::GROUPS],
     page_laid_out_for: Cell<Option<View>>,
     opacity_of_what_is_laid_out_for_a_view: Live<f32>,
@@ -80,8 +77,9 @@ pub struct Map {
     region: RetainedRegion,
     breeze: Breeze,
     breeze_stopwatch: Stopwatch,
+    stopwatch_of_new_squares: Stopwatch,
     night: Night,
-    dots: Dots,
+    eyepiece: Eyepiece,
     has_reduced_motion: Cell<bool>,
 }
 
@@ -100,9 +98,6 @@ impl Map {
             tape: Tape::default(),
             picture: Print::default(),
             atlas: Print::default(),
-            atlas_opacity: Live::new(0.0),
-            opacity_of_the_squares_beneath: Live::new(0.0),
-            zoom_of_the_squares_on_top: Cell::new(Camera::HOME_ZOOM),
             names: Default::default(),
             page_laid_out_for: Cell::new(None),
             opacity_of_what_is_laid_out_for_a_view: Live::new(1.0),
@@ -112,8 +107,9 @@ impl Map {
             region: RetainedRegion::new(),
             breeze: Breeze::default(),
             breeze_stopwatch: Stopwatch::default(),
+            stopwatch_of_new_squares: Stopwatch::default(),
             night: Night::default(),
-            dots: Dots::default(),
+            eyepiece: Eyepiece::default(),
             has_reduced_motion: Cell::new(false),
         }
     }
@@ -151,20 +147,27 @@ impl Map {
     }
 
     fn reveal_what_fits_the_view(&self) {
-        let opacity = |is_shown: bool| if is_shown { 1.0 } else { 0.0 };
-        let is_covered = self.is_covered_by_squares_on_top();
-        self.opacity_of_the_squares_beneath.snap(opacity(!is_covered));
-        self.atlas_opacity.snap(opacity(!is_covered && !self.is_covered_by_squares_beneath()));
         let is_laid_out = self.page_laid_out_for.get() == Some(self.camera.view);
-        self.opacity_of_what_is_laid_out_for_a_view.snap(opacity(is_laid_out));
+        self.opacity_of_what_is_laid_out_for_a_view.snap(if is_laid_out { 1.0 } else { 0.0 });
         names::fade(&self.names, self.camera.scale.get());
-        self.dots.follow(&self.camera, self.picture.shown.as_ref().map(|shown| &shown.scene.canvas));
+        self.eyepiece.follow(&self.camera, self.picture.shown.as_ref().map(|shown| &shown.scene.canvas));
+    }
+
+    fn has_new_squares(&self) -> bool {
+        self.picture.board.is_appearing() || self.atlas.board.is_appearing()
+    }
+
+    fn let_new_squares_appear(&mut self, clock: f64) {
+        const LONGEST_STEP: f64 = 0.05;
+        let passed = self.stopwatch_of_new_squares.lap(clock, LONGEST_STEP) as f32;
+        self.picture.board.appear(passed);
+        self.atlas.board.appear(passed);
     }
 
     fn blow(&mut self, choice: Choice, clock: f64) {
         const LONGEST_STEP: f64 = 0.05;
         let passed = self.breeze_stopwatch.lap(clock, LONGEST_STEP) as f32;
-        let flow = self.picture.shown.as_ref().and_then(|shown| shown.flow.as_ref());
+        let flow = self.picture.shown.as_ref().and_then(Shown::flow);
         let ink = choice.style.wind_streaks();
         match flow.filter(|_| choice.layers.has(Layer::Wind, self.kind.topic())) {
             None => self.breeze.clear(),
@@ -219,11 +222,14 @@ impl State {
         let choice = self.map_choice();
         self.map.camera.set_deepest_zoom(choice.style.deepest_zoom());
         let map = &self.map;
-        let is_settled = !map.fingers.are_zooming && !map.camera.is_moving() && map.camera.size[0] > 1.0;
-        if is_settled && map.failed.is_none() {
+        let can_ask = map.camera.size[0] > 1.0 && map.failed.is_none();
+        let is_settled = !map.fingers.are_zooming && !map.camera.is_moving();
+        if can_ask {
+            self.ask_for_tiles(choice.style);
+        }
+        if can_ask && is_settled {
             self.ask_for_list();
             self.ask_for_pieces(choice);
-            self.ask_for_tiles(choice.style);
         }
         let is_page_new = self.paint_map(choice);
         let map = &mut self.map;
@@ -240,13 +246,21 @@ impl State {
         let map = &self.map;
         let is_shown = self.pages.last() == Some(&Page::Map);
         let awaits_the_network = map.failed.is_none() && (map.atlas.is_awaited() || map.stock.awaits_a_download());
-        is_shown && (map.picture.is_awaited() || awaits_the_network)
+        is_shown && (map.picture.is_awaited() || map.has_new_squares() || awaits_the_network)
     }
 
     pub fn show_map(&mut self, kind: Kind) {
         self.map.kind = kind;
         self.map.stock = Stock::sample(self.now);
         self.open_map();
+    }
+
+    pub fn show_the_map_of_a_small_picture(&mut self) {
+        self.map.kind = Kind::Rain;
+        self.map.stock = Stock::sample_without_any_weather(self.now);
+        self.open_map();
+        self.map.camera.jump(small::canvas().view);
+        self.tend_map();
     }
 
     pub fn retry_map(&mut self) {
@@ -296,8 +310,9 @@ impl State {
         let is_moving = was_panning || map.tape.is_moving_by_itself();
         map.camera.advance(clock);
         map.blow(choice, clock);
+        map.let_new_squares_appear(clock);
         let is_blowing = !map.is_wind_standing(choice.layers) && !map.breeze.is_empty();
-        if is_blowing || is_moving {
+        if is_blowing || is_moving || map.has_new_squares() {
             tx.wake_at(clock);
         }
         if !is_moving {

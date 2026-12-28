@@ -1,0 +1,276 @@
+struct At {
+    p: vec2<f32>,
+    home: vec2<f32>,
+    grown: f32,
+};
+
+struct Colors {
+    under_the_weather: vec3<f32>,
+    over_the_weather: vec4<f32>,
+};
+
+struct Cover {
+    is_known: f32,
+    built: f32,
+    green: f32,
+};
+
+struct Streets {
+    small: f32,
+    side: f32,
+    main: f32,
+    motorway: f32,
+};
+
+struct Slope {
+    inland: f32,
+    steepness: vec2<f32>,
+};
+
+struct Cell {
+    index: vec2<f32>,
+    inside: vec2<f32>,
+    middle: vec2<f32>,
+    size: vec2<f32>,
+};
+
+const WIDTH_OF_A_HALF: f32 = 0.5;
+const LAND: f32 = 0.0;
+const STREETS: f32 = 1.0;
+
+fn fact_at(p: vec2<f32>, half: f32) -> vec4<f32> {
+    let texel = 1.0 / u_rune.pixel_size.x;
+    let across = clamp(p.x / u_rune.size.x * WIDTH_OF_A_HALF, texel, WIDTH_OF_A_HALF - texel);
+    return textureSampleLevel(t_src, s_src, rune_src_uv(vec2<f32>(across + half * WIDTH_OF_A_HALF, p.y / u_rune.size.y)), 0.0);
+}
+
+fn land_at(p: vec2<f32>) -> vec3<f32> {
+    return rune_to_srgb(fact_at(p, LAND)).rgb;
+}
+
+fn points(part: f32) -> f32 {
+    let widths_of_the_world = (exp2(part * DOUBLINGS_UNTIL_THE_LONGEST_DISTANCE) - 1.0) * SHORTEST_DISTANCE_TOLD_APART;
+    return widths_of_the_world * rune_param(ZOOM);
+}
+
+fn points_inland(p: vec2<f32>) -> f32 {
+    let from_the_coast = land_at(p).x * 2.0 - 1.0;
+    return sign(from_the_coast) * points(abs(from_the_coast));
+}
+
+fn slope_around(p: vec2<f32>, reach: f32) -> Slope {
+    let east = points_inland(p + vec2<f32>(reach, 0.0));
+    let west = points_inland(p - vec2<f32>(reach, 0.0));
+    let south = points_inland(p + vec2<f32>(0.0, reach));
+    let north = points_inland(p - vec2<f32>(0.0, reach));
+    return Slope((east + west + south + north) * 0.25, vec2<f32>(east - west, south - north) / (2.0 * reach));
+}
+
+fn slope_far_from_a_coast(p: vec2<f32>) -> Slope {
+    const PLACES: i32 = 16;
+    const TURN_BETWEEN_PLACES: f32 = 2.399963;
+    const REACH_OF_ITS_DISTANCE: f32 = 0.3;
+    const NEAREST_REACH: f32 = 2.5;
+    const FURTHEST_REACH: f32 = 7.4;
+    let reach = clamp(abs(points_inland(p)) * REACH_OF_ITS_DISTANCE, NEAREST_REACH, FURTHEST_REACH);
+    var sum = 0.0;
+    var leaning = vec2<f32>(0.0);
+    for (var i = 0; i < PLACES; i++) {
+        let turn = f32(i) * TURN_BETWEEN_PLACES;
+        let aside = vec2<f32>(cos(turn), sin(turn)) * sqrt((f32(i) + 0.5) / f32(PLACES));
+        let inland = points_inland(p + aside * reach);
+        sum += inland;
+        leaning += aside * inland;
+    }
+    const MEAN_SQUARE_ALONG_AN_AXIS: f32 = 0.25;
+    return Slope(sum / f32(PLACES), leaning / (f32(PLACES) * MEAN_SQUARE_ALONG_AN_AXIS * reach));
+}
+
+fn points_to_a_border(p: vec2<f32>) -> f32 {
+    const BESIDE: f32 = 1.5;
+    let here = points(land_at(p).y);
+    if (here > 2.0 * BESIDE) {
+        return here;
+    }
+    let across = points(land_at(p + vec2<f32>(BESIDE, 0.0)).y) - points(land_at(p - vec2<f32>(BESIDE, 0.0)).y);
+    let down = points(land_at(p + vec2<f32>(0.0, BESIDE)).y) - points(land_at(p - vec2<f32>(0.0, BESIDE)).y);
+    return max(abs(across), abs(down)) * 0.5;
+}
+
+fn strength_of_a_border(p: vec2<f32>) -> f32 {
+    const DISPUTED: f32 = 0.45;
+    let from_a_disputed_one = abs(land_at(p).z - NO_STREETS_KNOWN_BESIDE_A_DISPUTED_BORDER);
+    return select(1.0, DISPUTED, from_a_disputed_one < 0.05);
+}
+
+fn border(p: vec2<f32>, half_its_width: f32) -> f32 {
+    let cover = line(points_to_a_border(p), half_its_width);
+    if (cover <= 0.0) {
+        return 0.0;
+    }
+    return cover * strength_of_a_border(p);
+}
+
+fn cover_at(p: vec2<f32>) -> Cover {
+    let cover = land_at(p).z;
+    return Cover(
+        rises(0.6 * BUILT_UP, 0.9 * BUILT_UP, cover),
+        clamp((OPEN_COUNTRY - cover) / (OPEN_COUNTRY - BUILT_UP), 0.0, 1.0),
+        clamp((cover - OPEN_COUNTRY) / (GREEN - OPEN_COUNTRY), 0.0, 1.0),
+    );
+}
+
+fn streets_of(covers: vec3<f32>) -> Streets {
+    return Streets(min(covers.x * 2.0, 1.0), max(covers.x * 2.0 - 1.0, 0.0), covers.y, covers.z);
+}
+
+fn covers_at(p: vec2<f32>) -> vec3<f32> {
+    return rune_srgb_to_linear(rune_to_srgb(fact_at(p, STREETS)).rgb);
+}
+
+fn streets_at(p: vec2<f32>) -> Streets {
+    return streets_of(covers_at(p));
+}
+
+fn streets_across(middle: vec2<f32>, size: vec2<f32>) -> Streets {
+    const EACH_WAY: i32 = 1;
+    const ALL: f32 = 9.0;
+    var sum = vec4<f32>(0.0);
+    for (var y = -EACH_WAY; y <= EACH_WAY; y++) {
+        for (var x = -EACH_WAY; x <= EACH_WAY; x++) {
+            let here = streets_at(middle + vec2<f32>(f32(x), f32(y)) * size / 3.0);
+            sum += vec4<f32>(here.small, here.side, here.main, here.motorway);
+        }
+    }
+    let mean = sum / ALL;
+    return Streets(mean.x, mean.y, mean.z, mean.w);
+}
+
+fn at_once(p: vec2<f32>) -> At {
+    let grown = rune_param(GROWN);
+    let corner = vec2<f32>(rune_param(LEFT_OF_THE_PATTERN), rune_param(TOP_OF_THE_PATTERN));
+    return At(p, corner + p / grown, grown);
+}
+
+fn at_twice_as_fine(p: vec2<f32>) -> At {
+    let grown = rune_param(GROWN) * 0.5;
+    let corner = vec2<f32>(rune_param(LEFT_ONCE_TWICE_AS_FINE), rune_param(TOP_ONCE_TWICE_AS_FINE));
+    return At(p, corner + p / grown, grown);
+}
+
+fn cell_under(at: At, size_at_home: vec2<f32>) -> Cell {
+    let cells = at.home / size_at_home;
+    let index = floor(cells);
+    let size = size_at_home * at.grown;
+    let inside = (cells - index) * size;
+    return Cell(index, inside, at.p - inside + size * 0.5, size);
+}
+
+fn within(cell: Cell, points_around_it: f32) -> f32 {
+    let from_the_edge = min(cell.inside, cell.size - cell.inside) - points_around_it;
+    let cover = clamp(from_the_edge * u_rune.scale + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
+    return cover.x * cover.y;
+}
+
+fn rises(start: f32, end: f32, value: f32) -> f32 {
+    let part = clamp((value - start) / (end - start), 0.0, 1.0);
+    return part * part * (3.0 - 2.0 * part);
+}
+
+fn edge(points_inside: f32) -> f32 {
+    return clamp(points_inside * u_rune.scale + 0.5, 0.0, 1.0);
+}
+
+fn line(points_from_its_middle: f32, half_its_width: f32) -> f32 {
+    return edge(half_its_width - abs(points_from_its_middle));
+}
+
+fn stripe(lines_along: f32, points_apart: f32, half_its_width: f32) -> f32 {
+    return line((fract(lines_along) - 0.5) * points_apart, half_its_width);
+}
+
+fn noise(at: vec2<f32>) -> f32 {
+    let i = floor(at);
+    let part = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), at - i);
+    let above = mix(chance(i), chance(i + vec2<f32>(1.0, 0.0)), part.x);
+    let below = mix(chance(i + vec2<f32>(0.0, 1.0)), chance(i + vec2<f32>(1.0, 1.0)), part.x);
+    return mix(above, below, part.y);
+}
+
+fn noise_with_smaller_waves(at: vec2<f32>) -> f32 {
+    let smaller = noise(at * 2.1 + vec2<f32>(7.0, 3.0)) * 0.28 + noise(at * 4.3 + vec2<f32>(3.0, 0.0)) * 0.12;
+    return noise(at) * 0.6 + smaller;
+}
+
+fn painted(below: vec4<f32>, color: vec3<f32>, cover: f32) -> vec4<f32> {
+    let part = clamp(cover, 0.0, 1.0);
+    return below * (1.0 - part) + vec4<f32>(color, 1.0) * part;
+}
+
+fn blend(a: Colors, b: Colors, part: f32) -> Colors {
+    return Colors(
+        mix(a.under_the_weather, b.under_the_weather, part),
+        mix(a.over_the_weather, b.over_the_weather, part),
+    );
+}
+
+fn colors_at(at: At) -> Colors {
+    let has_streets = rises(rune_param(ZOOMS_WHERE_STREETS_APPEAR), rune_param(ZOOMS_WHERE_STREETS_APPEAR + 1u), rune_param(ZOOM));
+    var among_them = 0.0;
+    if (has_streets > 0.0) {
+        among_them = has_streets * cover_at(at.p).is_known;
+    }
+    if (among_them <= 0.0) {
+        return colors_from_afar(at);
+    }
+    if (among_them >= 1.0) {
+        return colors_among_streets(at);
+    }
+    return blend(colors_from_afar(at), colors_among_streets(at), among_them);
+}
+
+fn colors_while_the_pattern_changes(p: vec2<f32>) -> Colors {
+    let changed = rune_param(BECOMES_TWICE_AS_FINE);
+    if (!HAS_A_PATTERN || changed <= 0.0) {
+        return colors_at(at_once(p));
+    }
+    if (changed >= 1.0) {
+        return colors_at(at_twice_as_fine(p));
+    }
+    return blend(colors_at(at_once(p)), colors_at(at_twice_as_fine(p)), changed);
+}
+
+fn part_of_the_world_down(p: vec2<f32>) -> f32 {
+    return (p.y - rune_param(TOP_OF_THE_WORLD)) / rune_param(ZOOM);
+}
+
+fn weather_over(p: vec2<f32>) -> vec4<f32> {
+    const POINTS_TO_BLEND: f32 = 24.0;
+    let corner = vec2<f32>(rune_param(LEFT_OF_THE_WEATHER), rune_param(TOP_OF_THE_WEATHER));
+    let size = vec2<f32>(rune_param(WIDTH_OF_THE_WEATHER), rune_param(HEIGHT_OF_THE_WEATHER));
+    let from_the_edge = min(p - corner, corner + size - p);
+    let is_near = clamp(min(from_the_edge.x, from_the_edge.y) / POINTS_TO_BLEND, 0.0, 1.0);
+    var weather = vec4<f32>(0.0);
+    if (is_near > 0.0) {
+        weather = rune_tex0((p - corner) / size) * is_near;
+    }
+    if (is_near < 1.0) {
+        let across = fract((p.x - rune_param(LEFT_OF_THE_WORLD)) / rune_param(ZOOM));
+        weather += rune_tex1(vec2<f32>(across, part_of_the_world_down(p))) * (1.0 - is_near);
+    }
+    return rune_to_srgb(weather);
+}
+
+@fragment
+fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
+    let p = in.uv * u_rune.size;
+    let down = part_of_the_world_down(p);
+    if (down < 0.0 || down > 1.0) {
+        return rune_from_srgb(vec4<f32>(three(SPACE_PAST_THE_POLES), 1.0));
+    }
+    let color = colors_while_the_pattern_changes(p);
+    let weather = weather_over(p);
+    let ground = mix(color.under_the_weather, weather.rgb, weather.a);
+    let lines = color.over_the_weather;
+    return rune_from_srgb(vec4<f32>(ground * (1.0 - lines.a) + lines.rgb, 1.0));
+}

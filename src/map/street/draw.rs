@@ -1,5 +1,6 @@
 use super::{Feature, StreetTile};
 use crate::map::Style;
+use crate::map::look::{Borders, PixelsToALine};
 use crate::map::outline::{Ends, Outline};
 use crate::map::tiles::{TileId, street_depth};
 use crate::map::world::{Canvas, Square};
@@ -117,11 +118,10 @@ pub struct Streets {
 }
 
 impl Streets {
-    pub fn on(canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: &mut [u8], borders: &mut Vec<u8>) -> Streets {
+    pub fn on(canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: &mut [u8], borders: &mut Borders) -> Streets {
         let nothing = || vec![0; land.len()];
         let sheets = [
             (land.iter().map(|land| u8::MAX - land).collect(), &[Feature::Water, Feature::River][..]),
-            (std::mem::take(borders), &[Feature::Border]),
             (nothing(), &[Feature::Wood, Feature::Park, Feature::Grass]),
             (nothing(), &[Feature::Town, Feature::Airport]),
             (nothing(), &[Feature::Street]),
@@ -129,13 +129,13 @@ impl Streets {
             (nothing(), &[Feature::Main]),
             (nothing(), &[Feature::Motorway]),
         ];
-        let [water, borders_now, green, built, small, side, main, motorway] = std::thread::scope(|scope| {
+        let [water, green, built, small, side, main, motorway] = std::thread::scope(|scope| {
             let drawn =
                 sheets.map(|(below, features)| scope.spawn(|| cover_from_the_coarsest(below, features, canvas, tiles)));
             drawn.map(|sheet| sheet.join().expect("a sheet of the streets"))
         });
         land.iter_mut().zip(water).for_each(|(land, water)| *land = u8::MAX - water);
-        *borders = borders_now;
+        draw_borders_from_the_coarsest(borders, canvas, tiles);
         Streets { green, built, small, side, main, motorway }
     }
 }
@@ -151,7 +151,9 @@ fn cover_from_the_coarsest(
     let mut cover = Mask::from_vec(below, size).expect("a cover as large as the map");
     let depth = street_depth(&canvas.view) as f32;
     for tiles_of_one_depth in tiles.chunk_by(|(a, _), (b, _)| a.depth == b.depth) {
-        grounds(canvas, tiles_of_one_depth).for_each(|ground| uncover(&mut cover, ground));
+        const NOT_COVERED: u8 = 0;
+        grounds(canvas, tiles_of_one_depth)
+            .for_each(|ground| fill(cover.data_mut(), [width, height], ground, NOT_COVERED));
         for feature in features {
             for (id, tile) in tiles_of_one_depth {
                 let Some(shapes) = tile.shapes.get(feature) else { continue };
@@ -172,12 +174,28 @@ fn cover_from_the_coarsest(
     cover.take()
 }
 
-fn uncover(cover: &mut Mask, ground: Rect) {
-    let (width, height) = (cover.width() as usize, cover.height() as usize);
+fn draw_borders_from_the_coarsest(borders: &mut Borders, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+    let size = canvas.pixels();
+    for tiles_of_one_depth in tiles.chunk_by(|(a, _), (b, _)| a.depth == b.depth) {
+        for ground in grounds(canvas, tiles_of_one_depth) {
+            for pixels in [&mut borders.recognised, &mut borders.disputed] {
+                fill(pixels.values_mut(), size, ground, PixelsToALine::OUT_OF_REACH);
+            }
+        }
+        for (id, tile) in tiles_of_one_depth {
+            let shapes = tile.shapes.get(&Feature::Border);
+            let path = shapes.and_then(|shapes| outline(canvas, id.square(), shapes, Ends::Open));
+            path.iter().for_each(|path| borders.recognised.come_near(path));
+        }
+    }
+}
+
+fn fill<T: Copy>(pixels: &mut [T], [width, height]: [u32; 2], ground: Rect, value: T) {
+    let (width, height) = (width as usize, height as usize);
     let columns = (ground.left().max(0.0) as usize).min(width)..(ground.right().max(0.0) as usize).min(width);
     let rows = (ground.top().max(0.0) as usize).min(height)..(ground.bottom().max(0.0) as usize).min(height);
-    for row in cover.data_mut().chunks_exact_mut(width).take(rows.end).skip(rows.start) {
-        row[columns.clone()].fill(0);
+    for row in pixels.chunks_exact_mut(width).take(rows.end).skip(rows.start) {
+        row[columns.clone()].fill(value);
     }
 }
 

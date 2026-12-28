@@ -15,7 +15,10 @@ const PLAIN_LETTERS: usize = LAST_LETTER as usize - FIRST_LETTER as usize + 1;
 const STRUCK_OVER_EACH_OTHER: [&str; 16] =
     ["MW", "HX", "O*", "#=", "@#", "8X", "N/", "W=", "%H", "MW#", "MW#@", "HX#OM", "MWX@$", "TIH", "LEH", "VWM"];
 const COUNT_OF_SIGNS: usize = PLAIN_LETTERS + STRUCK_OVER_EACH_OTHER.len();
-const SIGNS_IN_A_ROW: usize = 16;
+pub const SIGNS_IN_A_ROW: usize = 16;
+pub const ROWS_OF_SIGNS: usize = COUNT_OF_SIGNS.div_ceil(SIGNS_IN_A_ROW);
+pub const PIXELS_OF_A_LARGE_SIGN: [usize; 2] = [16, 16 * TALL_PER_WIDE];
+pub const LEVELS_OF_INK: usize = 6;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Sign(u8);
@@ -23,9 +26,13 @@ pub struct Sign(u8);
 impl Sign {
     pub const BLANK: Sign = Sign(0);
 
-    pub fn of(letter: char) -> Sign {
-        assert!((FIRST_LETTER..=LAST_LETTER).contains(&letter), "a line printer has no {letter}");
+    pub const fn of(letter: char) -> Sign {
+        assert!(FIRST_LETTER <= letter && letter <= LAST_LETTER, "a line printer has no such letter");
         Sign(letter as u8 - FIRST_LETTER as u8)
+    }
+
+    pub const fn place(self) -> u32 {
+        self.0 as u32
     }
 
     fn letters(self) -> String {
@@ -237,7 +244,7 @@ pub fn print_the_first_rows(
     let shader = Parameters::default()
         .with("SHEET", &[columns as f32, rows as f32])
         .with("LETTER", &letter.pixels.map(|pixels| pixels as f32))
-        .with("SIGNS", &[SIGNS_IN_A_ROW as f32, COUNT_OF_SIGNS.div_ceil(SIGNS_IN_A_ROW) as f32])
+        .with("SIGNS", &[SIGNS_IN_A_ROW as f32, ROWS_OF_SIGNS as f32])
         .with_live("PRINTED_ROWS", printed_rows)
         .of(&SHADER)
         .texture(&letter.atlas(album))
@@ -262,22 +269,57 @@ impl Letter {
     }
 
     fn atlas(self, album: &Album) -> Pixels {
-        let [wide, tall] = self.pixels;
-        let size = [wide * SIGNS_IN_A_ROW, tall * COUNT_OF_SIGNS.div_ceil(SIGNS_IN_A_ROW)];
-        album.upload_once(&format!("signs {wide} pixels wide"), size, || {
-            let typeface = Typeface::cousine();
-            let mut rgba = vec![u8::MAX; size[0] * size[1] * BYTES];
-            for sign in Sign::all() {
-                let place = usize::from(sign.0);
-                let [left, top] = [place % SIGNS_IN_A_ROW * wide, place / SIGNS_IN_A_ROW * tall];
-                for (i, ink) in ink_of_a_sign(&typeface, sign, [wide, tall]).into_iter().enumerate() {
-                    let at = (top + i / wide) * size[0] + left + i % wide;
-                    rgba[at * BYTES..at * BYTES + 3].fill(ink);
-                }
-            }
-            rgba
-        })
+        let [wide, _] = self.pixels;
+        let size = size_of_every_sign(self.pixels);
+        album.upload_once(&format!("signs {wide} pixels wide"), size, || draw_every_sign(self.pixels))
     }
+}
+
+fn size_of_every_sign([wide, tall]: [usize; 2]) -> [usize; 2] {
+    [wide * SIGNS_IN_A_ROW, tall * ROWS_OF_SIGNS]
+}
+
+fn draw_every_sign([wide, tall]: [usize; 2]) -> Vec<u8> {
+    let size = size_of_every_sign([wide, tall]);
+    let typeface = Typeface::cousine();
+    let mut rgba = vec![u8::MAX; size[0] * size[1] * BYTES];
+    for sign in Sign::all() {
+        let place = usize::from(sign.0);
+        let [left, top] = [place % SIGNS_IN_A_ROW * wide, place / SIGNS_IN_A_ROW * tall];
+        for (i, ink) in ink_of_a_sign(&typeface, sign, [wide, tall]).into_iter().enumerate() {
+            let at = (top + i / wide) * size[0] + left + i % wide;
+            rgba[at * BYTES..at * BYTES + 3].fill(ink);
+        }
+    }
+    rgba
+}
+
+pub fn every_large_sign() -> Pixels {
+    static LARGE_SIGNS: LazyLock<Pixels> = LazyLock::new(|| {
+        let [wide, tall] = size_of_every_sign(PIXELS_OF_A_LARGE_SIGN);
+        Pixels::from_rgba(wide as u32, tall as u32, draw_every_sign(PIXELS_OF_A_LARGE_SIGN))
+    });
+    LARGE_SIGNS.clone()
+}
+
+pub fn signs_by_their_ink() -> Pixels {
+    const PAIRS_OF_LEVELS: usize = LEVELS_OF_INK * LEVELS_OF_INK;
+    static BY_THEIR_INK: LazyLock<Pixels> = LazyLock::new(|| {
+        let texel = |place: usize| {
+            let (above, below) = (place % PAIRS_OF_LEVELS, place / PAIRS_OF_LEVELS);
+            let quarters = [above, below].map(|pair| [pair / LEVELS_OF_INK, pair % LEVELS_OF_INK]);
+            [sign_with_inks(quarters).0, 0, 0, u8::MAX]
+        };
+        let side = PAIRS_OF_LEVELS as u32;
+        Pixels::from_rgba(side, side, (0..PAIRS_OF_LEVELS * PAIRS_OF_LEVELS).flat_map(texel).collect())
+    });
+    BY_THEIR_INK.clone()
+}
+
+fn sign_with_inks(quarters: [[usize; 2]; 2]) -> Sign {
+    let level = |i: usize| quarters[i / ACROSS / (DOWN / 2)][i % ACROSS / (ACROSS / 2)];
+    let ink = |i: usize| level(i) as f32 / (LEVELS_OF_INK - 1) as f32;
+    signs_that_look_like((0..POINTS).map(ink).collect(), [ACROSS, DOWN])[0]
 }
 
 #[cfg(test)]
@@ -293,6 +335,21 @@ mod tests {
         assert_eq!(signs_that_look_like(vec![0.0; POINTS], [ACROSS, DOWN]), [Sign::BLANK]);
         let inks = [0.1, 0.3, 0.6, 1.0].map(ink);
         assert!(inks.windows(2).all(|pair| pair[1] > pair[0] * 1.2), "{inks:?}");
+    }
+
+    #[test]
+    fn a_sign_is_darker_in_the_half_where_the_country_is_darker() {
+        let [nothing, most] = [0, LEVELS_OF_INK - 1];
+        let halves = |sign: Sign| {
+            let shade = shade_of(&Typeface::cousine(), sign);
+            let (above, below) = shade.split_at(POINTS / 2);
+            [above, below].map(|half| half.iter().sum::<f32>())
+        };
+        assert_eq!(sign_with_inks([[nothing; 2]; 2]), Sign::BLANK);
+        let [above, below] = halves(sign_with_inks([[most; 2], [nothing; 2]]));
+        assert!(above > below, "{above} {below}");
+        let [above, below] = halves(sign_with_inks([[nothing; 2], [most; 2]]));
+        assert!(below > above, "{above} {below}");
     }
 
     #[test]

@@ -1,35 +1,44 @@
-use super::Smooth;
 use super::distance::DistanceInCells;
+use super::{FURTHEST_A_LOOK_SEES_IN_POINTS, PixelsToALine, Smooth};
 use crate::map::land::Land;
 use crate::map::street::{StreetTile, Streets};
 use crate::map::tiles::TileId;
 use crate::map::world::Canvas;
 use crate::units::ZeroToOne;
 use std::ops::Range;
+use tiny_skia::Path;
 
 const PIXELS_BETWEEN_DISTANCES: usize = 2;
+
+const FURTHEST_FROM_A_BORDER_IN_POINTS: f32 = 12.0;
+
+pub struct Borders {
+    pub recognised: PixelsToALine,
+    pub disputed: PixelsToALine,
+}
 
 pub struct Terrain {
     pub size: [usize; 2],
     pub pixels_per_point: f32,
-    pub origin: [i64; 2],
     pub land: Vec<u8>,
-    pub borders: Vec<u8>,
+    pub borders: Borders,
     pub streets: Option<Streets>,
     pub shown: [Range<usize>; 2],
 }
 
 impl Terrain {
     pub fn new(canvas: &Canvas, land: &Land, tiles: &[(TileId, &StreetTile)], shown: [Range<usize>; 2]) -> Terrain {
-        let (land, borders) = (land.cover(), land.borders());
-        let edges = canvas.edges();
-        let pixels_around_the_world = canvas.view.zoom * f64::from(canvas.scale);
+        let size = canvas.pixels().map(|v| v as usize);
+        let near = |path: Option<Path>| {
+            let mut pixels = PixelsToALine::nowhere_near(size, FURTHEST_FROM_A_BORDER_IN_POINTS * canvas.scale);
+            path.iter().for_each(|path| pixels.come_near(path));
+            pixels
+        };
         let mut terrain = Terrain {
-            size: canvas.pixels().map(|v| v as usize),
+            size,
             pixels_per_point: canvas.scale,
-            origin: [edges.left, edges.top].map(|v| (v * pixels_around_the_world).round() as i64),
-            land,
-            borders,
+            land: land.cover(),
+            borders: Borders { recognised: near(land.borders()), disputed: near(land.disputed_borders()) },
             streets: None,
             shown,
         };
@@ -39,32 +48,8 @@ impl Terrain {
         terrain
     }
 
-    pub fn is_close(&self) -> bool {
-        self.streets.is_some()
-    }
-
     pub fn pixel(&self, x: usize, y: usize) -> usize {
         y * self.size[0] + x
-    }
-
-    pub fn pixel_near(&self, x: f32, y: f32) -> usize {
-        let [x, y] = [x, y].map(|v| v.max(0.0) as usize);
-        self.pixel(x.min(self.size[0] - 1), y.min(self.size[1] - 1))
-    }
-
-    pub fn points_in_the_world(&self, x: f32, y: f32) -> [f32; 2] {
-        const PIXELS_UNTIL_A_PATTERN_STARTS_AGAIN: i64 = 1 << 20;
-        let in_the_world = |v: f32, origin: i64| {
-            (origin.rem_euclid(PIXELS_UNTIL_A_PATTERN_STARTS_AGAIN) as f32 + v) / self.pixels_per_point
-        };
-        [in_the_world(x, self.origin[0]), in_the_world(y, self.origin[1])]
-    }
-
-    pub fn smooth(&self, pixels_apart: usize, value_at_points: impl Fn(f32, f32) -> f32 + Sync) -> Smooth {
-        Smooth::over(self.size, pixels_apart, |x, y| {
-            let [x, y] = self.points_in_the_world(x, y);
-            value_at_points(x, y)
-        })
     }
 
     pub fn points_inland(&self) -> Smooth {
@@ -82,11 +67,12 @@ impl Terrain {
         cover.each(|column, row, cover| {
             let to_the_last_cell_of_its_kind =
                 if cover >= HALF { to_the_sea.at(column, row) - 1.0 } else { 1.0 - to_land.at(column, row) };
-            (to_the_last_cell_of_its_kind + cover - HALF) * points_across_a_cell
+            let points = (to_the_last_cell_of_its_kind + cover - HALF) * points_across_a_cell;
+            points.clamp(-FURTHEST_A_LOOK_SEES_IN_POINTS, FURTHEST_A_LOOK_SEES_IN_POINTS)
         })
     }
 
-    pub fn mean(&self, mask: &[u8], corner: [i64; 2], size: [i64; 2]) -> ZeroToOne {
+    fn mean(&self, mask: &[u8], corner: [i64; 2], size: [i64; 2]) -> ZeroToOne {
         let inside = |i: usize| {
             corner[i].clamp(0, self.size[i] as i64) as usize
                 ..(corner[i] + size[i]).clamp(0, self.size[i] as i64) as usize
