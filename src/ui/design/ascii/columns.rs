@@ -118,11 +118,17 @@ pub struct UnderTheHour {
     pub is_at_the_end: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    TableUnderHeads,
+    ListWithoutHeads,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Columns {
     pub placed: Vec<Placed>,
     pub under_the_hour: Vec<UnderTheHour>,
-    pub have_heads: bool,
+    pub layout: Layout,
 }
 
 const TIME: &str = "Time";
@@ -167,7 +173,7 @@ impl Columns {
             .enumerate()
             .map(|(k, fact)| UnderTheHour { fact, row: ROWS_OF_A_SKY + k, is_at_the_end: false })
             .collect();
-        Some(Columns { placed: side_by_side(paper, &line), under_the_hour, have_heads: true })
+        Some(Columns { placed: side_by_side(paper, &line), under_the_hour, layout: Layout::TableUnderHeads })
     }
 
     fn without_heads(paper: &Paper, name: usize, temperature: usize, facts: &[FactOfTheHours]) -> Columns {
@@ -186,7 +192,7 @@ impl Columns {
             false => line_with(COLUMNS_OF_A_SKY_THAT_TOUCHES_THE_RANGE),
         };
         let under_the_hour = in_pairs_where_they_fit(facts, paper.inside());
-        Columns { placed: side_by_side(paper, &line), under_the_hour, have_heads: false }
+        Columns { placed: side_by_side(paper, &line), under_the_hour, layout: Layout::ListWithoutHeads }
     }
 
     pub fn across(&self, shows: Shows) -> [Column; 2] {
@@ -198,11 +204,60 @@ impl Columns {
     }
 
     pub fn rows_of_the_range(&self) -> usize {
-        if self.have_heads { self.rows_of_an_hour() } else { ROWS_OF_A_SKY }
+        match self.layout {
+            Layout::TableUnderHeads => self.rows_of_an_hour(),
+            Layout::ListWithoutHeads => ROWS_OF_A_SKY,
+        }
+    }
+
+    pub fn facts_under_the_time<'a>(&self, facts: &'a [FactOfTheHours]) -> Vec<(Row, &'a FactOfTheHours)> {
+        let under_the_time = facts.iter().filter(|fact| fact.stands == Stands::UnderTheTime);
+        match self.layout {
+            Layout::TableUnderHeads => under_the_time.enumerate().map(|(k, fact)| (1 + k, fact)).collect(),
+            Layout::ListWithoutHeads => Vec::new(),
+        }
+    }
+
+    pub fn says_the_strokes_of_rain_under_the_hour(&self) -> bool {
+        self.layout == Layout::ListWithoutHeads
+    }
+
+    pub fn first_column_that_a_card_covers(&self, paper: &Paper) -> Column {
+        const BESIDE_THE_RANGE: usize = 1;
+        match self.layout {
+            Layout::TableUnderHeads => self.across(Shows::Range)[0] - BESIDE_THE_RANGE,
+            Layout::ListWithoutHeads => paper.first,
+        }
+    }
+
+    pub fn widest_card(&self, room: usize, widest_over_the_range: usize) -> usize {
+        match self.layout {
+            Layout::TableUnderHeads => room.min(widest_over_the_range),
+            Layout::ListWithoutHeads => room,
+        }
+    }
+
+    pub fn skies_a_card_must_not_cut(&self, tops: impl Iterator<Item = Row>) -> Vec<[Row; 2]> {
+        match self.layout {
+            Layout::TableUnderHeads => Vec::new(),
+            Layout::ListWithoutHeads => tops.map(|top| [top, top + ROWS_OF_A_SKY]).collect(),
+        }
+    }
+
+    pub fn first_column_of_the_words_of_a_sun(&self, paper: &Paper, words: &str) -> Column {
+        const BEFORE_THE_WORDS: usize = 3;
+        let usual = paper.first + BEFORE_THE_WORDS;
+        match self.layout {
+            Layout::TableUnderHeads => {
+                let clear_of_a_card = self.first_column_that_a_card_covers(paper).saturating_sub(count(words));
+                usual.min(clear_of_a_card).max(paper.first)
+            }
+            Layout::ListWithoutHeads => usual,
+        }
     }
 
     pub fn heads(&self, facts: &[FactOfTheHours]) -> Vec<([usize; 2], &'static str)> {
-        if !self.have_heads {
+        if self.layout == Layout::ListWithoutHeads {
             return Vec::new();
         }
         let in_the_middle = |[from, to]: [Column; 2], head: &str| from + (to - from).saturating_sub(count(head)) / 2;
@@ -222,8 +277,7 @@ impl Columns {
             ([column, 0], head)
         };
         let [time, _] = self.across(Shows::Time);
-        let under_the_time = facts.iter().filter(|fact| fact.stands == Stands::UnderTheTime);
-        let under_the_time = under_the_time.enumerate().map(|(i, fact)| ([time, 1 + i], fact.head));
+        let under_the_time = self.facts_under_the_time(facts).into_iter().map(|(row, fact)| ([time, row], fact.head));
         self.placed.iter().map(head_of).chain(under_the_time).collect()
     }
 }
@@ -277,7 +331,7 @@ mod tests {
             let ends = paper.first + facts[under.fact].columns_without_a_head();
             let is_beside = |other: &&UnderTheHour| other.row == under.row && other.is_at_the_end;
             let the_next_starts = match columns.under_the_hour.iter().find(is_beside) {
-                _ if columns.have_heads => columns.across(Shows::Range)[0],
+                _ if columns.layout == Layout::TableUnderHeads => columns.across(Shows::Range)[0],
                 Some(other) => paper.end - facts[other.fact].columns_without_a_head(),
                 None => paper.end + 1,
             };
@@ -328,7 +382,7 @@ mod tests {
     fn a_fact_with_nothing_to_say_takes_no_row_under_the_hour() {
         let facts = feels_and(&[("", ""), ("km/h", "12")]);
         let columns = Columns::new(&paper(360.0, 2.0), 5, 4, &facts);
-        assert!(!columns.have_heads);
+        assert_eq!(columns.layout, Layout::ListWithoutHeads);
         assert_eq!(columns.under_the_hour.iter().map(|under| under.fact).collect::<Vec<_>>(), [0, 2]);
     }
 

@@ -1,11 +1,9 @@
 use super::block::{Block, COLUMNS_OF_THE_STROKES, SignAt, count};
 use super::card::{self, Card};
-use super::columns::{
-    Below, Columns, FactOfTheHours, Placed, Shows, Stands, UnderTheHour, facts_from_under_the_time_on,
-};
+use super::columns::{Below, Columns, FactOfTheHours, Placed, Shows, UnderTheHour, facts_from_under_the_time_on};
 use super::paper::{Column, Paper, Row};
 use super::range::{Mark, Range};
-use super::vignettes::{ROWS_OF_A_SKY, Vignette};
+use super::vignettes::Vignette;
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen, height_that_cuts_no_number};
@@ -81,32 +79,19 @@ impl Hours {
         hours
     }
 
-    fn first_column_that_a_card_covers(&self) -> Column {
-        const BESIDE_THE_RANGE: usize = 1;
-        match self.columns.have_heads {
-            true => self.columns.across(Shows::Range)[0] - BESIDE_THE_RANGE,
-            false => self.paper.first,
-        }
-    }
-
     fn across_a_card(&self, column_of_the_line: Column) -> [Column; 2] {
-        const WIDEST: usize = 30;
-        let (from, end) = (self.first_column_that_a_card_covers(), self.paper.end - card::SHADOW);
-        if !self.columns.have_heads {
-            return [from, end];
-        }
-        let wide = (end - from).min(WIDEST);
+        const WIDEST_OVER_THE_RANGE: usize = 30;
+        let (from, end) = (self.columns.first_column_that_a_card_covers(&self.paper), self.paper.end - card::SHADOW);
+        let wide = self.columns.widest_card(end - from, WIDEST_OVER_THE_RANGE);
         let left = column_of_the_line.saturating_sub(wide / 2).clamp(from, end - wide);
         [left, left + wide]
     }
 
     fn rows_of_the_card_beside(&self, row: &RowOfAnHour, side: Side, least: usize) -> usize {
-        if self.columns.have_heads {
-            return least;
-        }
         let from = if side == Side::Above { row.top } else { row.top + self.columns.rows_of_an_hour() };
-        let skies = self.rows.iter().map(|row| [row.top, row.top + ROWS_OF_A_SKY].map(|row| row as f32));
+        let skies = self.columns.skies_a_card_must_not_cut(self.rows.iter().map(|row| row.top));
         let least = (least + card::SHADOW) as f32;
+        let skies = skies.into_iter().map(|rows| rows.map(|row| row as f32));
         height_that_cuts_no_number(least, from as f32, side, skies) as usize - card::SHADOW
     }
 
@@ -147,11 +132,8 @@ impl Hours {
         for under in &self.columns.under_the_hour {
             self.say_under_the_hour(&mut block, under, i);
         }
-        if self.columns.have_heads {
-            let under_the_time = self.facts.iter().filter(|fact| fact.stands == Stands::UnderTheTime);
-            for (k, fact) in under_the_time.enumerate() {
-                block.say([paper.first, 1 + k], &fact.of_every_hour[i].value, paper.inks.rgb(fact.ink));
-            }
+        for (row, fact) in self.columns.facts_under_the_time(&self.facts) {
+            block.say([paper.first, row], &fact.of_every_hour[i].value, paper.inks.rgb(fact.ink));
         }
         block
     }
@@ -175,20 +157,11 @@ impl Hours {
         } else {
             block.say([first, under.row], &hour.without_a_head, ink);
         }
-        if let (false, Below::StrokesOfRain(wetness)) = (self.columns.have_heads, &hour.below) {
+        if let (true, Below::StrokesOfRain(wetness)) =
+            (self.columns.says_the_strokes_of_rain_under_the_hour(), &hour.below)
+        {
             strokes_under_a_value(block, end, *wetness);
         }
-    }
-
-    fn column_that_keeps_the_words_of_a_sun_clear_of_a_card(&self, words: &str) -> Column {
-        const BEFORE_THE_WORDS: usize = 3;
-        let first = self.paper.first;
-        let usual = first + BEFORE_THE_WORDS;
-        if !self.columns.have_heads {
-            return usual;
-        }
-        let latest = self.first_column_that_a_card_covers().saturating_sub(count(words));
-        usual.min(latest).max(first)
     }
 
     fn sun(&self, block: &mut Block, row: Row, words: &str) {
@@ -200,7 +173,7 @@ impl Hours {
             let on_the_horizon = block.sign_at([from, row]).down(finer - 1);
             block.draw(on_the_horizon, &"~".repeat(to.saturating_sub(from) * finer), inks.red);
         };
-        let words_from = self.column_that_keeps_the_words_of_a_sun_clear_of_a_card(words);
+        let words_from = self.columns.first_column_of_the_words_of_a_sun(&self.paper, words);
         let after_the_words = words_from + count(words) + 1;
         wave(block, first, words_from - 1);
         block.say([words_from, row], words, inks.red);
