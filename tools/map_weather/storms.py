@@ -1,12 +1,11 @@
 import concurrent.futures
 import tempfile
-import urllib.error
 
 import eccodes
 import numpy as np
 
 from .clock import AHEAD, BEHIND, FORECAST_RUNS_EVERY, HOUR, rounded_down, runs_back_from, stamp
-from .download import fetch, first_published
+from .download import NotPublished, fetch, first_published
 from .ecmwf import forecast_url
 
 SERVER = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
@@ -27,7 +26,7 @@ def signed_degrees(tenths_with_side):
 def places_seen(t):
     try:
         vitals = fetch(f"{SERVER}/gfs.{stamp(t, '%Y%m%d/%H')}/atmos/gfs.t{stamp(t, '%H')}z.syndata.tcvitals.tm00")
-    except urllib.error.HTTPError:
+    except NotPublished:
         return {}
     found = {}
     for line in vitals.decode().splitlines():

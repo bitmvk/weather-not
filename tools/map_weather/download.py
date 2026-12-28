@@ -8,6 +8,10 @@ ATTEMPTS = 4
 NOT_PUBLISHED = (403, 404)
 
 
+class NotPublished(Exception):
+    pass
+
+
 def fetch(url, first=None, last=None):
     headers = {"User-Agent": "weather-not map job (open source)"}
     if first is not None:
@@ -18,7 +22,9 @@ def fetch(url, first=None, last=None):
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as answer:
                 return answer.read()
         except urllib.error.HTTPError as error:
-            if error.code in NOT_PUBLISHED or is_last_attempt:
+            if error.code in NOT_PUBLISHED:
+                raise NotPublished(url) from error
+            if is_last_attempt:
                 raise
         except OSError:
             if is_last_attempt:
@@ -30,7 +36,7 @@ def first_published(runs, ask):
     for run in runs:
         try:
             return run, ask(run)
-        except urllib.error.HTTPError:
+        except NotPublished:
             pass
     return None
 
