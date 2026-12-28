@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const FRAME: f64 = 1.0 / 60.0;
 const FRAMES_TO_OPEN: usize = 90;
+const FRAMES_TO_FOLLOW_A_TAP: usize = 60;
 const PHONE: (f32, f32) = (360.0, 800.0);
 
 pub fn open(scene: &str) -> Runtime<State> {
@@ -33,8 +34,18 @@ fn open_in(design: &str, scene: &str) -> Runtime<State> {
 
 pub fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
     let mut rt = unopened(design, scene, size);
-    wait(&mut rt, FRAMES_TO_OPEN);
+    settle(&mut rt, FRAMES_TO_OPEN);
     rt
+}
+
+pub fn settle(rt: &mut Runtime<State>, most_frames: usize) {
+    let is_at_rest = |rt: &Runtime<State>| !rt.animating() && rt.next_wake().is_none();
+    for _ in 0..most_frames {
+        rt.step_headless(FRAME);
+        if is_at_rest(rt) {
+            return;
+        }
+    }
 }
 
 fn unopened(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
@@ -87,13 +98,13 @@ pub fn tap_the_one_called(rt: &mut Runtime<State>, label: &str) {
     let one = all.iter().rfind(|e| e.label.as_deref().or(e.text.as_deref()).is_some_and(is_called));
     let [x, y, wide, tall] = one.unwrap_or_else(|| panic!("nothing is called {label}")).rect;
     tap(rt, x + wide / 2.0, y + tall / 2.0);
-    wait(rt, 60);
+    settle(rt, FRAMES_TO_FOLLOW_A_TAP);
 }
 
 fn tap_on_the_home_screen(rt: &mut Runtime<State>, tap: widget::Tap) {
     rt.poll = Some(State::before_every_frame);
     rt.update(move |s, tx| s.on_link(&tap.link(), tx));
-    wait(rt, 60);
+    settle(rt, FRAMES_TO_FOLLOW_A_TAP);
 }
 
 pub fn labels(rt: &Runtime<State>) -> Vec<String> {
