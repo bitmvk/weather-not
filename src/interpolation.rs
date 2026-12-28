@@ -14,58 +14,29 @@ pub fn curve_past_hours(points: &[[f32; 2]], length_of_an_hour: f32) -> Vec<[f32
     if points.len() == 1 {
         return points.to_vec();
     }
+    let reach = 1.5 * length_of_an_hour;
     let (first, last) = (points[0][0], points[points.len() - 1][0]);
     let steps = ((last - first) / STEP).ceil();
     let at = |k: usize| first + (last - first) * k as f32 / steps;
-    let mut weights = GaussianWeights::new(points, 1.5 * length_of_an_hour, (last - first) / steps);
-    (0..=steps as usize).map(|k| [at(k), weights.straight_line_fitted_around(at(k), k)]).collect()
+    (0..=steps as usize).map(|k| [at(k), straight_line_fitted_around(points, at(k), reach)]).collect()
 }
 
-struct GaussianWeights<'a> {
-    points: &'a [[f32; 2]],
-    reach: f64,
-    stride_in_reaches: f64,
-    shrink: f64,
-    weights: Vec<f64>,
-    growths: Vec<f64>,
-}
-
-impl<'a> GaussianWeights<'a> {
-    const STEPS_BETWEEN_EXACT_WEIGHTS: usize = 16;
-
-    fn new(points: &'a [[f32; 2]], reach: f32, stride: f32) -> GaussianWeights<'a> {
-        let (reach, none) = (f64::from(reach), vec![0.0; points.len()]);
-        let stride_in_reaches = f64::from(stride) / reach;
-        let shrink = (-stride_in_reaches.powi(2)).exp();
-        GaussianWeights { points, reach, stride_in_reaches, shrink, weights: none.clone(), growths: none }
+fn straight_line_fitted_around(points: &[[f32; 2]], here: f32, reach: f32) -> f32 {
+    const REACHES_PAST_WHICH_A_POINT_WEIGHS_NOTHING: f32 = 5.0;
+    let farthest = REACHES_PAST_WHICH_A_POINT_WEIGHS_NOTHING * reach;
+    let from = points.partition_point(|[along, _]| *along < here - farthest);
+    let to = points.partition_point(|[along, _]| *along <= here + farthest);
+    let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
+    for &[along, value] in &points[from..to] {
+        let d = along - here;
+        let weight = (-0.5 * (d / reach).powi(2)).exp();
+        w += weight;
+        wd += weight * d;
+        wdd += weight * d * d;
+        wv += weight * value;
+        wdv += weight * d * value;
     }
-
-    fn straight_line_fitted_around(&mut self, here: f32, step: usize) -> f32 {
-        if step.is_multiple_of(Self::STEPS_BETWEEN_EXACT_WEIGHTS) {
-            self.weigh_exactly_around(here);
-        }
-        let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f64; 5];
-        for ((weight, growth), &[along, value]) in self.weights.iter_mut().zip(&mut self.growths).zip(self.points) {
-            let (d, value) = (f64::from(along - here), f64::from(value));
-            w += *weight;
-            wd += *weight * d;
-            wdd += *weight * d * d;
-            wv += *weight * value;
-            wdv += *weight * d * value;
-            *weight *= *growth;
-            *growth *= self.shrink;
-        }
-        ((wdd * wv - wd * wdv) / (wdd * w - wd * wd)) as f32
-    }
-
-    fn weigh_exactly_around(&mut self, here: f32) {
-        let stride = self.stride_in_reaches;
-        for ((weight, growth), &[along, _]) in self.weights.iter_mut().zip(&mut self.growths).zip(self.points) {
-            let d = f64::from(along - here) / self.reach;
-            *weight = (-0.5 * d * d).exp();
-            *growth = (d * stride - 0.5 * stride * stride).exp();
-        }
-    }
+    (wdd * wv - wd * wdv) / (wdd * w - wd * wd)
 }
 
 pub fn value_on_a_curve(points: &[[f32; 2]], along: f32) -> f32 {
@@ -93,7 +64,7 @@ mod tests {
         assert_eq!([0.0, 12.0, 90.0].map(|along| value_on_a_curve(&one, along)), [7.0; 3]);
     }
 
-    fn straight_line_fitted_by_weighing_every_hour_anew(points: &[[f32; 2]], here: f32, reach: f32) -> f32 {
+    fn straight_line_fitted_around_every_hour(points: &[[f32; 2]], here: f32, reach: f32) -> f32 {
         let [mut w, mut wd, mut wdd, mut wv, mut wdv] = [0.0_f32; 5];
         for &[along, value] in points {
             let d = along - here;
@@ -108,13 +79,16 @@ mod tests {
     }
 
     #[test]
-    fn weights_carried_from_step_to_step_fit_the_line_that_weighing_anew_fits() {
+    fn hours_too_far_away_to_weigh_anything_do_not_move_the_curve() {
         for (hours, hour) in [(24, 56.0), (24, 25.0), (48, 44.0), (168, 30.0)] {
             let points: Vec<[f32; 2]> =
                 (0..hours).map(|i| [i as f32 * hour + 7.0, 12.0 + 6.0 * (i as f32 * 0.4).sin()]).collect();
             for [here, value] in curve_past_hours(&points, hour) {
-                let anew = straight_line_fitted_by_weighing_every_hour_anew(&points, here, 1.5 * hour);
-                assert!((value - anew).abs() < 1e-4, "{value} instead of {anew} at {here} of {hours} hours");
+                let by_every_hour = straight_line_fitted_around_every_hour(&points, here, 1.5 * hour);
+                assert!(
+                    (value - by_every_hour).abs() < 1e-4,
+                    "{value} instead of {by_every_hour} at {here} of {hours} hours"
+                );
             }
         }
     }
