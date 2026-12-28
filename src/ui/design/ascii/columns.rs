@@ -3,6 +3,7 @@ use super::paper::{Column, Ink, Paper, Row};
 use super::vignettes::{COLUMNS_OF_A_SKY, ROWS_OF_A_SKY};
 use crate::report::{self, Report};
 use crate::shown::Fact;
+use crate::ui::design::cells::{self, Cell};
 use crate::units::{ZeroToOne, initials_of_the_compass};
 use crate::weather::Hour;
 
@@ -99,43 +100,15 @@ pub enum Shows {
     Fact(usize),
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Width {
-    Columns(usize),
-    WhatIsLeft { at_least: usize },
-}
-
-impl Width {
-    fn least(self) -> usize {
-        match self {
-            Width::Columns(columns) | Width::WhatIsLeft { at_least: columns } => columns,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
     pub shows: Shows,
     pub across: [Column; 2],
 }
 
-fn least_columns(columns: &[(Shows, Width)]) -> usize {
-    columns.iter().map(|(_, width)| width.least() + SPACE).sum::<usize>() - SPACE
-}
-
-fn side_by_side(columns: &[(Shows, Width)], [first, end]: [Column; 2]) -> Option<Vec<Placed>> {
-    let left_over = (end - first).checked_sub(least_columns(columns))?;
-    let mut next = first;
-    let place = |&(shows, width): &(Shows, Width)| {
-        let wide = match width {
-            Width::Columns(columns) => columns,
-            Width::WhatIsLeft { at_least } => at_least + left_over,
-        };
-        let across = [next, next + wide];
-        next = across[1] + SPACE;
-        Placed { shows, across }
-    };
-    Some(columns.iter().map(place).collect())
+fn side_by_side(paper: &Paper, line: &[(Shows, Cell)]) -> Vec<Placed> {
+    let placed = cells::side_by_side(line, [paper.first, paper.end]);
+    placed.into_iter().map(|(shows, across)| Placed { shows, across }).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -168,50 +141,52 @@ impl Columns {
         let first_beside = facts.iter().take_while(|fact| fact.stands == Stands::UnderTheTime).count();
         let name = facts[..first_beside].iter().map(FactOfTheHours::columns_with_its_head).fold(name, usize::max);
         let always = [
-            (Shows::Time, Width::Columns(name)),
-            (Shows::Sky, Width::Columns(COLUMNS_OF_A_SKY)),
-            (Shows::Temperature, Width::Columns(temperature.max(count(TEMPERATURE)))),
-            (Shows::Range, Width::WhatIsLeft { at_least: NARROWEST_RANGE }),
+            (Shows::Time, Cell::of(name)),
+            (Shows::Sky, Cell::of(COLUMNS_OF_A_SKY).after_a_gap(SPACE)),
+            (Shows::Temperature, Cell::of(temperature.max(count(TEMPERATURE))).after_a_gap(SPACE)),
+            (Shows::Range, Cell::of(NARROWEST_RANGE).after_a_gap(SPACE).taking_the_room_left()),
         ];
-        let place_all_before = |end: usize, between_the_facts: usize| {
-            let beside = facts[first_beside..end].iter().enumerate().map(|(k, fact)| {
-                let away_from_the_fact_before = if k > 0 { between_the_facts - SPACE } else { 0 };
-                let columns = away_from_the_fact_before + fact.columns_with_its_head();
-                (Shows::Fact(first_beside + k), Width::Columns(columns))
+        let line_with = |between_the_facts: usize| {
+            let gap_before = |fact: usize| if fact == first_beside { SPACE } else { between_the_facts };
+            let beside = (first_beside..facts.len()).map(|fact| {
+                (Shows::Fact(fact), Cell::of(facts[fact].columns_with_its_head()).after_a_gap(gap_before(fact)))
             });
-            let columns: Vec<_> = always.into_iter().chain(beside).collect();
-            side_by_side(&columns, [paper.first, paper.end])
+            let line: Vec<_> = always.into_iter().chain(beside).collect();
+            let as_they_stand = |_| ();
+            cells::most_by_rank(&line, as_they_stand, paper.inside(), 0).shown
         };
-        let is_a_table =
-            |end: usize| end == facts.len() || end - first_beside >= FEWEST_BESIDE_THE_RANGE_WHILE_OTHERS_ARE_NOT;
-        let (end, placed) = (first_beside..=facts.len())
-            .rev()
-            .filter(|&end| is_a_table(end))
-            .find_map(|end| Some((end, place_all_before(end, 2 * SPACE).or_else(|| place_all_before(end, SPACE))?)))?;
-        let those_left = (end..facts.len()).filter(|&fact| !facts[fact].head.is_empty());
+        let [apart, close] = [2 * SPACE, SPACE].map(line_with);
+        let line = if apart.len() == close.len() { apart } else { close };
+        let beside = line.len().checked_sub(always.len())?;
+        let all_are_beside = first_beside + beside == facts.len();
+        if !all_are_beside && beside < FEWEST_BESIDE_THE_RANGE_WHILE_OTHERS_ARE_NOT {
+            return None;
+        }
+        let those_left = (first_beside + beside..facts.len()).filter(|&fact| !facts[fact].head.is_empty());
         let under_the_hour = those_left
             .enumerate()
             .map(|(k, fact)| UnderTheHour { fact, row: ROWS_OF_A_SKY + k, is_at_the_end: false })
             .collect();
-        Some(Columns { placed, under_the_hour, have_heads: true })
+        Some(Columns { placed: side_by_side(paper, &line), under_the_hour, have_heads: true })
     }
 
     fn without_heads(paper: &Paper, name: usize, temperature: usize, facts: &[FactOfTheHours]) -> Columns {
         const COLUMNS_OF_A_SKY_THAT_TOUCHES_THE_RANGE: usize = COLUMNS_OF_A_SKY - SPACE;
-        let columns_with = |sky: usize| {
+        let line_with = |sky: usize| {
             [
-                (Shows::Time, Width::Columns(name)),
-                (Shows::Sky, Width::Columns(sky)),
-                (Shows::Range, Width::WhatIsLeft { at_least: 1 }),
-                (Shows::Temperature, Width::Columns(temperature)),
+                (Shows::Time, Cell::of(name)),
+                (Shows::Sky, Cell::of(sky).after_a_gap(SPACE)),
+                (Shows::Range, Cell::of(1).after_a_gap(SPACE).taking_the_room_left()),
+                (Shows::Temperature, Cell::of(temperature).after_a_gap(SPACE)),
             ]
         };
-        let [apart, touching] = [COLUMNS_OF_A_SKY, COLUMNS_OF_A_SKY_THAT_TOUCHES_THE_RANGE].map(columns_with);
-        let past_the_edge_of_a_tiny_window = [paper.first, paper.end.max(paper.first + least_columns(&touching))];
-        let placed = side_by_side(&apart, [paper.first, paper.end])
-            .or_else(|| side_by_side(&touching, past_the_edge_of_a_tiny_window))
-            .expect("room for the least");
-        Columns { placed, under_the_hour: in_pairs_where_they_fit(facts, paper.inside()), have_heads: false }
+        let apart = line_with(COLUMNS_OF_A_SKY);
+        let line = match cells::fit(&apart, paper.inside()) {
+            true => apart,
+            false => line_with(COLUMNS_OF_A_SKY_THAT_TOUCHES_THE_RANGE),
+        };
+        let under_the_hour = in_pairs_where_they_fit(facts, paper.inside());
+        Columns { placed: side_by_side(paper, &line), under_the_hour, have_heads: false }
     }
 
     pub fn across(&self, shows: Shows) -> [Column; 2] {
@@ -255,18 +230,15 @@ impl Columns {
 
 fn in_pairs_where_they_fit(facts: &[FactOfTheHours], columns: usize) -> Vec<UnderTheHour> {
     const LEAST_BETWEEN: usize = 2;
-    let mut under: Vec<UnderTheHour> = Vec::new();
-    for fact in (0..facts.len()).filter(|&fact| !facts[fact].head.is_empty()) {
-        let wide = |fact: usize| facts[fact].columns_without_a_head();
-        let fits_beside =
-            |last: &&UnderTheHour| !last.is_at_the_end && wide(last.fact) + LEAST_BETWEEN + wide(fact) <= columns;
-        let next_row = under.last().map_or(ROWS_OF_A_SKY, |last| last.row + 1);
-        under.push(match under.last().filter(fits_beside) {
-            Some(last) => UnderTheHour { fact, row: last.row, is_at_the_end: true },
-            None => UnderTheHour { fact, row: next_row, is_at_the_end: false },
-        });
-    }
-    under
+    const IN_A_PAIR: usize = 2;
+    let said = (0..facts.len()).filter(|&fact| !facts[fact].head.is_empty());
+    let said: Vec<_> =
+        said.map(|fact| (fact, Cell::of(facts[fact].columns_without_a_head()).after_a_gap(LEAST_BETWEEN))).collect();
+    let in_a_row = |(k, pair): (usize, Vec<usize>)| {
+        let at = move |(place, fact)| UnderTheHour { fact, row: ROWS_OF_A_SKY + k, is_at_the_end: place > 0 };
+        pair.into_iter().enumerate().map(at)
+    };
+    cells::lines(&said, columns, IN_A_PAIR).into_iter().enumerate().flat_map(in_a_row).collect()
 }
 
 #[cfg(test)]
