@@ -96,8 +96,12 @@ pub struct FactOfAnHour {
 
 impl FactOfAnHour {
     pub fn value_with_unit(&self) -> String {
-        format!("{} {}", self.value, self.unit).trim_end().to_owned()
+        with_its_unit(&self.value, self.unit)
     }
+}
+
+fn with_its_unit(value: &str, unit: &str) -> String {
+    format!("{value} {unit}").trim_end().to_owned()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +109,7 @@ pub struct Column {
     pub fact: Fact,
     pub head: &'static str,
     pub values: Vec<String>,
+    head_is_its_unit: bool,
 }
 
 impl Column {
@@ -114,10 +119,10 @@ impl Column {
 
     pub fn value_that_needs_no_head(&self, row: usize) -> String {
         let value = &self.values[row];
-        match self.fact {
+        match self.head_is_its_unit {
             _ if value.is_empty() => String::new(),
-            Fact::Wind | Fact::AmountOfRain | Fact::Pressure | Fact::Visibility => format!("{value} {}", self.head),
-            _ => format!("{} {value}", self.head),
+            true => format!("{value} {}", self.head),
+            false => format!("{} {value}", self.head),
         }
     }
 }
@@ -366,9 +371,8 @@ impl<'a> Report<'a> {
 
     pub fn value_right_now(&self, place: PlaceForFacts, fact: Fact) -> Option<String> {
         match place {
-            PlaceForFacts::TheHours => self.column(fact, &self.ahead).map(|_| self.value_of_this_hour(fact)),
-            PlaceForFacts::AnOpenHour => {
-                let is_given = |hour| self.fact_of_an_hour(fact, hour).is_some();
+            PlaceForFacts::TheHours | PlaceForFacts::AnOpenHour => {
+                let is_given = |hour| self.value_at(fact, hour).is_some();
                 self.ahead.iter().any(is_given).then(|| self.value_of_this_hour(fact))
             }
             PlaceForFacts::BelowTheWeek => self.detail_of_now(fact).map(|detail| detail.value_with_unit()),
@@ -379,14 +383,8 @@ impl<'a> Report<'a> {
     }
 
     fn value_of_this_hour(&self, fact: Fact) -> String {
-        let (units, hour) = (self.units, &self.ahead[0]);
-        let value = match fact {
-            Fact::ChanceOfRain => Some(hour.chance.map_or_else(|| units.rain(hour.water), percent)),
-            Fact::AmountOfRain => Some(units.rain(hour.water)),
-            Fact::LikelyRange => hour.margin.map(|margin| units.margin(margin)),
-            _ => self.fact_of_an_hour(fact, hour).map(|fact| fact.value_with_unit()),
-        };
-        value.unwrap_or_default()
+        let value = self.value_at(fact, &self.ahead[0]);
+        value.map(|(value, unit)| with_its_unit(&value, unit)).unwrap_or_default()
     }
 
     pub fn details(&self) -> Vec<Detail> {
@@ -531,29 +529,28 @@ impl<'a> Report<'a> {
     }
 
     fn fact_of_an_hour(&self, fact: Fact, hour: &Hour) -> Option<FactOfAnHour> {
+        let [name, name_in_short] = names_in_an_open_hour(fact, self.units)?;
+        let (value, unit) = self.value_at(fact, hour)?;
+        Some(FactOfAnHour { name, name_in_short, value, unit })
+    }
+
+    fn value_at(&self, fact: Fact, hour: &Hour) -> Option<(String, &'static str)> {
         let units = self.units;
-        let of_an_hour = |[name, name_in_short]: [&'static str; 2], value, unit| {
-            Some(FactOfAnHour { name, name_in_short, value, unit })
-        };
+        let without_a_unit = |value| Some((value, ""));
         match fact {
-            Fact::Gusts => of_an_hour(["Gusts", "gusts"], units.wind(hour.gust?), units.wind_unit()),
-            Fact::Humidity => of_an_hour(["Humidity", "humid"], format!("{:.0}%", hour.humidity), ""),
-            Fact::Uv => of_an_hour(["UV", "UV"], format!("{:.0}", hour.uv?), ""),
-            Fact::Cloud => of_an_hour(["Cloud", "cloud"], percent(hour.cloud?), ""),
-            Fact::DewPoint => of_an_hour(["Dew point", "dew"], units.temp(hour.dew?), ""),
-            Fact::Pressure => {
-                let unit = units.pressure_unit();
-                of_an_hour(["Pressure", unit], units.pressure_number(hour.pressure?), unit)
-            }
-            Fact::Visibility => of_an_hour(["Visibility", "sight"], units.distance(hour.visibility?), ""),
-            Fact::Wind => of_an_hour(["Wind", "wind"], units.wind(hour.wind), units.wind_unit()),
-            Fact::FeelsLike => of_an_hour(["Feels like", "feels"], units.temp(hour.feels), ""),
-            Fact::ChanceOfRain
-            | Fact::AmountOfRain
-            | Fact::LikelyRange
-            | Fact::AirQuality
-            | Fact::Daylight
-            | Fact::Moon => None,
+            Fact::Gusts => Some((units.wind(hour.gust?), units.wind_unit())),
+            Fact::Humidity => without_a_unit(format!("{:.0}%", hour.humidity)),
+            Fact::Uv => without_a_unit(format!("{:.0}", hour.uv?)),
+            Fact::Cloud => without_a_unit(percent(hour.cloud?)),
+            Fact::DewPoint => without_a_unit(units.temp(hour.dew?)),
+            Fact::Pressure => Some((units.pressure_number(hour.pressure?), units.pressure_unit())),
+            Fact::Visibility => without_a_unit(units.distance(hour.visibility?)),
+            Fact::Wind => Some((units.wind(hour.wind), units.wind_unit())),
+            Fact::FeelsLike => without_a_unit(units.temp(hour.feels)),
+            Fact::ChanceOfRain => without_a_unit(hour.chance.map_or_else(|| units.rain(hour.water), percent)),
+            Fact::AmountOfRain => Some((units.rain_number(hour.water), units.rain_unit())),
+            Fact::LikelyRange => without_a_unit(units.margin(hour.margin?)),
+            Fact::AirQuality | Fact::Daylight | Fact::Moon => None,
         }
     }
 
@@ -563,31 +560,35 @@ impl<'a> Report<'a> {
 
     fn column(&self, fact: Fact, hours: &[Hour]) -> Option<Column> {
         let units = self.units;
-        let head = match fact {
-            Fact::FeelsLike => "Feels",
-            Fact::ChanceOfRain => name_of_what_falls(hours),
-            Fact::AmountOfRain => units.rain_unit(),
-            Fact::Wind => units.wind_unit(),
-            Fact::Gusts => "Gusts",
-            Fact::Humidity => "Hum",
-            Fact::DewPoint => "Dew",
-            Fact::Uv => "UV",
-            Fact::Cloud => "Cloud",
-            Fact::Pressure => units.pressure_unit(),
-            Fact::Visibility => units.distance_unit(),
-            Fact::LikelyRange => "Likely",
+        let (name, unit) = (|name| (name, false), |unit| (unit, true));
+        let (head, head_is_its_unit) = match fact {
+            Fact::FeelsLike => name("Feels"),
+            Fact::ChanceOfRain => name(name_of_what_falls(hours)),
+            Fact::AmountOfRain => unit(units.rain_unit()),
+            Fact::Wind => unit(units.wind_unit()),
+            Fact::Gusts => name("Gusts"),
+            Fact::Humidity => name("Hum"),
+            Fact::DewPoint => name("Dew"),
+            Fact::Uv => name("UV"),
+            Fact::Cloud => name("Cloud"),
+            Fact::Pressure => unit(units.pressure_unit()),
+            Fact::Visibility => unit(units.distance_unit()),
+            Fact::LikelyRange => name("Likely"),
             Fact::AirQuality | Fact::Daylight | Fact::Moon => return None,
         };
-        let value = |hour: &Hour| match fact {
-            Fact::ChanceOfRain => Some(self.rain_of(hour, hours).unwrap_or_default()),
-            Fact::AmountOfRain => Some(units.rain_rounded(hour.water).if_more_than_nothing().unwrap_or_default()),
-            Fact::Visibility => hour.visibility.map(|distance| units.distance_number(distance)),
-            Fact::LikelyRange => hour.margin.map(|margin| units.margin(margin)),
-            _ => self.fact_of_an_hour(fact, hour).map(|fact| fact.value),
+        let value = |hour: &Hour| {
+            let (value, _) = self.value_at(fact, hour)?;
+            Some(match fact {
+                Fact::ChanceOfRain => self.rain_of(hour, hours),
+                Fact::AmountOfRain => units.rain_rounded(hour.water).if_more_than_nothing(),
+                Fact::Visibility => hour.visibility.map(|distance| units.distance_number(distance)),
+                _ => Some(value),
+            })
         };
-        let values: Vec<Option<String>> = hours.iter().map(value).collect();
+        let values: Vec<Option<Option<String>>> = hours.iter().map(value).collect();
         let is_known = values.iter().any(Option::is_some);
-        is_known.then(|| Column { fact, head, values: values.into_iter().map(Option::unwrap_or_default).collect() })
+        let values = values.into_iter().map(|value| value.flatten().unwrap_or_default()).collect();
+        is_known.then_some(Column { fact, head, values, head_is_its_unit })
     }
 
     pub fn fact_under_an_hour(&self, fact: Fact, hour: &Hour) -> Option<FactOnAWidget> {
@@ -686,6 +687,26 @@ impl<'a> Report<'a> {
         let updated = self.clock(self.forecast.fetched);
         format!("Forecast from {}, updated {updated}", self.forecast.source.name())
     }
+}
+
+fn names_in_an_open_hour(fact: Fact, units: Units) -> Option<[&'static str; 2]> {
+    Some(match fact {
+        Fact::Gusts => ["Gusts", "gusts"],
+        Fact::Humidity => ["Humidity", "humid"],
+        Fact::Uv => ["UV", "UV"],
+        Fact::Cloud => ["Cloud", "cloud"],
+        Fact::DewPoint => ["Dew point", "dew"],
+        Fact::Pressure => ["Pressure", units.pressure_unit()],
+        Fact::Visibility => ["Visibility", "sight"],
+        Fact::Wind => ["Wind", "wind"],
+        Fact::FeelsLike => ["Feels like", "feels"],
+        Fact::ChanceOfRain
+        | Fact::AmountOfRain
+        | Fact::LikelyRange
+        | Fact::AirQuality
+        | Fact::Daylight
+        | Fact::Moon => return None,
+    })
 }
 
 pub fn name_of_what_falls_on(days: &[Day]) -> &'static str {
