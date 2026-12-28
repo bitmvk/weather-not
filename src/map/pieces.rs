@@ -3,7 +3,6 @@ use super::weather::{Frame, Index, SERVER};
 use super::webp;
 use super::world::{Canvas, DegreesAround};
 use crate::net::{self, Error};
-use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -111,16 +110,15 @@ impl Pieces {
     }
 
     pub fn missing_on_screen(&self, frame: &Frame, canvas: &Canvas) -> Vec<PieceId> {
-        let wanted = Window::of_frame(frame, canvas).pieces(&frame.path);
-        wanted.filter(|id| !self.here.contains_key(id)).collect()
+        self.missing(Window::of_frame(frame, canvas), frame)
     }
 
-    pub fn missing_with_the_world_around(&self, frame: &Frame, canvas: &Canvas) -> Vec<PieceId> {
-        let mut missing = self.missing_on_screen(frame, canvas);
-        missing.extend(WHOLE_WORLD.pieces(&frame.path).filter(|id| !self.here.contains_key(id)));
-        missing.sort_by_key(|id| (Reverse(id.level), id.x, id.y));
-        missing.dedup();
-        missing
+    pub fn missing_of_the_world(&self, frame: &Frame) -> Vec<PieceId> {
+        self.missing(WHOLE_WORLD, frame)
+    }
+
+    fn missing(&self, window: Window, frame: &Frame) -> Vec<PieceId> {
+        window.pieces(&frame.path).filter(|id| !self.here.contains_key(id)).collect()
     }
 
     fn find(&self, window: Window, path: &Arc<str>) -> impl Iterator<Item = Option<&Arc<[u8]>>> {

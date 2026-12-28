@@ -699,6 +699,27 @@ fn a_map_that_opens_again_has_forgotten_the_double_tap() {
 }
 
 #[test]
+fn the_weather_of_the_whole_world_plays_along_while_the_map_moves() {
+    for drawn_like in [DrawnLike::Always("pixel".into()), DrawnLike::Dark] {
+        let mut rt = open("map");
+        rt.update(|s, _| s.draw_the_map_like(drawn_like.clone()));
+        rt.update(|s, tx| s.toggle_play(tx));
+        let mut times = Vec::new();
+        for _ in 0..40 {
+            rt.update(|s, tx| {
+                s.map.camera.coast([-3_000.0, 0.0], tx.clock());
+                tx.wake_at(tx.clock());
+            });
+            blow(&mut rt, 1);
+            let [of_the_picture, of_the_world] = rt.state.map.times_painted();
+            assert!(of_the_picture.is_some() && of_the_picture == of_the_world, "{of_the_picture:?} {of_the_world:?}");
+            times.push(of_the_world);
+        }
+        assert!(times.first() != times.last(), "it plays on");
+    }
+}
+
+#[test]
 #[ignore = "prints how long things take: cargo test time_map -- --ignored --nocapture"]
 fn time_map() {
     for scene in ["map", "map-wind", "rain"] {
@@ -787,11 +808,8 @@ fn every_map() -> Vec<MapToTime> {
         map("streets", Surface::Street, DrawnLike::Dark, false),
     ];
     let designed = DESIGNS.iter().flat_map(|design| {
-        let looks_the_same_at_night = design.map(false) == design.map(true);
-        let lights = if looks_the_same_at_night { &[true][..] } else { &[false, true][..] };
-        lights
-            .iter()
-            .map(move |&is_dark| map(design.id, Surface::Drawing, DrawnLike::Always(design.id.into()), is_dark))
+        let in_light = |is_dark| map(design.id, Surface::Drawing, DrawnLike::Always(design.id.into()), is_dark);
+        [false, true].map(in_light)
     });
     own.into_iter().chain(designed).collect()
 }

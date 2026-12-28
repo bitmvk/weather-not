@@ -4,6 +4,7 @@ use crate::map::look::{Lettering, StandsOut};
 use crate::map::world::{Canvas, EVERY_COPY_IN_REACH};
 use crate::map::{Town, towns_from_the_largest};
 use rune::{El, Live};
+use std::collections::VecDeque;
 use std::ops::Range;
 
 pub const GROUPS: usize = 3;
@@ -106,14 +107,34 @@ pub struct Signpost<'a> {
 
 impl<'a> Signpost<'a> {
     pub fn signs(&self, groups: &'a [NameGroup; GROUPS]) -> [Vec<Sign<'a>>; GROUPS] {
-        let mut signs = groups.each_ref().map(|group| {
-            group.towns.iter().filter(|town| !self.is_under_the_city(town)).map(|town| self.sign(town)).collect()
-        });
-        self.turn_away_from_the_tape(&mut signs);
-        for signs in &mut signs {
-            signs.retain(|sign| !(self.runs_under_the_tape(sign) && self.is_beside_the_tape(sign)));
+        let towns =
+            groups.iter().enumerate().flat_map(|(group, names)| names.towns.iter().map(move |town| (group, town)));
+        let mut waiting: VecDeque<(usize, Sign)> = towns
+            .filter(|(_, town)| !self.is_under_the_city(town))
+            .map(|(group, town)| (group, self.sign(town)))
+            .collect();
+        waiting.make_contiguous().sort_by_key(|(_, sign)| sign.town.rank_from_largest);
+        let mut placed: [Vec<Sign>; GROUPS] = Default::default();
+        while let Some((group, sign)) = waiting.pop_front() {
+            if !self.runs_under_the_tape(&sign) {
+                placed[group].push(sign);
+                continue;
+            }
+            let would_vanish = self.is_beside_the_tape(&sign);
+            let gives_way = |other: &Sign| would_vanish && other.town.rank_from_largest > sign.town.rank_from_largest;
+            let turned = sign.turned_to_the_left();
+            let is_in_the_way = |other: &Sign| other.room.overlaps(&turned.room);
+            let has_room = self.can_stand_left_of_the_tape(&turned)
+                && !placed.iter().flatten().any(is_in_the_way)
+                && waiting.iter().all(|(_, other)| !is_in_the_way(other) || gives_way(other));
+            if has_room {
+                waiting.retain(|(_, other)| !is_in_the_way(other));
+                placed[group].push(turned);
+            } else if !would_vanish {
+                placed[group].push(sign);
+            }
         }
-        signs
+        placed
     }
 
     fn is_under_the_city(&self, town: &Town) -> bool {
@@ -134,18 +155,10 @@ impl<'a> Signpost<'a> {
         Sign { town, is_named: self.are_named, temp, is_left_of_its_dot: false, room }
     }
 
-    fn turn_away_from_the_tape(&self, signs: &mut [Vec<Sign>; GROUPS]) {
-        let mut taken: Vec<Room> = signs.iter().flatten().map(|sign| sign.room).collect();
+    fn can_stand_left_of_the_tape(&self, turned: &Sign) -> bool {
         let room_of_the_city = |[x, y]: [f32; 2]| Room { left: x - 12.0, top: y - 14.0, width: 116.0, height: 28.0 };
-        taken.extend(self.city.map(room_of_the_city));
-        for sign in signs.iter_mut().flatten().filter(|sign| self.runs_under_the_tape(sign)) {
-            let left = Room { left: sign.room.left + 8.0 - sign.room.width, ..sign.room };
-            let is_free = taken.iter().all(|other| *other == sign.room || !other.overlaps(&left));
-            if is_free && self.place_on_screen(sign)[0] < self.left_edge_of_the_tape {
-                taken.push(left);
-                (sign.room, sign.is_left_of_its_dot) = (left, true);
-            }
-        }
+        self.place_on_screen(turned)[0] < self.left_edge_of_the_tape
+            && !self.city.map(room_of_the_city).is_some_and(|city| city.overlaps(&turned.room))
     }
 
     fn place_on_screen(&self, sign: &Sign) -> [f32; 2] {
@@ -154,7 +167,7 @@ impl<'a> Signpost<'a> {
 
     fn runs_under_the_tape(&self, sign: &Sign) -> bool {
         let [x, _] = self.place_on_screen(sign);
-        !sign.is_left_of_its_dot && x < self.camera.size[0] && x + sign.room.width > self.left_edge_of_the_tape
+        x < self.camera.size[0] && x + sign.room.width > self.left_edge_of_the_tape
     }
 
     fn is_beside_the_tape(&self, sign: &Sign) -> bool {
@@ -162,7 +175,12 @@ impl<'a> Signpost<'a> {
     }
 }
 
-impl Sign<'_> {
+impl<'a> Sign<'a> {
+    fn turned_to_the_left(&self) -> Sign<'a> {
+        let room = Room { left: self.room.left + 8.0 - self.room.width, ..self.room };
+        Sign { is_left_of_its_dot: true, room, temp: self.temp.clone(), ..*self }
+    }
+
     pub fn draw(&self, camera: &Camera, inks: &Inks) -> El {
         let letters = inks.at(self.town.at);
         let name = self.is_named.then_some(&*self.town.name);
@@ -184,6 +202,7 @@ impl Sign<'_> {
 mod tests {
     use super::*;
     use crate::map::world::View;
+    use crate::ui::design::DESIGNS;
 
     const SIZE: [f32; 2] = [400.0, 800.0];
 
@@ -224,5 +243,64 @@ mod tests {
         for step in 1..20 {
             assert_eq!(names(f64::from(step) / 20.0), first, "{step}");
         }
+    }
+
+    const LEFT_EDGE_OF_THE_TAPE: f32 = 330.0;
+    const HEIGHT_OF_THE_TAPE: Range<f32> = 300.0..700.0;
+    const BESIDE_THE_TAPE: f32 = 400.0;
+    const ABOVE_THE_TAPE: f32 = 100.0;
+    const JUST_LEFT_OF_THE_TAPE: f32 = 300.0;
+    const WHERE_A_TURNED_NAME_STANDS: f32 = 240.0;
+    const CITY: u8 = 2;
+    const VILLAGE: u8 = 11;
+
+    fn names_shown(towns: &[(&'static str, u8, [f32; 2])]) -> Vec<(&'static str, bool)> {
+        let view = View { center: [0.5, 0.4], zoom: 40_000.0 };
+        let mut camera = Camera::new(view.center, 1e6);
+        camera.set_size(SIZE);
+        camera.jump(view);
+        camera.rebase(view);
+        let on_the_world = |on_screen: [f32; 2]| {
+            std::array::from_fn(|i| view.center[i] + f64::from(on_screen[i] - SIZE[i] / 2.0) / view.zoom)
+        };
+        let mut groups: [NameGroup; GROUPS] = Default::default();
+        groups[0].towns = towns
+            .iter()
+            .map(|&(name, rank_from_largest, at)| Town { name: name.into(), at: on_the_world(at), rank_from_largest })
+            .collect();
+        let signpost = Signpost {
+            camera: &camera,
+            city: None,
+            are_named: true,
+            letters: &DESIGNS[0].map(false).lettering,
+            temp: &|_| None,
+            left_edge_of_the_tape: LEFT_EDGE_OF_THE_TAPE,
+            height_of_the_tape: HEIGHT_OF_THE_TAPE,
+        };
+        let name_of = |sign: &Sign| towns.iter().find(|(name, ..)| *name == sign.town.name).unwrap().0;
+        signpost.signs(&groups).iter().flatten().map(|sign| (name_of(sign), sign.is_left_of_its_dot)).collect()
+    }
+
+    #[test]
+    fn a_smaller_name_gives_way_to_a_larger_one_that_turns_away_from_the_tape() {
+        let village = ("Village", VILLAGE, [WHERE_A_TURNED_NAME_STANDS, BESIDE_THE_TAPE]);
+        let city = ("Great City", CITY, [JUST_LEFT_OF_THE_TAPE, BESIDE_THE_TAPE]);
+        assert_eq!(names_shown(&[village, city]), [("Great City", true)]);
+    }
+
+    #[test]
+    fn a_name_never_pushes_out_one_as_large_or_larger() {
+        for rank in [CITY, VILLAGE] {
+            let in_the_way = ("In the way", rank, [WHERE_A_TURNED_NAME_STANDS, BESIDE_THE_TAPE]);
+            let village = ("Village", VILLAGE, [JUST_LEFT_OF_THE_TAPE, BESIDE_THE_TAPE]);
+            assert_eq!(names_shown(&[village, in_the_way]), [("In the way", false)], "{rank}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_would_not_vanish_pushes_out_no_other() {
+        let village = ("Village", VILLAGE, [WHERE_A_TURNED_NAME_STANDS, ABOVE_THE_TAPE]);
+        let city = ("Great City", CITY, [JUST_LEFT_OF_THE_TAPE, ABOVE_THE_TAPE]);
+        assert_eq!(names_shown(&[village, city]), [("Great City", false), ("Village", false)]);
     }
 }

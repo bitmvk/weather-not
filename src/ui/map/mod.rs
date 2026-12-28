@@ -223,11 +223,8 @@ impl State {
         self.map.camera.set_deepest_zoom(choice.style.deepest_zoom());
         let map = &self.map;
         let can_ask = map.camera.size[0] > 1.0 && map.failed.is_none();
-        let is_settled = !map.fingers.are_zooming && !map.camera.is_moving();
         if can_ask {
             self.ask_for_tiles(choice.style);
-        }
-        if can_ask && is_settled {
             self.ask_for_list();
             self.ask_for_pieces(choice);
         }

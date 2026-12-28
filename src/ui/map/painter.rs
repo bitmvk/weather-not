@@ -255,6 +255,11 @@ impl Map {
         Canvas { view: self.camera.view.on_the_first_turn(), size, scale: Detail::Full.pixels_to_a_point() }
     }
 
+    #[cfg(test)]
+    pub(super) fn times_painted(&self) -> [Option<UnixSeconds>; 2] {
+        [&self.picture, &self.atlas].map(|print| print.weather().map(|weather| weather.time))
+    }
+
     pub(super) fn is_picture_of_the_time_shown(&self, choice: Choice) -> bool {
         let time = self.time_shown(choice.now);
         self.picture.weather().is_some_and(|weather| {
@@ -478,16 +483,21 @@ impl Map {
         None
     }
 
+    fn weather_of_the_picture_from_afar(&self) -> Option<WeatherAtHand> {
+        let weather = self.picture.weather()?;
+        let is_here = |elements: &[Element], time: UnixSeconds| {
+            self.stock.count_if_covered(elements, time, &ATLAS_CANVAS).is_some()
+        };
+        let clouds = weather.extras.iter().filter(|(element, _)| self.is_seen_from_afar(*element));
+        let extras = clouds.filter(|(element, time)| is_here(&[*element], *time)).copied().collect();
+        is_here(weather.kind.made_of(), weather.time).then_some(WeatherAtHand { extras, ..*weather })
+    }
+
     fn next_atlas(&self, choice: Choice) -> Option<Order> {
-        let is_moving = self.fingers.are_zooming || self.camera.is_moving() || self.tape.is_moving_by_itself();
-        let is_busy = self.picture.is_being_painted || self.atlas.is_being_painted || is_moving;
-        if is_busy || !self.is_picture_of_the_time_shown(choice) {
+        if self.picture.shown.is_none() || self.atlas.is_being_painted {
             return None;
         }
-        let mut weather = self.weather_at_hand(&ATLAS_CANVAS, choice);
-        let shows_from_afar = |element: Element| element == Element::Clouds;
-        weather.iter_mut().for_each(|weather| weather.extras.retain(|(element, _)| shows_from_afar(*element)));
-        let (scene, tiles) = self.scene(ATLAS_CANVAS, choice, weather);
+        let (scene, tiles) = self.scene(ATLAS_CANVAS, choice, self.weather_of_the_picture_from_afar());
         let shown = self.atlas.shown.as_ref().map(|shown| &shown.scene);
         if shown == Some(&scene) {
             return None;
@@ -499,11 +509,15 @@ impl Map {
             tiles: scene.tiles.clone(),
             finish: has_no_outlines_as_it_is_enlarged,
         };
-        let ground = self.atlas.board.find(ATLAS_CANVAS.view).filter(|square| square.site == site);
-        let ground = ground.and_then(|square| square.ground.clone());
-        let pieces = scene.pieces;
+        let square = self.atlas.board.find(ATLAS_CANVAS.view).filter(|square| square.site == site);
+        let ground = square.and_then(|square| Some((square, square.ground.clone()?)));
+        let pieces = self.pieces_on_a_square(&ATLAS_CANVAS, &scene);
         let (to_draw, to_paint_again) = match ground {
-            Some(ground) => (Vec::new(), vec![(ground, pieces)]),
+            Some((square, ground)) => {
+                let is_other_weather = self.atlas.weather_on_squares() != scene.weather_on_squares();
+                let is_out_of_date = is_other_weather || square.pieces != pieces;
+                (Vec::new(), is_out_of_date.then_some((ground, pieces)).into_iter().collect())
+            }
             None => (vec![Patch { sites_and_pieces: vec![(site, pieces)], tiles: tiles.clone() }], Vec::new()),
         };
         Some(self.order(On::Atlas, scene, tiles, to_draw, to_paint_again))

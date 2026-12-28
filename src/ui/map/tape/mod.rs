@@ -139,14 +139,8 @@ impl Map {
     }
 
     fn head_after(&self, passed: f64, mut head: UnixSeconds, choice: Choice) -> UnixSeconds {
-        let canvas = self.canvas_for_the_view();
-        let is_here = |time: UnixSeconds| {
-            let own = self.stock.count_if_covered(self.kind.made_of(), time, &canvas).is_some();
-            let extras = self.extras(choice.layers, time);
-            own && extras.iter().all(|&(extra, time)| self.stock.count_if_covered(&[extra], time, &canvas).is_some())
-        };
         let mut seconds_left = passed;
-        while let Some(next) = self.times().after(head).next().filter(|&next| is_here(next)) {
+        while let Some(next) = self.times().after(head).next().filter(|&next| self.can_play(choice.layers, next)) {
             let last = self.times().around(head).first().map_or(head, |(frame, _)| frame.time);
             let speed = seconds_of_weather_in_a_second(next - last);
             let seconds_to_next = (next - head) as f64 / speed;
