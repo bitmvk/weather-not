@@ -6,8 +6,7 @@ use super::sheets::{self, Box, Window};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, number_beside_its_sky};
 use crate::ui::design::grouped::{Pair, Size};
-use crate::ui::design::sight::Sight;
-use crate::ui::face::Face;
+use crate::ui::design::sight::WeatherInSight;
 use crate::ui::palette::rgb;
 use crate::ui::parts::SkyInks;
 use crate::ui::widget::Widget;
@@ -23,8 +22,7 @@ const HEADLINES: &[Size] = &[
 ];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
-    let sight = Face::once_there_is_a_forecast(widget, size)
-        .map_or_else(|| Sight::sample(crate::barry::Scene::Night), |face| Sight::of_report(&face.report));
+    let sight = WeatherInSight::of_a_widget(widget).sight();
     let shown = Shown::of(&sight, widget.phone.appearance.is_dark);
     let look = Look::with_letters(shown.colours, size[0], 1.0);
     let colours = look.colours;

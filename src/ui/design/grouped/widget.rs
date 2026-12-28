@@ -1,5 +1,5 @@
 use super::{LEAST_FOR_A_FINGER, Letters, Pair, Size};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::interpolation::curve_past_hours;
 use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::brush::Brush;
@@ -7,7 +7,6 @@ use crate::ui::design::chart::{likely_range, values_under_a_label};
 use crate::ui::face::{Face, Part, facts_as_wide_as, on_tap, sheet, temperatures_of};
 use crate::ui::palette::{Rgb, WHITE, rgb};
 use crate::ui::parts::{Icon, SkyInks, sky_icon_in};
-use crate::ui::sky;
 use crate::ui::theme::Surface;
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::units::{Celsius, Extent, ZeroToOne};
@@ -162,15 +161,8 @@ fn ground(look: Look, size: [f32; 2]) -> El {
     whole().fill(look.ground.into()).child((look.weather)(size))
 }
 
-pub fn sky_over(widget: &Widget) -> sky::Look {
-    match (&widget.place, &widget.forecast) {
-        (Some(place), Some(forecast)) => sky::Look::over(place, forecast, widget.now),
-        _ => sky::Look::sample(Scene::Night),
-    }
-}
-
 fn without_a_forecast(widget: &Widget, [width, height]: [f32; 2], look: Look) -> El {
-    let words = if widget.place.is_some() { widget.desk.script.head.join(" ") } else { "Tap to pick a place".into() };
+    let words = widget.words_until_there_is_a_forecast().join(" ");
     let room = [(width - 2.0 * SIDE).max(1.0), height - 2.0 * SIDE - HEIGHT_OF_A_NAME];
     let page =
         on_tap(sheet(widget, [width, height], || ground(look, [width, height])), Tap::Open, "weather not".into());

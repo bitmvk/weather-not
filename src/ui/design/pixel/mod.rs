@@ -18,16 +18,14 @@ mod widget;
 mod widget_charts;
 
 use super::album::Album;
-use super::sight::Sight;
 use super::typist::Typist;
 use super::{Design, Seconds};
-use crate::barry::Conditions;
 use crate::ui::app::State;
 use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
-use colors::{Colors, NIGHT};
+use colors::Colors;
 use marks::Marks;
 use rune::Tx;
 use stage::Stage;
@@ -51,7 +49,6 @@ pub const DESIGN: Design = Design {
 
 #[derive(Default)]
 pub struct Own {
-    is_landscape_out_of_sight: bool,
     home: RefCell<Stage>,
     day: RefCell<Stage>,
     typist: RefCell<Typist>,
@@ -72,8 +69,7 @@ impl Own {
 }
 
 fn colors_on_screen(s: &State) -> Colors {
-    let (Some(place), Some(forecast), None) = (s.place(), s.forecast(), &s.ad) else { return NIGHT };
-    Colors::under(&Sight::under(&Conditions::over(place, forecast, s.now), place))
+    Colors::under(&s.weather_in_sight().sight())
 }
 
 fn theme(s: &State) -> Theme {

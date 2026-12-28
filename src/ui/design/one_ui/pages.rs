@@ -2,25 +2,25 @@ use super::look::{
     BODY, CORNER, Look, MARGIN, PADDING, SMALL, TEMPERATURE, TEXT_FROM_THE_EDGE, TITLE, TITLE_IN_THE_BAR,
     TITLE_OF_THE_PAGE, VALUE,
 };
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::report::{Detail, Headline, Report, Subject, problem};
 use crate::ui::app::{Page, State};
 use crate::ui::design::grouped::{
-    FindTheWeather, HoursInABlock, LEAST_FOR_A_FINGER, Letters, Size, WeatherBehindAPage, hours_in_a_block, icon_of,
-    sky_over, weather_that_leaves_as_the_page_scrolls,
+    HoursInABlock, LEAST_FOR_A_FINGER, Letters, Size, WEATHER_IS_GONE_AFTER, hours_in_a_block, icon_of,
 };
+use crate::ui::design::scroll::{SceneAtTheTop, Scroll};
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, button_that_leaves_the_day, button_that_may_help, button_that_opens_the_cities, button_that_opens_the_map,
-    button_that_updates_and_its_words, name_of_the_city, row_that_opens_a_day, severe_sign_that_opens_the_warnings,
-    sign_that_opens_the_warnings, tab_of_a_day,
+    button_that_updates_and_its_words, name_of_the_city, page_of_a_day, row_that_opens_a_day,
+    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{FeltPress, Icon, always_in_its_place, sky_icon_in};
 use crate::ui::sky::{self, SoftSky};
 use crate::units::ZeroToOne;
 use crate::weather::Hour;
-use rune::{Color, Cx, El, ScrollSpec, Transition, Tx, col, el, row};
+use rune::{Color, Cx, El, Transition, Tx, col, el, row};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 const APP_BAR: f32 = 56.0;
@@ -69,7 +69,7 @@ impl Look {
         Letters { times: letters.times.min(LARGEST_LETTERS_IN_A_BAR), ..letters }
     }
 
-    fn in_a_pill(&self, content: El, weather: &WeatherBehindAPage) -> El {
+    fn in_a_pill(&self, content: El, weather: &SceneAtTheTop) -> El {
         const CORNER_OF_A_PILL: f32 = LEAST_FOR_A_FINGER / 2.0;
         let pill = el()
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -94,9 +94,8 @@ fn beside_the_edges(block: El) -> El {
 }
 
 struct Shown<'a> {
-    key: &'static str,
-    weather: &'a WeatherBehindAPage,
-    find_the_weather: FindTheWeather,
+    scroll: Scroll,
+    weather: &'a SceneAtTheTop,
     sky: &'a sky::Look,
     is_covered: bool,
     before_the_title: Option<El>,
@@ -105,10 +104,10 @@ struct Shown<'a> {
 }
 
 fn page_over_the_sky(look: Look, cx: &Cx<State>, shown: Shown, reading: El, blocks: El) -> El {
-    let Shown { key, weather, find_the_weather, sky, is_covered, before_the_title, title, after_the_title } = shown;
+    let Shown { scroll, weather, sky, is_covered, before_the_title, title, after_the_title } = shown;
     let top = cx.safe_area()[0];
     let content = col().w_full().pt(top + APP_BAR).child(reading.live_opacity(&weather.share_in_sight)).child(blocks);
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default()).child(content);
+    let scroll = scroll.past_the_scene_at_the_top(WEATHER_IS_GONE_AFTER).child(content);
     let upper = look.colours.sky[0];
     let fade = el()
         .pin(Some(0.0), Some(0.0), Some(0.0), None)
@@ -126,15 +125,10 @@ fn page_over_the_sky(look: Look, cx: &Cx<State>, shown: Shown, reading: El, bloc
         .children(before_the_title.map(|button| look.in_a_pill(button, weather)))
         .child(row().grow(1.0).min_w(0.0).child(look.in_a_pill(title, weather).shrink().min_w(0.0)))
         .children(after_the_title.map(|button| look.in_a_pill(button, weather)));
-    el().w_full()
-        .h_full()
-        .child(sky_behind(look, cx, sky, weather, is_covered))
-        .child(weather_that_leaves_as_the_page_scrolls(scroll, find_the_weather))
-        .child(fade)
-        .child(bar)
+    el().w_full().h_full().child(sky_behind(look, cx, sky, weather, is_covered)).child(scroll).child(fade).child(bar)
 }
 
-fn sky_behind(look: Look, cx: &Cx<State>, sky: &sky::Look, weather: &WeatherBehindAPage, is_covered: bool) -> El {
+fn sky_behind(look: Look, cx: &Cx<State>, sky: &sky::Look, weather: &SceneAtTheTop, is_covered: bool) -> El {
     let behind = SoftSky {
         from_the_top: look.colours.sky,
         share_in_sight: &weather.share_in_sight,
@@ -169,17 +163,14 @@ fn barrys_line(look: Look, head: &[String], tail: &str) -> El {
 }
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let sky = match home {
-        Home::Weather(report) => sky::Look::of_report(report),
-        Home::WaitingForAForecast(_) | Home::AdBreak(_) => sky::Look::sample(Scene::Night),
-    };
+    let sky = s.weather_in_sight().sky();
     let look = Look::new(s, cx, &sky);
     let bottom = cx.safe_area()[2] + BOTTOM_BAR;
-    let (key, reading, blocks) = match home {
+    let (scroll, reading, blocks) = match home {
         Home::Weather(report) => {
             let blocks = forecast(s, cx, look, report, is_covered);
             let reading = el().w_full().claims_drag_axis(true).on_drag(State::swipe_to_another_city);
-            ("forecast", reading.child(now(look, report)), blocks)
+            (Scroll::Forecast, reading.child(now(look, report)), blocks)
         }
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
@@ -187,12 +178,16 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 let trouble = look.tell(problem(error, s.settings.source), BODY, look.colours.ink);
                 beside_the_edges(look.block().gap(16.0).child(trouble).child(button_that_may_help(&s.theme(cx), error)))
             });
-            ("forecast", empty_sky(cx), barrys_line(look, &script.head, &script.tail).children(help))
+            (Scroll::Forecast, empty_sky(cx), barrys_line(look, &script.head, &script.tail).children(help))
         }
         Home::AdBreak(ad) => {
             let words = look.say("Your ad here", TITLE_OF_THE_PAGE, look.colours.accent);
             let sign = beside_the_edges(look.block().py(48.0).items_center().child(words));
-            ("break", empty_sky(cx), col().w_full().child(barrys_line(look, &ad.said.head, &ad.said.tail)).child(sign))
+            (
+                Scroll::AdBreak,
+                empty_sky(cx),
+                col().w_full().child(barrys_line(look, &ad.said.head, &ad.said.tail)).child(sign),
+            )
         }
     };
     let more = el()
@@ -205,9 +200,8 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         .tap(|s, _| s.designs.one_ui.is_menu_open = !s.designs.one_ui.is_menu_open)
         .child(Icon::More.draw(24.0, look.colours.ink));
     let shown = Shown {
-        key,
-        weather: &s.designs.grouped.weather_of_home,
-        find_the_weather: |s| &mut s.designs.grouped.weather_of_home,
+        scroll,
+        weather: &s.designs.top_of_home,
         sky: &sky,
         is_covered,
         before_the_title: None,
@@ -324,7 +318,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: Look, report: &Report, is_covered: 
         hours: &report.ahead,
         after_the_block,
         screen: Screen {
-            key: "forecast",
+            scroll: Scroll::Forecast,
             visible_from_top_to_bottom: [top + APP_BAR + 4.0, cx.window_size().1 - bottom - BOTTOM_BAR - 4.0],
             is_covered,
         },
@@ -441,7 +435,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         hours: report.forecast.hours_of(day),
         after_the_block: col().w_full().pt(GAP).child(tiles(look, &report.details_of(day))),
         screen: Screen {
-            key: "day",
+            scroll: Scroll::Day,
             visible_from_top_to_bottom: [top + APP_BAR + 4.0, cx.window_size().1 - height_of_the_days - 4.0],
             is_covered: false,
         },
@@ -456,17 +450,15 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .press_scale(0.94)
         .child(Icon::Back.draw(24.0, colours.ink));
     let shown = Shown {
-        key: "day",
-        weather: &s.designs.grouped.weather_of_the_day,
-        find_the_weather: |s| &mut s.designs.grouped.weather_of_the_day,
+        scroll: Scroll::Day,
+        weather: &s.designs.top_of_the_day,
         sky: &sky,
         is_covered: false,
         before_the_title: Some(back),
         title: report.day_name(index),
         after_the_title: None,
     };
-    el().key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(el())
         .child(page_over_the_sky(look, cx, shown, reading, blocks))
         .child(look.fade_at_the_bottom(height_of_the_days + 16.0))
         .child(days_to_step_between(look, report, index, bottom))
@@ -512,7 +504,7 @@ fn days_to_step_between(look: Look, report: &Report, shown: usize, bottom: f32) 
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let look = Look::new(s, cx, &sky_over(s));
+    let look = Look::new(s, cx, &s.weather_under_the_ad_break().sky());
     let (bottom, ink) = (cx.safe_area()[2], look.colours.ink);
     let picture =
         |icon: Icon| el().size(LEAST_FOR_A_FINGER, LEAST_FOR_A_FINGER).press_scale(0.9).child(icon.draw(26.0, ink));

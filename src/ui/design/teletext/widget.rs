@@ -34,8 +34,7 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
 
 fn without_a_forecast(widget: &Widget, [width, height]: [f32; 2]) -> El {
     let page = on_tap(sheet(widget, [width, height], ground), Tap::Open, "weather not".into());
-    let pick = ["Tap to pick".to_owned(), "a place".to_owned()];
-    let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
+    let head = &widget.words_until_there_is_a_forecast();
     let (banner, top) = banner_of_a_chosen_place(widget, width);
     let words = large_rows(widget, head, [width - 2.0 * SIDE, height - top - 16.0]).absolute(SIDE, top + 8.0);
     page.children(banner).child(words)

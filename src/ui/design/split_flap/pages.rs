@@ -10,21 +10,21 @@ use super::pace::{CHANGING, TURNING};
 use super::picture::{Picture, lines_of_a_whole_picture};
 use super::tables::{details, rain_soon, title, week};
 use super::wall::{Motion, Wall};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::net::Error;
 use crate::report::{Headline, Report, name_of_what_falls_on, problem};
 use crate::ui::app::State;
-use crate::ui::design::rhythm::tell_when_the_top_is_out_of_sight;
-use crate::ui::design::sight::Sight;
+use crate::ui::design::scroll::Scroll;
+use crate::ui::design::sight::{Sight, WeatherInSight};
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words,
-    name_of_the_city, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
+    name_of_the_city, page_of_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
 use crate::ui::parts::Icon;
 use crate::units::{Celsius, initials_of_the_compass};
 use crate::weather::Hour;
-use rune::{Cx, El, ScrollSpec, col, el, row};
+use rune::{Cx, El, col, el, row};
 use std::cell::RefCell;
 use std::ops::Range;
 
@@ -59,13 +59,14 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let own = &s.designs.split_flap;
     let grid = Grid::of_the_window(cx);
     let turning = if is_covered { None } else { turning(s, cx, &own.home) };
-    let is_seen = !is_covered && !own.is_wall_out_of_sight;
-    let motion = Motion { turning: turning.filter(|_| is_seen), goes_on: is_seen && !cx.is_reduced_motion() };
+    let top = &s.designs.top_of_home;
+    let is_seen = !is_covered && !top.is_out_of_sight();
+    let motion = Motion { turning: turning.filter(|_| is_seen), goes_on: top.moves(cx, is_covered) };
     let mut stack = Stack::new(grid, cx.safe_area()[0] + ABOVE_THE_FIRST_LINE);
-    let key = match home {
+    let scroll = match home {
         Home::Weather(report) => {
             let screen = Screen {
-                key: "forecast",
+                scroll: Scroll::Forecast,
                 visible_from_top_to_bottom: [
                     cx.safe_area()[0] + 4.0,
                     cx.window_size().1 - height_of_a_bar(&grid) - cx.safe_area()[2] - 4.0,
@@ -73,16 +74,16 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 is_covered,
             };
             forecast(s, cx, &mut stack, report, motion, screen, turning);
-            "forecast"
+            Scroll::Forecast
         }
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
             quiet_night(s, cx, &mut stack, [&script.head.join(" "), &script.tail], *error, motion);
-            "forecast"
+            Scroll::Forecast
         }
         Home::AdBreak(ad) => {
             quiet_night(s, cx, &mut stack, [&ad.said.head.join(" "), &ad.said.tail], None, motion);
-            "break"
+            Scroll::AdBreak
         }
     };
     let covered_by_the_bar = height_of_a_bar(&grid) + cx.safe_area()[2];
@@ -90,9 +91,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let below = covered_by_the_bar + if stack.is_taller_than(top_of_the_bar) { BELOW_THE_LAST_LINE } else { 0.0 };
     stack.blank_lines_down_to(top_of_the_bar);
     let content = stack.print(&own.home, &own.signs, below, turning);
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
-    let scroll =
-        tell_when_the_top_is_out_of_sight(scroll, cx.window_size().1, |s| &mut s.designs.split_flap.is_wall_out_of_sight);
+    let scroll = scroll.past_the_scene_at_the_top(cx.window_size().1);
     el().w_full().h_full().fill(BEHIND_THE_FLAPS.into()).child(scroll.child(content))
 }
 
@@ -235,7 +234,7 @@ fn quiet_night(
 ) {
     let name = s.place().map_or("", |place| place.name.as_str());
     name_and_sky(stack, [name, ""], name);
-    picture(s, cx, stack, &s.designs.split_flap.wall, &Sight::sample(Scene::Night), motion, 1.0);
+    picture(s, cx, stack, &s.designs.split_flap.wall, &WeatherInSight::NONE.sight(), motion, 1.0);
     let place = headline(stack, head, tail, Look::USUAL);
     stack.read_aloud(&format!("{head} {tail}"), place);
     let Some(error) = error else { return };
@@ -275,7 +274,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
 
     let height_of_the_tabs = height_of_a_bar(&grid) + bottom;
     let screen = Screen {
-        key: "day",
+        scroll: Scroll::Day,
         visible_from_top_to_bottom: [top + height_of_a_bar(&grid) + 4.0, height - height_of_the_tabs - 4.0],
         is_covered: false,
     };
@@ -285,13 +284,11 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     stack.blank_line();
     details(&mut stack, "The day", &report.details_of(day));
     let content = stack.print(&own.day, &own.signs, BELOW_THE_LAST_LINE, turning);
-    col()
-        .key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(col())
         .fill(BEHIND_THE_FLAPS.into())
         .pt(top)
         .child(header_of_a_day(s, cx, &grid, [report.day_name(index), &date]))
-        .child(col().key("day").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(content))
+        .child(Scroll::Day.view().grow(1.0).min_h(0.0).child(content))
         .child(days_to_step_between(s, cx, &grid, report, index).h(height_of_the_tabs))
 }
 

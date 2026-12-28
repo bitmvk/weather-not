@@ -74,7 +74,7 @@ fn a_day_opens_its_own_page_and_steps_to_others() {
     swipe(&mut rt, 180.0, 600.0, 300.0);
     wait(&mut rt, 120);
     assert_eq!(what_a_stray_press_on_the_forecast_changes(&rt).1, before, "touched the forecast underneath");
-    assert!(rt.state.designs.classic.sky_hidden);
+    assert!(rt.state.designs.top_of_the_day.is_out_of_sight());
     let (last_day_in_the_calendar, back_arrow) = ([330.0, 34.0], [26.0, 34.0]);
     tap(&mut rt, last_day_in_the_calendar[0], last_day_in_the_calendar[1]);
     wait(&mut rt, 60);
@@ -82,7 +82,7 @@ fn a_day_opens_its_own_page_and_steps_to_others() {
     tap(&mut rt, back_arrow[0], back_arrow[1]);
     wait(&mut rt, 60);
     assert!(rt.state.pages.is_empty());
-    assert!(tops(&rt, "day page").is_empty());
+    assert!(tops(&rt, design::KEY_OF_THE_PAGE_OF_A_DAY).is_empty());
 }
 
 #[test]

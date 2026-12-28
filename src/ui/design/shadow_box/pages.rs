@@ -3,7 +3,7 @@ use super::hours;
 use super::look::{BODY, FOOT_OF_THE_SCENE, HEADLINE, Look, MARGIN, NAME, Shown, TITLE, TITLE_OF_THE_WEEK};
 use super::sheets::{self, HALF_OF_THE_OUTLINE, Window};
 use super::tables::{details, rain_soon, week};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
@@ -11,42 +11,28 @@ use crate::ui::design::bars::{Days, SettingsCityAndMap};
 use crate::ui::design::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
 use crate::ui::design::hours_on_a_page::Hours;
 use crate::ui::design::kept::Kept;
+use crate::ui::design::scroll::{SceneAtTheTop, Scroll};
 use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
-    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
+    page_of_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
 };
 use crate::ui::parts::{Icon, always_in_its_place, family};
 use crate::weather::Hour;
-use rune::{Cx, El, Live, Pixels, ScrollPos, ScrollSpec, Tx, col, el, row};
+use rune::{Cx, El, Live, Pixels, col, el, row};
 
 const BAR: f32 = 56.0;
 const BELOW_A_PART: f32 = 26.0;
 const NUMBER: Size = Size::new(128.0, 116.0, 300.0);
 const SKY: Size = Size::new(19.0, 25.0, 400.0);
 
+#[derive(Default)]
 pub struct Scenery {
     shown: Kept<(Sight, bool), Shown>,
     pixels: Kept<(Sight, bool), Pixels>,
     hole: Kept<Hole, Pixels>,
-    scrolled: Live<f32>,
-    is_out_of_sight: bool,
 }
-
-impl Default for Scenery {
-    fn default() -> Scenery {
-        Scenery {
-            shown: Kept::default(),
-            pixels: Kept::default(),
-            hole: Kept::default(),
-            scrolled: Live::new(0.0),
-            is_out_of_sight: false,
-        }
-    }
-}
-
-type FindTheScenery = fn(&mut State) -> &mut Scenery;
 
 impl Scenery {
     pub fn show(&self, s: &State, sight: Sight) -> std::rc::Rc<Shown> {
@@ -55,9 +41,9 @@ impl Scenery {
 }
 
 struct Page<'a> {
-    key: &'static str,
+    scroll: Scroll,
     scenery: &'a Scenery,
-    find: FindTheScenery,
+    top: &'a SceneAtTheTop,
     shown: &'a Shown,
     zoom: f32,
     is_covered: bool,
@@ -67,33 +53,22 @@ struct Page<'a> {
 }
 
 fn page(cx: &Cx<State>, look: &Look, page: Page) -> El {
-    let Page { key, scenery, find, shown, zoom, is_covered, words, over_the_scene, on_the_front } = page;
-    let is_moving = !is_covered && !scenery.is_out_of_sight && !cx.is_reduced_motion();
+    let Page { scroll, scenery, top, shown, zoom, is_covered, words, over_the_scene, on_the_front } = page;
     let tall = FOOT_OF_THE_SCENE * zoom;
     let below_the_foot_so_no_seam_shows = 1.0;
+    let sheets_that_stay_still = Live::new(0.0);
     let window = Window {
         size: [look.width, tall + below_the_foot_so_no_seam_shows],
         zoom,
         top: 0.0,
         words,
-        scrolled: &scenery.scrolled,
-        is_moving,
+        scrolled: if cx.is_reduced_motion() { &sheets_that_stay_still } else { &top.scrolled_into_it },
+        is_moving: top.moves(cx, is_covered),
     };
     let sight = (shown.sight, shown.is_in_dark_mode);
     let pixels = scenery.pixels.get(&sight, |_| sheets::pixels(&shown.scene));
     let picture = sheets::view(&shown.scene, &pixels, window);
-    let has_sheets_that_part = !cx.is_reduced_motion();
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default()).on_scroll_offset_state(
-        move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
-            let scenery = find(s);
-            let y = at.offset[1];
-            scenery.scrolled.set(if has_sheets_that_part { y.clamp(0.0, tall) } else { 0.0 });
-            let is_out_of_sight = y > tall;
-            if std::mem::replace(&mut scenery.is_out_of_sight, is_out_of_sight) == is_out_of_sight {
-                tx.live_only();
-            }
-        },
-    );
+    let scroll = scroll.past_the_scene_at_the_top(tall);
     let scene = el().size(look.width, tall).child(picture.absolute(0.0, 0.0)).child(over_the_scene.absolute(0.0, 0.0));
     let paper = look.front(shown, zoom).pin(Some(0.0), Some(tall), Some(0.0), Some(0.0));
     let content = col().w_full().child(paper).child(scene).child(on_the_front);
@@ -192,15 +167,12 @@ fn zoom_that_fills_the_width(cx: &Cx<State>) -> f32 {
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let scenery = &s.designs.shadow_box.home;
-    let sight = match home {
-        Home::Weather(report) => Sight::of_report(report),
-        Home::WaitingForAForecast(_) | Home::AdBreak(_) => Sight::sample(Scene::Night),
-    };
+    let sight = s.weather_in_sight().sight();
     let shown = scenery.show(s, sight);
     let look = Look::new(shown.colours, cx);
     let zoom = zoom_that_leaves_room_for_barry(cx);
     let nothing = [0.0, 0.0];
-    let (key, words, over_the_scene, on_the_front) = match home {
+    let (scroll, words, over_the_scene, on_the_front) = match home {
         Home::Weather(report) => {
             let (units, now) = (report.units, &report.now);
             let temperature = units.temp(now.temp);
@@ -214,7 +186,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             let read = reading(&look, place);
             let over = read.over_the_scene.h_full().claims_drag_axis(true).on_drag(State::swipe_to_another_city);
             (
-                "forecast",
+                Scroll::Forecast,
                 read.right_and_foot,
                 over,
                 col().w_full().children(read.below_it).child(forecast(s, cx, &look, report, is_covered)),
@@ -222,19 +194,19 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         }
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
-            ("forecast", nothing, el(), quiet_night(s, cx, &look, [&script.head.join(" "), &script.tail], *error))
+            (Scroll::Forecast, nothing, el(), quiet_night(s, cx, &look, [&script.head.join(" "), &script.tail], *error))
         }
         Home::AdBreak(ad) => {
-            ("break", nothing, el(), quiet_night(s, cx, &look, [&ad.said.head.join(" "), &ad.said.tail], None))
+            (Scroll::AdBreak, nothing, el(), quiet_night(s, cx, &look, [&ad.said.head.join(" "), &ad.said.tail], None))
         }
     };
     page(
         cx,
         &look,
         Page {
-            key,
+            scroll,
             scenery,
-            find: |s| &mut s.designs.shadow_box.home,
+            top: &s.designs.top_of_home,
             shown: &shown,
             zoom,
             is_covered,
@@ -317,7 +289,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, is_covered:
         hours: &report.ahead,
         after_the_hours,
         screen: Screen {
-            key: "forecast",
+            scroll: Scroll::Forecast,
             visible_from_top_to_bottom: [cx.safe_area()[0] + 4.0, cx.window_size().1 - height_of_the_bar(cx) - 4.0],
             is_covered,
         },
@@ -361,7 +333,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         hours: report.forecast.hours_of(day),
         after_the_hours,
         screen: Screen {
-            key: "day",
+            scroll: Scroll::Day,
             visible_from_top_to_bottom: [top + HEADER, cx.window_size().1 - height_of_the_tabs - 4.0],
             is_covered: false,
         },
@@ -381,9 +353,9 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         cx,
         &look,
         Page {
-            key: "day",
+            scroll: Scroll::Day,
             scenery,
-            find: |s| &mut s.designs.shadow_box.day,
+            top: &s.designs.top_of_the_day,
             shown: &shown,
             zoom,
             is_covered: false,
@@ -392,8 +364,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
             on_the_front,
         },
     );
-    el().key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(el())
         .child(content)
         .child(header_of_a_day(&in_the_header, report.day_name(index), top))
         .child(days_to_step_between(&in_the_header, paper, report, index, bottom))
@@ -451,7 +422,7 @@ fn days_to_step_between(look: &Look, paper: El, report: &Report, picked: usize, 
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let shown = s.designs.shadow_box.home.show(s, Sight::on_screen(s));
+    let shown = s.designs.shadow_box.home.show(s, s.weather_in_sight().sight());
     let look = Look::new(shown.colours, cx).for_a_bar();
     let ink = look.colours.on_the_front.ink;
     let letters = (look.news, TITLE.weighing(400.0));

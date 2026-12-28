@@ -1,6 +1,6 @@
 use super::Seconds;
 use crate::ui::app::State;
-use rune::{El, ScrollPos, Tx, el};
+use rune::{El, Tx, el};
 use std::time::Duration;
 
 #[derive(Default)]
@@ -32,15 +32,4 @@ impl Rhythm {
             })
         })
     }
-}
-
-pub type FindWhetherItIsOutOfSight = fn(&mut State) -> &mut bool;
-
-pub fn tell_when_the_top_is_out_of_sight(scroll: El, height: f32, find: FindWhetherItIsOutOfSight) -> El {
-    scroll.on_scroll_offset_state(move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
-        let is_out_of_sight = at.offset[1] > height;
-        if std::mem::replace(find(s), is_out_of_sight) == is_out_of_sight {
-            tx.live_only();
-        }
-    })
 }

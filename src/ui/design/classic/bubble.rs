@@ -1,24 +1,20 @@
 use super::marks::{ARROW_SQUARE, GLIDE, SIZE};
 use crate::report::{FactOfAnHour, Fall, Report};
 use crate::ui::app::State;
-use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
+use crate::ui::design::{button_that_closes_the_details_and_reads_them_aloud, details_of_the_hour};
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::print;
 use crate::ui::tide::{Card, RADIUS, Tide};
 use crate::weather::Hour;
-use rune::{Cx, El, Transition, col, el, row};
+use rune::{El, Transition, col, el, row};
 use std::f32::consts::FRAC_PI_4;
 
 const SPACE_AT_THE_SIDES: f32 = 12.0;
 
 pub fn view(s: &State) -> El {
     let marks = &s.designs.classic.marks;
-    let details = s.bubble.details.view("details", move |s: &State, cx: &mut Cx<State>| {
-        let is_moving = !cx.is_reduced_motion();
-        let Some(report) = s.report() else { return el() };
-        let hour = s.hour.and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
-        hour.map_or_else(el, |hour| details(s, &report, hour, is_moving))
-    });
+    let details =
+        details_of_the_hour(s, |s| s.hour, |s, cx, report, hour| details(s, report, hour, !cx.is_reduced_motion()));
     let arrow = el()
         .size(ARROW_SQUARE, ARROW_SQUARE)
         .radius(3.0)

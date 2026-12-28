@@ -6,7 +6,7 @@ mod sky;
 mod widget;
 
 use super::Design;
-use super::grouped::{LEAST_FOR_A_FINGER, sky_over};
+use super::grouped::LEAST_FOR_A_FINGER;
 use crate::ui::app::State;
 use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
@@ -35,7 +35,7 @@ pub const DESIGN: Design = Design {
 const SCALE_OF_CORNERS: &[f32] = &[0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 28.0, 32.0, 48.0];
 
 fn theme(s: &State) -> Theme {
-    let roles = Roles::of(&s.appearance_on_screen(), &sky_over(s));
+    let roles = Roles::of(&s.appearance_on_screen(), &s.weather_under_the_ad_break().sky());
     Theme {
         page: roles.page,
         bar_and_cities: roles.sheet,

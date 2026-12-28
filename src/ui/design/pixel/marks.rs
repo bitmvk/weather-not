@@ -4,9 +4,9 @@ use super::hours::{Hours, LINE_BELOW, ROW, WORDS_IN_A_ROW};
 use super::light::{self, light_around, top_of_the_light};
 use super::look::Look;
 use crate::ui::app::State;
-use crate::ui::design::{Seconds, slide};
+use crate::ui::design::{Seconds, details_of_the_hour, slide};
 use crate::ui::tide::Side;
-use crate::units::ZeroToOne;
+use crate::units::{UnixSeconds, ZeroToOne};
 use rune::{Cx, El, Live, Pixels, RegionToken, RetainedRegion, Spring, Tx, el};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -147,6 +147,10 @@ impl Shown {
         let last_face = hours.rows[row].face;
         let (behind, behind_with_the_card, dissolve) = (Way::NONE, Way::NONE, Course::END);
         Shown { hours, row, side, y, behind, behind_with_the_card, last_face, dissolve, painted_card: None }
+    }
+
+    fn time(&self) -> UnixSeconds {
+        self.hours.rows[self.row].time
     }
 
     fn now(&self) -> f32 {
@@ -352,12 +356,11 @@ impl Marks {
     pub fn card(&self, s: &State, look: Look) -> El {
         let size = [card::WIDE, card::TALL_WITH_ALL_IT_MAY_NEED];
         let [wide, tall] = size.map(|dots| look.raster.points(dots));
-        let words = s.bubble.details.view("details", move |s: &State, _: &mut Cx<State>| {
+        let time_of_the_row_shown = |s: &State| s.designs.pixel.marks.shown.borrow().as_ref().map(Shown::time);
+        let words = details_of_the_hour(s, time_of_the_row_shown, move |s, _, report, hour| {
             let shown = s.designs.pixel.marks.shown.borrow();
-            let (Some(shown), Some(report)) = (shown.as_ref(), s.report()) else { return el() };
-            let row = &shown.hours.rows[shown.row];
-            let hour = report.forecast.hours.iter().find(|hour| hour.time == row.time);
-            hour.map_or_else(el, |hour| card::words(look, &report, hour, row.face.colors, shown.side, shown.body()))
+            let Some(shown) = shown.as_ref() else { return el() };
+            card::words(look, report, hour, shown.hours.rows[shown.row].face.colors, shown.side, shown.body())
         });
         el().key("card")
             .absolute(0.0, 0.0)

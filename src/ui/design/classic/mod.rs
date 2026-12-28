@@ -14,7 +14,7 @@ use super::{Design, Seconds};
 use crate::ui::app::State;
 use crate::ui::bar;
 use crate::ui::design::small_pictures::SmallPicture;
-use crate::ui::palette::{Mood, WHITE, rgb};
+use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
 use marks::Marks;
@@ -40,9 +40,7 @@ pub const DESIGN: Design = Design {
 };
 
 fn theme(s: &State) -> Theme {
-    let mood_of_an_ad_break = Mood::Clear;
-    let look = if s.ad.is_none() { s.look() } else { None };
-    let mood = look.map_or(mood_of_an_ad_break, |look| look.mood);
+    let mood = s.weather_in_sight().sky().mood;
     let page = rgb(0x1B2738);
     Theme {
         page,
@@ -78,7 +76,6 @@ fn theme(s: &State) -> Theme {
 #[derive(Default)]
 pub struct Own {
     pub marks: Marks,
-    pub sky_hidden: bool,
 }
 
 fn blend_the_card_without_building_the_page(s: &mut State, clock: Seconds, tx: &mut Tx) -> bool {

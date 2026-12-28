@@ -6,20 +6,20 @@ use super::rain_soon::rain_soon;
 use super::sprite::Sprite;
 use super::stage::{Frame, View};
 use super::tables::{details, week};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
-use crate::ui::design::rhythm::tell_when_the_top_is_out_of_sight;
-use crate::ui::design::sight::Sight;
+use crate::ui::design::scroll::Scroll;
+use crate::ui::design::sight::{Sight, WeatherInSight};
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
-    Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
-    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
+    Home, bar_across_the_bottom, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words,
+    name_of_the_city, page_of_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
-use crate::ui::parts::{FeltPress, always_in_its_place};
+use crate::ui::parts::always_in_its_place;
 use crate::units::ZeroToOne;
 use crate::weather::Hour;
-use rune::{Cx, El, ScrollSpec, col, el, row};
+use rune::{Cx, El, col, el, row};
 
 const BUTTONS: f32 = 54.0;
 const HEIGHT_OF_THE_DAYS: f32 = 52.0;
@@ -29,13 +29,13 @@ const LANDSCAPE_OVER_WORDS_ALONE: ZeroToOne = 0.52;
 const GAP_OVER_WORDS_ALONE: f32 = 8.0;
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let is_moving = !is_covered && !s.designs.pixel.is_landscape_out_of_sight && !cx.is_reduced_motion();
+    let is_moving = s.designs.top_of_home.moves(cx, is_covered);
     let bottom = cx.safe_area()[2] + BUTTONS;
-    let (key, ground, content) = match home {
+    let (scroll, ground, content) = match home {
         Home::Weather(report) => {
             let sight = Sight::of_report(report);
             let look = Look::new(cx, Colors::under(&sight));
-            ("forecast", look.colors.ground(), forecast(s, cx, look, report, sight, is_moving, is_covered))
+            (Scroll::Forecast, look.colors.ground(), forecast(s, cx, look, report, sight, is_moving, is_covered))
         }
         Home::WaitingForAForecast(error) => {
             let help = error.map(|error| {
@@ -44,17 +44,15 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             });
             let script = &s.desk.script;
             let page = barry_in_a_quiet_night(s, cx, &script.head, &script.tail, is_moving);
-            ("forecast", NIGHT.ground(), page.children(help))
+            (Scroll::Forecast, NIGHT.ground(), page.children(help))
         }
         Home::AdBreak(ad) => {
             let page = barry_in_a_quiet_night(s, cx, &ad.said.head, &ad.said.tail, is_moving);
-            ("break", NIGHT.ground(), page)
+            (Scroll::AdBreak, NIGHT.ground(), page)
         }
     };
     let end_of_the_first_screen = cx.window_size().1 - bottom;
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
-    let scroll =
-        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.designs.pixel.is_landscape_out_of_sight);
+    let scroll = scroll.past_the_scene_at_the_top(end_of_the_first_screen);
     el().w_full().h_full().fill(ground.into()).child(scroll.child(content.w_full().pb(bottom + 24.0)))
 }
 
@@ -86,7 +84,7 @@ fn forecast(
         .as_ref()
         .map(|soon| col().w_full().child(look.heading(&soon.sentence)).child(rain_soon(s, look, soon)));
     let screen = Screen {
-        key: "forecast",
+        scroll: Scroll::Forecast,
         visible_from_top_to_bottom: [top + FROM_THE_EDGE, first_screen - FROM_THE_EDGE],
         is_covered,
     };
@@ -219,7 +217,7 @@ fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, head: &[String], tail: &str
         tall_with_the_bare_ground: look.raster.dots_to_cover(height - cx.safe_area()[2] - BUTTONS),
         number: None,
     };
-    let view = View { sight: Sight::sample(Scene::Night), temperature: None };
+    let view = View { sight: WeatherInSight::NONE.sight(), temperature: None };
     let landscape = s.designs.pixel.home.borrow_mut().show(frame, view, is_moving, look.raster);
     col().w_full().px(SIDE).pt(tall + GAP_OVER_WORDS_ALONE).child(landscape).child(line_and_remark(look, head, tail))
 }
@@ -258,7 +256,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(fact(report.wind(day.wind, day.wind_from)))
         .child(fact(report.sun_on(day)));
     let screen = Screen {
-        key: "day",
+        scroll: Scroll::Day,
         visible_from_top_to_bottom: [
             top + HEIGHT_OF_THE_DAYS + FROM_THE_EDGE,
             cx.window_size().1 - bottom - FROM_THE_EDGE,
@@ -275,13 +273,11 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(about)
         .child(el().h(20.0))
         .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours));
-    col()
-        .key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(col())
         .fill(look.colors.ground().into())
         .pt(top)
         .child(back_and_days_to_step_between(look, report, index))
-        .child(col().key("day").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(content))
+        .child(Scroll::Day.view().grow(1.0).min_h(0.0).child(content))
 }
 
 fn landscape_of_a_day(s: &State, look: Look, report: &Report, index: usize, sight: Sight) -> El {
@@ -317,15 +313,8 @@ fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> E
             .child(print(&report.day_name(i)[..3], 12.5, 400.0, letters))
             .child(print(date, 16.0, 700.0, letters))
     });
-    let back = el()
-        .size(48.0, HEIGHT_OF_THE_DAYS)
-        .center()
-        .role("button")
-        .label("Back to now")
-        .tap(|s, _| {
-            s.leave_the_day();
-        })
-        .child(Sprite::Back.draw(look.raster, ink));
+    let back =
+        button_that_leaves_the_day(el().size(48.0, HEIGHT_OF_THE_DAYS)).child(Sprite::Back.draw(look.raster, ink));
     row().w_full().pr(8.0).child(back).children(tabs)
 }
 

@@ -7,10 +7,11 @@ use super::stage::still;
 use super::tables::{BARRY, bar_from_to, dot_at};
 use super::vignettes::{COLUMNS_OF_A_SKY, ROWS_OF_A_SKY, Vignette};
 use super::widget_graph::graph;
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::album::Album;
+use crate::ui::design::sight::WeatherInSight;
 use crate::ui::design::sight::{Sight, Weather};
 use crate::ui::design::wrapping::wrap;
 use crate::ui::face::{
@@ -363,10 +364,9 @@ impl Said {
 }
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -> El {
-    let night = Sight::sample(Scene::Night);
+    let night = WeatherInSight::NONE.sight();
     let mut slip = Slip::new(widget, size, &night, pixels_per_point);
-    let pick = ["Tap to pick".to_owned(), "a place".to_owned()];
-    let head = if widget.place.is_some() { &widget.desk.script.head[..] } else { &pick[..] };
+    let head = &widget.words_until_there_is_a_forecast();
     let area = slip.free;
     let rows = Said::on_rows_of(area.wide(), head, None).rows();
     let no_number = String::new();

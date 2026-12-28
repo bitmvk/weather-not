@@ -8,20 +8,20 @@ use super::stage::Motion;
 use super::tables::{BARRY, details, rain_soon, title, week};
 use super::vignettes::Vignette;
 use super::{inks_on_screen, paper_for_a_bar, paper_for_a_page};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
-use crate::ui::design::rhythm::tell_when_the_top_is_out_of_sight;
-use crate::ui::design::sight::Sight;
+use crate::ui::design::scroll::Scroll;
+use crate::ui::design::sight::{Sight, WeatherInSight};
 use crate::ui::design::slide::Screen;
 use crate::ui::design::wrapping::{wrap, wrap_evenly};
 use crate::ui::design::{
     Home, bar_across_the_bottom, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words,
-    name_of_the_city, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
+    name_of_the_city, page_of_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
 use crate::weather::Hour;
-use rune::{Cx, El, ScrollSpec, col, el, row};
+use rune::{Cx, El, col, el, row};
 
 const ROWS_OF_A_BAR: usize = 4;
 const LEAST_ROWS_OF_A_BUTTON: f32 = 48.0;
@@ -31,23 +31,20 @@ fn height_of_the_bar(s: &State, cx: &Cx<State>) -> f32 {
 }
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
-    let is_moving = !is_covered && !s.designs.ascii.is_picture_out_of_sight && !cx.is_reduced_motion();
+    let is_moving = s.designs.top_of_home.moves(cx, is_covered);
     let paper = paper_for_a_page(cx, inks_on_screen(s));
     let bar = height_of_the_bar(s, cx);
-    let (key, (content, first_stripe)) = match home {
-        Home::Weather(report) => ("forecast", forecast(s, cx, paper, report, is_moving, is_covered)),
+    let (scroll, (content, first_stripe)) = match home {
+        Home::Weather(report) => (Scroll::Forecast, forecast(s, cx, paper, report, is_moving, is_covered)),
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
-            ("forecast", barry_in_a_quiet_night(s, cx, paper, &script.head, &script.tail, *error, is_moving))
+            (Scroll::Forecast, barry_in_a_quiet_night(s, cx, paper, &script.head, &script.tail, *error, is_moving))
         }
         Home::AdBreak(ad) => {
-            ("break", barry_in_a_quiet_night(s, cx, paper, &ad.said.head, &ad.said.tail, None, is_moving))
+            (Scroll::AdBreak, barry_in_a_quiet_night(s, cx, paper, &ad.said.head, &ad.said.tail, None, is_moving))
         }
     };
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
-    let end_of_the_first_screen = cx.window_size().1 - bar;
-    let scroll =
-        tell_when_the_top_is_out_of_sight(scroll, end_of_the_first_screen, |s| &mut s.designs.ascii.is_picture_out_of_sight);
+    let scroll = scroll.past_the_scene_at_the_top(cx.window_size().1 - bar);
     let content = content.on_striped_paper(first_stripe, cx.window_size().1);
     el().w_full().h_full().fill(paper.inks.paper.into()).child(scroll.child(content))
 }
@@ -89,7 +86,7 @@ fn forecast<'a>(
     const FROM_THE_EDGE: f32 = 4.0;
     let ([top, ..], height, bar) = (cx.safe_area(), cx.window_size().1, height_of_the_bar(s, cx));
     let own = &s.designs.ascii;
-    let mut roll = Roll::new(paper, &own.album, "forecast");
+    let mut roll = Roll::new(paper, &own.album, Scroll::Forecast.key());
     roll.skip(paper.rows_to_cover(top));
     let first_stripe = roll.rows();
     let (units, now) = (report.units, &report.now);
@@ -118,7 +115,7 @@ fn forecast<'a>(
 
     title(&mut roll, paper, "Next 24 hours");
     let screen = Screen {
-        key: "forecast",
+        scroll: Scroll::Forecast,
         visible_from_top_to_bottom: [top + FROM_THE_EDGE, height - bar - FROM_THE_EDGE],
         is_covered,
     };
@@ -314,7 +311,7 @@ fn barry_in_a_quiet_night<'a>(
     roll.skip(paper.rows_to_cover(cx.safe_area()[0]));
     let first_stripe = roll.rows();
     let rows = rows_of_the_picture(&paper, cx.window_size().1);
-    let night = picture(&Sight::sample(Scene::Night), &paper, String::new(), rows);
+    let night = picture(&WeatherInSight::NONE.sight(), &paper, String::new(), rows);
     let view = own.home.borrow_mut().show(night, paper, motion(s, is_moving), &own.album);
     roll.add(el().child(view), rows);
     roll.skip(1);
@@ -345,7 +342,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let Inks { black, blue, orange, .. } = paper.inks;
     let [low, high] = [day.low, day.high].map(|celsius| report.units.temp(celsius));
 
-    let mut roll = Roll::new(paper, &own.album, "day");
+    let mut roll = Roll::new(paper, &own.album, Scroll::Day.key());
     roll.skip(1);
     let rows = (rows_of_the_picture(&paper, height) as f32 * SHARE_OF_THE_PICTURE_OF_HOME) as usize;
     let view = own.day.borrow_mut().show(picture(&sight, &paper, high.clone(), rows), paper, Motion::None, &own.album);
@@ -374,7 +371,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let height_of_the_days = bar.tall(ROWS_OF_A_BAR) + bottom;
     let height_of_the_header = top + paper.tall(ROWS_OF_THE_HEADER);
     let screen = Screen {
-        key: "day",
+        scroll: Scroll::Day,
         visible_from_top_to_bottom: [height_of_the_header + FROM_THE_EDGE, height - height_of_the_days - FROM_THE_EDGE],
         is_covered: false,
     };
@@ -385,13 +382,11 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
 
     let space_for_the_rest = height - height_of_the_header - height_of_the_days;
     let content = roll.on_striped_paper(0, space_for_the_rest).key(format!("day{}", day.start));
-    col()
-        .key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(col())
         .fill(paper.inks.paper.into())
         .pt(top)
         .child(header_of_a_day(own, paper, report, index, ROWS_OF_THE_HEADER))
-        .child(col().key("day").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(content))
+        .child(Scroll::Day.view().grow(1.0).min_h(0.0).child(content))
         .child(days_to_step_between(own, bar, report, index).h(height_of_the_days))
 }
 
@@ -520,7 +515,7 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
 
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
     let paper = paper_for_a_page(cx, inks_on_screen(s));
-    let mut roll = Roll::new(paper, &s.designs.ascii.album, "example");
+    let mut roll = Roll::new(paper, &s.designs.ascii.album, Scroll::Example.key());
     hours_and_their_card(&mut roll, s, paper, report, hours, Screen::OF_AN_EXAMPLE);
     roll.on_striped_paper(0, 0.0)
 }

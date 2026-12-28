@@ -2,11 +2,12 @@ use crate::barry::{Conditions, Scene};
 use crate::interpolation::smoothstep;
 use crate::place::{Place, Zone};
 use crate::report::Report;
-use crate::ui::app::State;
+use crate::ui::sky;
 use crate::ui::tide::Tide;
+use crate::ui::widget::Widget;
 use crate::units::{UnixSeconds, ZeroToOne};
 use crate::weather::sun::Daylight;
-use crate::weather::{DAY as SECONDS_IN_A_DAY, Day, Hour, Sky};
+use crate::weather::{DAY as SECONDS_IN_A_DAY, Day, Forecast, Hour, Sky};
 use std::f32::consts::PI;
 
 const AT_NOON: f32 = 0.45;
@@ -70,13 +71,6 @@ impl Sight {
     pub fn under(conditions: &Conditions, place: &Place) -> Sight {
         let weather = Weather::of_what_barry_talks_about(&conditions.now, conditions.scene);
         Sight::at(place, &place.zone(), conditions.time, weather)
-    }
-
-    pub fn on_screen(s: &State) -> Sight {
-        match (s.place(), s.forecast(), &s.ad) {
-            (Some(place), Some(forecast), None) => Sight::under(&Conditions::over(place, forecast, s.now), place),
-            _ => Sight::sample(Scene::Night),
-        }
     }
 
     pub fn of_report(report: &Report) -> Sight {
@@ -148,6 +142,35 @@ impl Sight {
             Scene::Sunny | Scene::Night => Weather::Clear,
         };
         Sight { weather, from_sunrise_to_sunset: AT_NOON, from_sunset_to_sunrise: 0.3, is_dark: scene == Scene::Night }
+    }
+}
+
+pub struct WeatherInSight<'a>(Option<(&'a Place, Conditions)>);
+
+impl<'a> WeatherInSight<'a> {
+    pub const NONE: WeatherInSight<'static> = WeatherInSight(None);
+    const SCENE_WITHOUT_WEATHER: Scene = Scene::Night;
+
+    pub fn over(place: Option<&'a Place>, forecast: Option<&Forecast>, time: UnixSeconds) -> WeatherInSight<'a> {
+        WeatherInSight(place.zip(forecast).map(|(place, forecast)| (place, Conditions::over(place, forecast, time))))
+    }
+
+    pub fn of_a_widget(widget: &'a Widget) -> WeatherInSight<'a> {
+        WeatherInSight::over(widget.place.as_ref(), widget.forecast.as_deref(), widget.now)
+    }
+
+    pub fn sight(&self) -> Sight {
+        match &self.0 {
+            Some((place, conditions)) => Sight::under(conditions, place),
+            None => Sight::sample(Self::SCENE_WITHOUT_WEATHER),
+        }
+    }
+
+    pub fn sky(&self) -> sky::Look {
+        match &self.0 {
+            Some((_, Conditions { now, scene, sun, .. })) => sky::Look::of(now, *scene, *sun),
+            None => sky::Look::sample(Self::SCENE_WITHOUT_WEATHER),
+        }
     }
 }
 

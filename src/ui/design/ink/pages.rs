@@ -5,7 +5,7 @@ use super::look::{
 };
 use super::street::{self, Drawing, Window, ink_on_the_sky};
 use super::tables::{details, facts, rain_soon, week};
-use crate::barry::{Scene, read_aloud};
+use crate::barry::read_aloud;
 use crate::net::Error;
 use crate::report::{Headline, Report, problem};
 use crate::ui::app::State;
@@ -14,19 +14,19 @@ use crate::ui::design::bars::{Days, SettingsCityAndMap};
 use crate::ui::design::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
 use crate::ui::design::hours_on_a_page::Hours;
 use crate::ui::design::kept::Kept;
-use crate::ui::design::rhythm::{FindWhetherItIsOutOfSight, tell_when_the_top_is_out_of_sight};
+use crate::ui::design::scroll::Scroll;
 use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::Screen;
 use crate::ui::design::small_pictures::drawn_in_the_background;
 use crate::ui::design::{
     Home, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
-    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
+    page_of_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
 };
 use crate::ui::parts::{Icon, always_in_its_place};
 use crate::ui::theme::Surface;
 use crate::units::initials_of_the_compass;
 use crate::weather::Hour;
-use rune::{Cx, El, Pixels, ScrollSpec, col, el, row};
+use rune::{Cx, El, Pixels, col, el, row};
 use std::rc::Rc;
 
 pub const GAP: f32 = 8.0;
@@ -37,7 +37,6 @@ pub struct Scenery {
     drawing: Kept<Drawing, Pixels>,
     roofs: Kept<(), Pixels>,
     chart: Kept<Chart, Pixels>,
-    is_out_of_sight: bool,
 }
 
 impl Scenery {
@@ -169,17 +168,15 @@ fn height_of_the_street(cx: &Cx<State>, look: &Look) -> f32 {
 }
 
 struct Page {
-    key: &'static str,
-    find_whether_it_is_out_of_sight: FindWhetherItIsOutOfSight,
+    scroll: Scroll,
     foot_of_the_street: f32,
     top: f32,
     foot: f32,
 }
 
 fn page(page: Page, content: El) -> El {
-    let Page { key, find_whether_it_is_out_of_sight, foot_of_the_street, top, foot } = page;
-    let scroll = col().key(key).w_full().h_full().scroll(ScrollSpec::default());
-    let scroll = tell_when_the_top_is_out_of_sight(scroll, foot_of_the_street, find_whether_it_is_out_of_sight);
+    let Page { scroll, foot_of_the_street, top, foot } = page;
+    let scroll = scroll.past_the_scene_at_the_top(foot_of_the_street);
     el().w_full().h_full().fill(INK.into()).child(scroll.child(content.w_full().pt(top).pb(foot)))
 }
 
@@ -194,41 +191,32 @@ fn top_of_the_page(cx: &Cx<State>) -> f32 {
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let look = Look::new(cx);
     let scenery = &s.designs.ink.home;
-    let sight = match home {
-        Home::Weather(report) => Sight::of_report(report),
-        Home::WaitingForAForecast(_) | Home::AdBreak(_) => Sight::sample(Scene::Night),
-    };
+    let sight = s.weather_in_sight().sight();
     let height = height_of_the_street(cx, &look);
-    let is_moving = !is_covered && !scenery.is_out_of_sight && !cx.is_reduced_motion();
+    let is_moving = s.designs.top_of_home.moves(cx, is_covered);
     let street = |temperature: &str, caption: &str| {
         in_the_margins(panel(&look, Panel { scenery, sight, height, is_moving }, temperature, caption))
     };
-    let (key, content) = match home {
+    let (scroll, content) = match home {
         Home::Weather(report) => {
             let (units, now) = (report.units, &report.now);
             let caption = format!("{}, {}. {}.", report.place.name, report.clock(report.time), now.sky.name());
             let street = street(&units.temp(now.temp), &caption);
             let street = street.claims_drag_axis(true).on_drag(State::swipe_to_another_city);
-            ("forecast", col().gap(GAP).child(street).child(forecast(s, cx, &look, report, &sight, is_covered)))
+            (Scroll::Forecast, col().gap(GAP).child(street).child(forecast(s, cx, &look, report, &sight, is_covered)))
         }
         Home::WaitingForAForecast(error) => {
             let script = &s.desk.script;
             let words = quiet_night(s, cx, &look, [&script.head.join(" "), &script.tail], *error);
-            ("forecast", col().gap(GAP).child(street("", "")).child(words))
+            (Scroll::Forecast, col().gap(GAP).child(street("", "")).child(words))
         }
         Home::AdBreak(ad) => {
             let words = quiet_night(s, cx, &look, [&ad.said.head.join(" "), &ad.said.tail], None);
-            ("break", col().gap(GAP).child(street("", "")).child(words))
+            (Scroll::AdBreak, col().gap(GAP).child(street("", "")).child(words))
         }
     };
     let top = top_of_the_page(cx);
-    let of_the_page = Page {
-        key,
-        find_whether_it_is_out_of_sight: |s| &mut s.designs.ink.home.is_out_of_sight,
-        foot_of_the_street: top + height,
-        top,
-        foot: height_of_the_bar(cx) + 24.0,
-    };
+    let of_the_page = Page { scroll, foot_of_the_street: top + height, top, foot: height_of_the_bar(cx) + 24.0 };
     page(of_the_page, content)
 }
 
@@ -298,7 +286,7 @@ fn forecast(s: &State, cx: &Cx<State>, look: &Look, report: &Report, sight: &Sig
         hours: &report.ahead,
         after_the_hours,
         screen: Screen {
-            key: "forecast",
+            scroll: Scroll::Forecast,
             visible_from_top_to_bottom: [cx.safe_area()[0] + 4.0, cx.window_size().1 - height_of_the_bar(cx) - 4.0],
             is_covered,
         },
@@ -325,7 +313,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let height_of_the_tabs = bottom + days(&in_a_bar).tall();
     let height = height_of_the_street(cx, &look).min(TALLEST_STREET);
-    let is_moving = !scenery.is_out_of_sight && !cx.is_reduced_motion();
+    let is_moving = s.designs.top_of_the_day.moves(cx, false);
     let caption = format!("{}. Low {}.", day.sky.name(), units.temp(day.low));
     let street = panel(&look, Panel { scenery, sight, height, is_moving }, &units.temp(day.high), &caption);
     let date = format!("{}, {}", report.date_of(index), report.away(index));
@@ -341,7 +329,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         hours: report.forecast.hours_of(day),
         after_the_hours,
         screen: Screen {
-            key: "day",
+            scroll: Scroll::Day,
             visible_from_top_to_bottom: [top + HEADER, cx.window_size().1 - height_of_the_tabs - 4.0],
             is_covered: false,
         },
@@ -353,14 +341,12 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(in_the_margins(about_the_day))
         .child(hours::view(s, &look, report, hours, &scenery.chart));
     let of_the_page = Page {
-        key: "day",
-        find_whether_it_is_out_of_sight: |s| &mut s.designs.ink.day.is_out_of_sight,
+        scroll: Scroll::Day,
         foot_of_the_street: top + HEADER + height,
         top: top + HEADER,
         foot: height_of_the_tabs + 24.0,
     };
-    el().key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(el())
         .child(page(of_the_page, content))
         .child(header_of_a_day(&in_a_bar, report.day_name(index), [top, HEADER]))
         .child(days_to_step_between(&in_a_bar, report, index, bottom))

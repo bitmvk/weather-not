@@ -16,8 +16,9 @@ pub mod one_ui;
 pub mod pixel;
 mod rhythm;
 mod rows_of_hours;
+pub mod scroll;
 pub mod shadow_box;
-mod sight;
+pub mod sight;
 pub mod slide;
 pub mod small_pictures;
 pub mod split_flap;
@@ -36,6 +37,7 @@ use crate::report::Report;
 use crate::units::UnixSeconds;
 use crate::weather::{Hour, Source};
 use rune::{Cx, El, Tx, col, el, row};
+use scroll::{SceneAtTheTop, Scroll};
 use small_pictures::SmallPicture;
 
 pub struct Design {
@@ -84,13 +86,22 @@ pub struct Designs {
     pub split_flap: split_flap::Own,
     pub ink: ink::Own,
     pub shadow_box: shadow_box::Own,
-    pub grouped: grouped::WeatherBehindEveryPage,
     pub one_ui: one_ui::Own,
+    pub top_of_home: SceneAtTheTop,
+    pub top_of_the_day: SceneAtTheTop,
 }
 
 impl Designs {
     pub fn close_what_is_open(&mut self) -> bool {
         std::mem::take(&mut self.one_ui.is_menu_open)
+    }
+
+    pub fn scene_at_the_top_of(&self, scroll: Scroll) -> &SceneAtTheTop {
+        if scroll == Scroll::Day { &self.top_of_the_day } else { &self.top_of_home }
+    }
+
+    fn scene_at_the_top_of_mut(&mut self, scroll: Scroll) -> &mut SceneAtTheTop {
+        if scroll == Scroll::Day { &mut self.top_of_the_day } else { &mut self.top_of_home }
     }
 }
 
@@ -169,6 +180,18 @@ pub fn button_that_closes_the_details_and_reads_them_aloud(report: &Report, hour
     col().role("button").label("Close the details").tap(|s, _| s.hour = None).child(details)
 }
 
+pub fn details_of_the_hour(
+    s: &State,
+    time: fn(&State) -> Option<UnixSeconds>,
+    details: impl Fn(&State, &mut Cx<State>, &Report, &Hour) -> El + 'static,
+) -> El {
+    s.bubble.details.view("details", move |s: &State, cx: &mut Cx<State>| {
+        let Some(report) = s.report() else { return el() };
+        let hour = time(s).and_then(|time| report.forecast.hours.iter().find(|hour| hour.time == time));
+        hour.map_or_else(el, |hour| details(s, cx, &report, hour))
+    })
+}
+
 pub fn row_that_opens_a_day(report: &Report, index: usize) -> El {
     let start = report.days[index].start;
     row()
@@ -210,6 +233,13 @@ pub fn button_that_opens_the_cities(look: El, name_of_the_city: &str) -> El {
 
 pub fn button_that_opens_the_map(look: El) -> El {
     look.center().role("button").label("Open the map").tap(|s, _| s.open_map())
+}
+
+pub const KEY_OF_THE_PAGE_OF_A_DAY: &str = "day page";
+
+pub fn page_of_a_day(page: El) -> El {
+    let everywhere = Some(0.0);
+    page.key(KEY_OF_THE_PAGE_OF_A_DAY).pin(everywhere, everywhere, everywhere, everywhere)
 }
 
 pub fn button_that_leaves_the_day(look: El) -> El {

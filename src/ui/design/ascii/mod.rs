@@ -18,7 +18,6 @@ mod widget_graph;
 
 use super::album::Album;
 use super::rhythm::Rhythm;
-use super::sight::Sight;
 use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::ui::app::State;
@@ -51,7 +50,6 @@ pub const DESIGN: Design = Design {
 
 #[derive(Default)]
 pub struct Own {
-    is_picture_out_of_sight: bool,
     home: RefCell<Stage>,
     day: RefCell<Stage>,
     typist: RefCell<Typist>,
@@ -75,7 +73,7 @@ impl Own {
 }
 
 fn inks_on_screen(s: &State) -> Inks {
-    Inks::under(&Sight::on_screen(s), s.appearance_on_screen().is_dark)
+    Inks::under(&s.weather_in_sight().sight(), s.appearance_on_screen().is_dark)
 }
 
 const SMALLEST_TIMES_THE_LETTERS: f32 = 0.85;

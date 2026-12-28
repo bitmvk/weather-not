@@ -3,6 +3,7 @@ use super::shapes::{Outline, filled};
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, Reading, number_beside_its_sky};
 use crate::ui::design::grouped::{Letters, OnIts, Pair, Size};
+use crate::ui::design::sight::WeatherInSight;
 use crate::ui::parts::{SkyInks, family, sky_icon_in};
 use crate::ui::widget::Widget;
 use rune::{El, col, el};
@@ -19,7 +20,7 @@ const HEADLINES: &[Size] = &[
 ];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
-    let sky = widget::sky_over(widget);
+    let sky = WeatherInSight::of_a_widget(widget).sky();
     let roles = Roles::of(&widget.phone.appearance, &sky);
     let words_on = |OnIts { ground, ink }| Pair { ground, ink, quiet: ink };
     let look = widget::Look {

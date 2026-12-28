@@ -184,7 +184,7 @@ pub fn list(s: &State, cx: &Cx<State>, look: Look, report: &Report, hours: &[Hou
     let light_and_rain = hours.painted();
     let painted = hours.painted_from_to();
     let height = hours.y_on_the_page(painted.end as f32);
-    let picture = light_and_rain.keep_in(&s.designs.pixel.album, screen.key, raster);
+    let picture = light_and_rain.keep_in(&s.designs.pixel.album, screen.scroll.key(), raster);
     let open = grip.open_row(s);
     let (is_open, ink) = (open.is_some(), look.colors.ink());
     let layer_that_stays_when_empty_so_nothing_after_it_moves = || el().key("marks").absolute(0.0, 0.0);

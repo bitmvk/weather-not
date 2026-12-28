@@ -1,13 +1,14 @@
 use crate::ui::app::State;
+use crate::ui::design::scroll::Scroll;
 use crate::ui::design::slide::Screen;
 use crate::ui::sky::{Look, ROUND_TOP_OF_THE_GROUND};
-use rune::{El, ScrollPos, ScrollSpec, Tx, col, el};
+use rune::{El, el};
 
 pub const LIP: f32 = ROUND_TOP_OF_THE_GROUND;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Sheet {
-    pub key: &'static str,
+    pub scroll: Scroll,
     pub width: f32,
     pub y_on_screen: f32,
     pub start_of_the_hours: f32,
@@ -18,7 +19,7 @@ pub struct Sheet {
 impl Sheet {
     pub fn screen(&self) -> Screen {
         Screen {
-            key: self.key,
+            scroll: self.scroll,
             visible_from_top_to_bottom: self.visible_from_top_to_bottom.map(|y| self.y_on_screen + y),
             is_covered: self.is_covered,
         }
@@ -26,20 +27,13 @@ impl Sheet {
 }
 
 pub fn view(s: &State, sheet: Sheet, look: &Look, is_moving: bool, content_filled_below_the_hero: El) -> El {
-    let mut scroll =
-        col().key(sheet.key).w_full().h_full().scroll(ScrollSpec::default()).child(content_filled_below_the_hero);
-    if !sheet.is_covered {
-        scroll = scroll.on_scroll_offset_state(move |s: &mut State, at: ScrollPos, tx: &mut Tx| {
-            let is_hidden = at.offset[1] > sheet.start_of_the_hours - sheet.visible_from_top_to_bottom[0];
-            if std::mem::replace(&mut s.designs.classic.sky_hidden, is_hidden) == is_hidden {
-                tx.live_only();
-            }
-        });
-    }
+    let tall = sheet.start_of_the_hours - sheet.visible_from_top_to_bottom[0];
+    let scroll = sheet.scroll.past_the_scene_at_the_top(tall).child(content_filled_below_the_hero);
+    let is_hidden = !sheet.is_covered && s.designs.scene_at_the_top_of(sheet.scroll).is_out_of_sight();
     let seen_when_pulled_past_the_end = look.mood.foot();
     el().w_full()
         .h_full()
         .fill(seen_when_pulled_past_the_end.into())
-        .children((sheet.is_covered || !s.designs.classic.sky_hidden).then(|| look.draw(is_moving && !sheet.is_covered)))
+        .children((!is_hidden).then(|| look.draw(is_moving && !sheet.is_covered)))
         .child(scroll)
 }

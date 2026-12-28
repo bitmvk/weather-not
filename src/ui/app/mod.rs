@@ -8,14 +8,14 @@ mod widgets;
 pub use ad_break::AdBreak;
 pub use search::{Found, Search};
 
-use super::design::slide::Bubble;
 use super::design::Designs;
+use super::design::sight::WeatherInSight;
+use super::design::slide::Bubble;
 use super::design::small_pictures::{self, SmallPictures, Subject};
 use super::desk::{self, Desk, News};
 use super::failures::Failures;
 use super::hand::Hand;
 use super::map::Map;
-use super::sky::Look;
 use super::widget::{self, Placed};
 use crate::appearance::{self, Appearance, LightOrDark};
 use crate::barry::Level;
@@ -195,9 +195,13 @@ impl State {
         self.place().is_some_and(|p| self.fetching.contains(&p.key()))
     }
 
-    pub fn look(&self) -> Option<Look> {
-        let place = self.place()?;
-        Some(Look::over(place, self.forecast()?, self.now))
+    pub fn weather_in_sight(&self) -> WeatherInSight<'_> {
+        let forecast = self.forecast().filter(|_| self.ad.is_none());
+        WeatherInSight::over(self.place(), forecast.map(Rc::as_ref), self.now)
+    }
+
+    pub fn weather_under_the_ad_break(&self) -> WeatherInSight<'_> {
+        WeatherInSight::over(self.place(), self.forecast().map(Rc::as_ref), self.now)
     }
 
     fn what_the_news_is_made_from(&self) -> WhatTheNewsIsMadeFrom {

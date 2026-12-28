@@ -298,7 +298,7 @@ pub fn list(s: &State, paper: Paper, report: &Report, hours: &[Hour], screen: Sc
         );
     }
     let count_of_rows = all.rows();
-    let view = all.print(&s.designs.ascii.album, screen.key).key("strip").children(rows);
+    let view = all.print(&s.designs.ascii.album, screen.scroll.key()).key("strip").children(rows);
     let picked = open.is_some().then(|| {
         s.bubble
             .details

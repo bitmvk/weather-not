@@ -49,7 +49,6 @@ const BEHIND_THE_FLAPS: Rgb = rgb(0x0A0A0B);
 
 #[derive(Default)]
 pub struct Own {
-    is_wall_out_of_sight: bool,
     signs: RefCell<Signs>,
     home: RefCell<Board>,
     wall: RefCell<Wall>,

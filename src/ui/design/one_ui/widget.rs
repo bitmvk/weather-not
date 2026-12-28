@@ -2,6 +2,7 @@ use super::look::{BODY, Colours, SMALL, SUB_HEADER, TITLE, TITLE_IN_THE_BAR, TIT
 use crate::ui::design::PixelsPerPoint;
 use crate::ui::design::grouped::widget::{self, number_beside_its_sky};
 use crate::ui::design::grouped::{Letters, Pair, Size};
+use crate::ui::design::sight::WeatherInSight;
 use crate::ui::parts::family;
 use crate::ui::sky::SoftSky;
 use crate::ui::widget::Widget;
@@ -19,7 +20,7 @@ const HEADLINES: &[Size] = &[
 ];
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
-    let sky = widget::sky_over(widget);
+    let sky = WeatherInSight::of_a_widget(widget).sky();
     let colours = Colours::of(&widget.phone.appearance, &sky);
     let Colours { page, ink, quiet, .. } = colours;
     let on_the_sky = Pair { ground: page, ink, quiet };

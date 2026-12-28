@@ -5,14 +5,15 @@ use crate::barry::read_aloud;
 use crate::net::Error;
 use crate::report::{Headline, NextTwoHours, Report, problem};
 use crate::ui::app::State;
+use crate::ui::design::scroll::Scroll;
 use crate::ui::design::{
-    Home, bar_across_the_bottom, button_that_may_help, button_that_updates_and_its_words, name_of_the_city,
-    severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
+    Home, bar_across_the_bottom, button_that_leaves_the_day, button_that_may_help, button_that_updates_and_its_words,
+    name_of_the_city, page_of_a_day, severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings, tab_of_a_day,
 };
 use crate::ui::palette::Rgb;
-use crate::ui::parts::{FeltPress, Icon, always_in_its_place, wind_arrow};
+use crate::ui::parts::{Icon, always_in_its_place, wind_arrow};
 use crate::weather::{Alert, Hour};
-use rune::{Cx, El, ScrollSpec, col, el, row};
+use rune::{Cx, El, col, el, row};
 
 const BUTTONS: f32 = 50.0;
 const FIRST_PAGE: usize = 100;
@@ -20,10 +21,10 @@ const FIRST_PAGE: usize = 100;
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, _: bool) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let g = Grid::of_a_page(cx.window_size().0);
-    let (key, content) = match home {
-        Home::Weather(report) => ("forecast", forecast(s, g, report)),
-        Home::WaitingForAForecast(error) => ("forecast", waiting(s, cx, g, *error)),
-        Home::AdBreak(ad) => ("break", page_nobody_has_bought(g, &ad.said.head, &ad.said.tail)),
+    let (scroll, content) = match home {
+        Home::Weather(report) => (Scroll::Forecast, forecast(s, g, report)),
+        Home::WaitingForAForecast(error) => (Scroll::Forecast, waiting(s, cx, g, *error)),
+        Home::AdBreak(ad) => (Scroll::AdBreak, page_nobody_has_bought(g, &ad.said.head, &ad.said.tail)),
     };
     let clock = s.place().map(|place| {
         let zone = place.zone();
@@ -36,11 +37,11 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, _: bool) -> El {
         .fill(BLACK.into())
         .pt(top)
         .child(top_row(g, FIRST_PAGE, clock))
-        .child(scrolling(key, col().w_full().pb(bottom + BUTTONS + 24.0).child(content)))
+        .child(scrolling(scroll, col().w_full().pb(bottom + BUTTONS + 24.0).child(content)))
 }
 
-fn scrolling(key: &'static str, content: El) -> El {
-    col().key(key).w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(content)
+fn scrolling(scroll: Scroll, content: El) -> El {
+    scroll.view().grow(1.0).min_h(0.0).child(content)
 }
 
 struct Clock {
@@ -222,14 +223,12 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
         .child(el().h(20.0))
         .child(details(g, g.band("The day", 221 + index, BLUE, WHITE), &report.details_of(day)));
     let clock = Clock { date: report.date_of(index), time: units.clock(report.zone.hour(report.time)) };
-    col()
-        .key("day page")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    page_of_a_day(col())
         .fill(BLACK.into())
         .pt(top)
         .child(top_row(g, 201 + index, Some(clock)))
         .child(back_and_days_to_step_between(g, report, index))
-        .child(scrolling("day", content))
+        .child(scrolling(Scroll::Day, content))
 }
 
 fn back_and_days_to_step_between(g: Grid, report: &Report, shown: usize) -> El {
@@ -238,16 +237,8 @@ fn back_and_days_to_step_between(g: Grid, report: &Report, shown: usize) -> El {
         let (ground, ink) = if i == shown { (YELLOW, BLACK) } else { (BLUE, WHITE) };
         tab_of_a_day(report, i, i == shown).h(HEIGHT).fill(ground.into()).child(g.say(&report.day_name(i)[..2], ink))
     });
-    let back = el()
-        .size(g.x(6.0), HEIGHT)
-        .center()
-        .fill(RED.into())
-        .role("button")
-        .label("Back to now")
-        .tap(|s, _| {
-            s.leave_the_day();
-        })
-        .child(Icon::Back.draw(20.0, WHITE));
+    let back =
+        button_that_leaves_the_day(el().size(g.x(6.0), HEIGHT).fill(RED.into())).child(Icon::Back.draw(20.0, WHITE));
     row().w_full().gap(2.0).child(back).children(tabs)
 }
 
