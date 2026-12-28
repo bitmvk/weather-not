@@ -1,5 +1,6 @@
 use crate::interpolation::curve_past_hours;
-use crate::report::Report;
+use crate::report::{Column, Report};
+use crate::shown::Fact;
 use crate::weather::{HOUR, Hour};
 use std::ops::Range;
 
@@ -33,6 +34,88 @@ pub fn two_in_a_line_where_they_fit(facts: &[FactInALine], room: f32) -> Vec<Ran
         }
     }
     lines
+}
+
+#[derive(Clone, Copy)]
+pub struct NumbersBesideTheLine {
+    pub width: fn(&str, f32, f32) -> f32,
+    pub size_of_a_number: f32,
+    pub size_of_a_head: f32,
+    pub width_of_the_chance_of_rain: f32,
+    pub width_of_the_wind: f32,
+    pub line_after_the_temperature: f32,
+    pub line_after_the_feeling: f32,
+    pub beside_the_line: f32,
+}
+
+impl NumbersBesideTheLine {
+    fn width_of(&self, column: &Column) -> f32 {
+        const CLEAR_OF_THE_NEXT: f32 = 10.0;
+        const WEIGHT: f32 = 400.0;
+        match column.fact {
+            Fact::ChanceOfRain => self.width_of_the_chance_of_rain,
+            Fact::Wind => self.width_of_the_wind,
+            _ => {
+                let values = column.values.iter().map(|value| (self.width)(value, self.size_of_a_number, WEIGHT));
+                values.fold((self.width)(column.head, self.size_of_a_head, WEIGHT), f32::max) + CLEAR_OF_THE_NEXT
+            }
+        }
+    }
+}
+
+pub struct AtTheRight<C> {
+    pub column: C,
+    pub ends_at: f32,
+}
+
+pub struct ColumnsBesideTheLine<C = Column> {
+    pub feels: Option<C>,
+    pub at_the_right: Vec<AtTheRight<C>>,
+    pub below: Vec<C>,
+    pub line: [f32; 2],
+}
+
+impl ColumnsBesideTheLine {
+    pub fn of_the_hours(columns: Vec<Column>, numbers: NumbersBesideTheLine, end: f32) -> Self {
+        let (feels, others): (Vec<_>, Vec<_>) =
+            columns.into_iter().partition(|column| column.fact.sits_beside_the_temperature());
+        ColumnsBesideTheLine::of(feels.into_iter().next(), others, |column| numbers.width_of(column), numbers, end)
+    }
+
+    pub fn facts_below(&self, i: usize, between: &str) -> String {
+        let facts = self.below.iter().map(|column| column.value_that_needs_no_head(i));
+        facts.filter(|fact| !fact.is_empty()).collect::<Vec<_>>().join(between)
+    }
+}
+
+impl<C> ColumnsBesideTheLine<C> {
+    fn of(
+        feels: Option<C>,
+        others: Vec<C>,
+        width_of: impl Fn(&C) -> f32,
+        numbers: NumbersBesideTheLine,
+        end: f32,
+    ) -> Self {
+        const NARROWEST_LINE: f32 = 40.0;
+        let NumbersBesideTheLine { line_after_the_temperature, line_after_the_feeling, beside_the_line, .. } = numbers;
+        let left = if feels.is_some() { line_after_the_feeling } else { line_after_the_temperature };
+        let (mut end, mut at_the_right, mut below) = (end, Vec::new(), Vec::new());
+        for column in others {
+            let wide = width_of(&column);
+            if below.is_empty() && end - wide - beside_the_line - left >= NARROWEST_LINE {
+                at_the_right.push((column, wide));
+                end -= wide;
+            } else {
+                below.push(column);
+            }
+        }
+        let line = [left, (end - beside_the_line).max(left)];
+        let at_the_right = at_the_right.into_iter().map(|(column, wide)| {
+            end += wide;
+            AtTheRight { column, ends_at: end }
+        });
+        ColumnsBesideTheLine { feels, at_the_right: at_the_right.collect(), below, line }
+    }
 }
 
 impl Rows {
@@ -80,7 +163,7 @@ impl Rows {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     #[test]
@@ -102,5 +185,18 @@ mod tests {
             two_in_a_line_where_they_fit(&facts, 110.0).len()
         };
         assert_eq!((lines(true), lines(false)), (1, 2));
+    }
+
+    pub fn facts_at_the_right_and_below(numbers: NumbersBesideTheLine, end: f32) -> [Vec<&'static str>; 2] {
+        let others = vec![
+            ("Rain", numbers.width_of_the_chance_of_rain),
+            ("km/h", numbers.width_of_the_wind),
+            ("UV", 30.0),
+            ("Hum", 40.0),
+            ("Gusts", 45.0),
+        ];
+        let columns = ColumnsBesideTheLine::of(Some(("Feels", 0.0)), others, |&(_, wide)| wide, numbers, end);
+        let at_the_right = columns.at_the_right.iter().map(|at| at.column.0).collect();
+        [at_the_right, columns.below.iter().map(|column| column.0).collect()]
     }
 }
