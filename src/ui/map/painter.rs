@@ -483,13 +483,18 @@ impl Map {
         None
     }
 
-    fn weather_of_the_picture_from_afar(&self) -> Option<WeatherAtHand> {
+    fn weather_of_the_picture_from_afar(&self, layers: Layers) -> Option<WeatherAtHand> {
         let weather = self.picture.weather()?;
         let is_here = |elements: &[Element], time: UnixSeconds| {
             self.stock.count_if_covered(elements, time, &ATLAS_CANVAS).is_some()
         };
-        let clouds = weather.extras.iter().filter(|(element, _)| self.is_seen_from_afar(*element));
-        let extras = clouds.filter(|(element, time)| is_here(&[*element], *time)).copied().collect();
+        let clouds = weather.extras.iter().copied().find(|(element, _)| *element == Element::Clouds);
+        let wind = self.extras(layers, weather.time).into_iter().find(|(element, _)| *element == Element::Wind);
+        let wind = wind.and_then(|(wind, time)| {
+            let mut times = [time, self.time_of_the_wind_from_afar(time)].into_iter();
+            Some((wind, times.find(|&time| is_here(&[wind], time))?))
+        });
+        let extras = clouds.filter(|&(clouds, time)| is_here(&[clouds], time)).into_iter().chain(wind).collect();
         is_here(weather.kind.made_of(), weather.time).then_some(WeatherAtHand { extras, ..*weather })
     }
 
@@ -497,7 +502,7 @@ impl Map {
         if self.picture.shown.is_none() || self.atlas.is_being_painted {
             return None;
         }
-        let (scene, tiles) = self.scene(ATLAS_CANVAS, choice, self.weather_of_the_picture_from_afar());
+        let (scene, tiles) = self.scene(ATLAS_CANVAS, choice, self.weather_of_the_picture_from_afar(choice.layers));
         let shown = self.atlas.shown.as_ref().map(|shown| &shown.scene);
         if shown == Some(&scene) {
             return None;

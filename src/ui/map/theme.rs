@@ -1,4 +1,4 @@
-use crate::map::Style;
+use crate::map::{STREETS_BY_DAY, STREETS_BY_NIGHT, Style};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::ui::app::State;
 use crate::ui::design::{self, Design};
@@ -30,14 +30,15 @@ impl State {
     pub fn style_of_a_map_on(&self, surface: Surface) -> Style {
         match surface {
             Surface::Drawing => self.style_of_a_map_drawn_like(self.theme_of_the_map()),
-            Surface::Street => Style::Street,
+            Surface::Street if self.appearance().is_dark => Style::Street(&STREETS_BY_NIGHT),
+            Surface::Street => Style::Street(&STREETS_BY_DAY),
             Surface::Satellite => Style::Satellite,
         }
     }
 
     pub fn style_of_a_map_drawn_like(&self, like: &DrawnLike) -> Style {
         let design = self.design_of_a_map_drawn_like(like);
-        design.map_or(Style::Night, |design| Style::Designed(design.map(self.appearance.is_dark)))
+        design.map_or(Style::Night, |design| Style::Designed(design.map(self.appearance().is_dark)))
     }
 
     fn design_of_a_map_drawn_like(&self, like: &DrawnLike) -> Option<&'static Design> {

@@ -1,5 +1,6 @@
 use super::land::DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR;
 use super::look::{Lens, Lettering, Look, StandsOut};
+use super::street::StreetColors;
 use super::tiles::Source;
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, WHITE, rgb};
@@ -8,15 +9,13 @@ use std::ops::Range;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Style {
     Night,
-    Street,
+    Street(&'static StreetColors),
     Satellite,
     Designed(&'static Look),
 }
 
 const DARK_LAND: Rgb = rgb(0x2C4058);
 pub const DARK_SEA: Rgb = rgb(0x17263A);
-const PAPER_LAND: Rgb = rgb(0xF4F1EA);
-const PAPER_WATER: Rgb = rgb(0xA9CBE6);
 
 pub const LIGHT_LETTERS: Lettering = letters_with_a_shadow(WHITE, DARK_SEA);
 const DARK_LETTERS: Lettering = letters_with_a_shadow(DARK_SEA, WHITE);
@@ -36,7 +35,7 @@ impl Style {
     pub fn source_of_tiles(self, zoom: f64) -> Option<Source> {
         match self {
             Style::Night => None,
-            Style::Street => Some(Source::Streets),
+            Style::Street(_) => Some(Source::Streets),
             Style::Satellite => Some(Source::Photos),
             Style::Designed(_) => (zoom >= self.least_zoom_with_tiles()).then_some(Source::Streets),
         }
@@ -44,7 +43,7 @@ impl Style {
 
     pub fn least_zoom_with_tiles(self) -> f64 {
         match self {
-            Style::Night | Style::Street | Style::Satellite => 0.0,
+            Style::Night | Style::Street(_) | Style::Satellite => 0.0,
             Style::Designed(_) => LEAST_ZOOM_WHERE_A_DESIGN_KNOWS_STREETS,
         }
     }
@@ -52,7 +51,7 @@ impl Style {
     pub fn deepest_zoom(self) -> f64 {
         match self {
             Style::Night => DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR,
-            Style::Street | Style::Designed(_) => DEEPEST_ZOOM_OF_STREETS,
+            Style::Street(_) | Style::Designed(_) => DEEPEST_ZOOM_OF_STREETS,
             Style::Satellite => DEEPEST_ZOOM_OF_PHOTOS,
         }
     }
@@ -60,14 +59,14 @@ impl Style {
     pub fn lens(self) -> Option<&'static Lens> {
         match self {
             Style::Designed(look) => Some(&look.lens),
-            Style::Night | Style::Street | Style::Satellite => None,
+            Style::Night | Style::Street(_) | Style::Satellite => None,
         }
     }
 
     pub fn is_light(self) -> bool {
         match self {
             Style::Night | Style::Satellite => false,
-            Style::Street => true,
+            Style::Street(colors) => colors.is_light,
             Style::Designed(look) => look.is_light,
         }
     }
@@ -75,7 +74,7 @@ impl Style {
     pub fn land(self) -> Rgb {
         match self {
             Style::Night | Style::Satellite => DARK_LAND,
-            Style::Street => PAPER_LAND,
+            Style::Street(colors) => colors.land,
             Style::Designed(look) => look.land,
         }
     }
@@ -83,7 +82,7 @@ impl Style {
     pub fn water(self) -> Rgb {
         match self {
             Style::Night | Style::Satellite => DARK_SEA,
-            Style::Street => PAPER_WATER,
+            Style::Street(colors) => colors.water,
             Style::Designed(look) => look.water,
         }
     }
@@ -91,7 +90,7 @@ impl Style {
     pub fn space_past_the_poles(self) -> Rgb {
         match self {
             Style::Night => rgb(0x0E1826),
-            Style::Street => rgb(0xD5DEE6),
+            Style::Street(colors) => colors.space_past_the_poles,
             Style::Satellite => rgb(0x080C14),
             Style::Designed(look) => look.space_past_the_poles,
         }
@@ -100,7 +99,7 @@ impl Style {
     pub fn coasts_and_borders(self) -> Option<(Rgb, f32)> {
         match self {
             Style::Night => Some((rgb(0xBED7F0), 0.42)),
-            Style::Street => Some((rgb(0x5D6B80), 0.6)),
+            Style::Street(colors) => Some((colors.coasts_and_borders, 0.6)),
             Style::Satellite => Some((rgb(0xFFFFFF), 0.5)),
             Style::Designed(_) => None,
         }
@@ -126,6 +125,7 @@ impl Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::street::{STREETS_BY_DAY, STREETS_BY_NIGHT};
 
     #[test]
     fn the_dark_map_asks_nobody_at_any_zoom() {
@@ -136,7 +136,8 @@ mod tests {
 
     #[test]
     fn names_can_be_read_on_every_map_of_our_own() {
-        for style in [Style::Night, Style::Street, Style::Satellite] {
+        for style in [Style::Night, Style::Street(&STREETS_BY_DAY), Style::Street(&STREETS_BY_NIGHT), Style::Satellite]
+        {
             assert!(style.lettering().is_legible(), "{style:?}");
         }
     }

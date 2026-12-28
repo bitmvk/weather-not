@@ -168,13 +168,14 @@ impl Tiles {
 mod tests {
     use super::super::world::world;
     use super::*;
+    use crate::map::STREETS_BY_DAY;
 
     #[test]
     fn covers_the_screen_once() {
         let near_the_date_line = world(179.0, 10.0);
         let canvas =
             |zoom| Canvas { view: View { center: near_the_date_line, zoom }, size: [540.0, 1040.0], scale: 2.0 };
-        for style in [Style::Street, Style::Satellite] {
+        for style in [Style::Street(&STREETS_BY_DAY), Style::Satellite] {
             for zoom in [360.0, 9000.0, 900_000.0] {
                 let tiles = TileId::covering(style, &canvas(zoom));
                 let mut once = tiles.clone();
@@ -183,7 +184,8 @@ mod tests {
                 assert!(once.len() == tiles.len() && (1..=24).contains(&tiles.len()), "{style:?} {zoom}: {tiles:?}");
             }
         }
-        let columns: Vec<u32> = TileId::covering(Style::Street, &canvas(9000.0)).iter().map(|id| id.x).collect();
+        let columns: Vec<u32> =
+            TileId::covering(Style::Street(&STREETS_BY_DAY), &canvas(9000.0)).iter().map(|id| id.x).collect();
         assert!(columns.contains(&15) && columns.contains(&0), "both sides of the date line");
         assert!(TileId::covering(Style::Night, &canvas(9000.0)).is_empty());
     }

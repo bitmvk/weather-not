@@ -1,6 +1,7 @@
 use super::page::{GAP, height_for_a_thumb, pill, round_button};
 use super::theme;
 use super::{Panel, storms, tape};
+use crate::appearance::LightOrDark;
 use crate::map::{Kind, Layer, Lines, Style, Topic};
 use crate::map_choice::{DrawnLike, Surface as MapSurface};
 use crate::net::Error;
@@ -153,6 +154,12 @@ fn sheet(s: &State, t: &Theme, width: f32) -> El {
         let word = Word { icon: topic_icon(topic), name: topic.name(), is_picked, place: [i, Topic::ALL.len()] };
         word.under_its_icon(t).pick(move |s, tx| s.pick_topic(topic, tx))
     });
+    let lights = LightOrDark::ALL.into_iter().enumerate().map(|(i, one)| {
+        let is_picked = one == s.settings.light_or_dark;
+        let word =
+            Word { icon: icon_of_the_light(one), name: one.name(), is_picked, place: [i, LightOrDark::ALL.len()] };
+        word.beside_its_icon(t).pick(move |s, _| s.set_light_or_dark(one))
+    });
     let bar_of_words = |name: &str, words: Vec<El>| {
         let height = height_of_a_word(t);
         bar(t, name, height, t.half_of_its_height(height / 2.0 + PADDING_OF_A_BAR), words)
@@ -164,6 +171,7 @@ fn sheet(s: &State, t: &Theme, width: f32) -> El {
         .py(PADDING)
         .gap(GAP)
         .child(col().gap(BETWEEN_TILES).child(tiles(&Layer::WEATHER)).child(tiles(&Layer::MARKS)))
+        .child(bar_of_words("Light or dark", lights.collect()))
         .child(bar_of_words("Ground", grounds.collect()))
         .children((!kind.topic().types().is_empty()).then_some(bar_of_types))
         .child(bar(t, "Map", height_of_a_tile(t), t.corner(15.0), topics.collect()))
@@ -304,6 +312,14 @@ fn type_icon(kind: Kind) -> Icon {
         Kind::Gusts => Icon::Gusts,
         Kind::Humidity => Icon::Percent,
         Kind::DewPoint => Icon::Dew,
+    }
+}
+
+fn icon_of_the_light(light: LightOrDark) -> Icon {
+    match light {
+        LightOrDark::LikeThePhone => Icon::Phone,
+        LightOrDark::Light => Icon::Sunny,
+        LightOrDark::Dark => Icon::Night,
     }
 }
 

@@ -1,6 +1,8 @@
+mod colors;
 mod draw;
 mod protobuf;
 
+pub use colors::{STREETS_BY_DAY, STREETS_BY_NIGHT, StreetColors};
 pub use draw::{Streets, draw_from_the_coarsest};
 
 use super::land::Town;
@@ -305,9 +307,9 @@ mod tests {
         let id = |depth| TileId { source: Source::Streets, depth, x: 0, y: 0 };
         let canvas = Canvas { view: View { center: [0.5; 2], zoom: 100.0 }, size: [100.0; 2], scale: 1.0 };
         let mut picture = Pixmap::new(100, 100).unwrap();
-        draw_from_the_coarsest(&mut picture.as_mut(), &canvas, &[(id(0), &coarse), (id(1), &fine)]);
+        draw_from_the_coarsest(&mut picture.as_mut(), &canvas, &[(id(0), &coarse), (id(1), &fine)], &STREETS_BY_DAY);
         let mut alone = Pixmap::new(100, 100).unwrap();
-        draw_from_the_coarsest(&mut alone.as_mut(), &canvas, &[(id(1), &fine)]);
+        draw_from_the_coarsest(&mut alone.as_mut(), &canvas, &[(id(1), &fine)], &STREETS_BY_DAY);
         assert_eq!(picture.pixel(25, 25), alone.pixel(25, 25));
         assert_ne!(picture.pixel(75, 75), picture.pixel(25, 25), "the coarse one still shows beside it");
     }

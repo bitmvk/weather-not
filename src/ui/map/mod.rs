@@ -28,10 +28,11 @@ use crate::map::{Element, Kind, Layer, Layers, Lines, Style, Times, Topic};
 use crate::net::Error;
 use crate::place::Zone;
 use crate::units::UnixSeconds;
-use breeze::Breeze;
+use breeze::{Breeze, Winds};
 use camera::Camera;
 use downloads::Stock;
 use gestures::Fingers;
+use grid::Grid;
 use lens::Eyepiece;
 use motion::Stopwatch;
 use names::NameGroup;
@@ -79,6 +80,7 @@ pub struct Map {
     breeze_stopwatch: Stopwatch,
     stopwatch_of_new_squares: Stopwatch,
     night: Night,
+    grid: Grid,
     eyepiece: Eyepiece,
     has_reduced_motion: Cell<bool>,
 }
@@ -109,6 +111,7 @@ impl Map {
             breeze_stopwatch: Stopwatch::default(),
             stopwatch_of_new_squares: Stopwatch::default(),
             night: Night::default(),
+            grid: Grid::default(),
             eyepiece: Eyepiece::default(),
             has_reduced_motion: Cell::new(false),
         }
@@ -149,6 +152,7 @@ impl Map {
     fn reveal_what_fits_the_view(&self) {
         let is_laid_out = self.page_laid_out_for.get() == Some(self.camera.view);
         self.opacity_of_what_is_laid_out_for_a_view.snap(if is_laid_out { 1.0 } else { 0.0 });
+        self.grid.follow(&self.camera);
         names::fade(&self.names, self.camera.scale.get());
         self.eyepiece.follow(&self.camera, self.picture.shown.as_ref().map(|shown| &shown.scene.canvas));
     }
@@ -167,14 +171,19 @@ impl Map {
     fn blow(&mut self, choice: Choice, clock: f64) {
         const LONGEST_STEP: f64 = 0.05;
         let passed = self.breeze_stopwatch.lap(clock, LONGEST_STEP) as f32;
-        let flow = self.picture.shown.as_ref().and_then(Shown::flow);
         let ink = choice.style.wind_streaks();
-        match flow.filter(|_| choice.layers.has(Layer::Wind, self.kind.topic())) {
+        let has_lines = choice.layers.has(Layer::Wind, self.kind.topic());
+        let shown = self.picture.shown.as_ref().filter(|_| has_lines);
+        let around_the_screen = shown.and_then(Shown::flow);
+        let winds = Winds { around_the_screen, of_the_world: self.atlas.shown.as_ref().and_then(Shown::flow) };
+        match shown.filter(|_| !winds.are_unknown()) {
             None => self.breeze.clear(),
-            Some(flow) if !self.is_wind_standing(choice.layers) => {
-                self.breeze.advance(passed, &self.camera, flow, ink);
+            Some(_) if !self.is_wind_standing(choice.layers) => {
+                self.breeze.advance(passed, &self.camera, &winds, ink);
             }
-            Some(flow) if self.breeze.is_empty() => self.breeze.stand(&self.camera, flow, ink),
+            Some(shown) if self.breeze.is_empty() => {
+                self.breeze.stand(&self.camera, shown.scene.canvas.size, &winds, ink);
+            }
             Some(_) => {}
         }
     }

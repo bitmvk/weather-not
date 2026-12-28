@@ -29,6 +29,7 @@ pub use layers::{Layer, Layers, Lines, Over};
 pub use paint::{PaintedGround, paint_weather};
 pub use pieces::{Fetched, Fields, PackedMoment, PieceId, Pieces, Unreadable, fetch_pieces};
 pub use storms::{Fix, METRES_PER_SECOND_OF_A_HURRICANE_IN_EVERY_OCEAN, Storm};
+pub use street::{STREETS_BY_DAY, STREETS_BY_NIGHT};
 pub use style::{DARK_SEA, LIGHT_LETTERS, Style, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
 pub use tiles::{Placed, Source, Tile, TileId, Tiles};
 pub use weather::{By, Frame, Index, Times};

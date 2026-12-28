@@ -1,43 +1,45 @@
-use super::{Feature, StreetTile};
+use super::{Feature, StreetColors, StreetTile};
 use crate::map::look::{Borders, PixelsToALine};
 use crate::map::outline::{Ends, Outline};
-use crate::map::style::{LEAST_ZOOM_WITH_THE_WATER_OF_THE_STREETS, Style};
+use crate::map::style::LEAST_ZOOM_WITH_THE_WATER_OF_THE_STREETS;
 use crate::map::tiles::{TileId, street_depth};
 use crate::map::world::{Canvas, Square};
-use crate::ui::palette::{Rgb, rgb};
+use crate::ui::palette::Rgb;
 use std::collections::BTreeSet;
 use tiny_skia::{Color, FillRule, IntSize, LineCap, LineJoin, Mask, Paint, Path, PixmapMut, Rect, Stroke, Transform};
 
 const EDGES_OF_A_ROAD: f32 = 1.2;
 
-enum Look {
-    Area(Rgb),
-    Line { width: f32, color: Rgb },
-    Road { width: f32, color: Rgb, edge: Option<Rgb> },
+enum Shape {
+    Area,
+    Line { width: f32 },
+    Road { width: f32, has_edges: bool },
 }
 
-fn look(feature: Feature, depth: f32) -> Look {
+fn shape(feature: Feature, depth: f32) -> Shape {
+    const NEVER: f32 = f32::INFINITY;
     let width_from_depth_12 = |width: f32, least: f32| (width * 1.5_f32.powf(depth - 12.0)).max(least);
-    let edge_from = |least_depth: f32, color: u32| (depth >= least_depth).then_some(rgb(color));
-    let road = |width: f32, color: u32, edge: Option<Rgb>| Look::Road { width, color: rgb(color), edge };
+    let line = |width: f32| Shape::Line { width };
+    let road =
+        |width: f32, least_depth_with_edges: f32| Shape::Road { width, has_edges: depth >= least_depth_with_edges };
     match feature {
-        Feature::Town => Look::Area(rgb(0xE9E4DC)),
-        Feature::Wood => Look::Area(rgb(0xCFE2BE)),
-        Feature::Grass => Look::Area(rgb(0xDDEACB)),
-        Feature::Sand => Look::Area(rgb(0xF3EACB)),
-        Feature::Ice => Look::Area(rgb(0xF5FAFC)),
-        Feature::Park => Look::Area(rgb(0xCDE5BC)),
-        Feature::Water => Look::Area(Style::Street.water()),
-        Feature::River => Look::Line { width: width_from_depth_12(1.2, 0.5), color: Style::Street.water() },
-        Feature::Airport => Look::Area(rgb(0xE3E1E6)),
-        Feature::Building => Look::Area(rgb(0xDFD8CE)),
-        Feature::Rail => Look::Line { width: width_from_depth_12(0.8, 0.4), color: rgb(0xC3BFC4) },
-        Feature::Path => road(width_from_depth_12(0.4, 0.4), 0xE3DACB, None),
-        Feature::Street => road(width_from_depth_12(1.1, 0.4), 0xFFFFFF, edge_from(12.5, 0xDAD5CB)),
-        Feature::Side => road(width_from_depth_12(2.2, 0.5), 0xFFFFFF, edge_from(10.5, 0xD3CCBF)),
-        Feature::Main => road(width_from_depth_12(3.2, 0.5), 0xFBE6A8, edge_from(8.5, 0xDFC583)),
-        Feature::Motorway => road(width_from_depth_12(3.8, 0.7), 0xF6C177, edge_from(7.0, 0xDB9F57)),
-        Feature::Border => Look::Line { width: 1.0, color: rgb(0x9A8FA6) },
+        Feature::Town
+        | Feature::Wood
+        | Feature::Grass
+        | Feature::Sand
+        | Feature::Ice
+        | Feature::Park
+        | Feature::Water
+        | Feature::Airport
+        | Feature::Building => Shape::Area,
+        Feature::River => line(width_from_depth_12(1.2, 0.5)),
+        Feature::Rail => line(width_from_depth_12(0.8, 0.4)),
+        Feature::Border => line(1.0),
+        Feature::Path => road(width_from_depth_12(0.4, 0.4), NEVER),
+        Feature::Street => road(width_from_depth_12(1.1, 0.4), 12.5),
+        Feature::Side => road(width_from_depth_12(2.2, 0.5), 10.5),
+        Feature::Main => road(width_from_depth_12(3.2, 0.5), 8.5),
+        Feature::Motorway => road(width_from_depth_12(3.8, 0.7), 7.0),
     }
 }
 
@@ -48,10 +50,15 @@ fn paint(color: Rgb) -> Paint<'static> {
     paint
 }
 
-pub fn draw_from_the_coarsest(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+pub fn draw_from_the_coarsest(
+    picture: &mut PixmapMut,
+    canvas: &Canvas,
+    tiles: &[(TileId, &StreetTile)],
+    colors: &StreetColors,
+) {
     for tiles_of_one_depth in tiles.chunk_by(|(a, _), (b, _)| a.depth == b.depth) {
-        clear(picture, canvas, tiles_of_one_depth);
-        draw(picture, canvas, tiles_of_one_depth);
+        clear(picture, canvas, tiles_of_one_depth, colors.land);
+        draw(picture, canvas, tiles_of_one_depth, colors);
     }
 }
 
@@ -60,13 +67,13 @@ fn grounds(canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) -> impl Iterator<It
     corners.filter_map(|[[x0, y0], [x1, y1]]| Rect::from_ltrb(x0.floor(), y0.floor(), x1.ceil(), y1.ceil()))
 }
 
-fn clear(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+fn clear(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: Rgb) {
     for ground in grounds(canvas, tiles) {
-        picture.fill_rect(ground, &paint(Style::Street.land()), Transform::identity(), None);
+        picture.fill_rect(ground, &paint(land), Transform::identity(), None);
     }
 }
 
-fn draw(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)]) {
+fn draw(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)], colors: &StreetColors) {
     let depth = street_depth(&canvas.view) as f32;
     let mut roads_over_all_edges = Vec::new();
     let from_the_bottom_up: BTreeSet<Feature> =
@@ -76,17 +83,18 @@ fn draw(picture: &mut PixmapMut, canvas: &Canvas, tiles: &[(TileId, &StreetTile)
             let shapes = tiles.iter().filter_map(|(id, tile)| Some((id.square(), tile.shapes.get(&feature)?)));
             shapes.filter_map(|(square, shapes)| outline(canvas, square, shapes, ends)).collect()
         };
-        match look(feature, depth) {
-            Look::Area(color) => {
+        let color = colors.of(feature);
+        match shape(feature, depth) {
+            Shape::Area => {
                 for path in paths(Ends::Closed) {
                     picture.fill_path(&path, &paint(color), FillRule::EvenOdd, Transform::identity(), None);
                 }
             }
-            Look::Line { width, color } => stroke(picture, canvas, &paths(Ends::Open), width, color),
-            Look::Road { width, color, edge } => {
+            Shape::Line { width } => stroke(picture, canvas, &paths(Ends::Open), width, color),
+            Shape::Road { width, has_edges } => {
                 let paths = paths(Ends::Open);
-                if let Some(edge) = edge {
-                    stroke(picture, canvas, &paths, width + EDGES_OF_A_ROAD, edge);
+                if has_edges {
+                    stroke(picture, canvas, &paths, width + EDGES_OF_A_ROAD, colors.edge_of(feature));
                 }
                 roads_over_all_edges.push((paths, width, color));
             }
@@ -161,9 +169,9 @@ fn cover_from_the_coarsest(
             for (id, tile) in tiles_of_one_depth {
                 let Some(shapes) = tile.shapes.get(feature) else { continue };
                 let outline = |ends: Ends| outline(canvas, id.square(), shapes, ends);
-                let (path, rule) = match look(*feature, depth) {
-                    Look::Area(_) => (outline(Ends::Closed), FillRule::EvenOdd),
-                    Look::Line { width, .. } | Look::Road { width, .. } => {
+                let (path, rule) = match shape(*feature, depth) {
+                    Shape::Area => (outline(Ends::Closed), FillRule::EvenOdd),
+                    Shape::Line { width } | Shape::Road { width, .. } => {
                         let line = outline(Ends::Open).and_then(|path| path.stroke(&pen(canvas, width), 1.0));
                         (line, FillRule::Winding)
                     }

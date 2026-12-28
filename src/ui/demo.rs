@@ -1,7 +1,7 @@
 use super::app::{Page, State, Step};
 use super::map::Panel;
 use super::widget::{self, Placed};
-use crate::appearance::Palettes;
+use crate::appearance::{LightOrDark, Palettes};
 use crate::barry::Level;
 use crate::map::{Kind, Layers, Lines};
 use crate::map_choice::{DrawnLike, Surface};
@@ -286,6 +286,10 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         live_map(s, Surface::Drawing);
     }),
     ("map-street", |s| live_map(s, Surface::Street)),
+    ("map-street-dark", |s| {
+        s.settings.light_or_dark = LightOrDark::Dark;
+        live_map(s, Surface::Street);
+    }),
     ("map-satellite", |s| live_map(s, Surface::Satellite)),
     ("map-themes", |s| {
         rain(s, 2);
@@ -425,12 +429,12 @@ fn teletext(s: &mut State, weather: fn(&mut State)) {
 
 fn in_a_design(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State)) {
     s.settings.design_id = design_id.into();
-    s.appearance.is_dark = is_dark;
+    s.appearance_of_the_phone.is_dark = is_dark;
     set(s);
 }
 
 fn clear_with_colors_from(s: &mut State, wallpaper: u32) {
-    s.appearance.palettes = Palettes::sample(rgb(wallpaper));
+    s.appearance_of_the_phone.palettes = Palettes::sample(rgb(wallpaper));
     one_sky_all_day(s, (Sky::Clear, 13), 18.0);
 }
 

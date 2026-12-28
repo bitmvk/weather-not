@@ -4,6 +4,7 @@ use super::map::theme;
 use super::onboarding::units;
 use super::theme::Theme;
 use super::{what_is_shown, widget_page};
+use crate::appearance::LightOrDark;
 use crate::barry::Level;
 use crate::map_choice::{DrawnLike, Surface};
 use crate::units::{Clock, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units};
@@ -15,7 +16,7 @@ const CODE: &str = "https://github.com/bitmvk/weather-not";
 pub fn view(s: &State, cx: &Cx<State>) -> El {
     let t = s.theme(cx);
     let design = s.design();
-    let small_picture = s.small_pictures.of(design, s.appearance.is_dark);
+    let small_picture = s.small_pictures.of(design, s.appearance().is_dark);
     let levels = Level::ALL.map(|level| {
         t.choice(
             level.name(),
@@ -51,6 +52,7 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
             |s, _| s.open(Page::Designs),
         )))
         .child(t.section("Map theme").child(row_of_the_map_theme(s, &t)))
+        .child(light_or_dark(s, &t))
         .child(what_is_shown::rows(s, &t))
         .child(t.section("How rude is Barry?").children(t.options(levels)))
         .child(widget_page::list(s, &t))
@@ -63,10 +65,24 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
     t.page(cx, "Settings", "settings", content)
 }
 
+fn light_or_dark(s: &State, t: &Theme) -> El {
+    let chips = LightOrDark::ALL
+        .map(|one| t.chip(one.name(), s.settings.light_or_dark == one, move |s, _| s.set_light_or_dark(one)));
+    let design = s.design();
+    let what_changes = if design.follows_the_phone() {
+        "For the app and its map. Widgets always go with the phone.".to_owned()
+    } else {
+        format!("{} has one look for its pages, so only the map changes.", design.name)
+    };
+    t.section("Light or dark")
+        .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips))
+        .child(t.note(&what_changes))
+}
+
 pub fn designs(s: &State, cx: &Cx<State>) -> El {
     let t = s.theme(cx);
     let designs = DESIGNS.iter().map(|design| {
-        let small_picture = s.small_pictures.of(design, s.appearance.is_dark);
+        let small_picture = s.small_pictures.of(design, s.appearance().is_dark);
         let is_picked = std::ptr::eq(design, s.design());
         t.choice_by_a_picture(&small_picture, design.name, is_picked, |s, _| s.set_design(design.id))
     });

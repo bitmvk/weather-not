@@ -1,6 +1,6 @@
 use super::camera::Camera;
 use crate::interpolation::lerp;
-use crate::map::world::{Canvas, Edges, View};
+use crate::map::world::{Canvas, Edges, Point, View};
 use crate::map::{Moment, wind_to_the_east_and_north};
 use crate::ui::palette::Rgb;
 use rune::{LineCap, LiveShape, Shape};
@@ -19,7 +19,7 @@ fn pace(zoom: f64) -> f32 {
 }
 
 pub struct Flow {
-    size: [f32; 2],
+    canvas: Canvas,
     across: usize,
     winds: Vec<[f32; 2]>,
 }
@@ -40,11 +40,15 @@ impl Flow {
             let [east, north] = wind_to_the_east_and_north(wind, at);
             [east, -north]
         };
-        Flow { size: canvas.size, across, winds: (0..across * down).map(to_the_right_and_down).collect() }
+        Flow { canvas: *canvas, across, winds: (0..across * down).map(to_the_right_and_down).collect() }
     }
 
-    pub fn at(&self, page: [f32; 2], screen: [f32; 2]) -> Option<[f32; 2]> {
-        let [x, y] = std::array::from_fn(|i| (page[i] + (self.size[i] - screen[i]) / 2.0) / Flow::POINTS_BETWEEN_WINDS);
+    fn at(&self, at: Point) -> Option<[f32; 2]> {
+        let Edges { left, top, .. } = self.canvas.copy_nearest_to(at[0]).edges();
+        let winds_between = |widths_of_the_world: f64| {
+            (widths_of_the_world * self.canvas.view.zoom) as f32 / Flow::POINTS_BETWEEN_WINDS
+        };
+        let [x, y] = [at[0] - left, at[1] - top].map(winds_between);
         if x < 0.0 || y < 0.0 || x as usize + 1 >= self.across {
             return None;
         }
@@ -56,6 +60,21 @@ impl Flow {
             lerp(a, b, down)
         });
         wind.iter().all(|v: &f32| v.is_finite()).then_some(wind)
+    }
+}
+
+pub struct Winds<'a> {
+    pub around_the_screen: Option<&'a Flow>,
+    pub of_the_world: Option<&'a Flow>,
+}
+
+impl Winds<'_> {
+    pub fn are_unknown(&self) -> bool {
+        self.around_the_screen.is_none() && self.of_the_world.is_none()
+    }
+
+    fn at(&self, at: Point) -> Option<[f32; 2]> {
+        [self.around_the_screen, self.of_the_world].into_iter().flatten().find_map(|flow| flow.at(at))
     }
 }
 
@@ -229,13 +248,13 @@ impl Breeze {
         }
     }
 
-    pub fn stand(&mut self, camera: &Camera, flow: &Flow, ink: Rgb) {
+    pub fn stand(&mut self, camera: &Camera, reach: [f32; 2], winds: &Winds, ink: Rgb) {
         const WIDER_AS_NONE_IS_FADING: f64 = 1.35;
         let (view, size) = (camera.base, camera.size);
         let pace = pace(view.zoom);
         let apart = f64::from(POINTS_BETWEEN_DROPS) * WIDER_AS_NONE_IS_FADING;
         let squares_of_the_ground = |i: usize| {
-            let (middle, reach) = (view.center[i] * view.zoom, f64::from(flow.size[i]) / 2.0);
+            let (middle, reach) = (view.center[i] * view.zoom, f64::from(reach[i]) / 2.0);
             ((middle - reach) / apart).floor() as i64..((middle + reach) / apart).ceil() as i64
         };
         self.drops.clear();
@@ -246,9 +265,9 @@ impl Breeze {
                     [column, row].map(|square| (square as f64 + f64::from(random.next_between_0_and_1())) * apart);
                 let mut at: [f32; 2] =
                     std::array::from_fn(|i| (on_ground[i] - view.center[i] * view.zoom) as f32 + size[i] / 2.0);
-                let Some([right, down]) = flow.at(at, size) else { continue };
+                let Some([right, down]) = winds.at(camera.point_on_page(at)) else { continue };
                 let tail_from_the_drop = std::array::from_fn(|i| {
-                    if let Some(wind) = flow.at(at, size).filter(|_| i > 0) {
+                    if let Some(wind) = winds.at(camera.point_on_page(at)).filter(|_| i > 0) {
                         at = std::array::from_fn(|i| at[i] - wind[i] * pace * SECONDS_BETWEEN_DOTS);
                     }
                     Dot { at, age: TAIL_LASTS_UNTIL_BEFORE_ITS_LAST_DOT * i as f32 / (DOTS_IN_A_TAIL - 1) as f32 }
@@ -260,7 +279,7 @@ impl Breeze {
         self.draw(ink, 1.0);
     }
 
-    pub fn advance(&mut self, passed: f32, camera: &Camera, flow: &Flow, ink: Rgb) {
+    pub fn advance(&mut self, passed: f32, camera: &Camera, winds: &Winds, ink: Rgb) {
         const TRIES_TO_FIND_ROOM: usize = 4;
         let screen = Screen::on_page(camera);
         let Screen { size, scale, .. } = screen;
@@ -277,7 +296,7 @@ impl Breeze {
         for drop in &mut self.drops {
             drop.age += passed;
             let square = crowd.square(drop.place()).filter(|_| drop.age < drop.life);
-            let Some((square, wind)) = square.zip(flow.at(drop.place(), camera.size)) else {
+            let Some((square, wind)) = square.zip(winds.at(camera.point_on_page(drop.place()))) else {
                 for _ in 0..TRIES_TO_FIND_ROOM {
                     *drop = self.random.drop_on(&screen);
                     if crowd.has_room(drop.place()) {
@@ -319,6 +338,7 @@ impl Breeze {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::map::painter::ATLAS_CANVAS;
 
     const SCREEN: [f32; 2] = [360.0, 800.0];
 
@@ -330,10 +350,35 @@ mod tests {
         camera
     }
 
+    fn steady_on(canvas: Canvas, wind: [f32; 2]) -> Flow {
+        let [across, down] = canvas.size.map(|v| (v / Flow::POINTS_BETWEEN_WINDS).ceil() as usize + 1);
+        Flow { canvas, across, winds: vec![wind; across * down] }
+    }
+
     fn steady(wind: [f32; 2]) -> Flow {
-        let size = SCREEN.map(|v| v * 1.5);
-        let [across, down] = size.map(|v| (v / Flow::POINTS_BETWEEN_WINDS).ceil() as usize + 1);
-        Flow { size, across, winds: vec![wind; across * down] }
+        steady_on(ATLAS_CANVAS, wind)
+    }
+
+    fn only(flow: &Flow) -> Winds<'_> {
+        Winds { around_the_screen: Some(flow), of_the_world: None }
+    }
+
+    #[test]
+    fn lines_blow_on_where_only_the_wind_of_the_world_is_known() {
+        let camera = camera(Camera::HOME_ZOOM);
+        let around_another_place =
+            Canvas { view: View { center: [0.4, 0.3], ..camera.view }, size: SCREEN, scale: 1.0 };
+        let (near, world) = (steady_on(around_another_place, [9.0, 0.0]), steady([2.0, 1.0]));
+        let winds = Winds { around_the_screen: Some(&near), of_the_world: Some(&world) };
+        assert_eq!([[0.4, 0.3], [0.98, 0.3], [1.4, 0.3]].map(|at| winds.at(at).unwrap()[0]), [9.0, 2.0, 9.0]);
+        let seconds_until_a_drop_is_seen = 1.0;
+        let seen_with = |winds: &Winds| {
+            let mut breeze = Breeze::default();
+            let frames = (seconds_until_a_drop_is_seen * 60.0) as usize;
+            (0..frames).for_each(|_| breeze.advance(1.0 / 60.0, &camera, winds, Rgb([1.0; 3])));
+            breeze.drops.iter().filter(|drop| drop.age > FADE_SECONDS).count() as f32 / breeze.drops.len() as f32
+        };
+        assert!(seen_with(&winds) > 0.5 && seen_with(&only(&near)) <= 0.0);
     }
 
     #[test]
@@ -369,13 +414,13 @@ mod tests {
             let is_near = |at: &[f32; 2]| (0..2).all(|i| (at[i] / SCREEN[i] - 0.5).abs() < 0.05);
             breeze.places().filter(is_near).count() as f32 / breeze.drops.len() as f32
         };
-        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
+        (0..60).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &only(&flow), Rgb([1.0; 3])));
         let from = camera.base;
         camera.jump(View { zoom: 1800.0, ..from });
         camera.rebase(camera.view);
         breeze.keep_over_the_ground(from, camera.base, camera.size);
         assert!(crowd(&breeze) > 0.9);
-        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3])));
+        (0..30).for_each(|_| breeze.advance(1.0 / 60.0, &camera, &only(&flow), Rgb([1.0; 3])));
         assert!(crowd(&breeze) < 0.04, "half a second later {} are still in the middle", crowd(&breeze));
     }
 
@@ -384,7 +429,7 @@ mod tests {
         let (mut camera, flow) = (camera(Camera::HOME_ZOOM), steady([6.0, 2.0]));
         let stand = |camera: &Camera| {
             let mut breeze = Breeze::default();
-            breeze.stand(camera, &flow, Rgb([1.0; 3]));
+            breeze.stand(camera, SCREEN.map(|v| v * 1.5), &only(&flow), Rgb([1.0; 3]));
             breeze.places().map(|at| camera.point_on_page(at)).collect::<Vec<_>>()
         };
         let before = stand(&camera);
@@ -404,7 +449,7 @@ mod tests {
             let far = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
             drop.tail_pieces().map(|piece| piece.freshness * far(piece.from, piece.to)).sum::<f32>()
         };
-        let step = |breeze: &mut Breeze| breeze.advance(1.0 / 60.0, &camera, &flow, Rgb([1.0; 3]));
+        let step = |breeze: &mut Breeze| breeze.advance(1.0 / 60.0, &camera, &only(&flow), Rgb([1.0; 3]));
         (0..60).for_each(|_| step(&mut breeze));
         let (mut before, mut compared) = (Vec::new(), 0);
         let mut totals = Vec::new();
@@ -430,10 +475,10 @@ mod tests {
         let camera = camera(Camera::HOME_ZOOM);
         let moved = |speed: f32| {
             let mut breeze = Breeze::default();
-            breeze.advance(0.0, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
+            breeze.advance(0.0, &camera, &only(&steady([speed, 0.0])), Rgb([1.0; 3]));
             breeze.drops.iter_mut().for_each(|drop| (drop.age, drop.life) = (0.5, 3.0));
             let before = breeze.drops[0].place();
-            breeze.advance(0.05, &camera, &steady([speed, 0.0]), Rgb([1.0; 3]));
+            breeze.advance(0.05, &camera, &only(&steady([speed, 0.0])), Rgb([1.0; 3]));
             breeze.drops[0].place()[0] - before[0]
         };
         assert!((moved(20.0) / moved(2.0) - 10.0).abs() < 0.1);

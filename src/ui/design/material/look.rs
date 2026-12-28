@@ -114,8 +114,8 @@ impl Look {
         const DEFAULT_SPATIAL: [f32; 2] = [380.0, 0.8];
         let [stiffness, damping] = DEFAULT_SPATIAL;
         let critical = 2.0 * stiffness.sqrt();
-        let roles = Roles::of(&s.appearance, sky);
-        let colours = Colours::of(&s.appearance, sky);
+        let roles = Roles::of(&s.appearance(), sky);
+        let colours = Colours::of(&s.appearance(), sky);
         let on_a_card = Pair { ground: roles.card, ink: roles.on_surface, quiet: roles.on_surface_variant };
         let words_on = |OnIts { ground, ink }| Pair { ground, ink, quiet: ink };
         let grouped = grouped::Look {

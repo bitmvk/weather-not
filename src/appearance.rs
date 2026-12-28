@@ -1,6 +1,7 @@
 use crate::interpolation::neighbours_and_part_between;
 use crate::ui::palette::Lch;
 use crate::ui::palette::{Rgb, rgb};
+use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;
 
 pub use platform::{of_the_phone, on_change};
@@ -88,6 +89,35 @@ impl Palettes {
 pub struct Appearance {
     pub is_dark: bool,
     pub palettes: Palettes,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LightOrDark {
+    #[default]
+    LikeThePhone,
+    Light,
+    Dark,
+}
+
+impl LightOrDark {
+    pub const ALL: [LightOrDark; 3] = [LightOrDark::LikeThePhone, LightOrDark::Light, LightOrDark::Dark];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LightOrDark::LikeThePhone => "Phone",
+            LightOrDark::Light => "Light",
+            LightOrDark::Dark => "Dark",
+        }
+    }
+
+    pub fn over(self, of_the_phone: Appearance) -> Appearance {
+        let is_dark = match self {
+            LightOrDark::LikeThePhone => of_the_phone.is_dark,
+            LightOrDark::Light => false,
+            LightOrDark::Dark => true,
+        };
+        Appearance { is_dark, ..of_the_phone }
+    }
 }
 
 const UNTIL_THE_PHONE_SAYS: Appearance = Appearance { is_dark: false, palettes: PALETTES_BEFORE_ANDROID_12 };

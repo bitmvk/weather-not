@@ -118,7 +118,7 @@ fn widget_as_it_will_look(s: &State, id: i32, choice: Choice) -> Widget {
         phone: Phone {
             has_a_light_wallpaper: false,
             corner_of_widgets_from_android_12_on: None,
-            appearance: s.appearance,
+            appearance: s.appearance_of_the_phone,
         },
     }
 }

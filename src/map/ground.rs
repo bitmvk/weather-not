@@ -1,7 +1,7 @@
 use super::Style;
 use super::land::{DEEPEST_ZOOM_THAT_COASTS_ARE_FINE_ENOUGH_FOR, Land, Town};
 use super::look::{FURTHEST_A_LOOK_SEES_IN_POINTS, Facts, Terrain, facts};
-use super::street::{self, StreetTile};
+use super::street::{self, StreetColors, StreetTile};
 use super::tiles::{PHOTO_SIDE, Placed, Tile, TileId};
 use super::world::{Canvas, Square};
 use crate::ui::palette::Rgb;
@@ -87,7 +87,9 @@ fn draw(site: &Site, tiles: &[Placed], shown: [Range<usize>; 2]) -> Drawn {
         }
         style => {
             let mut base = flat_ground(&land, style);
-            draw_streets(&mut base, &site.canvas, &streets);
+            if let Style::Street(colors) = style {
+                draw_streets(&mut base, &site.canvas, &streets, colors);
+            }
             draw_photos(&mut base, &site.canvas, tiles);
             let outlines = coasts_and_borders(&land, site);
             Drawn::Picture { base, outlines }.cut(site.canvas.pixels()[0] as usize, &shown)
@@ -130,10 +132,10 @@ pub fn towns_on(tiles: &[Placed]) -> Option<Vec<Town>> {
     has_towns_from_this_far.then_some(towns)
 }
 
-fn draw_streets(base: &mut [[u8; 4]], canvas: &Canvas, streets: &[(TileId, &StreetTile)]) {
+fn draw_streets(base: &mut [[u8; 4]], canvas: &Canvas, streets: &[(TileId, &StreetTile)], colors: &StreetColors) {
     let [width, height] = canvas.pixels();
     let mut picture = PixmapMut::from_bytes(base.as_flattened_mut(), width, height).expect("a map has a size");
-    street::draw_from_the_coarsest(&mut picture, canvas, streets);
+    street::draw_from_the_coarsest(&mut picture, canvas, streets, colors);
 }
 
 fn draw_photos(base: &mut [[u8; 4]], canvas: &Canvas, tiles: &[Placed]) {

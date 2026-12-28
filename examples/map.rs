@@ -1,7 +1,8 @@
 use std::time::Instant;
 use weather_not::map::world::{Canvas, View, world};
 use weather_not::map::{
-    Fetched, Fields, Finish, Ground, Index, Kind, Pieces, Site, Style, TileId, Tiles, fetch_pieces,
+    Fetched, Fields, Finish, Ground, Index, Kind, Pieces, STREETS_BY_DAY, STREETS_BY_NIGHT, Site, Style, TileId, Tiles,
+    fetch_pieces,
 };
 use weather_not::small_map;
 use weather_not::weather::DAY;
@@ -22,7 +23,7 @@ fn main() {
     let center = world(number(1, GLASGOW[0]), number(2, GLASGOW[1]));
     let canvas = Canvas { view: View { center, zoom: number(3, 9000.0) }, size: [360.0, 800.0], scale: 2.0 };
     let index = Index::fetch().expect("a network");
-    for style in [Style::Night, Style::Street, Style::Satellite] {
+    for style in [Style::Night, Style::Street(&STREETS_BY_DAY), Style::Street(&STREETS_BY_NIGHT), Style::Satellite] {
         let ground = download_ground(canvas, style);
         for kind in
             [Kind::Rain, Kind::Temperature, Kind::FeelsLike, Kind::Wind, Kind::Gusts, Kind::Humidity, Kind::DewPoint]
@@ -33,7 +34,11 @@ fn main() {
 }
 
 fn draw_small_pictures(folder: &str) {
-    for (name, style) in [("streets", Style::Street), ("satellite", Style::Satellite)] {
+    for (name, style) in [
+        ("streets", Style::Street(&STREETS_BY_DAY)),
+        ("streets-dark", Style::Street(&STREETS_BY_NIGHT)),
+        ("satellite", Style::Satellite),
+    ] {
         let picture = small_map::draw(&download_ground(small_map::canvas(), style));
         let size = [picture.width as u32, picture.height as u32];
         write_ppm(&format!("{folder}/{name}.ppm"), size, &picture.into_rgba());

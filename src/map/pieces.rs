@@ -291,7 +291,7 @@ pub struct Unreadable {
 pub struct Fields(Arc<Mutex<Vec<Unpacked>>>);
 
 impl Fields {
-    const MOST_KEPT: usize = 12;
+    const MOST_KEPT: usize = 16;
 
     pub fn unpack(&self, PackedMoment(parts): &PackedMoment) -> Result<Moment, Unreadable> {
         let fields = parts.iter().map(|(part, weight)| Ok((self.unpack_part(part)?, *weight)));

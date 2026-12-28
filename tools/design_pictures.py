@@ -54,7 +54,7 @@ MAPS = Kind(
     SO_LARGE_THAT_NO_BUTTON_COVERS_THE_MIDDLE,
     SIZE_OF_A_MAP,
     middle_of_the_page,
-    from_the_network=frozenset({"streets", "satellite"}),
+    from_the_network=frozenset({"streets", "streets-dark", "satellite"}),
 )
 
 

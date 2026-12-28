@@ -7,7 +7,7 @@ use crate::map::{
 use crate::net::Error;
 use crate::ui::app::State;
 use crate::units::UnixSeconds;
-use crate::weather::MINUTE;
+use crate::weather::{HOUR, MINUTE};
 use rune::Tx;
 use std::collections::HashSet;
 
@@ -114,20 +114,31 @@ impl super::Map {
         !self.fingers.are_zooming && !self.camera.is_moving()
     }
 
-    fn frames(&self, layers: Layers, time: UnixSeconds) -> impl Iterator<Item = (Element, &Frame)> {
+    pub(super) fn time_of_the_wind_from_afar(&self, time: UnixSeconds) -> UnixSeconds {
+        const RARELY_AS_IT_IS_LARGE: i64 = 12 * HOUR;
+        let nearest = (time + RARELY_AS_IT_IS_LARGE / 2).div_euclid(RARELY_AS_IT_IS_LARGE) * RARELY_AS_IT_IS_LARGE;
+        self.stock.index.times(Element::Wind).stop_near(nearest)
+    }
+
+    fn elements(&self, layers: Layers, time: UnixSeconds) -> impl Iterator<Item = (Element, UnixSeconds)> {
         let own = self.kind.made_of().iter().map(move |&element| (element, time));
-        own.chain(self.extras(layers, time)).flat_map(|(element, time)| {
-            self.stock.index.times(element).around(time).into_iter().map(move |(frame, _)| (element, frame))
-        })
+        own.chain(self.extras(layers, time))
+    }
+
+    fn frames(&self, element: Element, time: UnixSeconds) -> impl Iterator<Item = &Frame> {
+        self.stock.index.times(element).around(time).into_iter().map(|(frame, _)| frame)
     }
 
     pub(super) fn can_play(&self, layers: Layers, time: UnixSeconds) -> bool {
         let canvas = self.canvas_for_the_view();
         let pieces = &self.stock.pieces;
-        self.frames(layers, time).all(|(element, frame)| {
-            let is_here_from_afar = !self.is_seen_from_afar(element) || pieces.missing_of_the_world(frame).is_empty();
-            let is_only_passing_by = !self.is_settled();
-            is_here_from_afar && (is_only_passing_by || pieces.missing_on_screen(frame, &canvas).is_empty())
+        self.elements(layers, time).all(|(element, time)| {
+            self.frames(element, time).all(|frame| {
+                let is_here_from_afar =
+                    !self.is_seen_from_afar(element) || pieces.missing_of_the_world(frame).is_empty();
+                let is_only_passing_by = !self.is_settled();
+                is_here_from_afar && (is_only_passing_by || pieces.missing_on_screen(frame, &canvas).is_empty())
+            })
         })
     }
 
@@ -142,12 +153,21 @@ impl super::Map {
         let time = self.tape.goal().unwrap_or(self.time_shown(choice.now));
         let next = self.times().after(time).take(frames_ahead);
         let canvas = self.canvas_for_the_view();
+        let pieces = &self.stock.pieces;
+        let time_from_afar = |element: Element, at: UnixSeconds| match element {
+            _ if !is_playing => Some(at),
+            _ if self.is_seen_from_afar(element) => Some(at),
+            Element::Wind => Some(self.time_of_the_wind_from_afar(at)),
+            _ => None,
+        };
         [time].into_iter().chain(next).chain(playing_from).find_map(|t| {
-            self.frames(choice.layers, t).find_map(|(element, frame)| {
-                let needs_the_world = if is_playing { self.is_seen_from_afar(element) } else { t == time };
-                let of_the_world = needs_the_world.then(|| self.stock.pieces.missing_of_the_world(frame));
-                let on_screen = self.is_settled().then(|| self.stock.pieces.missing_on_screen(frame, &canvas));
-                of_the_world.into_iter().chain(on_screen).find_map(|mut missing| {
+            self.elements(choice.layers, t).find_map(|(element, at)| {
+                let from_afar = time_from_afar(element, at).filter(|_| is_playing || t == time);
+                let of_the_world = from_afar.into_iter().flat_map(|at| self.frames(element, at));
+                let on_screen = self.is_settled().then(|| self.frames(element, at)).into_iter().flatten();
+                let of_the_world = of_the_world.map(|frame| pieces.missing_of_the_world(frame));
+                let on_screen = on_screen.map(|frame| pieces.missing_on_screen(frame, &canvas));
+                of_the_world.chain(on_screen).find_map(|mut missing| {
                     missing.retain(|id| !on_the_way.iter().flatten().any(|coming| coming == id));
                     (!missing.is_empty()).then_some(missing)
                 })
@@ -245,7 +265,6 @@ mod tests {
     use super::*;
     use crate::map::Layer;
     use crate::ui::tests::open_in_a_window;
-    use crate::weather::HOUR;
 
     const PIECES_OF_THE_WORLD: usize = 2;
 
@@ -292,6 +311,26 @@ mod tests {
             assert!(!s.map.can_play(choice.layers, next));
             s.map.camera.coast([900.0, 0.0], tx.clock());
             assert!(s.map.can_play(choice.layers, next));
+        });
+    }
+
+    #[test]
+    fn a_map_that_plays_brings_the_wind_of_the_world_without_waiting_for_it() {
+        let mut rt = open_in_a_window("pixel", "map", (360.0, 800.0));
+        rt.update(|s, tx| {
+            s.switch_layer(Layer::Wind);
+            s.toggle_play(tx);
+            s.map.camera.coast([900.0, 0.0], tx.clock());
+            let choice = s.map_choice();
+            let time = s.map.time_shown(s.now);
+            let winds: Vec<_> = s.map.stock.index.paths(Element::Wind).collect();
+            winds.iter().for_each(|path| s.map.stock.pieces.forget(path));
+            let next = s.map.times().after(time).next().expect("a later time");
+            assert!(s.map.can_play(choice.layers, next));
+            let from_afar = s.map.time_of_the_wind_from_afar(time);
+            let frame = s.map.frames(Element::Wind, from_afar).next().expect("a frame");
+            let of_the_world = s.map.stock.pieces.missing_of_the_world(frame);
+            assert_eq!(s.map.next_pieces(choice), Some(of_the_world));
         });
     }
 }

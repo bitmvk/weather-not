@@ -204,7 +204,6 @@ impl Camera {
         self.point(self.view, at)
     }
 
-    #[cfg(test)]
     pub fn point_on_page(&self, at: [f32; 2]) -> Point {
         self.point(self.base, at)
     }

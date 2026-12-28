@@ -1,3 +1,4 @@
+use crate::appearance::LightOrDark;
 use crate::barry::Level;
 use crate::map::Layers;
 use crate::map_choice::{DrawnLike, Surface};
@@ -30,6 +31,7 @@ pub struct Settings {
     #[serde(rename = "design")]
     pub design_id: String,
     pub always_print: bool,
+    pub light_or_dark: LightOrDark,
     #[serde(rename = "units")]
     pub set_of_units: SetOfUnits,
     pub units_chosen_one_by_one: UnitsChosenOneByOne,
@@ -53,6 +55,7 @@ impl Default for Settings {
             widgets: BTreeMap::new(),
             design_id: String::new(),
             always_print: false,
+            light_or_dark: LightOrDark::default(),
             set_of_units: SetOfUnits::default(),
             units_chosen_one_by_one: UnitsChosenOneByOne::default(),
             shown: Shown::default(),

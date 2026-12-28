@@ -12,13 +12,13 @@ fn a_design_turns_dark_with_the_phone() {
         let mut rt = open_in(design, "rain");
         let page = |rt: &Runtime<State>| theme_on_screen(rt).page;
         let light = page(&rt);
-        rt.update(|s, _| s.appearance = Appearance { is_dark: true, ..s.appearance });
+        rt.update(|s, _| s.appearance_of_the_phone = Appearance { is_dark: true, ..s.appearance_of_the_phone });
         let is_made_for_dark_words = |page: Rgb| page.contrast(rgb(0)) > page.contrast(rgb(0xFFFFFF));
         assert!(is_made_for_dark_words(light) && !is_made_for_dark_words(page(&rt)), "{design}");
     }
     let mut rt = open("rain");
     let before = theme_on_screen(&rt);
-    rt.update(|s, _| s.appearance.is_dark = true);
+    rt.update(|s, _| s.appearance_of_the_phone.is_dark = true);
     assert_eq!(theme_on_screen(&rt), before, "Classic looks the same day and night");
 }
 
@@ -28,7 +28,7 @@ fn the_onboarding_is_readable_over_its_night_in_every_design() {
     for (design, is_dark) in DESIGNS.iter().flat_map(|design| [(design.id, false), (design.id, true)]) {
         for step in [Step::Level, Step::Place, Step::Source] {
             let mut rt = open_in(design, "rain");
-            rt.update(move |s, _| (s.appearance.is_dark, s.step) = (is_dark, Some(step)));
+            rt.update(move |s, _| (s.appearance_of_the_phone.is_dark, s.step) = (is_dark, Some(step)));
             let t = theme_on_screen(&rt);
             let quiet = t.colours_instead_of_shades.map_or(t.ink, |whole| whole.quiet_words);
             for ink in [t.ink, quiet] {
@@ -45,7 +45,7 @@ fn a_shared_page_has_readable_words_in_every_design() {
         DESIGNS_THAT_FOLLOW_THE_PHONE.into_iter().chain(["ink"]).flat_map(|id| [(id, false), (id, true)])
     {
         let mut rt = open_in(design, "rain");
-        rt.update(move |s, _| s.appearance.is_dark = is_dark);
+        rt.update(move |s, _| s.appearance_of_the_phone.is_dark = is_dark);
         let t = theme_on_screen(&rt);
         let whole = t.colours_instead_of_shades.expect("whole colours");
         for ink in [t.ink, whole.quiet_words] {

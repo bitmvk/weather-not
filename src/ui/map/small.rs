@@ -11,7 +11,6 @@ use crate::ui::fonts;
 use crate::ui::palette::Rgb;
 use tiny_skia::{Color, FillRule, FilterQuality, Paint, Path, Pixmap, PixmapMut, PixmapPaint, Transform};
 
-const STREETS: &[u8] = include_bytes!("../../../assets/maps/streets.webp");
 const SATELLITE: &[u8] = include_bytes!("../../../assets/maps/satellite.webp");
 const SCOTLAND: [f64; 2] = [-5.85, 57.2];
 const WIDTH_IN_POINTS: f32 = 280.0;
@@ -20,7 +19,7 @@ const SHOWN_SMALLER_BY: f32 = 0.5;
 
 pub fn picture_of(style: Style) -> Picture {
     match style {
-        Style::Street => unpack(STREETS),
+        Style::Street(colors) => unpack(colors.small_picture),
         Style::Satellite => unpack(SATELLITE),
         Style::Designed(look) => unpack(look.small_picture),
         Style::Night => {

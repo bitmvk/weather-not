@@ -1,6 +1,6 @@
 use super::board::{Prints, Square, nearest_zoom_that_is_drawn};
 use super::camera::Camera;
-use super::grid::Grid;
+use super::grid;
 use super::lens::WIDTH_OF_A_HALF;
 use super::marks::{Inks, dot, pinned, write};
 use super::names::Signpost;
@@ -56,7 +56,8 @@ pub fn view(s: &State, layout: &Layout) -> El {
         .children(has(Layer::Tropical).then(|| tracks::marks(s, &ground.inks)).into_iter().flatten());
     s.map.page_laid_out_for.set(Some(camera.view));
     s.map.reveal_what_fits_the_view();
-    everything.child(below_the_overlays).child(overlays)
+    let figures_of_the_grid = has(Layer::Grid).then(|| ground.figures_of_the_grid());
+    everything.child(below_the_overlays).child(overlays).children(figures_of_the_grid)
 }
 
 struct Ground<'a> {
@@ -141,14 +142,14 @@ impl Ground<'_> {
 
     fn grid(&self) -> El {
         let strength = if self.shown.scene.style.is_light() { 0.3 } else { 0.2 };
-        let grid = Grid { camera: self.camera(), top_of_the_figures: self.layout.top + 2.0 };
-        let lines = canvas(grid.lines(self.inks.on_ground.ink.alpha(strength))).absolute(0.0, 0.0);
-        let figures = self.layout.sheet().live_opacity(&self.s.map.opacity_of_what_is_laid_out_for_a_view);
-        self.layout
-            .sheet()
-            .key("grid")
-            .child(lines.size(self.layout.width, self.layout.height))
-            .child(figures.children(grid.figures(|at| self.inks.at(at))))
+        let lines = canvas(grid::lines(self.camera(), self.inks.on_ground.ink.alpha(strength)));
+        lines.key("grid").absolute(0.0, 0.0).size(self.layout.width, self.layout.height)
+    }
+
+    fn figures_of_the_grid(&self) -> El {
+        let top = self.layout.top + 2.0;
+        let figures = self.s.map.grid.lay_out_figures(self.camera(), top, |at| self.inks.at(at));
+        self.layout.sheet().key("figures of the grid").children(figures)
     }
 
     fn temp(&self, at: Point) -> Option<String> {

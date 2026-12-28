@@ -1,13 +1,16 @@
 use super::board::{Detail, Spot, nearest_zoom_that_is_drawn};
 use super::*;
-use crate::appearance::Appearance;
+use crate::appearance::{Appearance, LightOrDark};
 use crate::map::world::Canvas;
-use crate::map::{Finish, Ground, Site, Source, TileId, Tiles, ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR};
+use crate::map::{
+    Finish, Ground, STREETS_BY_DAY, STREETS_BY_NIGHT, Site, Source, TileId, Tiles,
+    ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR,
+};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::store::Settings;
 use crate::ui::design::DESIGNS;
 use crate::ui::tests::{
-    FRAME, for_each_at_the_same_time, open, open_in_a_window, swipe, tap, tops, wait,
+    FRAME, for_each_at_the_same_time, open, open_in_a_window, swipe, tap, tap_the_one_called, tops, wait,
     what_a_stray_press_on_the_forecast_changes,
 };
 use crate::units::{Clock, SetOfUnits, UnitOfWind, Units, UnitsChosenOneByOne};
@@ -562,7 +565,9 @@ fn the_map_changes_its_style() {
     rt.update(|s, _| s.draw_the_map_like(DrawnLike::Dark));
     rt.state.map.camera.zoom(1e6, [180.0, 400.0]);
     assert_eq!(rt.state.map.camera.view.zoom, deepest(Style::Night));
-    for (surface, style, zoom) in [(Surface::Street, Style::Street, 1.5e6), (Surface::Drawing, Style::Night, 1e5)] {
+    for (surface, style, zoom) in
+        [(Surface::Street, Style::Street(&STREETS_BY_DAY), 1.5e6), (Surface::Drawing, Style::Night, 1e5)]
+    {
         rt.update(|s, _| s.show_the_map_on(surface));
         assert_eq!(rt.state.map_style(), style);
         rt.state.map.camera.zoom(15.0, [180.0, 400.0]);
@@ -607,12 +612,12 @@ fn the_makers_of_the_streets_are_named_while_their_streets_are_asked_for() {
 fn a_street_that_fails_to_come_matters_only_where_it_is_wanted() {
     let mut rt = open("map");
     rt.update(|s, _| s.look_at_the_map_from(900_000.0));
-    let streets_of_the_city = rt.state.map.tiles_wanted(Style::Street);
+    let streets_of_the_city = rt.state.map.tiles_wanted(Style::Street(&STREETS_BY_DAY));
     let map = &mut rt.state.map;
     let offline = || Err(Error::Offline("no network".into()));
     map.take_in(streets_of_the_city[0], offline(), Style::Night);
     assert!(map.failed.is_none(), "the dark map wants no streets");
-    map.take_in(streets_of_the_city[0], offline(), Style::Street);
+    map.take_in(streets_of_the_city[0], offline(), Style::Street(&STREETS_BY_DAY));
     assert!(map.failed.is_some());
 }
 
@@ -622,7 +627,7 @@ fn a_map_that_follows_the_design_changes_with_it_and_with_the_light() {
     for design in DESIGNS {
         for is_dark in [false, true] {
             rt.update(|s, _| {
-                s.change_appearance(Appearance { is_dark, ..s.appearance });
+                s.the_phone_changes_to(Appearance { is_dark, ..s.appearance_of_the_phone });
                 s.set_design(design.id);
             });
             assert_eq!(rt.state.map.picture.shown.as_ref().unwrap().scene.style, Style::Designed(design.map(is_dark)));
@@ -632,6 +637,62 @@ fn a_map_that_follows_the_design_changes_with_it_and_with_the_light() {
     let kept = rt.state.map_style();
     rt.update(|s, _| s.set_design("teletext"));
     assert_eq!(rt.state.map_style(), kept);
+}
+
+#[test]
+fn light_or_dark_chosen_in_the_app_goes_before_the_phone_in_the_app_and_on_the_map() {
+    let mut rt = open("map-street");
+    for (chosen, is_dark_on_a_phone_that_is) in [
+        (LightOrDark::LikeThePhone, [false, true]),
+        (LightOrDark::Light, [false, false]),
+        (LightOrDark::Dark, [true, true]),
+    ] {
+        for (phone_is_dark, is_dark) in [false, true].into_iter().zip(is_dark_on_a_phone_that_is) {
+            rt.update(|s, _| {
+                s.the_phone_changes_to(Appearance { is_dark: phone_is_dark, ..s.appearance_of_the_phone });
+                s.set_light_or_dark(chosen);
+            });
+            let s = &rt.state;
+            let streets = Style::Street(if is_dark { &STREETS_BY_NIGHT } else { &STREETS_BY_DAY });
+            assert_eq!((s.appearance().is_dark, s.map_style()), (is_dark, streets), "{chosen:?}");
+            assert_eq!(s.appearance_of_the_phone.is_dark, phone_is_dark, "widgets go with the phone");
+        }
+    }
+}
+
+fn check_each_way_of(rt: &mut Runtime<State>, choose: impl Fn(&mut Runtime<State>, &str)) {
+    for chosen in [LightOrDark::Dark, LightOrDark::Light, LightOrDark::LikeThePhone] {
+        choose(rt, chosen.name());
+        assert_eq!(rt.state.settings.light_or_dark, chosen);
+    }
+}
+
+#[test]
+fn the_panel_of_the_map_switches_between_light_and_dark() {
+    let mut rt = open("map-street");
+    press(&mut rt, "Maps and layers");
+    check_each_way_of(&mut rt, press);
+}
+
+#[test]
+fn the_settings_switch_between_light_and_dark() {
+    check_each_way_of(&mut open("settings"), tap_the_one_called);
+}
+
+#[test]
+fn figures_of_the_grid_stay_on_screen_under_a_finger_and_build_nothing() {
+    let mut rt = open("map-layers");
+    rt.update(|s, _| s.map.open = None);
+    wait(&mut rt, 30);
+    rt.touch(1, TouchPhase::Started, 100.0, 500.0, 0.0);
+    rt.frame(FRAME);
+    let commits = rt.stats.commits;
+    for k in 1..=12 {
+        rt.touch(1, TouchPhase::Moved, 100.0 + 3.0 * k as f32, 500.0, k as f64 * FRAME);
+        rt.frame(FRAME);
+        assert!(rt.state.map.grid.has_figures_on_screen(), "{k}");
+    }
+    assert_eq!(rt.stats.commits, commits);
 }
 
 #[test]
@@ -790,7 +851,7 @@ struct MapToTime {
 
 impl MapToTime {
     fn put_up(&self, s: &mut State) {
-        s.appearance.is_dark = self.is_dark;
+        s.appearance_of_the_phone.is_dark = self.is_dark;
         s.settings.map_surface = self.surface;
         s.settings.map_drawn_like = self.drawn_like.clone();
     }

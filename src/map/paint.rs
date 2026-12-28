@@ -210,6 +210,7 @@ mod tests {
     use super::super::world::{Point, View, world};
     use super::*;
     use crate::map::Finish;
+    use crate::map::{STREETS_BY_DAY, STREETS_BY_NIGHT};
     use crate::ui::palette::rgb;
     use std::sync::Arc;
 
@@ -271,7 +272,8 @@ mod tests {
 
     #[test]
     fn there_is_space_past_the_poles() {
-        for style in [Style::Night, Style::Street, Style::Satellite] {
+        for style in [Style::Night, Style::Street(&STREETS_BY_DAY), Style::Street(&STREETS_BY_NIGHT), Style::Satellite]
+        {
             let north_pole_in_the_middle = [0.5, 0.0];
             let picture = ground(north_pole_in_the_middle, 360.0, style).paint(None, None).ground;
             let is_space = |y: usize| is_near(&picture, [180, y], style.space_past_the_poles());

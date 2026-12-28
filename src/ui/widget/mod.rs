@@ -159,7 +159,7 @@ pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
         phone: Phone {
             has_a_light_wallpaper: false,
             corner_of_widgets_from_android_12_on: None,
-            appearance: state.appearance,
+            appearance: state.appearance_of_the_phone,
         },
     })
 }

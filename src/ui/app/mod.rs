@@ -17,7 +17,7 @@ use super::hand::Hand;
 use super::map::Map;
 use super::sky::Look;
 use super::widget::{self, Placed};
-use crate::appearance::{self, Appearance};
+use crate::appearance::{self, Appearance, LightOrDark};
 use crate::barry::{Briefing, Level};
 use crate::net::Error;
 use crate::place::Place;
@@ -64,7 +64,7 @@ pub enum Locating {
 pub struct State {
     handle: Option<AppHandle<State>>,
     pub settings: Settings,
-    pub appearance: Appearance,
+    pub appearance_of_the_phone: Appearance,
     pub now: UnixSeconds,
     pub frozen: bool,
     pub plays_the_opening: bool,
@@ -105,7 +105,7 @@ impl State {
     pub fn new(handle: Option<AppHandle<State>>, settings: Settings) -> State {
         let mut state = State {
             handle,
-            appearance: appearance::of_the_phone(),
+            appearance_of_the_phone: appearance::of_the_phone(),
             now: jiff::Timestamp::now().as_second(),
             frozen: false,
             plays_the_opening: true,
@@ -257,8 +257,18 @@ impl State {
         self.tend_map();
     }
 
-    pub fn change_appearance(&mut self, new: Appearance) {
-        self.appearance = new;
+    pub fn appearance(&self) -> Appearance {
+        self.settings.light_or_dark.over(self.appearance_of_the_phone)
+    }
+
+    pub fn set_light_or_dark(&mut self, chosen: LightOrDark) {
+        self.settings.light_or_dark = chosen;
+        self.settings.save();
+        self.tend_map();
+    }
+
+    pub fn the_phone_changes_to(&mut self, new: Appearance) {
+        self.appearance_of_the_phone = new;
         self.tend_map();
     }
 
@@ -281,7 +291,8 @@ impl State {
 
     pub fn appearance_on_screen(&self) -> Appearance {
         let is_over_the_night_of_the_onboarding = self.step.is_some();
-        Appearance { is_dark: self.appearance.is_dark || is_over_the_night_of_the_onboarding, ..self.appearance }
+        let appearance = self.appearance();
+        Appearance { is_dark: appearance.is_dark || is_over_the_night_of_the_onboarding, ..appearance }
     }
 
     pub fn finish_onboarding(&mut self) {
