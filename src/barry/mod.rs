@@ -77,7 +77,6 @@ fn facts_of_the_next_day(conditions: &Conditions, rain: &RainSpells, zone: &Zone
     const HOURS_TO_WATCH_FOR_GUSTS: usize = 6;
     let (now, hours) = (&conditions.now, &conditions.ahead);
     let clock = |time: UnixSeconds| units.clock(zone.hour(time));
-    let clock_if_known = |time: Option<UnixSeconds>| time.map(clock).unwrap_or_default();
     let hottest = hours.iter().max_by(|a, b| a.temp.total_cmp(&b.temp)).expect("there is always a next day");
     let snowiest = hours.iter().max_by(|a, b| a.snow.total_cmp(&b.snow)).filter(|h| h.is_snowy());
     let gusts = hours.iter().take(HOURS_TO_WATCH_FOR_GUSTS).filter_map(|h| h.gust).chain(now.gust);
@@ -86,11 +85,11 @@ fn facts_of_the_next_day(conditions: &Conditions, rain: &RainSpells, zone: &Zone
         feels: units.temp(now.feels),
         high: units.temp(conditions.temperatures_ahead.most),
         low: units.temp(conditions.temperatures_ahead.least),
-        end: clock_if_known(rain.stops),
-        start: clock_if_known(rain.starts),
+        end: rain.stops.map(clock),
+        start: rain.starts.map(clock),
         peak: clock(hottest.time),
-        heavy: clock_if_known(snowiest.map(|h| h.time)),
-        gust: gusts.reduce(f32::max).map(|gust| units.wind_with_unit(gust)).unwrap_or_default(),
+        heavy: snowiest.map(|h| clock(h.time)),
+        gust: gusts.reduce(f32::max).map(|gust| units.wind_with_unit(gust)),
     }
 }
 

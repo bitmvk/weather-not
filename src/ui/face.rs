@@ -31,12 +31,12 @@ pub struct Part {
     pub low: Option<Celsius>,
     pub tap: Tap,
     pub label: String,
-    pub fact: FactOnAWidget,
+    pub fact: Option<FactOnAWidget>,
 }
 
 impl Part {
     pub fn has_a_fact(&self) -> bool {
-        !self.fact.in_full.is_empty()
+        self.fact.is_some()
     }
 
     pub fn chance_worth_saying(&self) -> Option<String> {
@@ -46,8 +46,10 @@ impl Part {
 
 pub fn facts_as_wide_as(width_of_each: f32, parts: &[Part], width_of: impl Fn(&str) -> f32) -> Option<Vec<String>> {
     let has_something_to_say = parts.iter().any(Part::has_a_fact);
-    let fits_in_full = parts.iter().all(|part| width_of(&part.fact.in_full) + CLEAR_OF_THE_NEXT_FACT <= width_of_each);
-    let form = |part: &Part| if fits_in_full { part.fact.in_full.clone() } else { part.fact.in_short.clone() };
+    let fits = |fact: &FactOnAWidget| width_of(&fact.in_full) + CLEAR_OF_THE_NEXT_FACT <= width_of_each;
+    let fits_in_full = parts.iter().all(|part| part.fact.as_ref().is_none_or(fits));
+    let form = |fact: &FactOnAWidget| if fits_in_full { fact.in_full.clone() } else { fact.in_short.clone() };
+    let form = |part: &Part| part.fact.as_ref().map_or_else(String::new, form);
     has_something_to_say.then(|| parts.iter().map(form).collect())
 }
 
@@ -101,10 +103,10 @@ impl<'a> Face<'a> {
         self.report.ahead.iter().map(part).collect()
     }
 
-    fn facts_read_aloud(&self, in_an_hour_or_day: impl Fn(Fact) -> FactOnAWidget) -> String {
+    fn facts_read_aloud(&self, in_an_hour_or_day: impl Fn(Fact) -> Option<FactOnAWidget>) -> String {
         let chosen = self.widget.choice.fact().filter(|fact| *fact != Fact::ChanceOfRain);
-        let facts = std::iter::once(Fact::ChanceOfRain).chain(chosen).map(in_an_hour_or_day);
-        facts.filter(|fact| !fact.read_aloud.is_empty()).map(|fact| format!(", {}", fact.read_aloud)).collect()
+        let facts = std::iter::once(Fact::ChanceOfRain).chain(chosen).filter_map(in_an_hour_or_day);
+        facts.map(|fact| format!(", {}", fact.read_aloud)).collect()
     }
 
     pub fn chosen_fact_beside_the_temperature(&self) -> Option<FactBesideTheTemperature> {
@@ -124,7 +126,7 @@ impl<'a> Face<'a> {
 
     pub fn width_of_an_hour_with_the_chosen_fact(&self, least: f32, width_of: impl Fn(&str) -> f32) -> f32 {
         let Some(fact) = self.widget.choice.fact() else { return least };
-        let facts = self.report.ahead.iter().map(|hour| self.report.fact_under_an_hour(fact, hour));
+        let facts = self.report.ahead.iter().filter_map(|hour| self.report.fact_under_an_hour(fact, hour));
         facts.map(|fact| width_of(&fact.in_full) + CLEAR_OF_THE_NEXT_FACT).fold(least, f32::max)
     }
 

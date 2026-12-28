@@ -369,8 +369,9 @@ impl Page<'_> {
         let has_lows = parts.iter().any(|part| part.low.is_some());
         let widest_name = look.letters.widest(parts.iter().map(|part| part.name.clone()), look.small).max(1.0);
         let is_chosen = self.has_a_chosen_fact_in(&parts);
-        let widest_fact =
-            |look: &Look| look.letters.widest(parts.iter().map(|part| part.fact.in_full.clone()), look.small);
+        let widest_fact = |look: &Look| {
+            look.letters.widest(parts.iter().filter_map(|part| Some(part.fact.as_ref()?.in_full.clone())), look.small)
+        };
         let widest = if is_chosen { widest_name.max(widest_fact(look) + 3.0) } else { widest_name };
         let times = (tall / self.height_of_a_column(&parts))
             .min(wide / in_a_row as f32 / (widest + 4.0))

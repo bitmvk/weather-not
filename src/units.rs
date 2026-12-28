@@ -1,5 +1,6 @@
 use crate::saved;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 pub type Celsius = f32;
 pub type KilometresPerHour = f32;
@@ -26,6 +27,25 @@ impl Extent {
 
     pub fn length(self) -> f32 {
         self.most - self.least
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rounded {
+    value: f32,
+    decimals: u8,
+}
+
+impl Rounded {
+    pub(crate) fn if_more_than_nothing(self) -> Option<String> {
+        let in_steps_of_the_last_decimal = f64::from(self.value) * 10_f64.powi(i32::from(self.decimals));
+        (in_steps_of_the_last_decimal.round_ties_even() != 0.0).then(|| self.to_string())
+    }
+}
+
+impl fmt::Display for Rounded {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{:.*}", usize::from(self.decimals), self.value)
     }
 }
 
@@ -312,29 +332,54 @@ impl Units {
         }
     }
 
-    pub fn rain_number(self, amount: Millimetres) -> String {
+    pub(crate) fn rain_rounded(self, amount: Millimetres) -> Rounded {
         match self.rain {
-            UnitOfRain::Millimetres => format!("{amount:.1}"),
-            UnitOfRain::Inches => format!("{:.2}", amount / MILLIMETRES_PER_INCH),
+            UnitOfRain::Millimetres => Rounded { value: amount, decimals: 1 },
+            UnitOfRain::Inches => Rounded { value: amount / MILLIMETRES_PER_INCH, decimals: 2 },
+        }
+    }
+
+    pub fn rain_number(self, amount: Millimetres) -> String {
+        self.rain_rounded(amount).to_string()
+    }
+
+    pub(crate) fn rain_rounded_where_room_is_short(self, amount: Millimetres) -> Rounded {
+        const MOST_WITH_A_PART_OF_A_MILLIMETRE: Millimetres = 9.95;
+        match self.rain {
+            UnitOfRain::Millimetres if amount >= MOST_WITH_A_PART_OF_A_MILLIMETRE => {
+                Rounded { value: amount, decimals: 0 }
+            }
+            UnitOfRain::Millimetres | UnitOfRain::Inches => self.rain_rounded(amount),
         }
     }
 
     pub fn rain_number_where_room_is_short(self, amount: Millimetres) -> String {
-        const MOST_WITH_A_PART_OF_A_MILLIMETRE: Millimetres = 9.95;
-        match self.rain {
-            UnitOfRain::Millimetres if amount >= MOST_WITH_A_PART_OF_A_MILLIMETRE => format!("{amount:.0}"),
-            UnitOfRain::Millimetres | UnitOfRain::Inches => self.rain_number(amount),
-        }
+        self.rain_rounded_where_room_is_short(amount).to_string()
     }
 
     pub fn rain(self, amount: Millimetres) -> String {
         format!("{} {}", self.rain_number(amount), self.rain_unit())
     }
 
-    pub fn rain_in_short(self, amount: Millimetres) -> String {
+    fn rain_rounded_in_short(self, amount: Millimetres) -> Rounded {
         match self.rain {
-            UnitOfRain::Millimetres => format!("{amount:.0} mm"),
-            UnitOfRain::Inches => format!("{:.1}\"", amount / MILLIMETRES_PER_INCH),
+            UnitOfRain::Millimetres => Rounded { value: amount, decimals: 0 },
+            UnitOfRain::Inches => Rounded { value: amount / MILLIMETRES_PER_INCH, decimals: 1 },
+        }
+    }
+
+    pub(crate) fn rain_in_short_if_more_than_nothing(self, amount: Millimetres) -> Option<String> {
+        self.rain_rounded_in_short(amount).if_more_than_nothing().map(|number| self.rain_in_short_with(&number))
+    }
+
+    pub fn rain_in_short(self, amount: Millimetres) -> String {
+        self.rain_in_short_with(&self.rain_rounded_in_short(amount).to_string())
+    }
+
+    fn rain_in_short_with(self, number: &str) -> String {
+        match self.rain {
+            UnitOfRain::Millimetres => format!("{number} mm"),
+            UnitOfRain::Inches => format!("{number}\""),
         }
     }
 
@@ -345,12 +390,16 @@ impl Units {
         }
     }
 
-    pub fn snow_number(self, depth: Centimetres) -> String {
+    pub(crate) fn snow_rounded(self, depth: Centimetres) -> Rounded {
         let depth = match self.rain {
             UnitOfRain::Millimetres => depth,
             UnitOfRain::Inches => depth / CENTIMETRES_PER_INCH,
         };
-        format!("{depth:.1}")
+        Rounded { value: depth, decimals: 1 }
+    }
+
+    pub fn snow_number(self, depth: Centimetres) -> String {
+        self.snow_rounded(depth).to_string()
     }
 
     pub fn snow(self, depth: Centimetres) -> String {
@@ -441,6 +490,24 @@ mod tests {
         assert_eq!(METRIC.clock(23.999), "00:00");
         assert_eq!(compass(350.0), "north");
         assert_eq!(compass(-90.0), "west");
+    }
+
+    #[test]
+    fn an_amount_is_nothing_exactly_when_it_is_written_as_nothing() {
+        let is_written_as_nothing = |words: &str| !words.contains(|digit: char| matches!(digit, '1'..='9'));
+        for units in [METRIC, AMERICAN] {
+            for hundredths in 0..200 {
+                let amount = hundredths as f32 / 100.0;
+                for rounded in
+                    [units.rain_rounded(amount), units.snow_rounded(amount), units.rain_rounded_in_short(amount)]
+                {
+                    let words = rounded.to_string();
+                    assert_eq!(rounded.if_more_than_nothing().is_none(), is_written_as_nothing(&words), "{words}");
+                }
+            }
+        }
+        assert_eq!(METRIC.rain_in_short_if_more_than_nothing(0.5), None);
+        assert_eq!(METRIC.rain_in_short_if_more_than_nothing(0.51).as_deref(), Some("1 mm"));
     }
 
     #[test]

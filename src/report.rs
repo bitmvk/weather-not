@@ -122,7 +122,7 @@ impl Column {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FactOnAWidget {
     pub in_full: String,
     pub in_short: String,
@@ -270,15 +270,16 @@ impl<'a> Report<'a> {
         if self.is_now(hour) { "Now".to_owned() } else { self.clock(hour.time) }
     }
 
-    pub fn rain_of(&self, hour: &Hour, hours: &[Hour]) -> String {
+    fn rain_of(&self, hour: &Hour, hours: &[Hour]) -> Option<String> {
         const LEAST_WATER: f32 = 0.05;
         let source_gives_chances = hours.iter().any(|h| h.chance.is_some());
-        let rain = match hour.chance {
+        match hour.chance {
             Some(_) if hour.wetness() > 0.0 => chance_worth_saying(hour.chance),
-            None if !source_gives_chances && hour.water >= LEAST_WATER => Some(self.units.rain_number(hour.water)),
+            None if !source_gives_chances && hour.water >= LEAST_WATER => {
+                self.units.rain_rounded(hour.water).if_more_than_nothing()
+            }
             _ => None,
-        };
-        rain.and_then(if_more_than_nothing).unwrap_or_default()
+        }
     }
 
     pub fn what_falls_in(&self, hours: &[Hour]) -> Option<&'static str> {
@@ -327,10 +328,10 @@ impl<'a> Report<'a> {
         const LEAST_WATER: f32 = 0.5;
         let rain = match day.chance {
             Some(_) => chance_worth_saying(day.chance),
-            None if day.water >= LEAST_WATER => Some(self.units.rain_in_short(day.water)),
+            None if day.water >= LEAST_WATER => self.units.rain_in_short_if_more_than_nothing(day.water),
             None => None,
         };
-        rain.and_then(if_more_than_nothing).unwrap_or_default()
+        rain.unwrap_or_default()
     }
 
     pub fn fall_on(&self, day: &Day) -> String {
@@ -578,10 +579,8 @@ impl<'a> Report<'a> {
             Fact::AirQuality | Fact::Daylight | Fact::Moon => return None,
         };
         let value = |hour: &Hour| match fact {
-            Fact::ChanceOfRain => Some(self.rain_of(hour, hours)),
-            Fact::AmountOfRain => {
-                Some(units.rain_number(hour.water)).map(|amount| if_more_than_nothing(amount).unwrap_or_default())
-            }
+            Fact::ChanceOfRain => Some(self.rain_of(hour, hours).unwrap_or_default()),
+            Fact::AmountOfRain => Some(units.rain_rounded(hour.water).if_more_than_nothing().unwrap_or_default()),
             Fact::Visibility => hour.visibility.map(|distance| units.distance_number(distance)),
             Fact::LikelyRange => hour.margin.map(|margin| units.margin(margin)),
             _ => self.fact_of_an_hour(fact, hour).map(|fact| fact.value),
@@ -591,33 +590,39 @@ impl<'a> Report<'a> {
         is_known.then(|| Column { fact, head, values: values.into_iter().map(Option::unwrap_or_default).collect() })
     }
 
-    pub fn fact_under_an_hour(&self, fact: Fact, hour: &Hour) -> FactOnAWidget {
+    pub fn fact_under_an_hour(&self, fact: Fact, hour: &Hour) -> Option<FactOnAWidget> {
         let units = self.units;
         match fact {
             Fact::AmountOfRain => {
                 let fall = self.fall_in(hour);
                 let (number, unit) = if fall.is_snow {
-                    (units.snow_number(hour.snow), units.snow_unit())
+                    (units.snow_rounded(hour.snow), units.snow_unit())
                 } else {
-                    (units.rain_number_where_room_is_short(hour.water), units.rain_unit())
+                    (units.rain_rounded_where_room_is_short(hour.water), units.rain_unit())
                 };
+                let number = number.if_more_than_nothing()?;
                 let read_aloud = format!("{} of {}", fall.amount_with_unit, fall.name());
-                amount_on_a_widget(format!("{number} {unit}"), number, read_aloud)
+                Some(FactOnAWidget { in_full: format!("{number} {unit}"), in_short: number, read_aloud })
             }
-            Fact::Wind => self.wind_on_a_widget(hour.wind, hour.wind_from),
+            Fact::Wind => Some(self.wind_on_a_widget(hour.wind, hour.wind_from)),
             Fact::Uv => uv_on_a_widget(hour.uv),
             _ => chance_on_a_widget(hour.chance),
         }
     }
 
-    pub fn fact_under_a_day(&self, fact: Fact, day: &Day) -> FactOnAWidget {
+    pub fn fact_under_a_day(&self, fact: Fact, day: &Day) -> Option<FactOnAWidget> {
         match fact {
             Fact::AmountOfRain => {
                 let (name, amount_in_full) = self.what_falls_on(day);
-                let amount = if day.is_snowy() { amount_in_full.clone() } else { self.units.rain_in_short(day.water) };
-                amount_on_a_widget(amount.clone(), amount, format!("{amount_in_full} of {}", name.to_lowercase()))
+                let amount = if day.is_snowy() {
+                    self.units.snow_rounded(day.snow).if_more_than_nothing().map(|_| amount_in_full.clone())
+                } else {
+                    self.units.rain_in_short_if_more_than_nothing(day.water)
+                }?;
+                let read_aloud = format!("{amount_in_full} of {}", name.to_lowercase());
+                Some(FactOnAWidget { in_full: amount.clone(), in_short: amount, read_aloud })
             }
-            Fact::Wind => self.wind_on_a_widget(day.wind, day.wind_from),
+            Fact::Wind => Some(self.wind_on_a_widget(day.wind, day.wind_from)),
             Fact::Uv => uv_on_a_widget(greatest_uv(self.forecast.hours_of(day))),
             _ => chance_on_a_widget(day.chance),
         }
@@ -729,10 +734,6 @@ pub fn greatest_chance_in(hours: &[Hour]) -> Option<String> {
     chance_worth_saying(hours.iter().filter_map(|hour| hour.chance).reduce(f32::max))
 }
 
-fn if_more_than_nothing(amount: String) -> Option<String> {
-    amount.contains(|digit: char| matches!(digit, '1'..='9')).then_some(amount)
-}
-
 fn humidity(subject: Subject, percent: Percent) -> Detail {
     let word = match percent {
         h if h < 35.0 => "Dry",
@@ -751,24 +752,16 @@ fn wind_with_initials(units: Units, speed: KilometresPerHour, from: DegreesFromN
     format!("{} {}", units.wind(speed), initials_of_the_compass(from))
 }
 
-fn amount_on_a_widget(in_full: String, in_short: String, read_aloud: String) -> FactOnAWidget {
-    if_more_than_nothing(in_full).map_or_else(FactOnAWidget::default, |in_full| FactOnAWidget {
-        in_full,
-        in_short,
-        read_aloud,
-    })
-}
-
-fn chance_on_a_widget(chance: Option<ZeroToOne>) -> FactOnAWidget {
-    chance_worth_saying(chance).map_or_else(FactOnAWidget::default, |chance| FactOnAWidget {
+fn chance_on_a_widget(chance: Option<ZeroToOne>) -> Option<FactOnAWidget> {
+    chance_worth_saying(chance).map(|chance| FactOnAWidget {
         read_aloud: format!("{chance} chance of rain"),
         in_short: chance.clone(),
         in_full: chance,
     })
 }
 
-fn uv_on_a_widget(uv: Option<f32>) -> FactOnAWidget {
-    uv.map_or_else(FactOnAWidget::default, |uv| {
+fn uv_on_a_widget(uv: Option<f32>) -> Option<FactOnAWidget> {
+    uv.map(|uv| {
         let in_full = format!("UV {uv:.0}");
         FactOnAWidget { read_aloud: in_full.clone(), in_full, in_short: format!("{uv:.0}") }
     })
@@ -1001,10 +994,11 @@ mod tests {
     fn a_widget_calls_snow_snow() {
         let snowy = Hour { sky: Sky::Snow, snow: 0.8, water: 0.6, ..hour_with_every_fact() };
         with_a_report(snowy, Shown::THE_USUAL, |report| {
-            let under_an_hour = report.fact_under_an_hour(Fact::AmountOfRain, &report.ahead[0]);
+            let under_an_hour = report.fact_under_an_hour(Fact::AmountOfRain, &report.ahead[0]).unwrap();
             assert_eq!(under_an_hour.read_aloud, "0.8 cm of snow");
             assert_eq!([under_an_hour.in_full, under_an_hour.in_short], ["0.8 cm", "0.8"]);
-            assert!(report.fact_under_a_day(Fact::AmountOfRain, &report.days[1]).read_aloud.ends_with("cm of snow"));
+            let under_a_day = report.fact_under_a_day(Fact::AmountOfRain, &report.days[1]).unwrap();
+            assert!(under_a_day.read_aloud.ends_with("cm of snow"));
             assert_eq!(report.fact_beside_the_temperature(Fact::AmountOfRain).unwrap().name, "Snow");
         });
     }
@@ -1012,16 +1006,16 @@ mod tests {
     #[test]
     fn a_fact_on_a_widget_says_what_it_is_and_says_nothing_when_the_source_lacks_it() {
         with_a_report(hour_with_every_fact(), Shown::THE_USUAL, |report| {
-            let in_an_hour = |fact| report.fact_under_an_hour(fact, &report.ahead[0]);
+            let in_an_hour = |fact| report.fact_under_an_hour(fact, &report.ahead[0]).unwrap();
             let in_full = [Fact::ChanceOfRain, Fact::AmountOfRain, Fact::Wind, Fact::Uv].map(|f| in_an_hour(f).in_full);
             assert_eq!(in_full, ["60%", "1.2 mm", "20 W", "UV 2"]);
-            let in_a_day = |fact| report.fact_under_a_day(fact, &report.days[1]).in_full;
+            let in_a_day = |fact| report.fact_under_a_day(fact, &report.days[1]).unwrap().in_full;
             assert_eq!([Fact::AmountOfRain, Fact::Wind, Fact::Uv].map(in_a_day), ["29 mm", "20 W", "UV 2"]);
         });
         with_a_report(hour_with_only_what_every_source_gives(), Shown::THE_USUAL, |report| {
             for fact in [Fact::ChanceOfRain, Fact::AmountOfRain, Fact::Uv] {
-                assert_eq!(report.fact_under_an_hour(fact, &report.ahead[0]), FactOnAWidget::default(), "{fact:?}");
-                assert_eq!(report.fact_under_a_day(fact, &report.days[1]), FactOnAWidget::default(), "{fact:?}");
+                assert_eq!(report.fact_under_an_hour(fact, &report.ahead[0]), None, "{fact:?}");
+                assert_eq!(report.fact_under_a_day(fact, &report.days[1]), None, "{fact:?}");
             }
             for fact in [Fact::ChanceOfRain, Fact::Uv] {
                 assert_eq!(report.fact_beside_the_temperature(fact), None, "{fact:?}");

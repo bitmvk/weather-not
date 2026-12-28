@@ -64,8 +64,9 @@ impl<'a> Column<'a> {
         Column { in_short: Some(words), ..self }
     }
 
-    pub fn of_the_chosen_fact(facts: impl Iterator<Item = FactOnAWidget>) -> Column<'a> {
-        let (in_full, in_short) = facts.map(|fact| (fact.in_full, fact.in_short)).unzip();
+    pub fn of_the_chosen_fact(facts: impl Iterator<Item = Option<FactOnAWidget>>) -> Column<'a> {
+        let in_both_forms = |fact: Option<FactOnAWidget>| fact.map(|fact| (fact.in_full, fact.in_short));
+        let (in_full, in_short) = facts.map(|fact| in_both_forms(fact).unwrap_or_default()).unzip();
         Column::of_words("", RANK_OF_A_CHOSEN_FACT, in_full).or_in_short(in_short).needed()
     }
 

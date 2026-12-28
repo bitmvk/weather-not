@@ -8,11 +8,11 @@ pub struct Facts {
     pub feels: String,
     pub high: String,
     pub low: String,
-    pub end: String,
-    pub start: String,
+    pub end: Option<String>,
+    pub start: Option<String>,
     pub peak: String,
-    pub heavy: String,
-    pub gust: String,
+    pub heavy: Option<String>,
+    pub gust: Option<String>,
 }
 
 impl Facts {
@@ -23,28 +23,27 @@ impl Facts {
             feels: units.temp(1.0),
             high: units.temp(12.0),
             low: units.temp(-2.0),
-            end: units.clock(18.0),
-            start: units.clock(15.0),
+            end: Some(units.clock(18.0)),
+            start: Some(units.clock(15.0)),
             peak: units.clock(16.0),
-            heavy: units.clock(5.0),
-            gust: units.wind_with_unit(80.0),
+            heavy: Some(units.clock(5.0)),
+            gust: Some(units.wind_with_unit(80.0)),
         }
     }
 
     fn known(&self, word: &str) -> Option<&str> {
-        let value = match word {
-            "temp" => &self.temp,
-            "feels" => &self.feels,
-            "high" => &self.high,
-            "low" => &self.low,
-            "end" => &self.end,
-            "start" => &self.start,
-            "peak" => &self.peak,
-            "heavy" => &self.heavy,
-            "gust" => &self.gust,
-            _ => return None,
-        };
-        (!value.is_empty()).then_some(value.as_str())
+        match word {
+            "temp" => Some(&self.temp),
+            "feels" => Some(&self.feels),
+            "high" => Some(&self.high),
+            "low" => Some(&self.low),
+            "peak" => Some(&self.peak),
+            "end" => self.end.as_deref(),
+            "start" => self.start.as_deref(),
+            "heavy" => self.heavy.as_deref(),
+            "gust" => self.gust.as_deref(),
+            _ => None,
+        }
     }
 
     pub fn fill(&self, line: &str) -> Option<String> {

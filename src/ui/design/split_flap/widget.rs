@@ -530,7 +530,7 @@ mod tests {
                     match kind {
                         Kind::Hours | Kind::Week => {
                             let parts = if kind == Kind::Hours { face.hours() } else { face.week() };
-                            for fact in parts.into_iter().take(said.len() - 1).map(|part| part.fact) {
+                            for fact in parts.into_iter().take(said.len() - 1).filter_map(|part| part.fact) {
                                 let number = fact.in_short.trim_end_matches(|letter: char| !letter.is_ascii_digit());
                                 assert!(is_there(&fact.in_full) || is_there(number), "{fact:?} in {what}");
                             }
@@ -539,7 +539,8 @@ mod tests {
                             let forms: Vec<String> = if kind == Kind::Forecast && face.is_wide() {
                                 face.hours()
                                     .into_iter()
-                                    .flat_map(|hour| [hour.fact.in_full, hour.fact.in_short])
+                                    .filter_map(|hour| hour.fact)
+                                    .flat_map(|fact| [fact.in_full, fact.in_short])
                                     .collect()
                             } else {
                                 face.chosen_fact_beside_the_temperature().map(|fact| fact.value).into_iter().collect()
