@@ -111,12 +111,17 @@ const ALL_THERE: f32 = 1.0;
 
 pub struct Square {
     pub site: Site,
-    pub print: PaintedGround,
-    pub print_from_before: Option<PaintedGround>,
+    print: PaintedGround,
+    print_from_before: Option<PaintedGround>,
     pub opacity: f32,
 }
 
 impl Square {
+    pub fn prints_from_the_lowest(&self) -> impl Iterator<Item = (&PaintedGround, f32)> {
+        let the_old_shows_until_the_new_is_all_there = self.print_from_before.as_ref().map(|old| (old, ALL_THERE));
+        the_old_shows_until_the_new_is_all_there.into_iter().chain([(&self.print, self.opacity)])
+    }
+
     pub fn copies_within(&self, reach: &Edges) -> Vec<Edges> {
         let square = self.site.canvas.edges();
         let copies = EVERY_COPY_IN_REACH.map(|turn| square.turned_around_the_world(turn));

@@ -9,8 +9,6 @@ use crate::ui::palette::Rgb;
 use crate::ui::shader::{Parameters, Source};
 use crate::units::UnixSeconds;
 
-const ALL_THERE: f32 = 1.0;
-
 #[derive(PartialEq)]
 pub struct PlacedPrint {
     pub print: PaintedGround,
@@ -102,13 +100,8 @@ fn prints_on_the_screen(Map { camera, picture, atlas, .. }: &Map) -> Vec<PlacedP
     for square in world.into_iter().chain(seen.squares) {
         for copy in square.copies_within(&screen) {
             let place = camera.edges_on_screen(&copy);
-            let mut put_up = |print: &PaintedGround, opacity: f32| {
-                prints.push(PlacedPrint { print: print.clone(), place, opacity });
-            };
-            if let Some(before) = &square.print_from_before {
-                put_up(before, ALL_THERE);
-            }
-            put_up(&square.print, square.opacity);
+            let placed = |(print, opacity): (&PaintedGround, f32)| PlacedPrint { print: print.clone(), place, opacity };
+            prints.extend(square.prints_from_the_lowest().map(placed));
         }
     }
     prints
