@@ -61,6 +61,10 @@ impl Desk {
         Desk { news: None, script: Spoken::default(), hand, writing: 1, random }
     }
 
+    pub fn forget_the_news_and_draw_from(&mut self, random: SplitMix64) {
+        (self.news, self.random) = (None, random);
+    }
+
     pub fn keep_up(&mut self, news: News) -> bool {
         if self.news.as_ref() == Some(&news) {
             return false;

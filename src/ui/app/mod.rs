@@ -361,7 +361,8 @@ impl State {
         self.now = now;
         self.frozen = true;
         self.plays_the_opening = false;
-        self.desk.random = crate::barry::SplitMix64(3);
+        self.desk.forget_the_news_and_draw_from(crate::barry::SplitMix64(3));
+        self.news_is_made_from = None;
         self.step = None;
         self.settings.source = forecast.source;
         self.settings.places.clear();
