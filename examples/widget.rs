@@ -45,8 +45,8 @@ impl Wish {
     }
 
     fn size(&self, kind: Kind) -> PictureSize {
-        let usual = if kind == Kind::Small { 170.0 } else { 360.0 };
-        size([self.width.unwrap_or(usual), self.height])
+        let [usual_width, _] = kind.usual_size_in_points();
+        size([self.width.unwrap_or(usual_width), self.height])
     }
 
     fn widget(&self, kind: Kind, scene: &str) -> Widget {
@@ -89,13 +89,21 @@ fn main() {
     }
 }
 
+fn scene_that_shows_it_best(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Forecast => "hot",
+        Kind::Barry => "rain",
+        Kind::Week | Kind::Hours | Kind::Graph => "week",
+        Kind::Small => "mild",
+    }
+}
+
 fn draw_previews_for_the_list_of_widgets(painter: &mut Painter, folder: &str) {
-    let scenes = ["hot", "rain", "week", "week", "week", "mild"];
-    for (kind, scene) in Kind::ALL.into_iter().zip(scenes) {
-        let size = size(if kind == Kind::Small { [170.0, 180.0] } else { [360.0, 180.0] });
+    for kind in Kind::ALL {
+        let size = size(kind.usual_size_in_points());
         let clean_words = Some(Level::OnAir);
         let choice = Choice { kind: Some(kind), level: clean_words, ..Choice::default() };
-        let widget = Rc::new(sample(scene, "", choice).expect("a scene that exists"));
+        let widget = Rc::new(sample(scene_that_shows_it_best(kind), "", choice).expect("a scene that exists"));
         let picture = widget.draw(painter, &size);
         let name = format!("{kind:?}").to_lowercase();
         save(&format!("{folder}/widget_{name}.png"), &size, &picture);

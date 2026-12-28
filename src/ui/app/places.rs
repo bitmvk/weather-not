@@ -3,6 +3,7 @@ use crate::location;
 use crate::place::{self, Place};
 use crate::store;
 use crate::units::SetOfUnits;
+use crate::widget_choice::Spot;
 use rune::{Haptic, HapticOutcome, Tx};
 
 const KILOMETRES_THAT_CHANGE_THE_WEATHER: f64 = 5.0;
@@ -29,12 +30,9 @@ impl State {
         if self.settings.places.is_empty() {
             self.settings.use_the_set(SetOfUnits::expected_in(&place.country_code));
         }
-        let is_the_same = |known: &Place| {
-            known.follows_the_phone == place.follows_the_phone
-                && (place.follows_the_phone || known.key() == place.key())
-        };
+        let spot = Spot::of(&place);
         let places = &mut self.settings.places;
-        let index = match places.iter().position(is_the_same) {
+        let index = match places.iter().position(|known| spot.is(known)) {
             Some(index) => {
                 places[index] = place;
                 index

@@ -302,10 +302,8 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
     }),
     ("widget", |s| {
         spring_week_with_some_of_everything(s, 2);
-        s.widgets = vec![
-            Placed { id: 4, kind: widget::Kind::Week, size_in_points: [360.0, 180.0] },
-            Placed { id: 7, kind: widget::Kind::Small, size_in_points: [170.0, 180.0] },
-        ];
+        let placed = |id, kind: widget::Kind| Placed { id, kind, size_in_points: kind.usual_size_in_points() };
+        s.widgets = vec![placed(4, widget::Kind::Week), placed(7, widget::Kind::Small)];
         s.open(Page::Settings);
         s.open_widget(4);
     }),

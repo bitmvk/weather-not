@@ -45,6 +45,14 @@ impl Kind {
         }
     }
 
+    pub fn usual_size_in_points(self) -> [f32; 2] {
+        const HEIGHT: f32 = 180.0;
+        match self {
+            Kind::Small => [170.0, HEIGHT],
+            Kind::Forecast | Kind::Barry | Kind::Week | Kind::Hours | Kind::Graph => [360.0, HEIGHT],
+        }
+    }
+
     pub fn facts_to_choose_from(self) -> &'static [Fact] {
         use Fact::*;
         match self {
@@ -129,6 +137,7 @@ pub struct Placed {
 
 impl Placed {
     pub fn not_drawn_yet(id: i32) -> Placed {
-        Placed { id, kind: Kind::default(), size_in_points: [360.0, 180.0] }
+        let kind = Kind::default();
+        Placed { id, kind, size_in_points: kind.usual_size_in_points() }
     }
 }
