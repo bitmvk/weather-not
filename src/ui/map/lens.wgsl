@@ -10,7 +10,6 @@ struct Colors {
 };
 
 struct Cover {
-    is_known: f32,
     built: f32,
     green: f32,
 };
@@ -113,9 +112,9 @@ fn border(p: vec2<f32>, half_its_width: f32) -> f32 {
 
 fn cover_at(p: vec2<f32>) -> Cover {
     let cover = land_at(p).z;
+    let is_known = rises(0.6 * BUILT_UP, 0.9 * BUILT_UP, cover);
     return Cover(
-        rises(0.6 * BUILT_UP, 0.9 * BUILT_UP, cover),
-        clamp((OPEN_COUNTRY - cover) / (OPEN_COUNTRY - BUILT_UP), 0.0, 1.0),
+        is_known * clamp((OPEN_COUNTRY - cover) / (OPEN_COUNTRY - BUILT_UP), 0.0, 1.0),
         clamp((cover - OPEN_COUNTRY) / (GREEN - OPEN_COUNTRY), 0.0, 1.0),
     );
 }
@@ -207,37 +206,46 @@ fn painted(below: vec4<f32>, color: vec3<f32>, cover: f32) -> vec4<f32> {
     return below * (1.0 - part) + vec4<f32>(color, 1.0) * part;
 }
 
-fn blend(a: Colors, b: Colors, part: f32) -> Colors {
+const NO_COLORS: Colors = Colors(vec3<f32>(0.0), vec4<f32>(0.0));
+
+fn with_a_part_of(all: Colors, colors: Colors, part: f32) -> Colors {
     return Colors(
-        mix(a.under_the_weather, b.under_the_weather, part),
-        mix(a.over_the_weather, b.over_the_weather, part),
+        all.under_the_weather + colors.under_the_weather * part,
+        all.over_the_weather + colors.over_the_weather * part,
     );
 }
 
-fn colors_at(at: At) -> Colors {
-    let has_streets = rises(rune_param(ZOOMS_WHERE_STREETS_APPEAR), rune_param(ZOOMS_WHERE_STREETS_APPEAR + 1u), rune_param(ZOOM));
-    var among_them = 0.0;
-    if (has_streets > 0.0) {
-        among_them = has_streets * cover_at(at.p).is_known;
+fn at_a_pattern(p: vec2<f32>, is_twice_as_fine: bool) -> At {
+    if (is_twice_as_fine) {
+        return at_twice_as_fine(p);
     }
-    if (among_them <= 0.0) {
-        return colors_from_afar(at);
-    }
-    if (among_them >= 1.0) {
-        return colors_among_streets(at);
-    }
-    return blend(colors_from_afar(at), colors_among_streets(at), among_them);
+    return at_once(p);
 }
 
-fn colors_while_the_pattern_changes(p: vec2<f32>) -> Colors {
-    let changed = rune_param(BECOMES_TWICE_AS_FINE);
-    if (!HAS_A_PATTERN || changed <= 0.0) {
-        return colors_at(at_once(p));
+fn part_of(is_the_next: bool, how_far_it_has_come: f32) -> f32 {
+    return select(1.0 - how_far_it_has_come, how_far_it_has_come, is_the_next);
+}
+
+fn colors_at(p: vec2<f32>) -> Colors {
+    const LOOKS_IN_EVERY_PATTERN: i32 = 4;
+    let has_streets = rises(rune_param(ZOOMS_WHERE_STREETS_APPEAR), rune_param(ZOOMS_WHERE_STREETS_APPEAR + 1u), rune_param(ZOOM));
+    let becomes_finer = select(0.0, rune_param(BECOMES_TWICE_AS_FINE), HAS_A_PATTERN);
+    var colors = NO_COLORS;
+    for (var i = 0; i < LOOKS_IN_EVERY_PATTERN; i++) {
+        let is_among_streets = i % 2 == 1;
+        let is_twice_as_fine = i >= 2;
+        let part = part_of(is_among_streets, has_streets) * part_of(is_twice_as_fine, becomes_finer);
+        if (part <= 0.0) {
+            continue;
+        }
+        let at = at_a_pattern(p, is_twice_as_fine);
+        if (is_among_streets) {
+            colors = with_a_part_of(colors, colors_among_streets(at), part);
+        } else {
+            colors = with_a_part_of(colors, colors_from_afar(at), part);
+        }
     }
-    if (changed >= 1.0) {
-        return colors_at(at_twice_as_fine(p));
-    }
-    return blend(colors_at(at_once(p)), colors_at(at_twice_as_fine(p)), changed);
+    return colors;
 }
 
 fn part_of_the_world_down(p: vec2<f32>) -> f32 {
@@ -268,7 +276,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     if (down < 0.0 || down > 1.0) {
         return rune_from_srgb(vec4<f32>(three(SPACE_PAST_THE_POLES), 1.0));
     }
-    let color = colors_while_the_pattern_changes(p);
+    let color = colors_at(p);
     let weather = weather_over(p);
     let ground = mix(color.under_the_weather, weather.rgb, weather.a);
     let lines = color.over_the_weather;

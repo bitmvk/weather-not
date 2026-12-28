@@ -72,5 +72,5 @@ fn colors_among_streets(at: At) -> Colors {
     chalk = painted(chalk, three(CHALK), streets.small * 0.26);
     chalk = painted(chalk, three(CHALK), streets.side * 0.42 * hand.press);
     chalk = painted(chalk, three(CHALK), streets.main * 0.62 * hand.press);
-    return Colors(ground, painted(chalk, three(YELLOW_CHALK), streets.motorway * 0.85));
+    return Colors(ground, painted(chalk, three(MOTORWAY_CHALK), streets.motorway * 0.85));
 }

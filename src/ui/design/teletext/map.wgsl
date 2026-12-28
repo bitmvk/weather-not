@@ -23,34 +23,34 @@ fn colors_from_afar(at: At) -> Colors {
     let cell = cell_under(at, BLOCK);
     let far_inland = points_inland(cell.middle);
     if (far_inland <= 0.0) {
-        return Colors(three(BLACK), vec4<f32>(0.0));
+        return Colors(three(PAGE), vec4<f32>(0.0));
     }
     if (far_inland < 2.0 * cell.size.y && is_at_a_coast(cell)) {
-        return block(cell, BLACK, GREEN_BLOCK, AROUND_A_FULL_BLOCK, 1.0);
+        return block(cell, PAGE, GREEN_BLOCK, AROUND_A_FULL_BLOCK, 1.0);
     }
     if (points_to_a_border(cell.middle) < cell.size.x * 0.5) {
-        return block(cell, BLACK, WHITE, AROUND_A_SMALLER_BLOCK, strength_of_a_border(cell.middle));
+        return block(cell, PAGE, LINES, AROUND_A_SMALLER_BLOCK, strength_of_a_border(cell.middle));
     }
-    return block(cell, BLACK, GREEN_BLOCK, AROUND_A_POINT, 0.75);
+    return block(cell, PAGE, GREEN_BLOCK, AROUND_A_POINT, 0.75);
 }
 
 fn colors_among_streets(at: At) -> Colors {
     let cell = cell_under(at, BLOCK);
     if (slope_around(cell.middle, 0.25 * cell.size.x).inland <= 0.0) {
-        return Colors(three(BLUE), vec4<f32>(0.0));
+        return Colors(three(WATER), vec4<f32>(0.0));
     }
     let streets = streets_across(cell.middle, cell.size);
     if (streets.motorway > 0.1) {
-        return block(cell, BLACK, YELLOW, AROUND_A_FULL_BLOCK, 1.0);
+        return block(cell, PAGE, MOTORWAY, AROUND_A_FULL_BLOCK, 1.0);
     }
     if (streets.main > 0.1) {
-        return block(cell, BLACK, WHITE, AROUND_A_SMALLER_BLOCK, 1.0);
+        return block(cell, PAGE, LINES, AROUND_A_SMALLER_BLOCK, 1.0);
     }
     if (streets.side > 0.1) {
-        return block(cell, BLACK, CYAN, AROUND_A_POINT, 1.0);
+        return block(cell, PAGE, SIDE_STREET, AROUND_A_POINT, 1.0);
     }
     if (cover_at(cell.middle).green > 0.5) {
-        return block(cell, BLACK, GREEN_BLOCK, AROUND_A_POINT, 1.0);
+        return block(cell, PAGE, GREEN_BLOCK, AROUND_A_POINT, 1.0);
     }
-    return Colors(three(BLACK), vec4<f32>(0.0));
+    return Colors(three(PAGE), vec4<f32>(0.0));
 }

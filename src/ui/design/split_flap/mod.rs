@@ -41,7 +41,7 @@ pub const DESIGN: Design = Design {
         false
     },
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),
-    map_by_day_and_by_night: [&map::LOOK, &map::LOOK],
+    map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
 

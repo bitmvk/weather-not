@@ -8,7 +8,7 @@ use super::page::Layout;
 use super::painter::{ATLAS_CANVAS, Shown};
 use super::{Map, tape, tracks};
 use crate::map::look::Lens;
-use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Point};
+use crate::map::world::{Edges, Point};
 use crate::map::{Kind, Layer, Number};
 use crate::ui::app::State;
 use crate::units::Units;
@@ -105,26 +105,28 @@ impl Ground<'_> {
     fn pictures(&self, times_the_width: f32, print: impl Fn(&Prints) -> Option<&Pixels>) -> Vec<El> {
         let Map { camera, picture, atlas, .. } = &self.s.map;
         let on_top = nearest_zoom_that_is_drawn(camera.view.zoom);
+        let reach = camera.all_it_can_reach_on_this_page();
         let world = atlas.board.find(ATLAS_CANVAS.view);
-        let copies = world.into_iter().flat_map(|world| EVERY_COPY_IN_REACH.map(|turn| (world, turn)));
-        let squares = picture.board.from_the_lowest(on_top).map(|square| (square, 0.0));
-        let from_the_lowest = copies.chain(squares);
-        from_the_lowest.flat_map(|(square, turn)| self.square(square, turn, times_the_width, &print)).collect()
+        let from_the_lowest = world.into_iter().chain(picture.board.from_the_lowest(on_top));
+        let copies = from_the_lowest.flat_map(|square| {
+            square.copies_within(&reach).into_iter().map(move |(turn, place)| (square, turn, place))
+        });
+        copies.flat_map(|(square, turn, place)| self.square(square, turn, place, times_the_width, &print)).collect()
     }
 
     fn square(
         &self,
         square: &Square,
         turn: f64,
+        place: Edges,
         times_the_width: f32,
         print: &impl Fn(&Prints) -> Option<&Pixels>,
     ) -> Vec<El> {
         let camera = self.camera();
-        let Canvas { view, size, .. } = square.site.canvas;
+        let view = square.site.canvas.view;
+        let corner = [place.left, place.top];
         let [left, top] = std::array::from_fn(|i| {
-            let turned = if i == 0 { turn } else { 0.0 };
-            let middle = (view.center[i] + turned - camera.base.center[i]) * camera.base.zoom;
-            (middle - f64::from(size[i]) / 2.0 * camera.base.zoom / view.zoom) as f32 + camera.size[i] / 2.0
+            ((corner[i] - camera.base.center[i]) * camera.base.zoom) as f32 + camera.size[i] / 2.0
         });
         let [width, height] = square.site.canvas.at_zoom(camera.base.zoom).size;
         let [x, y] = view.center;
@@ -184,7 +186,7 @@ impl Ground<'_> {
             Some(number) => Some(in_words(number, self.s.units())),
             None => self.temp(at),
         };
-        pinned(self.camera(), at)
+        pinned(self.camera().place_on_page(at))
             .key("city")
             .child(dot(24.0, letters.ink.alpha(0.28)))
             .child(dot(13.0, letters.ink))

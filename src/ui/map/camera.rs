@@ -1,6 +1,6 @@
 use super::motion::{DRAG_AFTER_A_FLICK, Stopwatch, left_after};
 use crate::interpolation::lerp;
-use crate::map::world::{Canvas, Point, View, copy_nearest_to};
+use crate::map::world::{Canvas, Edges, Point, View, copy_nearest_to};
 use rune::Live;
 
 const PULL: f64 = 9.0;
@@ -155,26 +155,44 @@ impl Camera {
         }
     }
 
-    pub fn rebase(&mut self, base: View) -> f64 {
-        let turns_around_the_world = self.view.center[0].floor();
-        self.view.center[0] -= turns_around_the_world;
-        self.turns_around_the_world += turns_around_the_world;
-        if let Some(Motion::Approach(to)) = &mut self.motion {
-            to.center[0] -= turns_around_the_world;
-        }
-        self.base = View { center: [base.center[0] - turns_around_the_world, base.center[1]], ..base };
+    pub fn rebase(&mut self, base: View) {
+        self.base = base.on_the_first_turn();
         self.look(self.view);
-        turns_around_the_world
+    }
+
+    pub fn all_it_can_reach_on_this_page(&self) -> Edges {
+        const FURTHEST_FROM_THE_BASE: f64 = 0.5;
+        const HALF_OF_THE_WORLD: f64 = 0.5;
+        let half_a_screen_once_it_is_zoomed_out = f64::from(self.size[0]) / self.base.zoom;
+        let across = FURTHEST_FROM_THE_BASE + half_a_screen_once_it_is_zoomed_out.min(HALF_OF_THE_WORLD);
+        let [middle, _] = self.base.center;
+        Edges { left: middle - across, top: 0.0, right: middle + across, bottom: 1.0 }
+    }
+
+    fn turn_back_to_the_page(&mut self) {
+        let turns = (self.view.center[0] - self.base.center[0]).round();
+        self.view.center[0] -= turns;
+        self.turns_around_the_world += turns;
+        if let Some(Motion::Approach(to)) = &mut self.motion {
+            to.center[0] -= turns;
+        }
     }
 
     pub fn place_on_page(&self, [x, y]: Point) -> [f32; 2] {
+        self.place_of_this_copy_on_page([copy_nearest_to(self.base.center[0], x), y])
+    }
+
+    pub fn place_of_this_copy_on_page(&self, [x, y]: Point) -> [f32; 2] {
         let View { center, zoom } = self.base;
-        let x = copy_nearest_to(center[0], x);
         [((x - center[0]) * zoom) as f32 + self.size[0] / 2.0, ((y - center[1]) * zoom) as f32 + self.size[1] / 2.0]
     }
 
     pub fn place_on_screen(&self, at: Point) -> [f32; 2] {
-        let ([x, y], [dx, dy], scale) = (self.place_on_page(at), self.offset.get(), self.scale.get());
+        self.from_page_to_screen(self.place_on_page(at))
+    }
+
+    pub fn from_page_to_screen(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let ([dx, dy], scale) = (self.offset.get(), self.scale.get());
         [x * scale + dx, y * scale + dy]
     }
 
@@ -216,6 +234,7 @@ impl Camera {
 
     fn look(&mut self, view: View) {
         self.view = self.held(view);
+        self.turn_back_to_the_page();
         let scale = self.view.zoom / self.base.zoom;
         self.scale.snap(scale as f32);
         self.offset.snap(std::array::from_fn(|i| {
@@ -273,11 +292,39 @@ mod tests {
         let town = [0.9, 0.31];
         let three_times_around = camera.view.zoom as f32 * 3.0;
         camera.pan([-three_times_around, 0.0]);
-        let was = camera.view;
-        camera.rebase(was);
-        assert!((0.0..1.0).contains(&camera.view.center[0]));
         assert!((camera.view.center[0] - 0.49).abs() < 1e-6);
+        assert_eq!(camera.turns_around_the_world, 3.0);
+        camera.rebase(camera.view);
         assert!((0.0..1.0).contains(&((camera.place_on_page(town)[0] - 180.0) / camera.view.zoom as f32 + 0.5)));
+    }
+
+    #[test]
+    fn whole_turns_around_the_world_move_nothing_and_need_no_new_page() {
+        let mut camera = camera();
+        camera.zoom(0.05, [180.0, 400.0]);
+        camera.rebase(camera.view);
+        let before = camera.offset.get();
+        let reach = camera.all_it_can_reach_on_this_page();
+        for part_of_a_turn in 1..=40 {
+            camera.pan([camera.view.zoom as f32 / 10.0, 0.0]);
+            let screen = camera.screen().edges();
+            assert!(screen.left > reach.left - 1e-6 && screen.right < reach.right + 1e-6, "{part_of_a_turn}");
+        }
+        assert_eq!(camera.turns_around_the_world, -4.0);
+        assert!((camera.offset.get()[0] - before[0]).abs() < 0.05);
+    }
+
+    #[test]
+    fn an_approach_goes_on_past_half_a_turn() {
+        let mut camera = camera();
+        camera.zoom(0.05, [180.0, 400.0]);
+        camera.rebase(View { center: [0.0, 0.31], ..camera.view });
+        camera.jump(View { center: [0.45, 0.31], ..camera.view });
+        let from = camera.view.center[0] + camera.turns_around_the_world;
+        camera.go_to([0.8, 0.31], camera.view.zoom, 0.0);
+        (1..200).for_each(|frame| camera.advance(f64::from(frame) / 60.0));
+        let gone = camera.view.center[0] + camera.turns_around_the_world - from;
+        assert!(!camera.is_moving() && (gone - 0.35).abs() < 1e-3, "{gone}");
     }
 
     #[test]

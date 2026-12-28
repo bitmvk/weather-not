@@ -84,8 +84,15 @@ mod tests {
     fn a_map_drawn_like_a_design_asks_for_streets_only_up_close() {
         for look in looks() {
             let asks =
-                [360.0, 9_000.0, 40_000.0, 900_000.0].map(|zoom| Style::Designed(look).source_of_tiles(zoom).is_some());
+                [360.0, 9_000.0, 60_000.0, 900_000.0].map(|zoom| Style::Designed(look).source_of_tiles(zoom).is_some());
             assert_eq!(asks, [false, false, true, true]);
+        }
+    }
+
+    #[test]
+    fn every_design_has_a_light_map_by_day_and_a_dark_one_by_night() {
+        for design in DESIGNS {
+            assert!(design.map(false).is_light && !design.map(true).is_light, "{}", design.id);
         }
     }
 

@@ -1,7 +1,8 @@
 use super::camera::Camera;
-use crate::map::world::{Canvas, Edges, View};
+use crate::map::world::{Canvas, EVERY_COPY_IN_REACH, Edges, View};
 use crate::map::{Ground, PaintedGround, Site, Style};
 use rune::{Live, Pixels};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 const SIDE_IN_POINTS: f32 = 128.0;
@@ -52,8 +53,13 @@ impl Spot {
             let spot = |edge: f64| edge * zoom / f64::from(SIDE_IN_POINTS);
             spot(from).floor() as i64..spot(to).ceil() as i64
         };
+        let turns_in_view = left.floor() as i64..=right.floor() as i64;
+        let columns: BTreeSet<i64> = turns_in_view
+            .map(|turn| [left, right].map(|edge| (edge - turn as f64).clamp(0.0, 1.0)))
+            .flat_map(|[from, to]| spots(from, to))
+            .collect();
         let rows = spots(top.max(0.0), bottom.min(1.0));
-        rows.flat_map(|row| spots(left, right).map(move |column| Spot { zoom, column, row })).collect()
+        rows.flat_map(|row| columns.iter().map(move |&column| Spot { zoom, column, row })).collect()
     }
 
     pub fn view(self) -> View {
@@ -67,7 +73,8 @@ impl Spot {
     }
 
     pub fn points_from(self, view: View) -> f64 {
-        let [x, y] = std::array::from_fn(|i| (self.view().center[i] - view.center[i]) * self.zoom);
+        let nearest = self.view().copy_nearest_to(view.center[0]);
+        let [x, y] = std::array::from_fn(|i| (nearest.center[i] - view.center[i]) * self.zoom);
         x.hypot(y)
     }
 
@@ -132,6 +139,12 @@ pub struct Square {
 }
 
 impl Square {
+    pub fn copies_within(&self, reach: &Edges) -> Vec<(f64, Edges)> {
+        let square = self.site.canvas.edges();
+        let copies = EVERY_COPY_IN_REACH.map(|turn| (turn, square.turned_around_the_world(turn)));
+        copies.into_iter().filter(|(_, copy)| copy.overlaps(reach)).collect()
+    }
+
     fn is_all_there(&self) -> bool {
         self.opacity.get() >= ALL_THERE
     }
@@ -219,23 +232,20 @@ impl Board {
         }
     }
 
-    pub fn turn_around_the_world(&mut self, turns: f64) {
-        if turns != 0.0 {
-            self.squares.iter_mut().for_each(|square| square.site.canvas.view.center[0] -= turns);
-        }
-    }
-
     fn views_seen_on(&self, screen: &Canvas) -> Vec<View> {
         let on_top = nearest_zoom_that_is_drawn(screen.view.zoom);
         let mut from_the_lowest: Vec<&Square> = self.from_the_lowest(on_top).collect();
         let mut not_covered_yet = vec![screen.edges()];
         let mut seen = Vec::new();
         while let Some(highest) = from_the_lowest.pop() {
-            let square = highest.site.canvas.edges();
-            if not_covered_yet.iter().any(|part| part.overlaps(&square)) {
+            let copies = highest.copies_within(&screen.edges());
+            let is_uncovered = |copy: &Edges| not_covered_yet.iter().any(|part| part.overlaps(copy));
+            if copies.iter().any(|(_, copy)| is_uncovered(copy)) {
                 seen.push(highest.site.canvas.view);
                 if highest.hides_what_lies_beneath() {
-                    not_covered_yet = not_covered_yet.iter().flat_map(|part| part.without(&square)).collect();
+                    for (_, copy) in copies {
+                        not_covered_yet = not_covered_yet.iter().flat_map(|part| part.without(&copy)).collect();
+                    }
                 }
             }
         }
@@ -248,7 +258,7 @@ impl Board {
         let is_wanted = |square: &Square| wanted.iter().any(|spot| spot.view() == square.site.canvas.view);
         let is_seen = |square: &Square| seen.contains(&square.site.canvas.view);
         let is_missed_less = |square: &Square| {
-            let View { center: middle, zoom } = square.site.canvas.view;
+            let View { center: middle, zoom } = square.site.canvas.view.copy_nearest_to(center[0]);
             let [x, y] = std::array::from_fn(|i| (middle[i] - center[i]) * zoom);
             let squares_away = x.hypot(y) / f64::from(SIDE_IN_POINTS);
             let times_it_fits_in_the_world = zoom / f64::from(SIDE_IN_POINTS);
@@ -276,12 +286,32 @@ mod tests {
     #[test]
     fn squares_leave_no_gap_on_the_screen() {
         let size = [360.0, 800.0];
-        for view in [HOME, View { center: [0.02, 0.5], zoom: 5100.0 }, View { center: [0.9, 0.4], zoom: 1.7e6 }] {
+        for view in [HOME, View { center: [0.2, 0.5], zoom: 5100.0 }, View { center: [0.9, 0.4], zoom: 1.7e6 }] {
             let around =
                 Canvas::around_all(Spot::covering(view, size).iter().map(|spot| spot.canvas(Detail::Full)), 0.0);
             let (outer, inner) = (around.edges(), Canvas { view, size, scale: 1.0 }.edges());
             assert!(outer.left <= inner.left && outer.top <= inner.top, "{view:?}");
             assert!(outer.right >= inner.right && outer.bottom >= inner.bottom, "{view:?}");
+        }
+    }
+
+    #[test]
+    fn the_same_squares_cover_the_screen_on_every_turn_around_the_world() {
+        for (x, zoom) in [(0.0, 360.0), (0.4, 500.0), (0.01, 5100.0), (0.99, Camera::HOME_ZOOM), (0.5, 4e4)] {
+            let view = |turns: f64| View { center: [x + turns, 0.4], zoom };
+            let size = [360.0, 800.0];
+            let spots = Spot::covering(view(0.0), size);
+            assert!(spots.iter().enumerate().all(|(i, spot)| !spots[..i].contains(spot)), "{x} {zoom}");
+            for turns in [-1.0, 1.0] {
+                assert_eq!(Spot::covering(view(turns), size), spots, "{x} {zoom}");
+            }
+            let screen = Canvas { view: view(0.0), size, scale: 1.0 }.edges();
+            let on_the_world = Edges { top: screen.top.max(0.0), bottom: screen.bottom.min(1.0), ..screen };
+            let mut not_covered = vec![on_the_world];
+            for (_, copy) in board_of(&spots).squares.iter().flat_map(|square| square.copies_within(&screen)) {
+                not_covered = not_covered.iter().flat_map(|part| part.without(&copy)).collect();
+            }
+            assert!(not_covered.is_empty(), "{x} {zoom}: {not_covered:?}");
         }
     }
 

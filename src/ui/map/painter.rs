@@ -252,7 +252,7 @@ impl Map {
     pub fn canvas_for_the_view(&self) -> Canvas {
         let to_an_even_number = |points: f32| (points / 2.0).round() * 2.0;
         let size = std::array::from_fn(|i| to_an_even_number(self.camera.size[i] * LARGER_THAN_THE_SCREEN[i]));
-        Canvas { view: self.camera.view, size, scale: Detail::Full.pixels_to_a_point() }
+        Canvas { view: self.camera.view.on_the_first_turn(), size, scale: Detail::Full.pixels_to_a_point() }
     }
 
     pub(super) fn is_picture_of_the_time_shown(&self, choice: Choice) -> bool {
@@ -285,13 +285,14 @@ impl Map {
     fn still_fits_the_view(&self, canvas: &Canvas) -> bool {
         let camera = &self.camera;
         let ratio = camera.view.zoom / canvas.view.zoom;
+        let nearest = canvas.view.copy_nearest_to(camera.view.center[0]);
         let is_sharp = if self.fingers.are_zooming || camera.is_moving() {
             (0.75..1.4).contains(&ratio)
         } else {
             (ratio - 1.0).abs() < 0.001
         };
         let is_near = (0..2).all(|i| {
-            let moved = (camera.view.center[i] - canvas.view.center[i]).abs() * camera.view.zoom;
+            let moved = (camera.view.center[i] - nearest.center[i]).abs() * camera.view.zoom;
             let spare = f64::from((canvas.size[i] - camera.size[i]) / 2.0);
             moved < spare * 0.5
         });
@@ -598,8 +599,7 @@ impl Map {
         }
         if !is_on_the_same_ground {
             let was = self.camera.base;
-            let turns_around_the_world = self.camera.rebase(canvas.view);
-            self.picture.board.turn_around_the_world(turns_around_the_world);
+            self.camera.rebase(canvas.view);
             self.breeze.keep_over_the_ground(was, self.camera.base, self.camera.size);
             let groups = names::spread(&self.camera, canvas, towns);
             self.names.iter_mut().zip(groups).for_each(|(group, towns)| group.towns = towns);

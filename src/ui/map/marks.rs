@@ -1,4 +1,3 @@
-use super::camera::Camera;
 use crate::map::dusk::is_night_at;
 use crate::map::look::{Edge, Lettering, StandsOut};
 use crate::map::world::Point;
@@ -76,8 +75,7 @@ pub fn dot(size: f32, color: impl Into<Color>) -> El {
     el().absolute(-size / 2.0, -size / 2.0).size(size, size).radius(size / 2.0).fill(color.into())
 }
 
-pub fn pinned(camera: &Camera, at: Point) -> El {
-    let [x, y] = camera.place_on_page(at);
+pub fn pinned([x, y]: [f32; 2]) -> El {
     let keeps_its_size_while_the_map_is_zoomed = true;
     el().absolute(x, y).size(1.0, 1.0).origin(0.0, 0.0).screen_box(keeps_its_size_while_the_map_is_zoomed)
 }

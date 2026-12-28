@@ -36,7 +36,7 @@ pub const DESIGN: Design = Design {
     widget: |widget, size, _| widget::view(widget, size),
     step: |_, _, _| false,
     small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/teletext.webp")),
-    map_by_day_and_by_night: [&map::LOOK, &map::LOOK],
+    map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
 

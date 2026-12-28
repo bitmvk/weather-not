@@ -1,7 +1,7 @@
 const HAS_A_PATTERN: bool = true;
 const DEEP: i32 = 1;
 const QUIET: i32 = 2;
-const BRIGHT: i32 = 3;
+const STRONG: i32 = 3;
 const SIDE_OF_A_DOT: f32 = 2.197265625;
 const DOTS_ACROSS_A_COAST: f32 = 1.0;
 const DOTS_ACROSS_A_COAST_AMONG_STREETS: f32 = 0.73;
@@ -39,7 +39,7 @@ fn has_a_long_wave(cell: Cell, least: f32) -> bool {
 }
 
 fn dithered(tone: f32, limit: f32) -> Dot {
-    return Dot(clamp(i32(floor(tone + limit)), 0, BRIGHT), false);
+    return Dot(clamp(i32(floor(tone + limit)), 0, STRONG), false);
 }
 
 fn has_sea_within(middle: vec2<f32>, reach: f32) -> bool {
@@ -69,11 +69,11 @@ fn dot_from_afar(cell: Cell, limit: f32) -> Dot {
     let far_inland = points_inland(cell.middle);
     if (far_inland > 0.0) {
         if (is_on_the_coast(cell, far_inland, DOTS_ACROSS_A_COAST)) {
-            return Dot(BRIGHT, true);
+            return Dot(STRONG, true);
         }
         if (points_to_a_border(cell.middle) < DOTS_FROM_A_BORDER * cell.size.x) {
             let part_left_out = mix(0.67, 0.33, step(strength_of_a_border(cell.middle), 0.9));
-            return Dot(select(BRIGHT, DEEP, limit > part_left_out), true);
+            return Dot(select(STRONG, DEEP, limit > part_left_out), true);
         }
         return dithered(1.02 + 0.5 * rises(26.0, 2.0, far_inland) + 0.7 * (wave(cell) - 0.42), limit);
     }
@@ -102,7 +102,7 @@ fn dot_among_streets(cell: Cell, limit: f32) -> Dot {
     }
     let streets = strongest_streets_on(cell);
     if (max(streets.main, streets.motorway) > LEAST_OF_A_STREET) {
-        return Dot(BRIGHT, true);
+        return Dot(STRONG, true);
     }
     if (streets.side > LEAST_OF_A_STREET) {
         return Dot(QUIET, true);
@@ -117,7 +117,7 @@ fn dot_among_streets(cell: Cell, limit: f32) -> Dot {
 }
 
 fn tone(color: i32) -> vec3<f32> {
-    return three(FROM_DARK_TO_LIGHT_1 + 3u * u32(color));
+    return three(FROM_THE_SEA_TO_THE_LINES_1 + 3u * u32(color));
 }
 
 fn colors_of(cell: Cell, is_among_streets: bool) -> Colors {
@@ -144,16 +144,14 @@ fn colors_with_even_edges(at: At, is_among_streets: bool) -> Colors {
     let moved = At(at.p - half_a_pixel, at.home - half_a_pixel / at.grown, at.grown);
     let cell = cell_under(moved, vec2<f32>(SIDE_OF_A_DOT));
     let past_the_edge = clamp((cell.inside + 2.0 * half_a_pixel - cell.size) / (2.0 * half_a_pixel), vec2<f32>(0.0), vec2<f32>(1.0));
-    var colors = colors_of(cell, is_among_streets);
-    if (past_the_edge.x > 0.0) {
-        colors = blend(colors, colors_of(beside(cell, vec2<f32>(1.0, 0.0)), is_among_streets), past_the_edge.x);
-    }
-    if (past_the_edge.y > 0.0) {
-        var below = colors_of(beside(cell, vec2<f32>(0.0, 1.0)), is_among_streets);
-        if (past_the_edge.x > 0.0) {
-            below = blend(below, colors_of(beside(cell, vec2<f32>(1.0, 1.0)), is_among_streets), past_the_edge.x);
+    const DOTS_THAT_MEET_IN_A_PIXEL: i32 = 4;
+    var colors = NO_COLORS;
+    for (var i = 0; i < DOTS_THAT_MEET_IN_A_PIXEL; i++) {
+        let next = vec2<i32>(i % 2, i / 2);
+        let part = part_of(next.x == 1, past_the_edge.x) * part_of(next.y == 1, past_the_edge.y);
+        if (part > 0.0) {
+            colors = with_a_part_of(colors, colors_of(beside(cell, vec2<f32>(next)), is_among_streets), part);
         }
-        colors = blend(colors, below, past_the_edge.y);
     }
     return colors;
 }

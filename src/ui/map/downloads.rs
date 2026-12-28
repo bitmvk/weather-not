@@ -60,11 +60,19 @@ impl super::Map {
     }
 
     pub(super) fn tiles_wanted(&self, style: Style) -> Vec<TileId> {
+        const ASKED_FOR_BEFORE_THEY_SHOW_BY_TIMES: f64 = 2.0;
         let screen = self.camera.screen();
+        let View { center, zoom } = screen.view;
         let from_further_away = Canvas { view: self.view_from_further_away(style), ..screen };
+        let least = style.least_zoom_with_tiles();
+        let will_show_soon = zoom < least && zoom * ASKED_FOR_BEFORE_THEY_SHOW_BY_TIMES >= least;
+        let once_they_show = will_show_soon.then(|| screen.at_zoom(least));
+        let canvases = [self.canvas_for_the_view(), from_further_away, ATLAS_CANVAS];
         let mut wanted = Vec::new();
-        for canvas in [self.canvas_for_the_view(), from_further_away, ATLAS_CANVAS] {
-            for id in TileId::covering(style, &canvas) {
+        for canvas in canvases.into_iter().chain(once_they_show) {
+            let mut ids = TileId::covering(style, &canvas);
+            ids.sort_by(|a, b| a.square().distance_from(center).total_cmp(&b.square().distance_from(center)));
+            for id in ids {
                 if !wanted.contains(&id) {
                     wanted.push(id);
                 }

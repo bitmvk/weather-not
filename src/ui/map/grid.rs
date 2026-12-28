@@ -81,7 +81,7 @@ impl Grid<'_> {
         let down_the_side: Vec<Figure> =
             down_the_side.filter(|figure| self.is_on_screen(figure) && is_free(figure)).collect();
         let draw = |Figure { at, words }: &Figure| {
-            pinned(self.camera, *at).child(write(letters(*at), words, 11.0, 600.0).absolute(4.0, 1.0))
+            pinned(self.camera.place_on_page(*at)).child(write(letters(*at), words, 11.0, 600.0).absolute(4.0, 1.0))
         };
         along_the_top.iter().chain(&down_the_side).map(draw).collect()
     }

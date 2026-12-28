@@ -50,7 +50,8 @@ struct Place {
 
 impl Place {
     fn on_the_screen(camera: &Camera, canvas: &Canvas) -> Place {
-        let (edges, screen) = (canvas.edges(), camera.screen().edges());
+        let nearest = canvas.copy_nearest_to(camera.view.center[0]);
+        let (edges, screen) = (nearest.edges(), camera.screen().edges());
         let points = |widths_of_the_world: f64| (widths_of_the_world * camera.view.zoom) as f32;
         Place {
             corner: [edges.left - screen.left, edges.top - screen.top].map(points),
@@ -151,6 +152,7 @@ impl Eyepiece {
 mod tests {
     use super::*;
     use crate::map::world::View;
+    use std::ops::Range;
 
     fn camera(zoom: f64) -> Camera {
         let mut camera = Camera::new([0.7, 0.4], 2e6);
@@ -178,6 +180,16 @@ mod tests {
             let pattern = Pattern::under(&camera(Camera::HOME_ZOOM * (f64::from(step) / 10.0).exp2()));
             let times_finer = if pattern.becomes_twice_as_fine > 0.5 { 2.0 } else { 1.0 };
             assert!((0.7..1.42).contains(&(pattern.grown / times_finer)), "{step}: {pattern:?}");
+        }
+    }
+
+    #[test]
+    fn a_pattern_stands_still_while_the_streets_appear() {
+        let Range { start, end } = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR;
+        for step in 0..=100 {
+            let zoom = start * (end / start).powf(f64::from(step) / 100.0);
+            let part = Pattern::under(&camera(zoom)).becomes_twice_as_fine;
+            assert!(part <= 0.0 || part >= 1.0, "{zoom}: {part}");
         }
     }
 

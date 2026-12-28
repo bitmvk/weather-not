@@ -26,8 +26,9 @@ const fn letters_with_a_shadow(ink: Rgb, around: Rgb) -> Lettering {
     Lettering { ink, around, font, times_the_size: 1.0, heaviest: 900.0, stands_out }
 }
 
-const LEAST_ZOOM_WHERE_A_DESIGN_KNOWS_STREETS: f64 = 40_000.0;
-pub const ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR: Range<f64> = 60_000.0..110_000.0;
+const LEAST_ZOOM_WHERE_A_DESIGN_KNOWS_STREETS: f64 = 55_000.0;
+pub const ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR: Range<f64> = 57_000.0..79_000.0;
+pub const LEAST_ZOOM_WITH_THE_WATER_OF_THE_STREETS: f64 = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR.end;
 const DEEPEST_ZOOM_OF_STREETS: f64 = 2_000_000.0;
 const DEEPEST_ZOOM_OF_PHOTOS: f64 = 1_000_000.0;
 

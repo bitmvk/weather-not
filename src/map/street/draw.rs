@@ -1,7 +1,7 @@
 use super::{Feature, StreetTile};
-use crate::map::Style;
 use crate::map::look::{Borders, PixelsToALine};
 use crate::map::outline::{Ends, Outline};
+use crate::map::style::{LEAST_ZOOM_WITH_THE_WATER_OF_THE_STREETS, Style};
 use crate::map::tiles::{TileId, street_depth};
 use crate::map::world::{Canvas, Square};
 use crate::ui::palette::{Rgb, rgb};
@@ -121,20 +121,23 @@ impl Streets {
     pub fn on(canvas: &Canvas, tiles: &[(TileId, &StreetTile)], land: &mut [u8], borders: &mut Borders) -> Streets {
         let nothing = || vec![0; land.len()];
         let sheets = [
-            (land.iter().map(|land| u8::MAX - land).collect(), &[Feature::Water, Feature::River][..]),
-            (nothing(), &[Feature::Wood, Feature::Park, Feature::Grass]),
+            (nothing(), &[Feature::Wood, Feature::Park, Feature::Grass][..]),
             (nothing(), &[Feature::Town, Feature::Airport]),
             (nothing(), &[Feature::Street]),
             (nothing(), &[Feature::Side]),
             (nothing(), &[Feature::Main]),
             (nothing(), &[Feature::Motorway]),
         ];
-        let [water, green, built, small, side, main, motorway] = std::thread::scope(|scope| {
+        let [green, built, small, side, main, motorway] = std::thread::scope(|scope| {
             let drawn =
                 sheets.map(|(below, features)| scope.spawn(|| cover_from_the_coarsest(below, features, canvas, tiles)));
+            if canvas.view.zoom >= LEAST_ZOOM_WITH_THE_WATER_OF_THE_STREETS {
+                let sea = land.iter().map(|land| u8::MAX - land).collect();
+                let water = cover_from_the_coarsest(sea, &[Feature::Water, Feature::River], canvas, tiles);
+                land.iter_mut().zip(water).for_each(|(land, water)| *land = u8::MAX - water);
+            }
             drawn.map(|sheet| sheet.join().expect("a sheet of the streets"))
         });
-        land.iter_mut().zip(water).for_each(|(land, water)| *land = u8::MAX - water);
         draw_borders_from_the_coarsest(borders, canvas, tiles);
         Streets { green, built, small, side, main, motorway }
     }

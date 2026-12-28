@@ -27,6 +27,18 @@ pub struct View {
     pub zoom: f64,
 }
 
+impl View {
+    pub fn on_the_first_turn(self) -> View {
+        let [x, y] = self.center;
+        View { center: [x.rem_euclid(1.0), y], ..self }
+    }
+
+    pub fn copy_nearest_to(self, x: f64) -> View {
+        let [middle, down] = self.center;
+        View { center: [copy_nearest_to(x, middle), down], ..self }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Square {
     pub corner: Point,
@@ -34,6 +46,12 @@ pub struct Square {
 }
 
 impl Square {
+    pub fn distance_from(self, [x, y]: Point) -> f64 {
+        const MIDDLE: [f32; 2] = [0.5; 2];
+        let [across, down] = self.at(MIDDLE);
+        (copy_nearest_to(x, across) - x).hypot(down - y)
+    }
+
     pub fn at(self, part: [f32; 2]) -> Point {
         std::array::from_fn(|i| self.corner[i] + f64::from(part[i]) * self.side)
     }
@@ -55,6 +73,10 @@ pub struct Edges {
 }
 
 impl Edges {
+    pub fn turned_around_the_world(self, turns: f64) -> Edges {
+        Edges { left: self.left + turns, right: self.right + turns, ..self }
+    }
+
     pub fn overlaps(&self, other: &Edges) -> bool {
         self.left < other.right && other.left < self.right && self.top < other.bottom && other.top < self.bottom
     }
@@ -120,6 +142,10 @@ impl Canvas {
         let start = self.exact_pixel([left, top]).map(|v| v.round() as usize);
         let size = part.pixels();
         std::array::from_fn(|i| start[i]..start[i] + size[i] as usize)
+    }
+
+    pub fn copy_nearest_to(self, x: f64) -> Canvas {
+        Canvas { view: self.view.copy_nearest_to(x), ..self }
     }
 
     pub fn at_zoom(self, zoom: f64) -> Canvas {

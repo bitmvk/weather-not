@@ -874,7 +874,9 @@ fn a_map_like_a_design_asks_for_streets_before_they_show_and_from_further_away()
     };
     let streets_appear_from = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR.start;
     assert!(depths_asked_for(&mut rt, Camera::HOME_ZOOM).is_empty());
-    assert!(!depths_asked_for(&mut rt, streets_appear_from * 0.8).is_empty());
+    let soon = depths_asked_for(&mut rt, streets_appear_from * 0.6);
+    assert_eq!(soon, depths_asked_for(&mut rt, streets_appear_from), "what comes soon is what shows first");
+    assert!(!soon.is_empty());
     let [near, further] = depths_asked_for(&mut rt, 900_000.0)[..] else { panic!("only one depth is asked for") };
     assert!(further < near);
 }
