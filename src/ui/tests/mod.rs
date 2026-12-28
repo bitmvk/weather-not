@@ -17,18 +17,27 @@ use super::design::DESIGNS;
 use super::*;
 use crate::weather::HOUR;
 use rune::{Env, Runtime, TouchPhase};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const FRAME: f64 = 1.0 / 60.0;
+const FRAMES_TO_OPEN: usize = 90;
+const PHONE: (f32, f32) = (360.0, 800.0);
 
 pub fn open(scene: &str) -> Runtime<State> {
     open_in("classic", scene)
 }
 
 fn open_in(design: &str, scene: &str) -> Runtime<State> {
-    open_in_a_window(design, scene, (360.0, 800.0))
+    open_in_a_window(design, scene, PHONE)
 }
 
 pub fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
+    let mut rt = unopened(design, scene, size);
+    wait(&mut rt, FRAMES_TO_OPEN);
+    rt
+}
+
+fn unopened(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
     let scene = demo::scene(scene).unwrap_or_else(|| panic!("no scene is called {scene}"));
     let state = scene.state(Settings { design_id: design.into(), ..Settings::default() });
     let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
@@ -36,7 +45,6 @@ pub fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<
         rt.add_static_font(font);
     }
     rt.core_mut().enable_motion_needs_cause();
-    wait(&mut rt, 90);
     rt
 }
 
@@ -46,27 +54,27 @@ fn theme_on_screen(rt: &Runtime<State>) -> theme::Theme {
 
 pub fn wait(rt: &mut Runtime<State>, frames: usize) {
     for _ in 0..frames {
-        rt.frame(FRAME);
+        rt.step_headless(FRAME);
     }
 }
 
 pub fn swipe(rt: &mut Runtime<State>, x: f32, from: f32, to: f32) {
     rt.touch(1, TouchPhase::Started, x, from, 0.0);
-    rt.frame(FRAME);
+    rt.step_headless(FRAME);
     for k in 1..=12 {
         let t = k as f32 / 12.0;
         rt.touch(1, TouchPhase::Moved, x, from + (to - from) * t, k as f64 * FRAME);
-        rt.frame(FRAME);
+        rt.step_headless(FRAME);
     }
     rt.touch(1, TouchPhase::Ended, x, to, 13.0 * FRAME);
-    rt.frame(FRAME);
+    rt.step_headless(FRAME);
 }
 
 pub fn tap(rt: &mut Runtime<State>, x: f32, y: f32) {
     rt.touch(1, TouchPhase::Started, x, y, 0.0);
-    rt.frame(FRAME);
+    rt.step_headless(FRAME);
     rt.touch(1, TouchPhase::Ended, x, y, 0.05);
-    rt.frame(FRAME);
+    rt.step_headless(FRAME);
 }
 
 pub fn tops(rt: &Runtime<State>, key: &str) -> Vec<f32> {
@@ -111,30 +119,52 @@ pub fn overlap([ax, ay, aw, ah]: [f32; 4], [bx, by, bw, bh]: [f32; 4]) -> bool {
 }
 
 pub fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) {
+    let next = AtomicUsize::new(0);
+    let take_the_next = || all.get(next.fetch_add(1, Ordering::Relaxed));
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
     std::thread::scope(|scope| {
-        for one in all {
-            scope.spawn(|| check(one));
+        for _ in 0..cores.min(all.len()) {
+            scope.spawn(|| std::iter::from_fn(take_the_next).for_each(&check));
         }
     });
 }
 
+fn every_design_with<'a>(scenes: impl Fn(&str) -> Vec<&'a str>) -> Vec<(&'static str, &'a str)> {
+    DESIGNS.iter().flat_map(|design| scenes(design.id).into_iter().map(|scene| (design.id, scene))).collect()
+}
+
 #[test]
 fn every_design_draws_every_scene() {
-    for_each_at_the_same_time(DESIGNS, |design| {
-        let is_checked_here = |scene: &&Scene| scene.is_drawn_in(design.id) && scene.shows == Shows::AScreenOfTheApp;
-        for scene in demo::SCENES.iter().filter(is_checked_here).map(|scene| scene.name) {
-            let mut rt = open_in(design.id, scene);
-            let words = rt.state.desk.script.head.join(" ");
-            let s = &rt.state;
-            let is_home = s.pages.is_empty() && s.step.is_none() && s.ad.is_none();
-            if is_home && !s.is_serious() {
-                let is_said = labels(&rt).iter().any(|label| label.contains(&words));
-                assert!(is_said, "{} {scene} does not say {words}", design.id);
-            }
-            swipe(&mut rt, 180.0, 700.0, 100.0);
-            wait(&mut rt, 30);
-            assert!(rt.elements().len() > 10, "{} {scene}", design.id);
+    let is_checked_in =
+        |design: &str, scene: &Scene| scene.is_drawn_in(design) && scene.shows == Shows::AScreenOfTheApp;
+    let scenes_of = |design: &str| {
+        demo::SCENES.iter().filter(|scene| is_checked_in(design, scene)).map(|scene| scene.name).collect()
+    };
+    for_each_at_the_same_time(&every_design_with(scenes_of), |&(design, scene)| {
+        let mut rt = open_in(design, scene);
+        let words = rt.state.desk.script.head.join(" ");
+        let s = &rt.state;
+        let is_home = s.pages.is_empty() && s.step.is_none() && s.ad.is_none();
+        if is_home && !s.is_serious() {
+            let is_said = labels(&rt).iter().any(|label| label.contains(&words));
+            assert!(is_said, "{design} {scene} does not say {words}");
         }
+        swipe(&mut rt, 180.0, 700.0, 100.0);
+        wait(&mut rt, 30);
+        assert!(rt.elements().len() > 10, "{design} {scene}");
+    });
+}
+
+#[test]
+fn a_step_without_paint_lays_out_what_a_painted_frame_does() {
+    let scenes = |_: &str| vec!["rain", "rain-day", "settings", "cities", "map"];
+    for_each_at_the_same_time(&every_design_with(scenes), |&(design, scene)| {
+        let mut painted = unopened(design, scene, PHONE);
+        for _ in 0..FRAMES_TO_OPEN {
+            painted.frame(FRAME);
+        }
+        let stepped = open_in(design, scene);
+        assert_eq!(format!("{:?}", painted.elements()), format!("{:?}", stepped.elements()), "{design} {scene}");
     });
 }
 
