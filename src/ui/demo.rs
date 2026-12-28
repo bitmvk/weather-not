@@ -7,26 +7,111 @@ use crate::map::{Kind, Layers, Lines};
 use crate::map_choice::{DrawnLike, Surface};
 use crate::place::Place;
 use crate::shown::{Fact, FactsToShow, PlaceForFacts, Shown};
+use crate::store::Settings;
 use crate::ui::palette::rgb;
 use crate::units::{Clock, SetOfUnits, UnitOfPressure, UnitOfWind, UnitsChosenOneByOne};
 use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
 use std::f32::consts::PI;
 use std::sync::LazyLock;
 
-type NameAndSetup = (&'static str, fn(&mut State));
+#[derive(Clone, Copy)]
+pub struct Scene {
+    pub name: &'static str,
+    #[cfg(test)]
+    pub design: Designs,
+    #[cfg(test)]
+    pub shows: Shows,
+    pub set_up: fn(&mut State),
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq)]
+pub enum Designs {
+    Every,
+    One(&'static str),
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shows {
+    AScreenOfTheApp,
+    AnotherChoiceOnTheMap,
+}
+
+impl Scene {
+    pub fn state(&self, settings: Settings) -> State {
+        let mut state = State::new(None, settings);
+        (self.set_up)(&mut state);
+        state
+    }
+
+    #[cfg(test)]
+    pub fn is_drawn_in(&self, design_id: &str) -> bool {
+        match self.design {
+            Designs::Every => true,
+            Designs::One(id) => id == design_id,
+        }
+    }
+}
+
+pub fn scene(name: &str) -> Option<&'static Scene> {
+    SCENES.iter().find(|scene| scene.name == name)
+}
+
+macro_rules! of_every_design {
+    ($($scene:literal $(as $shows:ident)? => $set:expr,)+) => {
+        &[$(Scene {
+            name: $scene,
+            #[cfg(test)]
+            design: Designs::Every,
+            #[cfg(test)]
+            shows: shows!($($shows)?),
+            set_up: $set,
+        },)+]
+    };
+}
+
+#[cfg(test)]
+macro_rules! shows {
+    () => {
+        Shows::AScreenOfTheApp
+    };
+    ($shows:ident) => {
+        Shows::$shows
+    };
+}
+
+macro_rules! in_one_design {
+    ($design:literal $is_dark:literal $name:expr, $set:expr) => {
+        Scene {
+            name: $name,
+            #[cfg(test)]
+            design: Designs::One($design),
+            #[cfg(test)]
+            shows: Shows::AScreenOfTheApp,
+            set_up: |s| in_a_design(s, $design, $is_dark, $set),
+        }
+    };
+}
 
 macro_rules! in_light_and_dark {
     ($design:literal: $($scene:literal => $set:expr,)+) => {
         &[$(
-            (concat!($design, $scene), |s| in_a_design(s, $design, false, $set)),
-            (concat!($design, $scene, "-dark"), |s| in_a_design(s, $design, true, $set)),
+            in_one_design!($design false concat!($design, $scene), $set),
+            in_one_design!($design true concat!($design, $scene, "-dark"), $set),
         )+]
     };
 }
 
 macro_rules! always_dark {
     ($design:literal: $($scene:literal => $set:expr,)+) => {
-        &[$((concat!($design, $scene), |s| in_a_design(s, $design, true, $set)),)+]
+        &[$(in_one_design!($design true concat!($design, $scene), $set),)+]
+    };
+}
+
+macro_rules! in_light {
+    ($design:literal: $($scene:literal => $set:expr,)+) => {
+        &[$(in_one_design!($design false concat!($design, $scene), $set),)+]
     };
 }
 
@@ -192,115 +277,115 @@ macro_rules! few_and_many_facts {
     };
 }
 
-pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
-    ("welcome", |s| s.step = Some(Step::Level)),
-    ("where", |s| s.step = Some(Step::Place)),
-    ("source", |s| {
+const SCENES_OF_EVERY_DESIGN: &[Scene] = of_every_design! {
+    "welcome" => |s| s.step = Some(Step::Level),
+    "where" => |s| s.step = Some(Step::Place),
+    "source" => |s| {
         rain(s, 0);
         s.step = Some(Step::Source);
-    }),
-    ("rain", |s| rain(s, 2)),
-    ("rain-fired", |s| {
+    },
+    "rain" => |s| rain(s, 2),
+    "rain-fired" => |s| {
         s.settings.level = Level::Fired;
         rain(s, 0);
-    }),
-    ("rain-day", |s| {
+    },
+    "rain-day" => |s| {
         rain(s, 3);
         open_day(s, 2);
-    }),
-    ("mild-day", |s| {
+    },
+    "mild-day" => |s| {
         mild_with_uneven_steps(s, 1);
         open_day(s, 3);
-    }),
-    ("snow-day", |s| {
+    },
+    "snow-day" => |s| {
         snow(s, 4);
         open_day(s, 1);
-    }),
-    ("hot", |s| {
+    },
+    "hot" => |s| {
         s.settings.level = Level::Fired;
         hot(s, 0);
-    }),
-    ("hot-clean", |s| {
+    },
+    "hot-clean" => |s| {
         s.settings.level = Level::OnAir;
         hot(s, 0);
-    }),
-    ("mild", |s| mild_with_uneven_steps(s, 1)),
-    ("snow", |s| {
+    },
+    "mild" => |s| mild_with_uneven_steps(s, 1),
+    "snow" => |s| {
         s.settings.level = Level::Drunk;
         snow(s, 4);
-    }),
-    ("print", |s| {
+    },
+    "print" => |s| {
         s.settings.always_print = true;
         rain(s, 0);
-    }),
-    ("american", |s| {
+    },
+    "american" => |s| {
         s.settings.use_the_set(SetOfUnits::American);
         hot(s, 1);
-    }),
-    ("warning", |s| {
+    },
+    "warning" => |s| {
         snow(s, 4);
         warn(s, true);
-    }),
-    ("advisory", |s| {
+    },
+    "advisory" => |s| {
         snow(s, 2);
         warn(s, false);
-    }),
-    ("alerts", |s| {
+    },
+    "alerts" => |s| {
         snow(s, 4);
         warn(s, true);
         s.open(Page::Alerts);
-    }),
-    ("cities", |s| {
+    },
+    "cities" => |s| {
         rain(s, 2);
         s.open_cities();
-    }),
-    ("map", |s| {
+    },
+    "map" => |s| {
         rain(s, 2);
         s.show_map(Kind::Rain);
-    }),
-    ("map-layers", |s| {
+    },
+    "map-layers" as AnotherChoiceOnTheMap => |s| {
         rain(s, 2);
         let over_rain = crate::map::Over { clouds: true, lines: Lines::Still };
         s.settings.map_layers = Layers { over_rain, night: true, grid: true, ..Layers::default() };
         s.show_map(Kind::Rain);
         s.map.open = Some(Panel::Sheet);
-    }),
-    ("map-feels", |s| {
+    },
+    "map-feels" as AnotherChoiceOnTheMap => |s| {
         rain(s, 2);
         s.show_map(Kind::FeelsLike);
         s.map.open = Some(Panel::Sheet);
-    }),
-    ("map-storms", |s| {
+    },
+    "map-storms" as AnotherChoiceOnTheMap => |s| {
         rain(s, 2);
         s.show_map(Kind::Humidity);
         s.map.open = Some(Panel::AllStorms);
-    }),
-    ("map-wind", |s| {
+    },
+    "map-wind" as AnotherChoiceOnTheMap => |s| {
         s.settings.level = Level::Fired;
         mild_with_uneven_steps(s, 0);
         s.show_map(Kind::Wind);
-    }),
-    ("map-live", |s| live_map(s, Surface::Drawing)),
-    ("map-dark", |s| {
+    },
+    "map-live" as AnotherChoiceOnTheMap => |s| live_map(s, Surface::Drawing),
+    "map-dark" as AnotherChoiceOnTheMap => |s| {
         s.settings.map_drawn_like = DrawnLike::Dark;
         live_map(s, Surface::Drawing);
-    }),
-    ("map-street", |s| live_map(s, Surface::Street)),
-    ("map-street-dark", |s| {
+    },
+    "map-street" as AnotherChoiceOnTheMap => |s| live_map(s, Surface::Street),
+    "map-street-dark" as AnotherChoiceOnTheMap => |s| {
         s.settings.light_or_dark = LightOrDark::Dark;
         live_map(s, Surface::Street);
-    }),
-    ("map-satellite", |s| live_map(s, Surface::Satellite)),
-    ("map-themes", |s| {
+    },
+    "map-satellite" as AnotherChoiceOnTheMap => |s| live_map(s, Surface::Satellite),
+    "map-themes" => |s| {
         rain(s, 2);
         s.open(Page::Settings);
         s.open(Page::MapThemes);
-    }),
-    ("settings", |s| {
+    },
+    "settings" => |s| {
         rain(s, 2);
         s.open(Page::Settings);
-    }),
-    ("widget", |s| {
+    },
+    "widget" => |s| {
         spring_week_with_some_of_everything(s, 2);
         s.widgets = vec![
             Placed { id: 4, kind: widget::Kind::Week, size_in_points: [360.0, 180.0] },
@@ -308,29 +393,29 @@ pub const SCENES_OF_EVERY_DESIGN: &[NameAndSetup] = &[
         ];
         s.open(Page::Settings);
         s.open_widget(4);
-    }),
-    ("designs", |s| {
+    },
+    "designs" => |s| {
         rain(s, 2);
         s.open(Page::Settings);
         s.open(Page::Designs);
-    }),
-    ("about", |s| {
+    },
+    "about" => |s| {
         rain(s, 2);
         s.open(Page::About);
-    }),
-    ("week", |s| spring_week_with_some_of_everything(s, 2)),
-    ("loading", |s| {
+    },
+    "week" => |s| spring_week_with_some_of_everything(s, 2),
+    "loading" => |s| {
         rain(s, 2);
         s.forget();
-    }),
-    ("break", |s| {
+    },
+    "break" => |s| {
         rain(s, 2);
         s.forget();
         s.hide_a_stale_forecast_behind_an_ad_break();
-    }),
-];
+    },
+};
 
-pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
+const SCENES_OF_ONE_DESIGN: &[&[Scene]] = &[
     small_pictures!("classic" in_light_and_dark),
     small_pictures!("teletext" in_light_and_dark),
     small_pictures!("pixel" in_light_and_dark),
@@ -370,62 +455,62 @@ pub const SCENES_OF_ONE_DESIGN: &[&[NameAndSetup]] = &[
     scenes_of_a_design!("split-flap" always_dark),
     scenes_of_a_design!("ink" always_dark),
     scenes_of_a_design!("shadow-box" in_light_and_dark),
-    &[
-        ("teletext", |s| teletext(s, |s| rain(s, 2))),
-        ("teletext-hour", |s| {
-            teletext(s, |s| rain(s, 2));
+    in_light! { "teletext":
+        "" => |s| rain(s, 2),
+        "-hour" => |s| {
+            rain(s, 2);
             s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-        }),
-        ("teletext-week", |s| teletext(s, |s| spring_week_with_some_of_everything(s, 2))),
-        ("teletext-warning", |s| {
-            teletext(s, |s| snow(s, 4));
+        },
+        "-week" => |s| spring_week_with_some_of_everything(s, 2),
+        "-warning" => |s| {
+            snow(s, 4);
             warn(s, true);
-        }),
-        ("teletext-day", |s| {
-            teletext(s, |s| spring_week_with_some_of_everything(s, 3));
+        },
+        "-day" => |s| {
+            spring_week_with_some_of_everything(s, 3);
             open_day(s, 3);
-        }),
-        ("teletext-settings", |s| {
-            teletext(s, |s| rain(s, 2));
+        },
+        "-settings" => |s| {
+            rain(s, 2);
             s.open(Page::Settings);
-        }),
-        ("pixel", |s| pixel(s, |s| spring_week_with_some_of_everything(s, 2))),
-        ("pixel-rain", |s| pixel(s, |s| rain(s, 2))),
-        ("pixel-hour", |s| {
-            pixel(s, |s| rain(s, 2));
+        },
+    },
+    in_light! { "pixel":
+        "" => |s| spring_week_with_some_of_everything(s, 2),
+        "-rain" => |s| rain(s, 2),
+        "-hour" => |s| {
+            rain(s, 2);
             s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR);
-        }),
-        ("pixel-warning", |s| {
-            pixel(s, |s| snow(s, 4));
+        },
+        "-warning" => |s| {
+            snow(s, 4);
             warn(s, true);
-        }),
-        ("pixel-advisory", |s| {
-            pixel(s, |s| rain(s, 2));
+        },
+        "-advisory" => |s| {
+            rain(s, 2);
             warn(s, false);
-        }),
-        ("pixel-alerts", |s| {
-            pixel(s, |s| snow(s, 4));
+        },
+        "-alerts" => |s| {
+            snow(s, 4);
             warn(s, true);
             s.open(Page::Alerts);
-        }),
-        ("pixel-day", |s| {
-            pixel(s, |s| spring_week_with_some_of_everything(s, 3));
+        },
+        "-day" => |s| {
+            spring_week_with_some_of_everything(s, 3);
             open_day(s, 3);
-        }),
-        ("pixel-settings", |s| {
-            pixel(s, |s| rain(s, 2));
+        },
+        "-settings" => |s| {
+            rain(s, 2);
             s.open(Page::Settings);
-        }),
-    ],
+        },
+    },
 ];
 
-pub static SCENES: LazyLock<Vec<NameAndSetup>> =
+pub static SCENES: LazyLock<Vec<Scene>> =
     LazyLock::new(|| [&[SCENES_OF_EVERY_DESIGN], SCENES_OF_ONE_DESIGN].concat().concat());
 
-fn teletext(s: &mut State, weather: fn(&mut State)) {
-    s.settings.design_id = "teletext".into();
-    weather(s);
-}
+pub static NAMES_AND_SET_UPS: LazyLock<Vec<(&str, fn(&mut State))>> =
+    LazyLock::new(|| SCENES.iter().map(|scene| (scene.name, scene.set_up)).collect());
 
 fn in_a_design(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State)) {
     s.settings.design_id = design_id.into();
@@ -519,11 +604,6 @@ fn follow_two_more_cities(s: &mut State) {
     let more = ["Bristol", "Edinburgh"].map(|name| Place { name: name.into(), ..s.settings.places[0].clone() });
     s.settings.places[0].follows_the_phone = true;
     s.settings.places.extend(more);
-}
-
-fn pixel(s: &mut State, weather: fn(&mut State)) {
-    s.settings.design_id = "pixel".into();
-    weather(s);
 }
 
 fn one_sky_all_day(s: &mut State, sky_and_hour: (Sky, i64), temp: f32) {

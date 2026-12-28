@@ -400,9 +400,7 @@ mod tests {
     use rune::{Env, Runtime};
 
     fn aged(age: i64) -> Runtime<State> {
-        let mut state = State::new(None, Settings::default());
-        let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == "rain").unwrap();
-        set(&mut state);
+        let mut state = demo::scene("rain").unwrap().state(Settings::default());
         let key = state.place().unwrap().key();
         let forecast = Rc::make_mut(state.forecasts.get_mut(&key).unwrap());
         (forecast.fetched, forecast.expires) = (state.now - age, None);

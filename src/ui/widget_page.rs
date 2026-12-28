@@ -146,8 +146,7 @@ mod tests {
 
     #[test]
     fn a_preview_only_tells_of_the_failure_of_its_own_city() {
-        let mut state = State::new(None, crate::store::Settings::default());
-        demo::SCENES.iter().find(|(name, _)| *name == "widget").unwrap().1(&mut state);
+        let mut state = demo::scene("widget").unwrap().state(crate::store::Settings::default());
         let (app_place, source) = (state.place().unwrap().clone(), state.settings.source);
         let far = Place { name: "Far".into(), lat: 10.0, ..app_place.clone() };
         let of_far = Choice { spot: Spot::City(far.clone()), level: Some(Level::OffAir), ..Choice::default() };
@@ -161,8 +160,7 @@ mod tests {
 
     #[test]
     fn a_preview_shares_the_forecast_of_the_app() {
-        let mut state = State::new(None, crate::store::Settings::default());
-        demo::SCENES.iter().find(|(name, _)| *name == "widget").unwrap().1(&mut state);
+        let state = demo::scene("widget").unwrap().state(crate::store::Settings::default());
         let widget = widget_as_it_will_look(&state, 4, Choice::default());
         assert!(std::rc::Rc::ptr_eq(widget.forecast.as_ref().unwrap(), state.forecast().unwrap()));
     }

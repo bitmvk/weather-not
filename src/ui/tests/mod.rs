@@ -12,6 +12,7 @@ mod teletext;
 mod units;
 mod what_is_shown;
 
+use super::demo::{Scene, Shows};
 use super::design::DESIGNS;
 use super::*;
 use crate::weather::HOUR;
@@ -28,9 +29,8 @@ fn open_in(design: &str, scene: &str) -> Runtime<State> {
 }
 
 pub fn open_in_a_window(design: &str, scene: &str, size: (f32, f32)) -> Runtime<State> {
-    let mut state = State::new(None, Settings { design_id: design.into(), ..Settings::default() });
-    let (_, set) = demo::SCENES.iter().find(|(name, _)| *name == scene).unwrap();
-    set(&mut state);
+    let scene = demo::scene(scene).unwrap_or_else(|| panic!("no scene is called {scene}"));
+    let state = scene.state(Settings { design_id: design.into(), ..Settings::default() });
     let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
     for font in fonts::FILES {
         rt.add_static_font(font);
@@ -121,12 +121,8 @@ pub fn for_each_at_the_same_time<T: Sync>(all: &[T], check: impl Fn(&T) + Sync) 
 #[test]
 fn every_design_draws_every_scene() {
     for_each_at_the_same_time(DESIGNS, |design| {
-        let is_of_this_one = |scene: &&(&str, _)| scene.0.starts_with(design.id);
-        let scenes_of_this_one = demo::SCENES_OF_ONE_DESIGN.concat().iter().filter(is_of_this_one).copied().collect();
-        for (scene, _) in [demo::SCENES_OF_EVERY_DESIGN.to_vec(), scenes_of_this_one].concat() {
-            if scene.starts_with("map-") {
-                continue;
-            }
+        let is_checked_here = |scene: &&Scene| scene.is_drawn_in(design.id) && scene.shows == Shows::AScreenOfTheApp;
+        for scene in demo::SCENES.iter().filter(is_checked_here).map(|scene| scene.name) {
             let mut rt = open_in(design.id, scene);
             let words = rt.state.desk.script.head.join(" ");
             let s = &rt.state;

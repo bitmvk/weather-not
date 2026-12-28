@@ -139,9 +139,7 @@ fn zones(runtime: &Runtime<Rc<Widget>>, size: &PictureSize) -> Vec<Zone> {
 }
 
 pub fn sample(scene: &str, design_id: &str, choice: Choice) -> Option<Widget> {
-    let mut state = super::app::State::new(None, crate::store::Settings::default());
-    let (_, set) = super::demo::SCENES.iter().find(|(name, _)| *name == scene)?;
-    set(&mut state);
+    let mut state = super::demo::scene(scene)?.state(crate::store::Settings::default());
     let hand_the_scene_is_made_for = state.desk.hand;
     if let Some(level) = choice.level {
         state.desk.write(level, None);
