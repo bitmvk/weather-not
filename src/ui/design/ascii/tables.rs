@@ -3,6 +3,7 @@ use super::paper::{Column, Inks, Paper, Row};
 use super::roll::Roll;
 use super::vignettes::{COLUMNS_OF_A_SKY, Vignette};
 use crate::report::{Detail, NextTwoHours, Report};
+use crate::ui::design::cells::{self, Cell, fit, side_by_side};
 use crate::ui::design::row_that_opens_a_day;
 use crate::ui::design::wrapping::{after_a_comma, wrap};
 use crate::units::{Celsius, Extent};
@@ -19,35 +20,52 @@ pub fn title(roll: &mut Roll, paper: Paper, words: &str) {
     roll.print(block);
 }
 
-struct ColumnsOfAWeek {
-    is_stacked: bool,
-    sky: Column,
-    rain_ends: Column,
-    low_ends: Column,
-    bar: [Column; 2],
-    end: Column,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PartOfARow {
+    Name,
+    Sky,
+    Fact,
+    Low,
+    Bar,
+    High,
+}
+
+enum ColumnsOfAWeek {
+    InALine { sky: Column, rain_ends: Column, low_ends: Column, bar: [Column; 2] },
+    Stacked { sky: Column },
 }
 
 impl ColumnsOfAWeek {
     fn new(paper: &Paper, [name, rain, low, high]: [usize; 4]) -> ColumnsOfAWeek {
         const NARROWEST_BAR: usize = 5;
-        let sky = paper.first + name + 1;
-        let rain_ends = sky + COLUMNS_OF_A_SKY + 1 + rain.max(COLUMNS_OF_THE_STROKES);
-        let low_ends = rain_ends + 1 + low;
-        let end_of_the_bar = paper.end.saturating_sub(high + 1);
-        let is_stacked = end_of_the_bar < low_ends + 1 + NARROWEST_BAR;
-        ColumnsOfAWeek {
-            is_stacked,
-            sky,
-            rain_ends,
-            low_ends,
-            bar: [low_ends + 1, end_of_the_bar.max(low_ends + 2)],
-            end: paper.end,
+        const SPACE: usize = 1;
+        let line = [
+            (PartOfARow::Name, Cell::of(name)),
+            (PartOfARow::Sky, Cell::of(COLUMNS_OF_A_SKY).after_a_gap(SPACE)),
+            (PartOfARow::Fact, Cell::of(rain.max(COLUMNS_OF_THE_STROKES)).after_a_gap(SPACE)),
+            (PartOfARow::Low, Cell::of(low).after_a_gap(SPACE)),
+            (PartOfARow::Bar, Cell::of(NARROWEST_BAR).after_a_gap(SPACE).taking_the_room_left()),
+            (PartOfARow::High, Cell::of(high).after_a_gap(SPACE)),
+        ];
+        let placed = side_by_side(&line, [paper.first, paper.end]);
+        let across = |part| cells::across(&placed, part).expect("a place for every part of the row");
+        let [sky, _] = across(PartOfARow::Sky);
+        match fit(&line, paper.inside()) {
+            true => ColumnsOfAWeek::InALine {
+                sky,
+                rain_ends: across(PartOfARow::Fact)[1],
+                low_ends: across(PartOfARow::Low)[1],
+                bar: across(PartOfARow::Bar),
+            },
+            false => ColumnsOfAWeek::Stacked { sky },
         }
     }
 
     fn rows_of_a_day(&self) -> usize {
-        if self.is_stacked { 4 } else { ROWS_OF_A_DAY }
+        match self {
+            ColumnsOfAWeek::InALine { .. } => ROWS_OF_A_DAY,
+            ColumnsOfAWeek::Stacked { .. } => ROWS_OF_A_DAY + 1,
+        }
     }
 }
 
@@ -59,22 +77,25 @@ pub fn week(roll: &mut Roll, paper: Paper, report: &Report) {
     };
     let words: Vec<_> = report.days.iter().enumerate().map(words).collect();
     let widest = [0, 1, 2, 3].map(|column| words.iter().map(|words| count(&words[column])).max().unwrap_or(0));
-    let c = ColumnsOfAWeek::new(&paper, widest);
+    let columns = ColumnsOfAWeek::new(&paper, widest);
     let Inks { black, blue, .. } = paper.inks;
     for (i, (day, [name, rain, low, high])) in report.days.iter().zip(&words).enumerate() {
-        let mut block = Block::new(paper, c.rows_of_a_day());
+        let mut block = Block::new(paper, columns.rows_of_a_day());
         block.say([paper.first, 0], name, black);
-        block.say_up_to([c.end, 0], high, black);
-        block.draw_vignette(block.sign_at([c.sky, 0]), &Vignette::sky(day.sky, false, paper.inks));
-        if c.is_stacked {
-            block.say([paper.first, 2], format!("Low {low}"), black);
-            block.say_up_to([c.end, 2], rain, blue);
-        } else {
-            let strokes = [c.rain_ends - COLUMNS_OF_THE_STROKES, 1];
-            block.say_up_to([c.rain_ends, 0], rain, blue);
-            block.draw_strokes_of_rain(strokes, day.chance.unwrap_or(0.0));
-            block.say_up_to([c.low_ends, 0], low, black);
-            bar_from_to(&mut block, 0, c.bar, [day.low, day.high], temps);
+        block.say_up_to([paper.end, 0], high, black);
+        let (ColumnsOfAWeek::InALine { sky, .. } | ColumnsOfAWeek::Stacked { sky }) = columns;
+        block.draw_vignette(block.sign_at([sky, 0]), &Vignette::sky(day.sky, false, paper.inks));
+        match columns {
+            ColumnsOfAWeek::InALine { rain_ends, low_ends, bar, .. } => {
+                block.say_up_to([rain_ends, 0], rain, blue);
+                block.draw_strokes_of_rain([rain_ends - COLUMNS_OF_THE_STROKES, 1], day.chance.unwrap_or(0.0));
+                block.say_up_to([low_ends, 0], low, black);
+                bar_from_to(&mut block, 0, bar, [day.low, day.high], temps);
+            }
+            ColumnsOfAWeek::Stacked { .. } => {
+                block.say([paper.first, 2], format!("Low {low}"), black);
+                block.say_up_to([paper.end, 2], rain, blue);
+            }
         }
         roll.print_with(block, |view| row_that_opens_a_day(report, i).child(view));
     }
@@ -180,9 +201,12 @@ mod tests {
     }
 
     fn pinned(width: f32, times: f32) -> Pinned {
-        let ColumnsOfAWeek { is_stacked, sky, rain_ends, low_ends, bar, .. } =
-            ColumnsOfAWeek::new(&paper(width, times), [3, 4, 4, 4]);
-        if is_stacked { Pinned::Stacked { sky } } else { Pinned::InALine { sky, rain_ends, low_ends, bar } }
+        match ColumnsOfAWeek::new(&paper(width, times), [3, 4, 4, 4]) {
+            ColumnsOfAWeek::InALine { sky, rain_ends, low_ends, bar } => {
+                Pinned::InALine { sky, rain_ends, low_ends, bar }
+            }
+            ColumnsOfAWeek::Stacked { sky } => Pinned::Stacked { sky },
+        }
     }
 
     #[test]
