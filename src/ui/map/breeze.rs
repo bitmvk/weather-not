@@ -154,8 +154,8 @@ struct Screen {
 
 impl Screen {
     fn on_page(camera: &Camera) -> Screen {
-        let ([dx, dy], scale) = (camera.offset.get(), camera.scale.get());
-        Screen { corner: [-dx / scale, -dy / scale], size: camera.size.map(|v| v / scale), scale }
+        let scale = camera.scale.get();
+        Screen { corner: camera.on_page_from_screen([0.0; 2]), size: camera.size.map(|v| v / scale), scale }
     }
 }
 
@@ -263,7 +263,7 @@ impl Breeze {
 
     pub fn stand(&mut self, camera: &Camera, reach: [f32; 2], winds: &Winds) {
         const WIDER_AS_NONE_IS_FADING: f64 = 1.35;
-        let (view, size) = (camera.base, camera.size);
+        let view = camera.base;
         let pace = pace(view.zoom);
         let apart = f64::from(POINTS_BETWEEN_DROPS) * WIDER_AS_NONE_IS_FADING;
         let squares_of_the_ground = |i: usize| {
@@ -274,10 +274,9 @@ impl Breeze {
         for row in squares_of_the_ground(1) {
             for column in squares_of_the_ground(0) {
                 let mut random = Random::of_square(row, column);
-                let on_ground =
-                    [column, row].map(|square| (square as f64 + f64::from(random.next_between_0_and_1())) * apart);
-                let mut at: [f32; 2] =
-                    std::array::from_fn(|i| (on_ground[i] - view.center[i] * view.zoom) as f32 + size[i] / 2.0);
+                let on_ground = [column, row]
+                    .map(|square| (square as f64 + f64::from(random.next_between_0_and_1())) * apart / view.zoom);
+                let mut at = camera.place_of_this_copy_on_page(on_ground);
                 let Some([right, down]) = winds.at(camera.point_on_page(at)) else { continue };
                 let tail_from_the_drop = std::array::from_fn(|i| {
                     if let Some(wind) = winds.at(camera.point_on_page(at)).filter(|_| i > 0) {

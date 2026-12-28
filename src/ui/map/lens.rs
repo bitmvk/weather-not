@@ -39,24 +39,6 @@ impl Pattern {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Place {
-    corner: [f32; 2],
-    size: [f32; 2],
-}
-
-impl Place {
-    fn on_the_screen(camera: &Camera, canvas: &Canvas) -> Place {
-        let nearest = canvas.copy_nearest_to(camera.view.center[0]);
-        let (edges, screen) = (nearest.edges(), camera.screen().edges());
-        let points = |widths_of_the_world: f64| (widths_of_the_world * camera.view.zoom) as f32;
-        Place {
-            corner: [edges.left - screen.left, edges.top - screen.top].map(points),
-            size: [edges.right - edges.left, edges.bottom - edges.top].map(points),
-        }
-    }
-}
-
 pub fn source(style: Style) -> &'static Source {
     style.lens().map_or(&A_PICTURE_AS_IT_IS, |lens| lens.source)
 }
@@ -68,8 +50,9 @@ pub struct PartsOfTheNextWeather {
 
 pub fn parameters(style: Style, camera: &Camera, weather: &Canvas, next: PartsOfTheNextWeather) -> Parameters {
     let pattern = Pattern::under(camera);
-    let weather = Place::on_the_screen(camera, weather);
-    let world = Place::on_the_screen(camera, &ATLAS_CANVAS);
+    let on_the_screen =
+        |canvas: &Canvas| camera.edges_on_screen(&canvas.copy_nearest_to(camera.view.center[0]).edges());
+    let (weather, world) = (on_the_screen(weather), on_the_screen(&ATLAS_CANVAS));
     let streets = ZOOMS_WHERE_THE_STREETS_OF_A_DESIGN_APPEAR;
     let parameters = Parameters::default()
         .with("ZOOM", &[camera.view.zoom as f32])

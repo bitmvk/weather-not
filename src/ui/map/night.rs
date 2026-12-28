@@ -44,26 +44,26 @@ impl Night {
 }
 
 fn shape(time: UnixSeconds, camera: &Camera, style: Style) -> Shape {
-    let (base, scale, offset) = (camera.base, camera.scale.get(), camera.offset.get());
-    let [left, top] = [0, 1].map(|i| (-ROOM_AROUND_THE_SCREEN - offset[i]) / scale);
-    let [right, bottom] = [0, 1].map(|i| (camera.size[i] + ROOM_AROUND_THE_SCREEN - offset[i]) / scale);
-    let on_page = |i: usize, v: f64| ((v - base.center[i]) * base.zoom) as f32 + camera.size[i] / 2.0;
+    let scale = camera.scale.get();
+    let [left, top] = camera.on_page_from_screen([-ROOM_AROUND_THE_SCREEN; 2]);
+    let [right, bottom] = camera.on_page_from_screen(camera.size.map(|v| v + ROOM_AROUND_THE_SCREEN));
+    let down_the_page = |y: f64| camera.place_of_this_copy_on_page([0.0, y])[1];
 
     let steps = (camera.view.zoom / 8.0).clamp(90.0, 1440.0) as usize;
     let Dusk { line_from_west_to_east, is_night_to_the_north } = Dusk::new(&Sun::at(time), steps);
-    let end_of_the_night = if is_night_to_the_north { on_page(1, 0.0).max(top) } else { on_page(1, 1.0).min(bottom) };
+    let end_of_the_night =
+        if is_night_to_the_north { down_the_page(0.0).max(top) } else { down_the_page(1.0).min(bottom) };
     let held = |y: f32| if is_night_to_the_north { y.max(end_of_the_night) } else { y.min(end_of_the_night) };
 
     let mut shade = Vec::new();
     let mut glow: [Vec<[f32; 2]>; GLOW_STEPS] = Default::default();
     let mut line = Vec::new();
-    let turn_at = |x: f32| {
-        let in_the_world = base.center[0] + f64::from(x - camera.size[0] / 2.0) / base.zoom;
-        (in_the_world - line_from_west_to_east[0][0]).floor() as i64
-    };
+    let turn_at = |x: f32| (camera.point_on_page([x, 0.0])[0] - line_from_west_to_east[0][0]).floor() as i64;
     for turn in turn_at(left)..=turn_at(right) {
-        let points: Vec<[f32; 2]> =
-            line_from_west_to_east.iter().map(|at| [on_page(0, at[0] + turn as f64), on_page(1, at[1])]).collect();
+        let points: Vec<[f32; 2]> = line_from_west_to_east
+            .iter()
+            .map(|at| camera.place_of_this_copy_on_page([at[0] + turn as f64, at[1]]))
+            .collect();
         let towards_the_day = |i: usize| {
             let (a, b) = (points[i.saturating_sub(1)], points[(i + 1).min(points.len() - 1)]);
             let ([x, y], long) = ([b[0] - a[0], b[1] - a[1]], (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-6));

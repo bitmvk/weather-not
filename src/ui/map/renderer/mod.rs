@@ -3,6 +3,7 @@ mod sight;
 
 use crate::map::{PaintedGround, Texels};
 use crate::ui::app::State;
+use crate::ui::map::camera::Place;
 use crate::ui::map::stills::Between;
 use crate::ui::shader::MOST_PARAMETERS;
 use pipelines::{BYTES_OF_A_SLOT, Pipelines, Recipe, Work};
@@ -290,9 +291,9 @@ impl Engine {
             targets: vec![FORMAT_OF_TEXELS; TEXTURES_OF_A_SQUARE as usize],
             reads: self.layout_of_a_square.clone(),
         })?;
-        let floats = prints
-            .iter()
-            .flat_map(|PlacedPrint { corner, size, opacity, .. }| [corner[0], corner[1], size[0], size[1], *opacity]);
+        let floats = prints.iter().flat_map(|PlacedPrint { place: Place { corner, size }, opacity, .. }| {
+            [corner[0], corner[1], size[0], size[1], *opacity]
+        });
         let floats = self.floats_of_the_squares.with(frame, BufferUsages::VERTEX, floats);
         let textures_from_the_lowest = prints.iter().map(|placed| self.textures_of(frame, &placed.print)).collect();
         Some(Squares { quads: Quads { pipeline, floats }, textures_from_the_lowest })

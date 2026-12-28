@@ -2,7 +2,7 @@ use crate::map::{PaintedGround, Texels};
 use crate::ui::map::Map;
 use crate::ui::map::board::nearest_zoom_that_is_drawn;
 use crate::ui::map::breeze::Streak;
-use crate::ui::map::camera::Camera;
+use crate::ui::map::camera::Place;
 use crate::ui::map::lens::{self, PartsOfTheNextWeather};
 use crate::ui::map::painter::{ATLAS_CANVAS, Print};
 use crate::ui::map::stills::Between;
@@ -15,8 +15,7 @@ const ALL_THERE: f32 = 1.0;
 #[derive(PartialEq)]
 pub struct PlacedPrint {
     pub print: PaintedGround,
-    pub corner: [f32; 2],
-    pub size: [f32; 2],
+    pub place: Place,
     pub opacity: f32,
 }
 
@@ -97,12 +96,10 @@ fn prints_on_the_screen(Map { camera, picture, atlas, .. }: &Map) -> Vec<PlacedP
     let world = atlas.board.find(ATLAS_CANVAS.view).filter(|_| !seen.cover_all_of_the_place);
     let mut prints = Vec::new();
     for square in world.into_iter().chain(seen.squares) {
-        for place in square.copies_within(&screen) {
-            let [corner, opposite] =
-                [[place.left, place.top], [place.right, place.bottom]].map(|at| on_screen(camera, at));
+        for copy in square.copies_within(&screen) {
+            let place = camera.edges_on_screen(&copy);
             let mut put_up = |print: &PaintedGround, opacity: f32| {
-                let size = std::array::from_fn(|i| opposite[i] - corner[i]);
-                prints.push(PlacedPrint { print: print.clone(), corner, size, opacity });
+                prints.push(PlacedPrint { print: print.clone(), place, opacity });
             };
             if let Some(before) = &square.print_from_before {
                 put_up(before, ALL_THERE);
@@ -111,9 +108,4 @@ fn prints_on_the_screen(Map { camera, picture, atlas, .. }: &Map) -> Vec<PlacedP
         }
     }
     prints
-}
-
-fn on_screen(camera: &Camera, at: [f64; 2]) -> [f32; 2] {
-    let from_the_middle = |i: usize| ((at[i] - camera.view.center[i]) * camera.view.zoom) as f32;
-    std::array::from_fn(|i| from_the_middle(i) + camera.size[i] / 2.0)
 }
