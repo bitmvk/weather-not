@@ -52,7 +52,7 @@ impl Look {
         quiet: rgb(0x4A4A4A),
         ground: NEARLY_WHITE,
         lit: rgb(0x232325),
-        likely: rgb(0x9A9B9F),
+        likely: rgb(0xB6B7BC),
         unlit: rgb(0xDADBDE),
     };
 
@@ -177,6 +177,17 @@ mod tests {
             for (ink, ground) in on_flaps.chain([on_the_frame]) {
                 let contrast = ink.contrast(ground);
                 assert!(contrast >= LEAST, "{:?}: {ink:?} on {ground:?} has {contrast}", colours.flaps);
+            }
+        }
+    }
+
+    #[test]
+    fn the_temperature_is_lighter_or_darker_than_the_likely_range_around_it() {
+        const LEAST: f32 = 1.35;
+        for Colours { usual, picked, .. } in [&BLACK_BOARD, &WHITE_BOARD] {
+            for look in [*usual, *picked] {
+                let [unlit, likely, signal] = [Bar::Unlit, Bar::Likely, Bar::Signal].map(|bar| bar.paint(look));
+                assert!(signal.contrast(likely) >= LEAST && likely.contrast(unlit) >= LEAST, "{look:?}");
             }
         }
     }
