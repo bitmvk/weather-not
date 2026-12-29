@@ -27,9 +27,9 @@ fn printed(at: vec2<i32>) -> vec3<f32> {
 }
 
 fn between_dots(at: vec2<f32>) -> vec3<f32> {
-    let from = at - 0.5;
-    let first = vec2<i32>(floor(from));
-    let part = fract(from);
+    let in_dots = at - 0.5;
+    let first = vec2<i32>(floor(in_dots));
+    let part = fract(in_dots);
     let above = mix(printed(first), printed(first + vec2<i32>(1, 0)), part.x);
     let below = mix(printed(first + vec2<i32>(0, 1)), printed(first + vec2<i32>(1, 1)), part.x);
     return mix(above, below, part.y);
@@ -75,8 +75,8 @@ fn streak(p: vec2<f32>) -> f32 {
 
 fn bank(p: vec2<f32>, middle: vec2<f32>, half: vec2<f32>) -> f32 {
     const BETWEEN: f32 = 4.2;
-    let from = (p - middle) / half;
-    let within = 1.0 - dot(from, from);
+    let off_the_middle = (p - middle) / half;
+    let within = 1.0 - dot(off_the_middle, off_the_middle);
     let ragged = 0.9 * hills_of_chance(vec2<f32>((p.x - middle.x) / 17.0, floor((p.y - middle.y) / BETWEEN + 0.5) * 3.7) + 40.0);
     let half_thick = 0.5 * BETWEEN * clamp(1.8 * (within - ragged) + 0.62, 0.0, 0.84);
     let by_hand = 0.8 * sin((p.x - middle.x) / 19.0);
@@ -134,12 +134,12 @@ fn leaf(p: vec2<f32>) -> vec2<f32> {
         let t = moment() * (0.16 + 0.10 * own.x) + own.y * 7.0;
         let at = vec2<f32>(fract(t) * 420.0 - 38.0, 175.0 + 210.0 * own.x + 26.0 * sin(t * 5.0 + 6.0 * own.y) - 40.0 * fract(t));
         let turn = moment() * (1.2 + own.y) + 6.0 * own.x;
-        let from = mat2x2<f32>(cos(turn), -sin(turn), sin(turn), cos(turn)) * (p - at);
+        let on_the_leaf = mat2x2<f32>(cos(turn), -sin(turn), sin(turn), cos(turn)) * (p - at);
         let size = 3.4 + 3.6 * own.y;
         let width = size * 0.46 * (0.35 + 0.65 * abs(cos(turn * 0.7)));
-        let inside = width * (1.0 - from.x * from.x / (size * size)) - abs(from.y);
+        let inside = width * (1.0 - on_the_leaf.x * on_the_leaf.x / (size * size)) - abs(on_the_leaf.y);
         paper = max(paper, covered(inside * 0.8));
-        vein = max(vein, covered(0.35 - abs(from.y)) * covered(inside * 0.8));
+        vein = max(vein, covered(0.35 - abs(on_the_leaf.y)) * covered(inside * 0.8));
     }
     return vec2<f32>(paper, vein);
 }

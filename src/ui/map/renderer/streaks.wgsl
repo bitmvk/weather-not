@@ -44,8 +44,8 @@ fn corner_of_a_streak(@builtin(vertex_index) i: u32, streak: Streak) -> Pixel {
     );
 }
 
-fn part_of_a_pixel_within(from: f32, to: f32, middle_of_the_pixel: f32) -> f32 {
-    return max(min(middle_of_the_pixel + HALF_A_PIXEL, to) - max(middle_of_the_pixel - HALF_A_PIXEL, from), 0.0);
+fn part_of_a_pixel_within(start: f32, end: f32, middle_of_the_pixel: f32) -> f32 {
+    return max(min(middle_of_the_pixel + HALF_A_PIXEL, end) - max(middle_of_the_pixel - HALF_A_PIXEL, start), 0.0);
 }
 
 @fragment

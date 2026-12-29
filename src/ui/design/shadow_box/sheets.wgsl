@@ -48,10 +48,10 @@ fn from_the_tear(sheet: i32, straight: vec2<f32>) -> f32 {
     for (var i = 1; i < CORNERS; i++) {
         let corner = vec2<f32>(number(sheet, 2 + 2 * i) - 180.0, number(sheet, 3 + 2 * i));
         let along = corner - before;
-        let from = p - before;
-        let share = clamp(dot(from, along) / dot(along, along), 0.0, 1.0);
+        let past_the_corner = p - before;
+        let share = clamp(dot(past_the_corner, along) / dot(along, along), 0.0, 1.0);
         let half_wide = mix(HALF_AT_THE_TOP, HALF_AT_THE_FOOT, (f32(i - 1) + share) / f32(CORNERS - 1));
-        nearest = min(nearest, distance(from, along * share) - half_wide);
+        nearest = min(nearest, distance(past_the_corner, along * share) - half_wide);
         before = corner;
     }
     return nearest;

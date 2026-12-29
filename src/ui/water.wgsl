@@ -3,9 +3,9 @@ fn level(x: f32) -> f32 {
     let at = clamp(x, 0.0, 1.0) * last;
     let i = floor(at);
     let f = at - i;
-    let from = rune_param(LEVELS + u32(i));
-    let to = rune_param(LEVELS + u32(min(i + 1.0, last)));
-    return mix(from, to, f * f * (3.0 - 2.0 * f));
+    let level_before = rune_param(LEVELS + u32(i));
+    let level_after = rune_param(LEVELS + u32(min(i + 1.0, last)));
+    return mix(level_before, level_after, f * f * (3.0 - 2.0 * f));
 }
 
 @fragment

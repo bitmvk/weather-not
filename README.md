@@ -46,7 +46,7 @@ The app is written in Rust with [Rune](https://github.com/anomalyco/rune), a GPU
 
 ```sh
 rustup target add aarch64-linux-android
-cargo install --git https://github.com/anomalyco/rune --rev 69838344718e28d85cd114b9b295ff3e97c401f1 rune-cli
+cargo install --git https://github.com/anomalyco/rune --rev 68dca8696627c4f45630ce996de2223a16281294 rune-cli
 python3 tools/release.py dist
 ```
 

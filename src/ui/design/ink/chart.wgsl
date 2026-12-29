@@ -12,8 +12,8 @@ fn stroke_of_rain(p: vec2<f32>, share: f32) -> f32 {
     return falls * covered(0.55 - abs(across - middle)) * covered(along) * covered(long - along);
 }
 
-fn within(x: f32, from: u32) -> f32 {
-    return min(x - rune_param(from), rune_param(from + 1u) - x);
+fn within(x: f32, first_edge: u32) -> f32 {
+    return min(x - rune_param(first_edge), rune_param(first_edge + 1u) - x);
 }
 
 fn is_clear_of_the_words(x: f32, in_the_row: f32) -> f32 {
