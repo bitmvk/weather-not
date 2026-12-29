@@ -448,6 +448,7 @@ const SCENES_OF_ONE_DESIGN: &[&[Scene]] = &[
     live_maps!("split-flap" in_light_and_dark),
     live_maps!("ink" in_light_and_dark),
     live_maps!("shadow-box" in_light_and_dark),
+    scenes_of_a_design!("classic" in_light_and_dark),
     scenes_of_a_design!("material" in_light_and_dark),
     in_light_and_dark! { "material":
         "-green" => |s| clear_with_colors_from(s, 0x3E7D32),

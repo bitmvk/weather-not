@@ -1,4 +1,4 @@
-use super::palette::{Mood, Rgb, WATER};
+use super::palette::{Mood, Paper, Rgb, WATER, rgb};
 use super::shader::{Parameters, Source};
 use crate::barry::Scene;
 use crate::place::Place;
@@ -12,8 +12,21 @@ use rune::{Color, El, Live, el};
 pub struct Look {
     pub mood: Mood,
     pub sky: Rgb,
+    pub ink: Rgb,
+    pub drops: Drops,
     pub sun: SunHeight,
     pub effects: Effects,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drops {
+    pub streaks: Rgb,
+    pub pool: Rgb,
+}
+
+impl Drops {
+    const PALE: Drops = Drops { streaks: Rgb([0.84, 0.92, 0.97]), pool: WATER };
+    const DEEP: Drops = Drops { streaks: rgb(0x35597A), pool: rgb(0x3E8BC6) };
 }
 
 pub struct SoftSky<'a> {
@@ -91,7 +104,25 @@ impl Look {
             (Scene::Snow | Scene::Ice, _) => Mood::Snow,
             (_, mood) => mood,
         };
-        Look { mood, sky: mood.sky(sun), sun, effects: Effects::of(now, scene, mood, sun) }
+        Look::over_dark_paper(mood, sun, Effects::of(now, scene, mood, sun))
+    }
+
+    fn over_dark_paper(mood: Mood, sun: SunHeight, effects: Effects) -> Look {
+        let sky = mood.sky(sun, Paper::Dark);
+        Look { mood, sky, ink: mood.ink(sky), drops: Drops::PALE, sun, effects }
+    }
+
+    pub fn over(self, paper: Paper) -> Look {
+        match paper {
+            Paper::Dark => Look::over_dark_paper(self.mood, self.sun, self.effects),
+            Paper::Light => {
+                let sky = self.mood.sky(self.sun, Paper::Light);
+                let ink = self.mood.ink_for_small_words(sky);
+                let is_a_light_sky = ink.contrast(rgb(0)) < sky.contrast(rgb(0));
+                let drops = if is_a_light_sky { Drops::DEEP } else { Drops::PALE };
+                Look { sky, ink, drops, ..self }
+            }
+        }
     }
 
     pub fn sample(scene: Scene) -> Look {
@@ -117,15 +148,11 @@ impl Look {
     #[cfg(test)]
     pub fn sample_under(scene: Scene, sun: SunHeight) -> Look {
         let Look { mood, effects, .. } = Look::sample(scene);
-        Look { mood, sky: mood.sky(sun), sun, effects }
+        Look::over_dark_paper(mood, sun, effects)
     }
 
     pub fn has_the_moon_out(&self) -> bool {
         self.effects.stars > 0.0 || (self.sun.is_down() && matches!(self.mood, Mood::Clear | Mood::Hot))
-    }
-
-    pub fn ink(&self) -> Rgb {
-        self.mood.ink(self.sky)
     }
 
     pub fn wrong_guess_that_barry_crosses_out(&self) -> &'static str {
@@ -168,6 +195,7 @@ impl Look {
             .with("MOON", &[one_if(self.has_the_moon_out())])
             .with("CLOUD", &[effects.cloud])
             .with("RAIN", &[effects.rain])
+            .with("RAIN_INK", &self.drops.streaks.0)
             .with("SNOW", &[effects.snow])
             .with("FOG", &[effects.fog])
             .with("WIND", &[effects.wind])
@@ -205,7 +233,7 @@ fn ground(color_at: impl Fn(ZeroToOne) -> [Rgb; 2], runs_to_the_right: bool) -> 
     el().fill(until_the_shader_is_ready.into()).shader(shader)
 }
 
-pub fn water(millimetres_per_hour_by_quarter: &[f32], size: [f32; 2], is_moving: bool) -> El {
+pub fn water(millimetres_per_hour_by_quarter: &[f32], color: Rgb, size: [f32; 2], is_moving: bool) -> El {
     static SOURCE: Source = Source::new(include_str!("water.wgsl"), &[]);
     const LEVELS_FROM_NOW_TO_TWO_HOURS_AHEAD: usize = 9;
     const DRY_BELOW: f32 = 0.1;
@@ -220,7 +248,7 @@ pub fn water(millimetres_per_hour_by_quarter: &[f32], size: [f32; 2], is_moving:
     let shader = Parameters::default()
         .with("LEVELS", &levels)
         .with("LAST_LEVEL", &[last as f32])
-        .with("COLOR", &WATER.0)
+        .with("COLOR", &color.0)
         .of(&SOURCE);
     let shader = if is_moving { shader.with_clock() } else { shader };
     let almost_nothing_until_the_shader_is_ready = Color::WHITE.alpha(0.01);

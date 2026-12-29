@@ -1,5 +1,6 @@
 mod ad;
 mod bubble;
+mod colours;
 mod day;
 mod home;
 mod map;
@@ -11,10 +12,12 @@ mod widget_graph;
 mod widget_ribbon;
 
 use super::{Design, Seconds};
+use crate::barry::Scene;
 use crate::ui::app::State;
 use crate::ui::bar;
-use crate::ui::palette::{WHITE, rgb};
+use crate::ui::palette::{Paper, WHITE, rgb};
 use crate::ui::parts::{Icon, family};
+use crate::ui::sky::Look;
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
 use marks::Marks;
 use rune::Tx;
@@ -42,14 +45,19 @@ pub const DESIGN: Design = Design {
 };
 
 fn theme(s: &State) -> Theme {
-    let mood = s.weather_in_sight().sky().mood;
-    let page = rgb(0x1B2738);
+    let paper = Paper::of(&s.appearance_on_screen());
+    let foot = s.weather_in_sight().sky().mood.foot(paper);
+    let ink = paper.ink();
+    let (page, bar_and_cities, panel_over_the_map) = match paper {
+        Paper::Light => (rgb(0xF3F7FA), foot.mix(WHITE, 0.6), WHITE),
+        Paper::Dark => (rgb(0x1B2738), foot.mix(WHITE, 0.1), rgb(0x2B3C55)),
+    };
     Theme {
         page,
-        bar_and_cities: mood.foot().mix(WHITE, 0.1),
-        panel_over_the_map: rgb(0x2B3C55),
-        ink: WHITE,
-        picked: WHITE,
+        bar_and_cities,
+        panel_over_the_map,
+        ink,
+        picked: ink,
         ink_on_picked: page,
         font: family::PRINT,
         titles: Titles {
@@ -73,6 +81,14 @@ fn theme(s: &State) -> Theme {
         brush: None,
         colours_instead_of_shades: None,
     }
+}
+
+fn sky_without_weather(paper: Paper) -> Look {
+    Look::sample(match paper {
+        Paper::Light => Scene::Sunny,
+        Paper::Dark => Scene::Night,
+    })
+    .over(paper)
 }
 
 #[derive(Default)]

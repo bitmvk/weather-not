@@ -1,5 +1,6 @@
+use crate::appearance::Appearance;
 use crate::interpolation::lerp;
-use crate::units::Celsius;
+use crate::units::{Celsius, ZeroToOne};
 use crate::weather::sun::SunHeight;
 use crate::weather::{Hour, Sky};
 use rune::Color;
@@ -15,6 +16,26 @@ pub const fn rgb(hex: u32) -> Rgb {
 
 pub const WHITE: Rgb = rgb(0xFFFFFF);
 pub const WATER: Rgb = rgb(0xCFEAFF);
+pub const LEAST_CONTRAST_OF_WORDS: f32 = 4.5;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Paper {
+    Light,
+    Dark,
+}
+
+impl Paper {
+    pub fn of(appearance: &Appearance) -> Paper {
+        if appearance.is_dark { Paper::Dark } else { Paper::Light }
+    }
+
+    pub fn ink(self) -> Rgb {
+        match self {
+            Paper::Light => rgb(0x1B2F43),
+            Paper::Dark => WHITE,
+        }
+    }
+}
 
 impl Rgb {
     pub fn mix(self, other: Rgb, t: f32) -> Rgb {
@@ -60,6 +81,13 @@ impl Rgb {
     pub fn from_linear(light: [f32; 3]) -> Rgb {
         let encoded = |v: f32| if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
         Rgb(light.map(|v| encoded(v.clamp(0.0, 1.0))))
+    }
+
+    pub fn as_faint_as_readable_on(self, ground: Rgb, wanted: ZeroToOne) -> Color {
+        const STEPS: i32 = 20;
+        let is_readable = |alpha: &f32| ground.mix(self, *alpha).contrast(ground) >= LEAST_CONTRAST_OF_WORDS;
+        let stronger = (0..=STEPS).map(|step| lerp(wanted, 1.0, step as f32 / STEPS as f32));
+        self.alpha(stronger.into_iter().find(is_readable).unwrap_or(1.0))
     }
 
     pub fn contrast(self, other: Rgb) -> f32 {
@@ -122,6 +150,21 @@ impl From<Rgb> for Color {
     }
 }
 
+pub fn heat_on_light_paper(temperature: Celsius) -> Rgb {
+    const STOPS: [(f32, Rgb); 9] = [
+        (-15.0, rgb(0x6E56D9)),
+        (-6.0, rgb(0x3A68DC)),
+        (2.0, rgb(0x1478B8)),
+        (10.0, rgb(0x0F8272)),
+        (17.0, rgb(0x647C17)),
+        (23.0, rgb(0xA66B00)),
+        (29.0, rgb(0xC65612)),
+        (36.0, rgb(0xCB3A2A)),
+        (43.0, rgb(0xB32258)),
+    ];
+    mix_between_stops(&STOPS, temperature)
+}
+
 pub fn heat(temperature: Celsius) -> Rgb {
     const STOPS: [(f32, Rgb); 9] = [
         (-15.0, rgb(0xB9A8FF)),
@@ -155,11 +198,20 @@ struct Ramp {
     high_sun: u32,
     headline_inks: (u32, u32),
     ground_below_the_hours: u32,
-    temperature_bars: u32,
+    sun_on_the_ground: u32,
+    over_light_paper: OverLightPaper,
+}
+
+struct OverLightPaper {
+    low_sun: (u32, u32),
+    high_sun: u32,
+    ground_below_the_hours: u32,
 }
 
 const HOT_FROM: Celsius = 27.0;
 const LEAST_CONTRAST_OF_WHITE_WORDS: f32 = 5.5;
+const LEAST_CONTRAST_OF_WORDS_THAT_ARE_THINNED_ON_LIGHT_PAPER: f32 = 9.3;
+const MOONLIGHT_ON_LIGHT_PAPER: Rgb = rgb(0xA3B4EC);
 
 impl Mood {
     pub fn of(hour: &Hour) -> Mood {
@@ -183,7 +235,12 @@ impl Mood {
                 high_sun: 0x5E9CCB,
                 headline_inks: (0xE9F2FB, 0x15304A),
                 ground_below_the_hours: 0x1D3654,
-                temperature_bars: 0xFFD98F,
+                sun_on_the_ground: 0xFFD98F,
+                over_light_paper: OverLightPaper {
+                    low_sun: (0x9CC6E0, 0xEBB98A),
+                    high_sun: 0x78B4E0,
+                    ground_below_the_hours: 0xEAF3FA,
+                },
             },
             Mood::Hot => Ramp {
                 night: 0x1C2350,
@@ -193,7 +250,12 @@ impl Mood {
                 high_sun: 0xE3B27C,
                 headline_inks: (0xFFE6CC, 0x63291F),
                 ground_below_the_hours: 0x4B2A3C,
-                temperature_bars: 0xF3BD85,
+                sun_on_the_ground: 0xF3BD85,
+                over_light_paper: OverLightPaper {
+                    low_sun: (0xEBCBA3, 0xF0BA84),
+                    high_sun: 0xF0C592,
+                    ground_below_the_hours: 0xFCF1E4,
+                },
             },
             Mood::Grey => Ramp {
                 night: 0x141F42,
@@ -203,7 +265,12 @@ impl Mood {
                 high_sun: 0x546D7E,
                 headline_inks: (0xDBE8EE, 0x1D2C38),
                 ground_below_the_hours: 0x26394A,
-                temperature_bars: 0xDBE8EE,
+                sun_on_the_ground: 0xDBE8EE,
+                over_light_paper: OverLightPaper {
+                    low_sun: (0x9EB2C0, 0xA0AEBC),
+                    high_sun: 0xA6BBC9,
+                    ground_below_the_hours: 0xE9EFF4,
+                },
             },
             Mood::Fog => Ramp {
                 night: 0x222B3C,
@@ -213,7 +280,12 @@ impl Mood {
                 high_sun: 0x8B979E,
                 headline_inks: (0xE9EEF1, 0x202A33),
                 ground_below_the_hours: 0x2C3742,
-                temperature_bars: 0xDDE4E8,
+                sun_on_the_ground: 0xDDE4E8,
+                over_light_paper: OverLightPaper {
+                    low_sun: (0xAAB6BE, 0xACB4BD),
+                    high_sun: 0xBFC9CF,
+                    ground_below_the_hours: 0xEEF1F2,
+                },
             },
             Mood::Snow => Ramp {
                 night: 0x141D42,
@@ -223,7 +295,12 @@ impl Mood {
                 high_sun: 0x7C8FBE,
                 headline_inks: (0xE3EBFA, 0x18234A),
                 ground_below_the_hours: 0x111A38,
-                temperature_bars: 0xC6D5EE,
+                sun_on_the_ground: 0xC6D5EE,
+                over_light_paper: OverLightPaper {
+                    low_sun: (0xA0AFD8, 0xA0AFD8),
+                    high_sun: 0xA9BAE0,
+                    ground_below_the_hours: 0xEDF1FA,
+                },
             },
             Mood::Storm => Ramp {
                 night: 0x10152C,
@@ -233,20 +310,29 @@ impl Mood {
                 high_sun: 0x46566C,
                 headline_inks: (0xE1E4F6, 0x161A2E),
                 ground_below_the_hours: 0x1A2137,
-                temperature_bars: 0xD8DCF2,
+                sun_on_the_ground: 0xD8DCF2,
+                over_light_paper: OverLightPaper {
+                    low_sun: (0x8F9CB3, 0x9399B1),
+                    high_sun: 0x99A6BD,
+                    ground_below_the_hours: 0xEBECF5,
+                },
             },
         }
     }
 
-    pub fn sky(self, SunHeight { degrees, is_climbing }: SunHeight) -> Rgb {
+    pub fn sky(self, SunHeight { degrees, is_climbing }: SunHeight, paper: Paper) -> Rgb {
         let ramp = self.ramp();
+        let (low_sun, high_sun) = match paper {
+            Paper::Light => (ramp.over_light_paper.low_sun, ramp.over_light_paper.high_sun),
+            Paper::Dark => (ramp.low_sun, ramp.high_sun),
+        };
         let side = |(morning, evening)| rgb(if is_climbing { morning } else { evening });
         let stops = [
             (-14.0, rgb(ramp.night)),
             (-5.0, side(ramp.twilight)),
             (1.0, side(ramp.sun_on_the_horizon)),
-            (11.0, side(ramp.low_sun)),
-            (32.0, rgb(ramp.high_sun)),
+            (11.0, side(low_sun)),
+            (32.0, rgb(high_sun)),
         ];
         mix_between_stops(&stops, degrees)
     }
@@ -257,21 +343,49 @@ impl Mood {
         if sky.contrast(light) >= sky.contrast(dark) { light } else { dark }
     }
 
-    pub fn light_and_ground_under_the_hours(self, sun: SunHeight) -> [Rgb; 2] {
+    pub fn ink_for_small_words(self, sky: Rgb) -> Rgb {
+        const STEPS: i32 = 10;
+        let (light, dark) = self.ramp().headline_inks;
+        let is_readable = |ink: &Rgb| ink.contrast(sky) >= LEAST_CONTRAST_OF_WORDS;
+        let plainer = |ink: u32, plain: Rgb| {
+            (0..=STEPS).map(move |step| rgb(ink).mix(plain, step as f32 / STEPS as f32)).find(is_readable)
+        };
+        let is_better = self.ink(sky);
+        let (first, second) = ((light, WHITE), (dark, rgb(0)));
+        let (first, second) = if is_better == rgb(light) { (first, second) } else { (second, first) };
+        plainer(first.0, first.1).or_else(|| plainer(second.0, second.1)).unwrap_or(is_better)
+    }
+
+    pub fn light_and_ground_under_the_hours(self, sun: SunHeight, paper: Paper) -> [Rgb; 2] {
         let dark = ((4.0 - sun.degrees) / 16.0).clamp(0.0, 1.0);
-        let ground = self.foot().mix(rgb(self.ramp().night), 0.5 * dark);
-        let light = |k: i32| ground.mix(self.sky(sun), 0.02 * k as f32);
-        let is_readable = |k: &i32| light(*k).contrast(WHITE) >= LEAST_CONTRAST_OF_WHITE_WORDS;
-        let brightest = (0..=24).rev().find(is_readable).unwrap_or(0);
-        [light(brightest), ground]
+        let (sky, foot) = (self.sky(sun, paper), self.foot(paper));
+        let (tint, ground, least_contrast) = match paper {
+            Paper::Light => (
+                sky.mix(MOONLIGHT_ON_LIGHT_PAPER, dark),
+                foot.mix(MOONLIGHT_ON_LIGHT_PAPER, 0.12 * dark),
+                LEAST_CONTRAST_OF_WORDS_THAT_ARE_THINNED_ON_LIGHT_PAPER,
+            ),
+            Paper::Dark => (sky, foot.mix(rgb(self.ramp().night), 0.5 * dark), LEAST_CONTRAST_OF_WHITE_WORDS),
+        };
+        let light = |k: i32| ground.mix(tint, 0.02 * k as f32);
+        let is_readable = |k: &i32| light(*k).contrast(paper.ink()) >= least_contrast;
+        let nearest_to_the_sky = (0..=24).rev().find(is_readable).unwrap_or(0);
+        [light(nearest_to_the_sky), ground]
     }
 
-    pub fn foot(self) -> Rgb {
-        rgb(self.ramp().ground_below_the_hours)
+    pub fn foot(self, paper: Paper) -> Rgb {
+        let ramp = self.ramp();
+        rgb(match paper {
+            Paper::Light => ramp.over_light_paper.ground_below_the_hours,
+            Paper::Dark => ramp.ground_below_the_hours,
+        })
     }
 
-    pub fn bar(self) -> Rgb {
-        rgb(self.ramp().temperature_bars)
+    pub fn sun_on_the_ground(self, paper: Paper) -> Rgb {
+        match paper {
+            Paper::Light => rgb(0xB06A00),
+            Paper::Dark => rgb(self.ramp().sun_on_the_ground),
+        }
     }
 }
 
@@ -281,27 +395,36 @@ mod tests {
 
     const MOODS: [Mood; 6] = [Mood::Clear, Mood::Hot, Mood::Grey, Mood::Fog, Mood::Snow, Mood::Storm];
 
+    fn every_height_of_the_sun() -> impl Iterator<Item = SunHeight> {
+        let up_and_down = |height| [true, false].map(|is_climbing| SunHeight { degrees: height as f32, is_climbing });
+        (-20..60).flat_map(up_and_down)
+    }
+
     #[test]
     fn everything_stays_readable() {
         const LEAST_CONTRAST_OF_A_HUGE_HEADLINE: f32 = 3.0;
+        const LEAST_CONTRAST_OF_THE_CURVE: f32 = 3.0;
         const LIGHT_LEFT_WHERE_THE_CURVE_RUNS: f32 = 0.55;
-        for mood in MOODS {
-            for height in -20..60 {
-                for rising in [true, false] {
-                    let sky = mood.sky(SunHeight { degrees: height as f32, is_climbing: rising });
-                    let ink = mood.ink(sky).contrast(sky);
-                    assert!(ink >= LEAST_CONTRAST_OF_A_HUGE_HEADLINE, "{mood:?} {height} {rising}: ink {ink}");
-                }
-            }
-            for height in -20..60 {
-                let [light, ground] =
-                    mood.light_and_ground_under_the_hours(SunHeight { degrees: height as f32, is_climbing: false });
+        for (mood, sun) in MOODS.into_iter().flat_map(|mood| every_height_of_the_sun().map(move |sun| (mood, sun))) {
+            let sky = mood.sky(sun, Paper::Dark);
+            let ink = mood.ink(sky).contrast(sky);
+            assert!(ink >= LEAST_CONTRAST_OF_A_HUGE_HEADLINE, "{mood:?} {sun:?}: ink {ink}");
+            let sky = mood.sky(sun, Paper::Light);
+            let ink = mood.ink_for_small_words(sky).contrast(sky);
+            assert!(ink >= LEAST_CONTRAST_OF_WORDS, "{mood:?} {sun:?} over light paper: ink {ink}");
+            for (paper, heat, words, words_below) in [
+                (Paper::Dark, heat as fn(Celsius) -> Rgb, LEAST_CONTRAST_OF_WHITE_WORDS, 9.0),
+                (Paper::Light, heat_on_light_paper, LEAST_CONTRAST_OF_WORDS_THAT_ARE_THINNED_ON_LIGHT_PAPER, 9.3),
+            ] {
+                let [light, ground] = mood.light_and_ground_under_the_hours(sun, paper);
+                let ink = paper.ink();
                 assert!(
-                    WHITE.contrast(light) >= LEAST_CONTRAST_OF_WHITE_WORDS && WHITE.contrast(ground) > 9.0,
-                    "{mood:?} {height}"
+                    ink.contrast(light) >= words && ink.contrast(ground) > words_below,
+                    "{mood:?} {sun:?} {paper:?}"
                 );
                 let middle = ground.mix(light, LIGHT_LEFT_WHERE_THE_CURVE_RUNS);
-                assert!((-30..50).all(|t| heat(t as f32).contrast(middle) > 3.0), "{mood:?} {height}");
+                let faintest = (-30..50).map(|t| heat(t as f32).contrast(middle)).fold(f32::INFINITY, f32::min);
+                assert!(faintest > LEAST_CONTRAST_OF_THE_CURVE, "{mood:?} {sun:?} {paper:?}: curve {faintest}");
             }
         }
     }
@@ -326,9 +449,11 @@ mod tests {
     fn blends_without_jumps() {
         for mood in MOODS {
             for step in -200..500 {
-                let at = |k: i32| mood.sky(SunHeight { degrees: k as f32 / 10.0, is_climbing: true }).0;
-                let (a, b) = (at(step), at(step + 1));
-                assert!((0..3).all(|i| (a[i] - b[i]).abs() < 0.02));
+                for paper in [Paper::Light, Paper::Dark] {
+                    let sun = |k: i32| SunHeight { degrees: k as f32 / 10.0, is_climbing: true };
+                    let (a, b) = (mood.sky(sun(step), paper).0, mood.sky(sun(step + 1), paper).0);
+                    assert!((0..3).all(|i| (a[i] - b[i]).abs() < 0.02));
+                }
             }
         }
     }

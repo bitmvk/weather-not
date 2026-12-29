@@ -1,17 +1,17 @@
-use super::{SIDE, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
+use super::colours::Colours;
+use super::{SIDE, sky_without_weather, widget_graph, widget_ribbon, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::read_aloud;
 use crate::report::{FactBesideTheTemperature, Headline, title_in_two_rows};
 use crate::ui::design::chart::{mesh_as_a_fill_leaves_notches_in_a_tall_curve, steps_across};
-use crate::ui::design::sight::WeatherInSight;
 use crate::ui::face::{
     Face, LEAST_WIDTH_OF_AN_HOUR, Part, SPACE_AT_THE_SIDES as EDGE, facts_as_wide_as, on_tap, sheet,
 };
 use crate::ui::hand::{Hand, PRINT};
-use crate::ui::palette::{Rgb, WATER, WHITE, heat, rgb};
+use crate::ui::palette::{Paper, Rgb};
 use crate::ui::parts::{Icon, family, print, style};
 use crate::ui::sky::{self};
 use crate::ui::widget::{Kind, Tap, Widget};
-use crate::units::Celsius;
+use crate::units::ZeroToOne;
 use rune::text::measure;
 use rune::tok::TextStyle;
 use rune::{Color, El, Shape, col, el, row, text};
@@ -25,7 +25,6 @@ const LEAST_WARNING_SIZE: f32 = 12.0;
 const LEAST_WIDTH_OF_BARRYS_LINE: f32 = 130.0;
 const WIDTH_OF_THE_READING: f32 = 104.0;
 const ROOM_FOR_LINES_THAT_CLIMB: f32 = 14.0;
-const INK_ON_A_LIGHT_WALLPAPER: Rgb = rgb(0x18232E);
 
 struct Words<'a> {
     hand: &'static Hand,
@@ -36,6 +35,7 @@ struct Words<'a> {
 
 pub fn view(widget: &Widget, size: [f32; 2]) -> El {
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else { return without_a_forecast(widget, size) };
+    let face = Face { look: face.look.over(paper_under(widget)), ..face };
     let row_beside_a_name = size[0] - 2.0 * EDGE - LEAST_WIDTH_OF_A_NAME - GAP_BESIDE_A_NAME;
     let fits_in_a_row = |warning: &str| print_width(warning, LEAST_WARNING_SIZE, 700.0) <= row_beside_a_name;
     let has_room_for_a_chart = face.warning().is_none_or(fits_in_a_row);
@@ -50,8 +50,8 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
 }
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2]) -> El {
-    let look = WeatherInSight::NONE.sky();
-    let ink = if widget.choice.see_through { ink_on_the_wallpaper(widget) } else { look.ink() };
+    let look = sky_without_weather(paper_under(widget));
+    let ink = if widget.choice.see_through { paper_under(widget).ink() } else { look.ink };
     let page = on_tap(sheet(widget, size, || look.draw(false)), Tap::Open, "weather not".into());
     let name = name_in_the_bottom_corner(widget, size, size[0] - 2.0 * EDGE, ink);
     let under = if name.is_some() { HEIGHT_OF_A_NAME } else { 0.0 };
@@ -84,23 +84,33 @@ fn name_in_the_bottom_corner(widget: &Widget, [width, height]: [f32; 2], room: f
     Some(Name { view, width: wide })
 }
 
-fn ink_on_the_wallpaper(widget: &Widget) -> Rgb {
-    if widget.phone.has_a_light_wallpaper { INK_ON_A_LIGHT_WALLPAPER } else { WHITE }
+fn paper_under(widget: &Widget) -> Paper {
+    match (widget.choice.see_through, widget.phone.has_a_light_wallpaper) {
+        (false, _) => Paper::of(&widget.phone.appearance),
+        (true, true) => Paper::Light,
+        (true, false) => Paper::Dark,
+    }
 }
 
 impl<'a> Face<'a> {
     fn ink_on_the_sky(&self) -> Rgb {
-        if self.widget.choice.see_through { ink_on_the_wallpaper(self.widget) } else { self.look.ink() }
+        if self.widget.choice.see_through { self.ink_on_a_chart() } else { self.look.ink }
+    }
+
+    fn faint_ink_on_the_sky(&self, wanted: ZeroToOne) -> Color {
+        if self.widget.choice.see_through {
+            self.ink_on_a_chart().alpha(wanted)
+        } else {
+            self.colours().faint_on_the_sky(&self.look, wanted)
+        }
     }
 
     pub fn ink_on_a_chart(&self) -> Rgb {
-        if self.widget.choice.see_through { ink_on_the_wallpaper(self.widget) } else { WHITE }
+        self.colours().ink
     }
 
-    pub fn heat(&self, celsius: Celsius) -> Rgb {
-        let color = heat(celsius);
-        let would_be_swallowed = self.widget.stands_on_a_light_wallpaper();
-        if would_be_swallowed { color.mix(INK_ON_A_LIGHT_WALLPAPER, 0.38) } else { color }
+    pub fn colours(&self) -> Colours {
+        Colours::under(&self.look, paper_under(self.widget))
     }
 
     fn words(&self) -> Words<'a> {
@@ -126,7 +136,7 @@ impl<'a> Face<'a> {
         remark.absolute(SIDE, bottom - height)
     }
 
-    pub fn reading_in_the_top_corner(&self, size: f32, ink: Rgb, room_left_for_words: f32) -> Name {
+    pub fn reading_in_the_top_corner(&self, size: f32, ink: Rgb, quiet: Color, room_left_for_words: f32) -> Name {
         const MOST_FOR_A_CHOSEN_PLACE: f32 = 150.0;
         let temp = self.temperature_now();
         let number = Name { view: large_print(&temp, size, ink), width: large_print_width(&temp, size) };
@@ -143,7 +153,7 @@ impl<'a> Face<'a> {
         }
         let place = &self.report.place.name;
         let width = print_width(place, 13.0, 400.0).min(WIDTH_OF_THE_READING).max(number.width);
-        let name = print(place, 13.0, 400.0, ink.alpha(0.85)).max_w(WIDTH_OF_THE_READING).truncate();
+        let name = print(place, 13.0, 400.0, quiet).max_w(WIDTH_OF_THE_READING).truncate();
         Name { view: corner(EDGE).child(number.view).child(name), width }
     }
 
@@ -194,7 +204,12 @@ fn forecast(face: &Face) -> El {
     let top_of_the_hours = height - foot - tall;
 
     let size = if face.is_low() { 34.0 } else { 44.0 };
-    let reading = face.reading_in_the_top_corner(size, face.ink_on_the_sky(), LEAST_WIDTH_OF_BARRYS_LINE);
+    let reading = face.reading_in_the_top_corner(
+        size,
+        face.ink_on_the_sky(),
+        face.faint_ink_on_the_sky(0.85),
+        LEAST_WIDTH_OF_BARRYS_LINE,
+    );
     let climb = ((height - 98.0) / 3.0).clamp(4.0, ROOM_FOR_LINES_THAT_CLIMB);
     let room = [width - EDGE - reading.width.max(WIDTH_OF_THE_READING), top_of_the_hours - climb / 2.0];
     let words = face.words();
@@ -206,10 +221,13 @@ fn forecast(face: &Face) -> El {
         .size(room[0], room[1])
         .child(line)
         .children(has_remark.then(|| face.remark(&words, room[0], room[1], below)));
+    let paper = light_paper_under_the_hours(face, tall + foot + 5.0);
+    let ink = if paper.is_some() { face.ink_on_a_chart() } else { face.ink_on_the_sky() };
     face.sheet_that_opens_the_app(|| face.look.draw(false))
+        .children(paper)
         .child(reading.view)
         .child(tappable(headline, &words))
-        .child(hours_side_by_side(face, hours, facts, tall + foot).absolute(EDGE, top_of_the_hours))
+        .child(hours_side_by_side(face, hours, facts, tall + foot, ink).absolute(EDGE, top_of_the_hours))
 }
 
 fn tappable(part: El, words: &Words) -> El {
@@ -231,8 +249,21 @@ pub fn print_a_fact(fact: &str, ink: Color) -> El {
     print(fact, SIZE_OF_A_FACT, WEIGHT_OF_A_FACT, ink)
 }
 
-fn hours_side_by_side(face: &Face, hours: Vec<Part>, facts: Option<Vec<String>>, tall: f32) -> El {
-    let ink = face.ink_on_the_sky();
+fn light_paper_under_the_hours(face: &Face, tall: f32) -> Option<El> {
+    const ROUND_TOP: f32 = 20.0;
+    let colours = face.colours();
+    let is_wanted = colours.paper == Paper::Light && !face.widget.choice.see_through;
+    let [width, height] = face.size;
+    let paper = || {
+        el().absolute(0.0, height - tall)
+            .size(width, tall)
+            .corners([ROUND_TOP, ROUND_TOP, 0.0, 0.0])
+            .fill(colours.ground.into())
+    };
+    is_wanted.then(paper)
+}
+
+fn hours_side_by_side(face: &Face, hours: Vec<Part>, facts: Option<Vec<String>>, tall: f32, ink: Rgb) -> El {
     let room = face.size[0] - 2.0 * EDGE;
     let wide = room / hours.len() as f32;
     let columns = hours.into_iter().enumerate().map(|(i, hour)| {
@@ -278,7 +309,7 @@ fn small(face: &Face) -> El {
     let soon = face.report.soon.as_ref().filter(|_| !face.widget.choice.see_through);
     let rain_behind_the_number = soon.map(|soon| {
         let tall = height * 0.42;
-        let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, tall], false);
+        let water = sky::water(&soon.millimetres_per_hour_by_quarter, face.look.drops.pool, [width, tall], false);
         water.opacity(0.5).absolute(0.0, height - tall)
     });
     let page = face.sheet_that_opens_the_app(|| face.look.draw(false)).children(rain_behind_the_number);
@@ -293,10 +324,10 @@ fn large_number_that_fits(face: &Face, room: f32, share_of_the_height: f32) -> f
 fn high_and_low_or_the_chosen_fact(face: &Face) -> [El; 2] {
     let (report, ink) = (&face.report, face.ink_on_the_sky());
     if let Some(FactBesideTheTemperature { name, value }) = face.chosen_fact_beside_the_temperature() {
-        return [print(name, 13.0, 400.0, ink.alpha(0.85)), print(value, 15.0, 700.0, ink)];
+        return [print(name, 13.0, 400.0, face.faint_ink_on_the_sky(0.85)), print(value, 15.0, 700.0, ink)];
     }
     let high = print(report.units.temp(report.high), 15.0, 700.0, ink);
-    let low = print(report.units.temp(report.low), 15.0, 400.0, ink.alpha(0.85));
+    let low = print(report.units.temp(report.low), 15.0, 400.0, face.faint_ink_on_the_sky(0.85));
     [high, low]
 }
 
@@ -360,7 +391,7 @@ pub enum Surface {
 
 pub fn rain_rising_from_the_bottom(
     [width, height]: [f32; 2],
-    ink: Rgb,
+    water: Rgb,
     surface: Surface,
     level: impl Fn(f32) -> f32,
 ) -> Shape {
@@ -371,11 +402,10 @@ pub fn rain_rising_from_the_bottom(
     if mesh.is_empty() {
         return Shape::new();
     }
-    let color = if ink == WHITE { WATER } else { ink };
-    let shape = Shape::new().triangles(mesh, [color.alpha(if surface == Surface::Drawn { 0.17 } else { 0.2 })]);
+    let shape = Shape::new().triangles(mesh, [water.alpha(if surface == Surface::Drawn { 0.17 } else { 0.2 })]);
     if surface != Surface::Drawn {
         return shape;
     }
     let wet_stretches = top.chunk_by(|&a, &b| is_wet(a) == is_wet(b)).filter(|part| part.len() > 1 && is_wet(part[0]));
-    wet_stretches.fold(shape, |shape, part| shape.stroke(part.to_vec(), 1.3, color.alpha(0.3)))
+    wet_stretches.fold(shape, |shape, part| shape.stroke(part.to_vec(), 1.3, water.alpha(0.3)))
 }

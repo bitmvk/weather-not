@@ -1,3 +1,4 @@
+use super::colours::Colours;
 use crate::ui::app::State;
 use crate::ui::design::scroll::Scroll;
 use crate::ui::design::slide::Screen;
@@ -26,11 +27,18 @@ impl Sheet {
     }
 }
 
-pub fn view(s: &State, sheet: Sheet, look: &Look, is_moving: bool, content_filled_below_the_hero: El) -> El {
+pub fn view(
+    s: &State,
+    sheet: Sheet,
+    look: &Look,
+    colours: &Colours,
+    is_moving: bool,
+    content_filled_below_the_hero: El,
+) -> El {
     let tall = sheet.start_of_the_hours - sheet.visible_from_top_to_bottom[0];
     let scroll = sheet.scroll.past_the_scene_at_the_top(tall).child(content_filled_below_the_hero);
     let is_hidden = !sheet.is_covered && s.designs.scene_at_the_top_of(sheet.scroll).is_out_of_sight();
-    let seen_when_pulled_past_the_end = look.mood.foot();
+    let seen_when_pulled_past_the_end = colours.ground;
     el().w_full()
         .h_full()
         .fill(seen_when_pulled_past_the_end.into())

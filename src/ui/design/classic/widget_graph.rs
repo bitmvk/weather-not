@@ -30,8 +30,12 @@ struct Graph<'a> {
 pub fn view(face: &Face) -> El {
     let [width, height] = face.size;
     let graph = Graph::new(face);
-    let reading =
-        face.reading_in_the_top_corner(if face.is_low() { 26.0 } else { 34.0 }, graph.ink, room_for_the_title(face));
+    let reading = face.reading_in_the_top_corner(
+        if face.is_low() { 26.0 } else { 34.0 },
+        graph.ink,
+        graph.ink.alpha(0.85),
+        room_for_the_title(face),
+    );
     let room = [width - 2.0 * EDGE - reading.width - GAP_BESIDE_A_NAME, graph.head - 14.0];
     let title = title_of_the_warning(face, [EDGE, 10.0], room);
     let taps = face.taps_on_three_hours_each(graph.hours, |hours| {
@@ -84,28 +88,28 @@ impl<'a> Graph<'a> {
 
     fn daylight(&self) -> El {
         let ([width, height], report, hour_width) = (self.face.size, &self.face.report, self.hour_width);
-        let start = self.hours[0].time;
+        let (start, colours) = (self.hours[0].time, self.face.colours());
         let sun_at = |x: f32| {
             let hours_from_the_start = x.clamp(0.0, width) / hour_width;
             report.place.sun_at(start + (hours_from_the_start * HOUR as f32) as i64)
         };
-        let light = |x: f32| light_averaged_around(x, hour_width, self.face.look.mood, sun_at);
+        let light = |x: f32| light_averaged_around(x, hour_width, &colours, sun_at);
         sky::ground_running_right(|part| light(part * width)).absolute(0.0, 0.0).size(width, height)
     }
 
     fn curves(&self) -> Shape {
-        let height = self.face.size[1];
+        let (height, colours) = (self.face.size[1], self.face.colours());
         let deep = height * 0.62;
         let wet = hourly(self.hours, self.hour_width, Hour::wetness);
         let level = |x: f32| deep * curve_without_overshoot(&wet, x);
         let spot = |[x, temp]: [f32; 2]| [x, self.y(temp)];
-        let mut shape = rain_rising_from_the_bottom(self.face.size, self.ink, Surface::Drawn, level);
+        let mut shape = rain_rising_from_the_bottom(self.face.size, colours.water, Surface::Drawn, level);
         if self.hours.iter().any(|h| h.margin.is_some()) {
             let margins = hourly(self.hours, self.hour_width, |h| h.margin.unwrap_or(0.0));
             let margins = curve_past_hours(&margins, self.hour_width);
             shape = shape.triangles(likely_range(&self.temps, &margins, spot), [self.ink.alpha(0.13)]);
         }
-        line_coloured_by_heat(shape, &self.temps, spot, 3.6, |temp| self.face.heat(temp))
+        line_coloured_by_heat(shape, &self.temps, spot, 3.6, colours.heat)
     }
 
     fn label(&self, words: El, x: f32, top: f32) -> El {

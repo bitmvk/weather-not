@@ -1,4 +1,4 @@
-use super::palette::{Mood, Rgb, rgb};
+use super::palette::{Mood, Paper, Rgb, rgb};
 use super::shader::{Parameters, Source};
 use crate::interpolation::{lerp, smoothstep};
 use crate::units::ZeroToOne;
@@ -41,30 +41,39 @@ impl Tide {
         }
     }
 
-    pub fn color(self) -> Rgb {
-        match self {
-            Tide::Rain => rgb(0x142B3D),
-            Tide::Drizzle => rgb(0x172C40),
-            Tide::Storm => rgb(0x141A33),
-            Tide::Snow => rgb(0x141D42),
-            Tide::Ice => rgb(0x132C47),
-            Tide::Fog => Mood::Fog.foot(),
-            Tide::Wind => rgb(0x15343A),
-            Tide::Heat => Mood::Hot.foot(),
-            Tide::Sunny => rgb(0x1D3A5E),
-            Tide::Night => rgb(0x0F1636),
-            Tide::Cloudy => Mood::Grey.foot(),
-            Tide::Cold => Mood::Snow.foot(),
-        }
+    pub fn color(self, paper: Paper) -> Rgb {
+        let (on_light_paper, on_dark_paper) = match self {
+            Tide::Rain => (0xE1EDF6, 0x142B3D),
+            Tide::Drizzle => (0xE6F0F6, 0x172C40),
+            Tide::Storm => (0xE4E5F3, 0x141A33),
+            Tide::Snow => (0xF1F5FD, 0x141D42),
+            Tide::Ice => (0xE6F3F9, 0x132C47),
+            Tide::Wind => (0xE2F1F0, 0x15343A),
+            Tide::Sunny => (0xE4F1FC, 0x1D3A5E),
+            Tide::Night => (0xE2E4F6, 0x0F1636),
+            Tide::Fog => return Mood::Fog.foot(paper),
+            Tide::Heat => return Mood::Hot.foot(paper),
+            Tide::Cloudy => return Mood::Grey.foot(paper),
+            Tide::Cold => return Mood::Snow.foot(paper),
+        };
+        rgb(match paper {
+            Paper::Light => on_light_paper,
+            Paper::Dark => on_dark_paper,
+        })
     }
 
-    fn color_and_opacity_of_the_water(self) -> (Rgb, ZeroToOne) {
-        match self {
-            Tide::Storm => (rgb(0x4C63B8), 0.55),
-            Tide::Snow => (rgb(0xE8F2FF), 0.3),
-            Tide::Ice => (rgb(0x8ED3F0), 0.32),
-            Tide::Cold => (rgb(0x9AC8EE), 0.4),
-            _ => (rgb(0x3B8FD6), 0.55),
+    fn color_and_opacity_of_the_water(self, paper: Paper) -> (Rgb, ZeroToOne) {
+        match (paper, self) {
+            (Paper::Light, Tide::Storm) => (rgb(0x8C9CE0), 0.4),
+            (Paper::Light, Tide::Snow) => (rgb(0xB9CFEE), 0.6),
+            (Paper::Light, Tide::Ice) => (rgb(0x8ED3F0), 0.55),
+            (Paper::Light, Tide::Cold) => (rgb(0x9AC8EE), 0.6),
+            (Paper::Light, _) => (rgb(0x74B7EA), 0.5),
+            (Paper::Dark, Tide::Storm) => (rgb(0x4C63B8), 0.55),
+            (Paper::Dark, Tide::Snow) => (rgb(0xE8F2FF), 0.3),
+            (Paper::Dark, Tide::Ice) => (rgb(0x8ED3F0), 0.32),
+            (Paper::Dark, Tide::Cold) => (rgb(0x9AC8EE), 0.4),
+            (Paper::Dark, _) => (rgb(0x3B8FD6), 0.55),
         }
     }
 
@@ -101,6 +110,7 @@ const TOUCHES_OF_WEATHER: [(Tide, &str); 9] = [
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Card {
+    lightness_of_the_paper: ZeroToOne,
     color: [f32; 3],
     chance: ZeroToOne,
     water: [f32; 3],
@@ -111,12 +121,13 @@ pub struct Card {
 }
 
 impl Card {
-    pub fn new(tide: Tide, chance: ZeroToOne, amount: f32) -> Card {
+    pub fn new(tide: Tide, paper: Paper, chance: ZeroToOne, amount: f32) -> Card {
         const DOWNPOUR: f32 = 15.0;
-        let (water, opacity) = tide.color_and_opacity_of_the_water();
+        let (water, opacity) = tide.color_and_opacity_of_the_water(paper);
         let rough = amount.clamp(0.0, DOWNPOUR).sqrt();
         Card {
-            color: tide.color().0,
+            lightness_of_the_paper: if paper == Paper::Light { 1.0 } else { 0.0 },
+            color: tide.color(paper).0,
             chance,
             water: water.0,
             opacity: if chance > 0.0 { opacity } else { 0.0 },
@@ -130,6 +141,7 @@ impl Card {
         let mix = |a: f32, b: f32| lerp(a, b, part);
         let the_nearer_waves_as_the_shader_draws_both = if part < 0.5 { self.waves } else { other.waves };
         Card {
+            lightness_of_the_paper: mix(self.lightness_of_the_paper, other.lightness_of_the_paper),
             color: std::array::from_fn(|i| mix(self.color[i], other.color[i])),
             chance: mix(self.chance, other.chance),
             water: std::array::from_fn(|i| mix(self.water[i], other.water[i])),
@@ -143,6 +155,7 @@ impl Card {
     fn add_to(&self, all: Parameters) -> Parameters {
         let Waves { across, height, speed, lean } = self.waves;
         let all = all
+            .with("LIGHTNESS_OF_THE_PAPER", &[self.lightness_of_the_paper])
             .with("COLOR", &self.color)
             .with("CHANCE", &[self.chance])
             .with("WATER", &self.water)
@@ -219,5 +232,25 @@ impl Blend {
         let shader = if is_moving { shader.with_clock() } else { shader };
         let until_the_shader_is_ready = Rgb(self.to.color);
         el().key("tide").size(size[0], size[1]).radius(RADIUS).fill(until_the_shader_is_ready.into()).shader(shader)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::palette::LEAST_CONTRAST_OF_WORDS;
+
+    #[test]
+    fn quiet_words_are_readable_above_and_under_the_water_on_light_paper() {
+        const OPACITY_OF_QUIET_WORDS: ZeroToOne = 0.75;
+        let without_a_touch = [Tide::Rain, Tide::Drizzle, Tide::Wind];
+        for tide in TOUCHES_OF_WEATHER.map(|(tide, _)| tide).into_iter().chain(without_a_touch) {
+            let (water, opacity) = tide.color_and_opacity_of_the_water(Paper::Light);
+            let dry = tide.color(Paper::Light);
+            for ground in [dry, dry.mix(water, opacity)] {
+                let contrast = ground.mix(Paper::Light.ink(), OPACITY_OF_QUIET_WORDS).contrast(ground);
+                assert!(contrast >= LEAST_CONTRAST_OF_WORDS, "{tide:?}: {contrast}");
+            }
+        }
     }
 }

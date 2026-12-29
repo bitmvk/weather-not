@@ -1,4 +1,5 @@
 use super::bubble;
+use super::colours::Colours;
 use super::marks::{BUBBLE_AND_GAP, DOT, GLIDE, Line, PointOnTheLine};
 use super::sheet::{LIP, Sheet};
 use super::widget::print_width;
@@ -13,7 +14,7 @@ use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, Numbers
 use crate::ui::design::slide::{
     Grip, PlaceOfAnHour, RoomForABubble, layer_that_stays_when_empty_so_nothing_after_it_moves,
 };
-use crate::ui::palette::{Mood, Rgb, WATER, WHITE, heat};
+use crate::ui::palette::{Rgb, WHITE};
 use crate::ui::parts::{print, sun_on_the_horizon, wind_arrow};
 use crate::ui::sky;
 use crate::units::{Celsius, UnixSeconds};
@@ -32,7 +33,7 @@ pub struct Strip {
     pub bubble_that_reaches_past_the_hours: El,
 }
 
-pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, mood: Mood, sheet: Sheet) -> Strip {
+pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, colours: Colours, sheet: Sheet) -> Strip {
     const TOP_WITH_ROOM_FOR_THE_TITLE_AND_COLUMN_NAMES: f32 = 72.0;
     let (start, count) = (hours[0].time, hours.len());
     let columns = report.columns(hours).into_iter().filter(|column| !column.has_nothing_to_say()).collect();
@@ -42,7 +43,7 @@ pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, mood: Mood, 
         s,
         report,
         hours,
-        mood,
+        colours,
         sheet,
         rows: Rows::new(
             TOP_WITH_ROOM_FOR_THE_TITLE_AND_COLUMN_NAMES,
@@ -62,7 +63,7 @@ struct Hours<'a> {
     s: &'a State,
     report: &'a Report<'a>,
     hours: &'a [Hour],
-    mood: Mood,
+    colours: Colours,
     sheet: Sheet,
     rows: Rows,
     columns: ColumnsBesideTheLine,
@@ -90,7 +91,7 @@ impl Hours<'_> {
         let temps = self.curve(|h| h.temp);
         let point = |&[y, temp]: &[f32; 2]| PointOnTheLine { y, x: self.x(temp), temp };
         let points = temps.iter().map(point).collect();
-        let line = Line { points, width, start_of_the_hours: sheet.start_of_the_hours };
+        let line = Line { points, width, start_of_the_hours: sheet.start_of_the_hours, heat: self.colours.heat };
 
         let place = |(i, hour): (usize, &Hour)| {
             let y = self.rows.y(i as f32);
@@ -144,7 +145,7 @@ impl Hours<'_> {
         const FADES_INTO_THE_WEEK_OVER: f32 = 90.0;
         let bottom_corners_out_of_sight = LIP;
         let tall = LIP + height + bottom_corners_out_of_sight;
-        let (start, foot) = (self.hours[0].time, self.mood.foot());
+        let (start, foot) = (self.hours[0].time, self.colours.ground);
         let sun_at = |y: f32| {
             let seconds = (self.rows.hours_from_the_first(y) * HOUR as f32) as i64;
             self.report.place.sun_at(start + seconds)
@@ -152,7 +153,7 @@ impl Hours<'_> {
         let color_at = |part: f32| {
             let y = part * tall - LIP;
             let left = ((height - y) / FADES_INTO_THE_WEEK_OVER).clamp(0.0, 1.0);
-            light_averaged_around(y, ROW, self.mood, sun_at).map(|color| foot.mix(color, smoothstep(left)))
+            light_averaged_around(y, ROW, &self.colours, sun_at).map(|color| foot.mix(color, smoothstep(left)))
         };
         sky::ground_running_down(color_at).absolute(0.0, -LIP).size(self.sheet.width, tall)
     }
@@ -162,14 +163,14 @@ impl Hours<'_> {
         let mut shape = self.rain_from_the_right();
         if self.has_likely_range {
             let margins = self.curve(|h| h.margin.unwrap_or(0.0));
-            shape = shape.triangles(likely_range(temps, &margins, spot), [WHITE.alpha(0.15)]);
+            shape = shape.triangles(likely_range(temps, &margins, spot), [self.colours.ink.alpha(0.15)]);
         }
         for &[y, feels] in self.curve(|h| h.feels).iter().step_by(2) {
             let [x, y] = spot([y, feels]);
             let end_of_a_dot = [x, y + 0.01];
-            shape = shape.line([x, y], end_of_a_dot, 1.7, LineCap::Round, WHITE.alpha(0.5));
+            shape = shape.line([x, y], end_of_a_dot, 1.7, LineCap::Round, self.colours.ink.alpha(0.5));
         }
-        line_coloured_by_heat(shape, temps, spot, 3.2, heat)
+        line_coloured_by_heat(shape, temps, spot, 3.2, self.colours.heat)
     }
 
     fn rain_from_the_right(&self) -> Shape {
@@ -193,19 +194,23 @@ impl Hours<'_> {
         if mesh.is_empty() {
             return Shape::new();
         }
-        Shape::new().triangles(mesh, [WATER.alpha(0.16)]).stroke(surface, 1.2, WATER.alpha(0.22))
+        Shape::new().triangles(mesh, [self.colours.water.alpha(0.16)]).stroke(
+            surface,
+            1.2,
+            self.colours.water.alpha(0.22),
+        )
     }
 
     fn title(&self, name: &str) -> El {
         let room = [self.sheet.width - 46.0, self.rows.top - 46.0];
-        let words = print(name, 19.0, 600.0, WHITE);
+        let words = print(name, 19.0, 600.0, self.colours.ink);
         el().absolute(24.0, 10.0).size(room[0], room[1]).items_end().child(words)
     }
 
     fn column_names(&self) -> Vec<El> {
         let top = self.rows.top - 22.0;
         let [left, right] = self.columns.line;
-        let name = |words: &str| print(words, SIZE_OF_A_HEAD, 400.0, WHITE.alpha(0.72));
+        let name = |words: &str| print(words, SIZE_OF_A_HEAD, 400.0, self.colours.ink.alpha(0.72));
         let mut names = vec![ending_at(END_OF_THE_TEMPERATURE, top, name("Temp"))];
         names.extend(self.columns.feels.iter().map(|feels| ending_at(138.0, top, name(feels.head))));
         let at_the_right = self.columns.at_the_right.iter();
@@ -223,7 +228,7 @@ impl Hours<'_> {
             .absolute(0.0, 0.0)
             .size(self.sheet.width - 20.0, ROW)
             .radius(ROW / 2.0)
-            .shadow(0.0, 26.0, WHITE.alpha(0.27))
+            .shadow(0.0, 26.0, self.colours.glow)
             .live_offset(marks.glow.smooth(GLIDE))
             .transition(Transition::opacity());
         let dot = el()
@@ -245,26 +250,26 @@ impl Hours<'_> {
         let [left, right] = self.columns.line;
         let (name, temp) = (report.name_of(hour), units.temp(hour.temp));
         let from_the_edge_of_the_row = |x: f32| x - 10.0;
-        let number = |value: &str, weight: f32| print(value, SIZE_OF_A_NUMBER, weight, WHITE);
-        let feels =
-            self.columns.feels.iter().map(|feels| {
-                ending_at(124.0, 3.0, print(&feels.values[i], SIZE_OF_A_NUMBER, 400.0, WHITE.alpha(0.72)))
-            });
+        let number = |value: &str, weight: f32| print(value, SIZE_OF_A_NUMBER, weight, self.colours.ink);
+        let feels = self.columns.feels.iter().map(|feels| {
+            ending_at(124.0, 3.0, print(&feels.values[i], SIZE_OF_A_NUMBER, 400.0, self.colours.ink.alpha(0.72)))
+        });
         let at_the_right = self.columns.at_the_right.iter().flat_map(|AtTheRight { column, ends_at }| {
             let end = from_the_edge_of_the_row(*ends_at);
             let weight = if column.fact == Fact::ChanceOfRain { 600.0 } else { 400.0 };
-            let arrow = || wind_arrow(hour.wind_from, WHITE).absolute(end - 37.0, 6.0);
+            let arrow = || wind_arrow(hour.wind_from, self.colours.ink).absolute(end - 37.0, 6.0);
             let arrow = (column.fact == Fact::Wind).then(arrow);
             arrow.into_iter().chain([ending_at(end, 3.0, number(&column.values[i], weight))])
         });
         let below = (!self.columns.below.is_empty()).then(|| {
-            print(self.columns.facts_below(i, "   "), SIZE_OF_A_HEAD, 400.0, WHITE.alpha(0.8)).absolute(12.0, ROW - 4.0)
+            print(self.columns.facts_below(i, "   "), SIZE_OF_A_HEAD, 400.0, self.colours.ink.alpha(0.8))
+                .absolute(12.0, ROW - 4.0)
         });
         grip.row_that_opens_its_hour(i, report.label_of(hour), open == Some(i))
             .absolute(10.0, top)
             .size(width - 20.0, ROW + self.rows.below)
-            .child(print(name, 14.0, 400.0, WHITE.alpha(0.8)).absolute(12.0, 3.0))
-            .child(ending_at(90.0, 2.0, print(temp, 16.0, 700.0, WHITE)))
+            .child(print(name, 14.0, 400.0, self.colours.ink.alpha(0.8)).absolute(12.0, 3.0))
+            .child(ending_at(90.0, 2.0, print(temp, 16.0, 700.0, self.colours.ink)))
             .children(feels)
             .children(at_the_right)
             .children(below)
@@ -280,8 +285,8 @@ impl Hours<'_> {
             .h(SUN_ROW)
             .gap(7.0)
             .items_center()
-            .child(sun_on_the_horizon(self.mood.bar()))
-            .child(print(self.report.words_of(event), 13.0, 600.0, WHITE.alpha(0.8)))
+            .child(sun_on_the_horizon(self.colours.sun_on_the_horizon))
+            .child(print(self.report.words_of(event), 13.0, 600.0, self.colours.ink.alpha(0.8)))
     }
 }
 
@@ -330,7 +335,7 @@ impl Rows {
 pub fn light_averaged_around(
     along: f32,
     length_of_an_hour: f32,
-    mood: Mood,
+    colours: &Colours,
     sun: impl Fn(f32) -> SunHeight,
 ) -> [Rgb; 2] {
     const STEPS_EACH_WAY: i32 = 8;
@@ -341,7 +346,7 @@ pub fn light_averaged_around(
         let far = step as f32 / STEPS_PER_SPREAD;
         let weight = (-0.5 * far * far).exp();
         let sun = sun(along + far * spread_that_calms_a_tropical_sunset);
-        for (sum, color) in sums.iter_mut().zip(mood.light_and_ground_under_the_hours(sun)) {
+        for (sum, color) in sums.iter_mut().zip(colours.light_and_ground_under_the_hours(sun)) {
             *sum = std::array::from_fn(|i| sum[i] + color.0[i] * weight);
         }
         total += weight;

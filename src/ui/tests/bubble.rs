@@ -44,6 +44,19 @@ fn starts_and_middles_of_visible_hours(rt: &Runtime<State>) -> Vec<(UnixSeconds,
 }
 
 #[test]
+fn an_open_hour_of_classic_turns_dark_with_the_phone() {
+    let mut rt = open_with_the_hours_at("classic", 100.0);
+    rt.poll = Some(State::before_every_frame);
+    rt.update(|s, _| s.hour = Some(s.now / HOUR * HOUR + 3 * HOUR));
+    settle(&mut rt, 60);
+    let is_a_dark_card = |rt: &Runtime<State>| rt.state.designs.classic.marks.arrow_color.get().luminance() < 0.2;
+    assert!(!is_a_dark_card(&rt));
+    rt.update(|s, _| s.appearance_of_the_phone.is_dark = true);
+    settle(&mut rt, 60);
+    assert!(is_a_dark_card(&rt));
+}
+
+#[test]
 fn the_bubble_turns_from_one_hour_to_the_next() {
     let mut rt = open_with_the_hours_at("classic", 100.0);
     rt.check_live_only(false);

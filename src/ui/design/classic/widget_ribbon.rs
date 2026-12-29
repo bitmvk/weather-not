@@ -10,7 +10,7 @@ use crate::ui::design::chart::{
 };
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as EDGE, on_tap, temperatures_of};
 use crate::ui::palette::Rgb;
-use crate::ui::parts::{print, sky_icon};
+use crate::ui::parts::{print, sky_icon_in};
 use crate::ui::sky::{self, Look};
 use crate::units::{Celsius, Extent};
 use crate::weather::{Day, Hour};
@@ -23,7 +23,9 @@ pub fn week(face: &Face) -> El {
     let report = &face.report;
     let light = |day: &Day| {
         let noon = report.place.sun_at(day.noon());
-        Look::of_day(report.place, report.forecast, day).mood.light_and_ground_under_the_hours(noon)
+        Look::of_day(report.place, report.forecast, day)
+            .mood
+            .light_and_ground_under_the_hours(noon, face.colours().paper)
     };
     ribbon(face, face.week(), LEAST_WIDTH_OF_A_COLUMN, report.days.iter().map(light).collect())
 }
@@ -33,7 +35,7 @@ pub fn hours(face: &Face) -> El {
     let light = |hour: &Hour| {
         let sun = report.place.sun_at(hour.middle());
         let scene = Scene::most_noteworthy(hour, std::slice::from_ref(hour), sun.is_dark());
-        Look::of(hour, scene, sun).mood.light_and_ground_under_the_hours(sun)
+        Look::of(hour, scene, sun).mood.light_and_ground_under_the_hours(sun, face.colours().paper)
     };
     let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_A_COLUMN, width_of_a_fact);
     ribbon(face, face.hours(), least_width, report.ahead.iter().map(light).collect())
@@ -158,17 +160,18 @@ impl<'a> Ribbon<'a> {
             let chances = self.values(|part| part.chance.unwrap_or(0.0) * deep);
             let level = |x: f32| curve_without_overshoot(&chances, x);
             let surface = Surface::LeftOutWhereNumbersStandInTheWater;
-            rain = rain_rising_from_the_bottom(self.face.size, self.ink, surface, level);
+            rain = rain_rising_from_the_bottom(self.face.size, self.face.colours().water, surface, level);
         }
         let edge_that_numbers_stand_on = if self.has_lows { lows } else { highs };
         let spot = |[x, temp]: [f32; 2]| [x, self.y(temp)];
         let shape = self.glow(rain, lows, highs);
-        line_coloured_by_heat(shape, edge_that_numbers_stand_on, spot, 2.0, |temp| self.face.heat(temp))
+        line_coloured_by_heat(shape, edge_that_numbers_stand_on, spot, 2.0, self.face.colours().heat)
     }
 
     fn glow(&self, shape: Shape, lows: &[[f32; 2]], highs: &[[f32; 2]]) -> Shape {
         const BANDS: usize = 36;
         const OPACITY_AT_THE_HIGH: f32 = 0.96;
+        let heat = self.face.colours().heat_as_a_fill;
         let opacity_at_the_low = if self.has_lows { 0.22 } else { 0.0 };
         let (mut mesh, mut colors) = (Vec::new(), Vec::new());
         for (low, high) in lows.windows(2).zip(highs.windows(2)) {
@@ -179,7 +182,7 @@ impl<'a> Ribbon<'a> {
                 let across = |side: usize| [spot(side, band), spot(side, band + 1)];
                 mesh.extend(two_triangles(across(0), across(1)));
                 let share = (band as f32 + 0.5) / BANDS as f32;
-                let color = self.face.heat(lerp(low[0][1], high[0][1], share));
+                let color = heat(lerp(low[0][1], high[0][1], share));
                 let color = color.alpha(lerp(opacity_at_the_low, OPACITY_AT_THE_HIGH, share));
                 let one_for_each_triangle = [color, color];
                 colors.extend(one_for_each_triangle);
@@ -197,7 +200,7 @@ impl<'a> Ribbon<'a> {
             let below = self.y(values_under_a_label(lows, self.center(i)).least) - self.head + 3.0;
             let is_first = i == 0;
             let low = part.low.map(|low| at(below, print(units.temp(low), 13.5, 400.0, ink)));
-            let sky = || at(30.0, sky_icon(part.sky, part.is_dark, 21.0, ink));
+            let sky = || at(30.0, sky_icon_in(self.face.colours().icons, part.sky, part.is_dark, 21.0));
             let fact = self.facts.as_ref().map(|facts| at(tall - 23.0, print_a_fact(&facts[i], ink.into())));
             let column = el()
                 .absolute(self.column * i as f32, self.head)

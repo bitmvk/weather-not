@@ -1,7 +1,6 @@
 const SECONDS_BETWEEN_FLASHES: f32 = 7.0;
 const MIDDLE_OF_THE_READING: f32 = 152.0;
 const FOOT_OF_THE_READING: f32 = 290.0;
-const RAIN_INK = vec3<f32>(0.84, 0.92, 0.97);
 
 fn hash_alike_on_every_chip(p: vec2<f32>) -> f32 {
     var v = vec2<u32>(vec2<i32>(floor(p * 16.0 + 0.5))) * 1664525u + 1013904223u;
@@ -189,7 +188,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     if (rain > 0.0) {
         let near = sheet_of_rain(p, t, 21.0, 19.0, 640.0, slant, 1.0);
         let far = sheet_of_rain(p, t, 13.0, 12.0, 430.0, slant, 7.0);
-        c = mix(c, RAIN_INK, clamp(near * 0.36 + far * 0.2, 0.0, 1.0) * rain);
+        c = mix(c, colour(RAIN_INK), clamp(near * 0.36 + far * 0.2, 0.0, 1.0) * rain);
     }
 
     let snow = rune_param(SNOW) * falling_below_the_cloud;

@@ -1,5 +1,6 @@
+use super::colours::Colours;
 use super::sheet::{self, LIP, Sheet};
-use super::{SIDE, ad, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
+use super::{SIDE, ad, sky_without_weather, strip, with_a_hyphen_as_a_large_minus_leaves_a_hole};
 use crate::barry::read_aloud;
 use crate::interpolation::lerp;
 use crate::net::Error;
@@ -7,15 +8,14 @@ use crate::report::{Detail, Headline, Report, problem, title_in_two_rows};
 use crate::ui::app::State;
 use crate::ui::bar;
 use crate::ui::design::scroll::Scroll;
-use crate::ui::design::sight::WeatherInSight;
 use crate::ui::design::slide::Screen;
 use crate::ui::design::{
     Home, button_that_may_help, button_that_updates_and_its_words, row_that_opens_a_day,
     severe_sign_that_opens_the_warnings, sign_that_opens_the_warnings,
 };
 use crate::ui::hand::{Hand, PRINT as SERIOUS_PRINT};
-use crate::ui::palette::{Rgb, WHITE, heat, rgb};
-use crate::ui::parts::{Icon, family, print, sky_icon, style, wind_arrow};
+use crate::ui::palette::{Paper, Rgb};
+use crate::ui::parts::{Icon, family, print, sky_icon_in, style, wind_arrow};
 use crate::ui::sky::{self, Look};
 use crate::units::{Celsius, Extent};
 use crate::weather::{Alert, Day, Source};
@@ -42,22 +42,24 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
         visible_from_top_to_bottom: room,
         is_covered,
     };
-    let night = WeatherInSight::NONE.sky();
+    let paper = Paper::of(&s.appearance_on_screen());
+    let studio = sky_without_weather(paper);
+    let in_the_studio = Colours::under(&studio, paper);
     match home {
         Home::Weather(report) => {
-            let look = Look::of_report(report);
-            let foot = look.mood.foot();
+            let look = Look::of_report(report).over(paper);
+            let colours = Colours::under(&look, paper);
             let is_hero_moving = s.designs.top_of_home.moves(cx, is_covered);
             let (hero, height) = hero(s, report, &look, [width, top], is_hero_moving);
             let sheet = sheet(Scroll::Forecast, height);
-            let hours = strip::view(s, report, &report.ahead, "The next 24 hours", look.mood, sheet);
+            let hours = strip::view(s, report, &report.ahead, "The next 24 hours", colours, sheet);
             let rest = col()
                 .w_full()
-                .fill(foot.into())
+                .fill(colours.ground.into())
                 .pb(bottom + ROOM_FOR_THE_BOTTOM_BAR)
-                .child(week(report, width))
-                .child(grid(&report.details()))
-                .child(footer(s, report));
+                .child(week(report, &colours, width))
+                .child(grid(&report.details(), &colours))
+                .child(footer(s, report, &colours));
             let content = col()
                 .w_full()
                 .child(hero)
@@ -65,27 +67,41 @@ pub fn view(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
                 .child(rest)
                 .child(hours.bubble_that_reaches_past_the_hours);
             let has_words_under_the_clock = s.designs.top_of_home.is_out_of_sight() && top > 0.0;
-            sheet::view(s, sheet, &look, is_moving, content)
-                .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, foot)))
+            sheet::view(s, sheet, &look, &colours, is_moving, content)
+                .children(has_words_under_the_clock.then(|| shade_behind_the_clock(top, colours.ground)))
         }
         Home::WaitingForAForecast(error) => {
-            let content = waiting(s, cx, *error, &night, [width, top]);
-            sheet::view(s, sheet(Scroll::Forecast, HEIGHT_WITHOUT_A_FORECAST), &night, is_moving, content)
+            let content = waiting(s, cx, *error, &studio, &in_the_studio, [width, top]);
+            sheet::view(
+                s,
+                sheet(Scroll::Forecast, HEIGHT_WITHOUT_A_FORECAST),
+                &studio,
+                &in_the_studio,
+                is_moving,
+                content,
+            )
         }
         Home::AdBreak(ad) => {
-            let content = ad::view(s, ad, &night, [width, height], [top, bottom]);
-            sheet::view(s, sheet(Scroll::AdBreak, height), &night, is_moving, content)
+            let content = ad::view(s, ad, &studio, &in_the_studio, [width, height], [top, bottom]);
+            sheet::view(s, sheet(Scroll::AdBreak, height), &studio, &in_the_studio, is_moving, content)
         }
     }
 }
 
-fn waiting(s: &State, cx: &Cx<State>, error: Option<&Error>, look: &Look, [width, top]: [f32; 2]) -> El {
+fn waiting(
+    s: &State,
+    cx: &Cx<State>,
+    error: Option<&Error>,
+    look: &Look,
+    colours: &Colours,
+    [width, top]: [f32; 2],
+) -> El {
     let script = &s.desk.script;
     let help = error.map(|error| {
         col()
             .w(width - 2.0 * SIDE)
             .gap(12.0)
-            .child(trouble(error, s.settings.source))
+            .child(trouble(error, s.settings.source, colours))
             .child(button_that_may_help(&s.theme(cx), error))
             .absolute(SIDE, top + HEADLINE_AND_REMARK + 10.0)
     });
@@ -108,7 +124,7 @@ fn written(s: &State, head: &[String], tail: &str, look: &Look, size: [f32; 2]) 
 }
 
 pub fn written_by(hand: &Hand, writing: u64, head: &[String], tail: &str, look: &Look, [width, top]: [f32; 2]) -> El {
-    let ink = look.ink().into();
+    let ink = look.ink.into();
     let guess = look.wrong_guess_that_barry_crosses_out();
     let head = hand.headline(head, guess, [width, HEADLINE], ink, writing);
     let tail = hand.remark(tail, room_for_the_remark(width), 1.0, ink);
@@ -130,8 +146,8 @@ fn warning(title: &str, advice: &str, ink: Rgb, [width, top]: [f32; 2]) -> El {
         .child(tail.absolute(SIDE, top + TOP_OF_THE_REMARK))
 }
 
-fn trouble(error: &Error, source: Source) -> El {
-    print(problem(error, source), 15.0, 400.0, WHITE).wrap().w_full()
+fn trouble(error: &Error, source: Source, colours: &Colours) -> El {
+    print(problem(error, source), 15.0, 400.0, colours.ink).wrap().w_full()
 }
 
 pub fn fact(words: String, ink: Rgb) -> El {
@@ -139,7 +155,7 @@ pub fn fact(words: String, ink: Rgb) -> El {
 }
 
 fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], is_moving: bool) -> (El, f32) {
-    let ink = look.ink();
+    let ink = look.ink;
     let words = match report.headline() {
         Headline::Warning { title, remark: advice } => warning(title, advice, ink, [width, top]),
         Headline::Barry { rows, remark } => {
@@ -149,7 +165,7 @@ fn hero(s: &State, report: &Report, look: &Look, [width, top]: [f32; 2], is_movi
     let mut height = 612.0 + top;
     let mut extras = Vec::new();
     if let Some(soon) = &report.soon {
-        let water = sky::water(&soon.millimetres_per_hour_by_quarter, [width, 62.0 + LIP], is_moving);
+        let water = sky::water(&soon.millimetres_per_hour_by_quarter, look.drops.pool, [width, 62.0 + LIP], is_moving);
         extras.push(print(&soon.sentence, 15.0, 600.0, ink).absolute(SIDE, top + 600.0));
         extras.push(water.absolute(0.0, top + 626.0));
         height += 76.0;
@@ -193,20 +209,21 @@ fn pill(advisory: &Alert, ink: Rgb) -> El {
         .child(Icon::Right.draw(15.0, ink))
 }
 
-fn week(report: &Report, width: f32) -> El {
-    let title = print("The week", 19.0, 600.0, WHITE);
-    let ranges = Ranges::new(&report.days, width);
+fn week(report: &Report, colours: &Colours, width: f32) -> El {
+    let title = print("The week", 19.0, 600.0, colours.ink);
+    let ranges = Ranges::new(&report.days, colours, width);
     let rows = (0..report.days.len()).map(|i| ranges.row_of(report, i));
     col().w_full().pt(6.0).child(el().px(SIDE).pb(10.0).child(title)).child(col().px(Ranges::MARGIN).children(rows))
 }
 
-struct Ranges {
+struct Ranges<'a> {
+    colours: &'a Colours,
     width: f32,
     bar: f32,
     temps: Extent,
 }
 
-impl Ranges {
+impl Ranges<'_> {
     const MARGIN: f32 = 14.0;
     const PADDING: f32 = SIDE - Self::MARGIN;
     const NAME: f32 = 46.0;
@@ -218,22 +235,22 @@ impl Ranges {
     const LEAST_BAR: f32 = 24.0;
     const THICK: f32 = 8.0;
 
-    fn new(days: &[Day], width: f32) -> Ranges {
+    fn new<'a>(days: &[Day], colours: &'a Colours, width: f32) -> Ranges<'a> {
         let columns = [Self::NAME, Self::SKY, Self::RAIN, Self::LOW, Self::HIGH, Self::WIND];
         let left_over = width - 2.0 * SIDE - columns.iter().sum::<f32>();
-        Ranges { width, bar: left_over.max(Self::LEAST_BAR), temps: temperatures_of_days(days) }
+        Ranges { colours, width, bar: left_over.max(Self::LEAST_BAR), temps: temperatures_of_days(days) }
     }
 
     fn row_of(&self, report: &Report, index: usize) -> El {
-        let (units, day) = (report.units, &report.days[index]);
+        let (units, day, ink) = (report.units, &report.days[index], self.colours.ink);
         let (low, high) = (units.temp(day.low), units.temp(day.high));
         let cell = |width: f32, child: El| row().w(width).items_center().child(child);
         let ending = |width: f32, child: El| row().w(width).items_center().justify_end().child(child);
-        let wind = row().gap(4.0).items_center().child(wind_arrow(day.wind_from, WHITE)).child(print(
+        let wind = row().gap(4.0).items_center().child(wind_arrow(day.wind_from, ink)).child(print(
             units.wind(day.wind),
             14.0,
             400.0,
-            WHITE,
+            ink,
         ));
         row_that_opens_a_day(report, index)
             .w(self.width - 2.0 * Self::MARGIN)
@@ -242,56 +259,58 @@ impl Ranges {
             .items_center()
             .radius(12.0)
             .press_scale(0.98)
-            .child(cell(Self::NAME, print(report.short_name(index), 14.0, 700.0, WHITE)))
-            .child(cell(Self::SKY, sky_icon(day.sky, false, 20.0, WHITE)))
-            .child(ending(Self::RAIN, print(report.rain_on(day), 13.0, 400.0, rgb(0xBFE2FF)).pr(4.0)))
-            .child(ending(Self::LOW, print(low, 14.0, 400.0, WHITE.alpha(0.8)).pr(8.0)))
+            .child(cell(Self::NAME, print(report.short_name(index), 14.0, 700.0, ink)))
+            .child(cell(Self::SKY, sky_icon_in(self.colours.icons, day.sky, false, 20.0)))
+            .child(ending(Self::RAIN, print(report.rain_on(day), 13.0, 400.0, self.colours.rain_in_words).pr(4.0)))
+            .child(ending(Self::LOW, print(low, 14.0, 400.0, ink.alpha(0.8)).pr(8.0)))
             .child(self.bar_of(day))
-            .child(ending(Self::HIGH, print(high, 14.0, 700.0, WHITE)))
+            .child(ending(Self::HIGH, print(high, 14.0, 700.0, ink)))
             .child(ending(Self::WIND, wind))
     }
 
     fn bar_of(&self, day: &Day) -> El {
         let at = |temp: Celsius| (temp - self.temps.least) / self.temps.length().max(1.0) * self.bar;
-        let colours = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, heat(lerp(day.low, day.high, k)).into()));
+        let colours = [0.0, 0.25, 0.5, 0.75, 1.0].map(|k| (k, (self.colours.heat)(lerp(day.low, day.high, k)).into()));
         let from_low_to_high = el()
             .absolute(at(day.low), 0.0)
             .size((at(day.high) - at(day.low)).max(Self::THICK), Self::THICK)
             .radius(Self::THICK / 2.0)
             .linear_gradient(PI / 2.0, colours);
-        el().size(self.bar, Self::THICK).radius(Self::THICK / 2.0).fill(WHITE.alpha(0.14)).child(from_low_to_high)
+        el().size(self.bar, Self::THICK).radius(Self::THICK / 2.0).fill(self.colours.trough).child(from_low_to_high)
     }
 }
 
-pub fn grid(details: &[Detail]) -> El {
-    let rows = details.chunks(2).map(|pair| row().w_full().gap(8.0).children(pair.iter().map(card)));
+pub fn grid(details: &[Detail], colours: &Colours) -> El {
+    let rows =
+        details.chunks(2).map(|pair| row().w_full().gap(8.0).children(pair.iter().map(|detail| card(detail, colours))));
     col().w_full().px(16.0).pt(20.0).gap(8.0).children(rows)
 }
 
-fn card(Detail { subject, value, note, .. }: &Detail) -> El {
+fn card(Detail { subject, value, note, .. }: &Detail, colours: &Colours) -> El {
+    let ink = colours.ink;
     let name_and_note = row()
         .w_full()
         .flex_wrap()
         .gaps(8.0, 0.0)
         .justify_between()
-        .child(print(subject.name(), 14.0, 400.0, WHITE))
-        .child(print(note, 14.0, 400.0, WHITE.alpha(0.75)).shrink().truncate());
+        .child(print(subject.name(), 14.0, 400.0, ink))
+        .child(print(note, 14.0, 400.0, ink.alpha(0.75)).shrink().truncate());
     col()
         .grow(1.0)
         .min_w(0.0)
         .px(16.0)
         .py(14.0)
         .radius(20.0)
-        .fill(WHITE.alpha(0.09))
-        .child(print(value, 26.0, 600.0, WHITE))
+        .fill(colours.card)
+        .child(print(value, 26.0, 600.0, ink))
         .child(name_and_note)
 }
 
-fn footer(s: &State, report: &Report) -> El {
+fn footer(s: &State, report: &Report, colours: &Colours) -> El {
     let (button, words) = button_that_updates_and_its_words(s, report);
-    let words = print(words, 14.0, 400.0, WHITE.alpha(0.8)).wrap().w_full();
+    let words = print(words, 14.0, 400.0, colours.ink.alpha(0.8)).wrap().w_full();
     let button = button.min_h(44.0).items_center().child(words);
-    let trouble = s.error().map(|error| trouble(error, report.forecast.source));
+    let trouble = s.error().map(|error| trouble(error, report.forecast.source, colours));
     col().w_full().px(SIDE).pt(14.0).gap(4.0).children(trouble).child(button)
 }
 
@@ -305,6 +324,7 @@ pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &
         visible_from_top_to_bottom: screen.visible_from_top_to_bottom,
         is_covered: screen.is_covered,
     };
-    let strip = strip::view(s, report, hours, "For example", Look::of_report(report).mood, sheet);
+    let colours = Colours::under(&Look::of_report(report), Paper::of(&s.appearance_on_screen()));
+    let strip = strip::view(s, report, hours, "For example", colours, sheet);
     el().w_full().pb(LIP).child(strip.view)
 }

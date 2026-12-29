@@ -2,7 +2,7 @@ use super::strip::ROW;
 use crate::interpolation::{lerp, neighbours_and_part_between};
 use crate::ui::app::State;
 use crate::ui::design::slide;
-use crate::ui::palette::{WHITE, heat};
+use crate::ui::palette::{Rgb, WHITE};
 use crate::ui::tide::{Blend, Side};
 use crate::units::Celsius;
 use rune::{Color, Live, Spring, Tween};
@@ -29,6 +29,7 @@ pub struct Line {
     pub points: Rc<[PointOnTheLine]>,
     pub width: f32,
     pub start_of_the_hours: f32,
+    pub heat: fn(Celsius) -> Rgb,
 }
 
 impl Line {
@@ -87,7 +88,7 @@ impl Marks {
         let arrow = (x - left).clamp(FROM_A_CORNER, SIZE[0] - FROM_A_CORNER) - ARROW_SQUARE / 2.0;
         move_to(&self.glow, [10.0, top]);
         move_to(&self.dot, [x - DOT / 2.0, y - DOT / 2.0]);
-        self.rim_of_the_dot.set(heat(temp).into());
+        self.rim_of_the_dot.set((line.heat)(temp).into());
         move_to(&self.bubble_with_its_top_at_the_row, [left, line.start_of_the_hours + top]);
         move_to(&self.arrow_along_its_edge, [arrow, 0.0]);
         self.turn(side);

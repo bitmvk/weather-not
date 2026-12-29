@@ -1,6 +1,6 @@
 use super::app::State;
 pub use super::fonts::family;
-use super::palette::{Rgb, WHITE, rgb};
+use super::palette::Rgb;
 use crate::units::DegreesFromNorth;
 use crate::weather::Sky;
 use rune::tok::{Family, TextStyle};
@@ -247,12 +247,6 @@ pub struct SkyInks {
     pub cloud: Rgb,
     pub rain: Rgb,
     pub gold: Rgb,
-}
-
-pub fn sky_icon(sky: Sky, is_dark: bool, size: f32, ink: Rgb) -> El {
-    let is_on_something_dark = ink == WHITE;
-    let rain = if is_on_something_dark { rgb(0xBFE2FF) } else { rgb(0x3B7FC0) };
-    sky_icon_in(SkyInks { cloud: ink, rain, gold: rgb(0xFFD27A) }, sky, is_dark, size)
 }
 
 pub fn sky_icon_in(inks: SkyInks, sky: Sky, is_dark: bool, size: f32) -> El {

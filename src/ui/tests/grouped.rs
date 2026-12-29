@@ -51,5 +51,13 @@ fn a_shared_page_has_readable_words_in_every_design() {
             }
         }
         assert!(t.ink_on_picked.contrast(t.picked) >= LEAST, "{design} {is_dark}");
+        if t.colours_instead_of_shades.is_none() {
+            const OPACITY_OF_QUIET_WORDS: f32 = 0.78;
+            const MOST_INK_IN_A_GROUND: f32 = 0.18;
+            for ground in [t.page, t.page.mix(t.ink, MOST_INK_IN_A_GROUND)] {
+                let contrast = ground.mix(t.ink, OPACITY_OF_QUIET_WORDS).contrast(ground);
+                assert!(contrast >= LEAST, "{design} {is_dark}: quiet words {contrast} on {ground:?}");
+            }
+        }
     }
 }

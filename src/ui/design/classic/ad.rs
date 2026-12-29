@@ -1,7 +1,8 @@
+use super::colours::Colours;
 use super::home::written_by;
 use crate::barry::read_aloud;
 use crate::ui::app::{AdBreak, State};
-use crate::ui::palette::{Rgb, WHITE, rgb};
+use crate::ui::palette::{Paper, Rgb, rgb};
 use crate::ui::parts::print;
 use crate::ui::sky::Look;
 use rune::{Beat, Color, Easing, El, LineCap, Sequence, Shape, canvas, col, el};
@@ -36,7 +37,14 @@ const A_CIRCLE_THREE_ELLIPSES_AND_TWO_TWIGS: &str = "M3 21A18 18 0 1 0 39 21A18 
     M14.5 9.7A13 17 60 1 0 27.5 32.3A13 17 60 1 0 14.5 9.7Z\
     M6 14L34 32M10 33L30 5";
 
-pub fn view(s: &State, ad: &AdBreak, look: &Look, [width, height]: [f32; 2], [top, bottom]: [f32; 2]) -> El {
+pub fn view(
+    s: &State,
+    ad: &AdBreak,
+    look: &Look,
+    colours: &Colours,
+    [width, height]: [f32; 2],
+    [top, bottom]: [f32; 2],
+) -> El {
     let words = written_by(s.hand_of(ad.hand), ad.writing, &ad.said.head, &ad.said.tail, look, [width, top]);
     let (clear_of_the_bar, under_the_remark) = (height - bottom - 250.0, top + 500.0);
     let top_of_the_sign = clear_of_the_bar.max(under_the_remark);
@@ -48,28 +56,27 @@ pub fn view(s: &State, ad: &AdBreak, look: &Look, [width, height]: [f32; 2], [to
         .label(read_aloud(&ad.said.head, &ad.said.tail))
         .child(words.absolute(0.0, 0.0))
         .child(el().absolute(0.0, ground).size(width, (height - ground).max(0.0)).fill(rgb(0).alpha(0.25)))
-        .child(sign_that_falls(ad.writing).absolute(left, top_of_the_sign))
+        .child(sign_that_falls(ad.writing, colours.ink).absolute(left, top_of_the_sign))
         .child(nail.absolute(left + nail_x, top_of_the_sign + nail_y))
-        .child(tumbleweed().absolute(-50.0, ground - 40.0))
+        .child(tumbleweed(colours.paper).absolute(-50.0, ground - 40.0))
 }
 
-fn sign_that_falls(writing: u64) -> El {
+fn sign_that_falls(writing: u64, ink: Rgb) -> El {
     let [width, height] = SIGN;
-    let print = |words| print(words, 21.0, 800.0, WHITE.alpha(0.9));
+    let print = |words| print(words, 21.0, 800.0, ink.alpha(0.9));
     let words = col().absolute(0.0, 0.0).size(width, height).center().child(print("YOUR AD")).child(print("HERE"));
     el().key(format!("sign{writing}"))
         .size(width, height)
         .origin(NAIL_THROUGH_THE_SIGN[0] / width, NAIL_THROUGH_THE_SIGN[1] / height)
         .sequence(Sequence::new(LOSES_A_NAIL_AND_SWINGS_TO_REST))
-        .child(canvas(dashes_around_the_sign()).size(width, height))
+        .child(canvas(dashes_around_the_sign(ink.alpha(0.55))).size(width, height))
         .child(words)
 }
 
-fn dashes_around_the_sign() -> Shape {
+fn dashes_around_the_sign(pale: Color) -> Shape {
     const DASH: f32 = 9.0;
     const CORNER: f32 = 10.0;
     const INSIDE_THE_EDGE: f32 = 2.0;
-    let pale: Color = WHITE.alpha(0.55);
     let starts = |length: f32, count: usize| {
         let way = length - 2.0 * CORNER - DASH;
         (0..count).map(move |k| CORNER + way * k as f32 / (count - 1) as f32)
@@ -89,8 +96,12 @@ fn dashes_around_the_sign() -> Shape {
     dashes
 }
 
-fn tumbleweed() -> El {
-    let straw = rgb(0xD9C08A).into();
+fn tumbleweed(paper: Paper) -> El {
+    let straw = match paper {
+        Paper::Light => rgb(0x6B5222),
+        Paper::Dark => rgb(0xD9C08A),
+    }
+    .into();
     let weed = Shape::new()
         .stroke_svg(A_CIRCLE_THREE_ELLIPSES_AND_TWO_TWIGS, 1.3, LineCap::Round, straw)
         .view_box(TUMBLEWEED, TUMBLEWEED);
