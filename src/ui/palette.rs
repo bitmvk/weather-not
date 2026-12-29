@@ -383,7 +383,7 @@ impl Mood {
 
     pub fn sun_on_the_ground(self, paper: Paper) -> Rgb {
         match paper {
-            Paper::Light => rgb(0xB06A00),
+            Paper::Light => rgb(0xC05200),
             Paper::Dark => rgb(self.ramp().sun_on_the_ground),
         }
     }

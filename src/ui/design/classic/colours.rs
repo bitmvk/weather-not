@@ -38,7 +38,7 @@ impl Colours {
                 calendar: ground.mix(WHITE, 0.5),
                 water: rgb(0x3E8BC6),
                 rain_in_words: rgb(0x22608F),
-                icons: SkyInks { cloud: rgb(0x64798C), rain: rgb(0x2F83C6), gold: rgb(0xE39A12) },
+                icons: SkyInks { cloud: rgb(0x566B7F), rain: rgb(0x2875B4), gold: sun_on_the_horizon },
                 sun_on_the_horizon,
                 glow: rgb(0x3E8BC6).alpha(0.34),
                 heat: heat_on_light_paper,
@@ -93,6 +93,25 @@ mod tests {
             let is_readable = |ink: Rgb, ground: Rgb| ink.contrast(ground) >= LEAST_CONTRAST_OF_WORDS;
             assert!(is_readable(colours.rain_in_words, colours.ground), "{scene:?} {paper:?}: rain");
             assert!(is_readable(colours.ink, colours.calendar), "{scene:?} {paper:?}: calendar");
+        }
+    }
+
+    #[test]
+    fn icons_stand_out_from_both_papers_at_every_hour() {
+        const LEAST_CONTRAST_OF_AN_ICON: f32 = 3.0;
+        for (scene, paper) in
+            SCENES_OF_EVERY_MOOD.into_iter().flat_map(|scene| [(scene, Paper::Light), (scene, Paper::Dark)])
+        {
+            let colours = Colours::under(&Look::sample(scene).over(paper), paper);
+            let SkyInks { cloud, rain, gold } = colours.icons;
+            for degrees in (-20..60).map(|degrees| degrees as f32) {
+                let grounds = colours.light_and_ground_under_the_hours(SunHeight { degrees, is_climbing: true });
+                for (ink, ground) in [cloud, rain, gold].into_iter().flat_map(|ink| grounds.map(|ground| (ink, ground)))
+                {
+                    let contrast = ink.contrast(ground);
+                    assert!(contrast >= LEAST_CONTRAST_OF_AN_ICON, "{scene:?} {paper:?} {degrees}: {ink:?} {contrast}");
+                }
+            }
         }
     }
 
