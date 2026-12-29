@@ -1,8 +1,9 @@
+use crate::map::world::{Canvas, Edges, View};
 use crate::map::{Between, PaintedGround, ShownAs, Texels};
 use crate::ui::map::Map;
-use crate::ui::map::board::nearest_zoom_that_is_drawn;
+use crate::ui::map::board::{Detail, most_a_drawn_zoom_is_stretched, nearest_zoom_that_is_drawn};
 use crate::ui::map::breeze::Streak;
-use crate::ui::map::camera::Place;
+use crate::ui::map::camera::{Camera, Place};
 use crate::ui::map::lens::{self, PartsOfTheNextWeather};
 use crate::ui::map::painter::{ATLAS_CANVAS, Print};
 use crate::ui::palette::Rgb;
@@ -12,7 +13,7 @@ use crate::units::UnixSeconds;
 #[derive(PartialEq)]
 pub struct PlacedPrint {
     pub print: PaintedGround,
-    pub place: Place,
+    pub pixels: Place,
     pub opacity: f32,
 }
 
@@ -23,16 +24,10 @@ pub struct Wind {
     pub ink: Rgb,
 }
 
-#[derive(Clone, Copy)]
-pub enum Sharpness {
-    PixelsToAPoint(f32),
-    AsTheScreen,
-}
-
 pub struct Sight {
     pub size: [f32; 2],
     pub from_the_lowest: Vec<PlacedPrint>,
-    pub sharpness_of_the_ground: Sharpness,
+    pub facts: Canvas,
     pub source: &'static Source,
     pub parameters: Parameters,
     pub weather_around_the_screen: Option<Between<Texels>>,
@@ -43,8 +38,7 @@ pub struct Sight {
 }
 
 impl Sight {
-    pub fn of(map: &Map, now: UnixSeconds) -> Option<Sight> {
-        const PIXELS_TO_A_POINT_OF_WHAT_A_LENS_READS: f32 = 2.0;
+    pub fn of(map: &Map, now: UnixSeconds, pixels_to_a_point: f32) -> Option<Sight> {
         let Map { camera, picture, atlas, breeze, .. } = map;
         let shown = picture.shown.as_ref()?;
         let (style, head) = (shown.scene.style, map.head(now));
@@ -66,18 +60,17 @@ impl Sight {
             scale_of_the_page: camera.scale.get(),
             ink: style.wind_streaks(),
         };
-        let (sharpness_of_the_ground, textures_of_its_own) = match style.shown_as() {
+        let (facts, textures_of_its_own) = match style.shown_as() {
             ShownAs::ThroughALens(lens) => {
-                let sharpness = Sharpness::PixelsToAPoint(PIXELS_TO_A_POINT_OF_WHAT_A_LENS_READS);
-                (sharpness, lens.textures.map(|textures| textures()))
+                (sheet_that_lies_still_on_the_land(camera), lens.textures.map(|textures| textures()))
             }
-            ShownAs::Painted { .. } => (Sharpness::AsTheScreen, None),
+            ShownAs::Painted { .. } => (Canvas { scale: pixels_to_a_point, ..camera.screen() }, None),
         };
-        let (source, parameters) = lens::shader(style, camera, &shown.scene.canvas, next);
+        let (source, parameters) = lens::shader(style, camera, &facts, &shown.scene.canvas, next);
         Some(Sight {
             size: camera.size,
-            from_the_lowest: prints_on_the_screen(map),
-            sharpness_of_the_ground,
+            from_the_lowest: prints_on(&facts, map),
+            facts,
             source,
             parameters,
             weather_around_the_screen,
@@ -92,15 +85,39 @@ impl Sight {
     }
 }
 
-fn prints_on_the_screen(Map { camera, picture, atlas, .. }: &Map) -> Vec<PlacedPrint> {
-    let screen = camera.screen().edges();
-    let seen = picture.board.seen_from_the_lowest(nearest_zoom_that_is_drawn(camera.view.zoom), screen);
+fn sheet_that_lies_still_on_the_land(camera: &Camera) -> Canvas {
+    const BETWEEN_PIXELS_SO_FOUR_EVEN_OUT_HOW_FACTS_ARE_ROUNDED: f64 = 0.5;
+    const FURTHEST_A_LENS_READS_PAST_THE_SCREEN: f32 = 16.0;
+    let zoom = nearest_zoom_that_is_drawn(camera.view.zoom);
+    let scale = Detail::Full.pixels_to_a_point();
+    let pixels_around_the_world = zoom * f64::from(scale);
+    let pixels = camera.size.map(|side| {
+        let points = (side + 2.0 * FURTHEST_A_LENS_READS_PAST_THE_SCREEN) * most_a_drawn_zoom_is_stretched();
+        f64::from((points * scale).ceil())
+    });
+    let center = std::array::from_fn(|i| {
+        let corner = camera.view.center[i] * pixels_around_the_world - pixels[i] / 2.0;
+        let corner = corner.round() + BETWEEN_PIXELS_SO_FOUR_EVEN_OUT_HOW_FACTS_ARE_ROUNDED;
+        (corner + pixels[i] / 2.0) / pixels_around_the_world
+    });
+    Canvas { view: View { center, zoom }, size: pixels.map(|side| side as f32 / scale), scale }
+}
+
+fn pixels_under(edges: &Edges, sheet: &Canvas) -> Place {
+    let [corner, opposite] = [[edges.left, edges.top], [edges.right, edges.bottom]].map(|at| sheet.pixel(at));
+    Place { corner, size: std::array::from_fn(|i| opposite[i] - corner[i]) }
+}
+
+fn prints_on(sheet: &Canvas, Map { camera, picture, atlas, .. }: &Map) -> Vec<PlacedPrint> {
+    let edges = sheet.edges();
+    let seen = picture.board.seen_from_the_lowest(nearest_zoom_that_is_drawn(camera.view.zoom), edges);
     let world = atlas.board.find(ATLAS_CANVAS.view).filter(|_| !seen.cover_all_of_the_place);
     let mut prints = Vec::new();
     for square in world.into_iter().chain(seen.squares) {
-        for copy in square.copies_within(&screen) {
-            let place = camera.edges_on_screen(&copy);
-            let placed = |(print, opacity): (&PaintedGround, f32)| PlacedPrint { print: print.clone(), place, opacity };
+        for copy in square.copies_within(&edges) {
+            let pixels = pixels_under(&copy, sheet);
+            let placed =
+                |(print, opacity): (&PaintedGround, f32)| PlacedPrint { print: print.clone(), pixels, opacity };
             prints.extend(square.prints_from_the_lowest().map(placed));
         }
     }

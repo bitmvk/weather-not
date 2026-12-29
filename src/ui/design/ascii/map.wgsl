@@ -69,7 +69,7 @@ fn colors_from_afar(at: At) -> Colors {
 }
 
 fn side_street_at(cell: Cell, across: f32, down: f32) -> f32 {
-    return covers_at(cell.middle + vec2<f32>(across, down) * cell.size).x;
+    return lines_at(cell.middle + vec2<f32>(across, down) * cell.size).x;
 }
 
 fn sign_that_runs_like_a_side_street(cell: Cell) -> u32 {

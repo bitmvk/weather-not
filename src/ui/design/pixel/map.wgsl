@@ -86,8 +86,8 @@ fn dot_from_afar(cell: Cell, limit: f32) -> Dot {
 fn strongest_streets_on(cell: Cell) -> Streets {
     let reach = cell.size * 0.25;
     let aside = vec2<f32>(reach.x, -reach.y);
-    let down = max(covers_at(cell.middle - reach), covers_at(cell.middle + reach));
-    let up = max(covers_at(cell.middle - aside), covers_at(cell.middle + aside));
+    let down = max(lines_at(cell.middle - reach), lines_at(cell.middle + reach));
+    let up = max(lines_at(cell.middle - aside), lines_at(cell.middle + aside));
     return streets_of(max(down, up));
 }
 

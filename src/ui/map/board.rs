@@ -27,6 +27,11 @@ pub fn nearest_zoom_that_is_drawn(zoom: f64) -> f64 {
     Camera::HOME_ZOOM * (zooms_from_home.round() / ZOOMS_UNTIL_ALL_IS_TWICE_AS_LARGE).exp2()
 }
 
+pub fn most_a_drawn_zoom_is_stretched() -> f32 {
+    const FURTHEST_FROM_A_ZOOM_THAT_IS_DRAWN: f64 = 0.5;
+    (FURTHEST_FROM_A_ZOOM_THAT_IS_DRAWN / ZOOMS_UNTIL_ALL_IS_TWICE_AS_LARGE).exp2() as f32
+}
+
 pub fn zoom_that_is_drawn_beneath(zoom: f64) -> Option<f64> {
     const TIMES_LARGER_THAN_WHAT_LIES_BENEATH: f64 = 4.0;
     const FURTHEST: f64 = Camera::HOME_ZOOM / 8.0;

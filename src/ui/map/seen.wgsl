@@ -28,8 +28,16 @@ fn two(first: u32) -> vec2<f32> {
     return vec2<f32>(rune_param(first), rune_param(first + 1u));
 }
 
+fn on_the_sheet_of_facts(p: vec2<f32>) -> vec2<f32> {
+    return (p - two(CORNER_OF_THE_FACTS)) / two(SIZE_OF_THE_FACTS);
+}
+
 fn land_at(p: vec2<f32>) -> vec3<f32> {
-    return textureSampleLevel(facts_about_the_land, smoothly, p / seen.size, 0.0).rgb;
+    return textureSampleLevel(facts_about_the_land, smoothly, on_the_sheet_of_facts(p), 0.0).rgb;
+}
+
+fn lines_at(p: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(lines_on_the_land, smoothly, on_the_sheet_of_facts(p), 0.0).rgb;
 }
 
 fn part_of_the_world_down(p: vec2<f32>) -> f32 {

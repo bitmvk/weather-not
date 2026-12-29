@@ -2,6 +2,7 @@ use super::*;
 use crate::map::Lines;
 use crate::map_choice::{DrawnLike, Surface};
 use crate::ui::design::DESIGNS;
+use crate::ui::map::camera::Camera;
 use crate::ui::palette::Rgb;
 use crate::ui::tests::open_in_a_window;
 use rune::Runtime;
@@ -9,6 +10,7 @@ use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
 use std::sync::Arc;
 
 const SCREEN: [u32; 2] = [360, 800];
+const SECONDS_OF_A_FRAME: f64 = 1.0 / 60.0;
 const MIDDLE_OF_THE_ATLANTIC: [f64; 2] = [0.38, 0.38];
 
 struct Window {
@@ -20,18 +22,46 @@ struct Window {
 
 impl Window {
     fn new() -> Window {
+        Window::of_a_phone_with(1)
+    }
+
+    fn of_a_phone_with(pixels_to_a_point: u32) -> Window {
         let features = MapRenderer::default().features();
         let gpu = Gpu::try_with_features(Gpu::instance(), None, features).expect("something that draws");
         let ui = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
-        let [width, height] = SCREEN;
+        let [width, height] = SCREEN.map(|side| side * pixels_to_a_point);
         let target = Offscreen::new(&gpu.device, width, height);
         Window { gpu, ui, target, map: MapRenderer::default() }
     }
 
     fn show(&mut self, rt: &mut Runtime<State>) -> Vec<[u8; 4]> {
-        let passed = 1.0 / 60.0;
-        rt.frame(passed);
+        rt.frame(SECONDS_OF_A_FRAME);
         self.ui.attach_text(&mut rt.text.atlas);
+        self.draw(rt, |map, frame| map.render(frame))
+    }
+
+    fn show_the_ground_alone(&mut self, rt: &mut Runtime<State>) -> Vec<[u8; 4]> {
+        rt.frame(SECONDS_OF_A_FRAME);
+        let pixels = [self.target.width, self.target.height].map(|side| side as f32);
+        let pixels_to_a_point = pixels[0] / rt.state.map.camera.size[0];
+        self.draw(rt, |map, frame| {
+            let sight = Sight::of(&frame.rt.state.map, frame.rt.state.now, pixels_to_a_point).expect("a map");
+            let engine = map.engine.get_or_insert_with(|| Engine::new(frame.device_key(), frame.device));
+            let ready = engine.get_ready(frame, &sight, pixels_to_a_point);
+            let ops = Operations { load: LoadOp::Clear(Color::BLACK), store: StoreOp::Store };
+            let target = RenderPassColorAttachment { view: frame.target, depth_slice: None, resolve_target: None, ops };
+            let mut pass = frame
+                .encoder
+                .begin_render_pass(&RenderPassDescriptor { color_attachments: &[Some(target)], ..Default::default() });
+            ready.draw_the_ground(&mut pass, Slot { corner: [0.0; 2], size_of_the_target: pixels, pixels_to_a_point });
+        })
+    }
+
+    fn draw(
+        &mut self,
+        rt: &mut Runtime<State>,
+        draw: impl FnOnce(&mut MapRenderer, &mut Frame<'_, State>),
+    ) -> Vec<[u8; 4]> {
         let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
         let mut frame = Frame {
             device: &self.gpu.device,
@@ -40,12 +70,12 @@ impl Window {
             target: &self.target.view,
             format: OFFSCREEN_FORMAT,
             size: (self.target.width, self.target.height),
-            dt: passed,
+            dt: SECONDS_OF_A_FRAME,
             update_ms: 0.0,
             rt,
             ui: &mut self.ui,
         };
-        self.map.render(&mut frame);
+        draw(&mut self.map, &mut frame);
         self.target.copy(&mut encoder);
         self.ui.submit(&self.gpu.queue, encoder);
         self.target.read(&self.gpu.device).as_chunks::<4>().0.to_vec()
@@ -180,4 +210,87 @@ fn prints_leave_the_memory_of_the_screen_with_the_map() {
     rt.update(|s, _| s.pages.clear());
     window.show(&mut rt);
     assert!(kept(&window) == 0 && !window.map.draws_own());
+}
+
+struct Cells {
+    of: &'static str,
+    size: [f64; 2],
+}
+
+const DESIGNS_THAT_DRAW_BORDERS_IN_CELLS: [Cells; 3] = [
+    Cells { of: "pixel", size: [2.197_265_625; 2] },
+    Cells { of: "split-flap", size: [7.0, 4.0] },
+    Cells { of: "teletext", size: [4.5, 5.0] },
+];
+
+impl Cells {
+    fn middles_on(&self, camera: &Camera) -> Vec<[f64; 2]> {
+        const POINTS_FROM_THE_EDGES: f64 = 60.0;
+        let around_the_world = Camera::HOME_ZOOM * (camera.view.zoom / Camera::HOME_ZOOM).log2().floor().exp2();
+        let part_of_the_world = self.size.map(|side| side / around_the_world);
+        let reach = camera.size.map(|side| (f64::from(side) / 2.0 - POINTS_FROM_THE_EDGES) / camera.view.zoom);
+        let along = |axis: usize| {
+            let [from, to] = [-1.0, 1.0].map(|way| camera.view.center[axis] + way * reach[axis]);
+            let middle = move |i: i64| (i as f64 + 0.5) * part_of_the_world[axis];
+            ((from / part_of_the_world[axis]) as i64..(to / part_of_the_world[axis]) as i64).map(middle)
+        };
+        along(1).flat_map(|y| along(0).map(move |x| [x, y])).collect()
+    }
+}
+
+type Step = fn(&mut Camera);
+
+fn ground_at(picture: &[[u8; 4]], [x, y]: [f32; 2], pixels_to_a_point: u32) -> [u8; 4] {
+    let [x, y] = [x, y].map(|v| (v * pixels_to_a_point as f32) as usize);
+    picture[y * (SCREEN[0] * pixels_to_a_point) as usize + x]
+}
+
+fn are_far_apart(a: [u8; 4], b: [u8; 4]) -> bool {
+    (0..3).any(|i| a[i].abs_diff(b[i]) > 40)
+}
+
+#[test]
+fn borders_and_coasts_do_not_flicker_while_the_map_is_panned_and_zoomed() {
+    const NEPAL_AND_ITS_NEIGHBOURS: [f64; 2] = [85.0, 27.0];
+    const STEPS: usize = 24;
+    const PIXELS_TO_A_POINT: u32 = 3;
+    const CELLS_FOR_EACH_THAT_MAY_BLINK: usize = 1000;
+    const STEPS_OF_A_FINGER: [Step; 2] =
+        [|camera| camera.pan([0.23, -0.17]), |camera| camera.zoom(0.993, [180.0, 400.0])];
+    let [lon, lat] = NEPAL_AND_ITS_NEIGHBOURS;
+    let view = crate::map::world::View { center: crate::map::world::world(lon, lat), zoom: Camera::HOME_ZOOM * 1.25 };
+    let mut window = Window::of_a_phone_with(PIXELS_TO_A_POINT);
+    for cells in DESIGNS_THAT_DRAW_BORDERS_IN_CELLS {
+        let mut rt = open_a_map();
+        rt.update(|s, _| s.show_the_map_of_a_small_picture());
+        draw_like(&mut rt, Surface::Drawing, DrawnLike::Always(cells.of.into()));
+        for step in STEPS_OF_A_FINGER {
+            rt.update(|s, _| {
+                s.map.camera.jump(view);
+                s.tend_map();
+            });
+            let middles = cells.middles_on(&rt.state.map.camera);
+            let mut colors_after_a_step = || -> Vec<[u8; 4]> {
+                rt.update(|s, tx| {
+                    step(&mut s.map.camera);
+                    s.tend_map();
+                    tx.live_only();
+                });
+                let picture = window.show_the_ground_alone(&mut rt);
+                let camera = &rt.state.map.camera;
+                let color = |&middle: &[f64; 2]| ground_at(&picture, camera.place_on_screen(middle), PIXELS_TO_A_POINT);
+                middles.iter().map(color).collect()
+            };
+            let frames: Vec<_> = (0..STEPS).map(|_| colors_after_a_step()).collect();
+            let blinks = |cell: usize| {
+                frames.windows(3).any(|three| {
+                    let [before, now, after] = [0, 1, 2].map(|i| three[i][cell]);
+                    are_far_apart(before, now) && !are_far_apart(before, after)
+                })
+            };
+            let blinking = (0..middles.len()).filter(|&cell| blinks(cell)).count();
+            let all = middles.len();
+            assert!(blinking * CELLS_FOR_EACH_THAT_MAY_BLINK <= all, "{}: {blinking} of {all} blink", cells.of);
+        }
+    }
 }

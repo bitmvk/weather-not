@@ -51,7 +51,7 @@ fn colors_from_afar(at: At) -> Colors {
 }
 
 fn wide_road(p: vec2<f32>) -> f32 {
-    let covers = covers_at(p);
+    let covers = lines_at(p);
     return max(covers.y, covers.z);
 }
 

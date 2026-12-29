@@ -1,6 +1,7 @@
 mod pipelines;
 mod sight;
 
+use crate::map::world::Canvas;
 use crate::map::{Between, PaintedGround, Texels};
 use crate::ui::app::State;
 use crate::ui::map::camera::Place;
@@ -16,7 +17,7 @@ use rune::gpu::{
     TextureSampleType, TextureUsages, TextureView, TextureViewDimension, VertexFormat,
 };
 use rune::render::EffectSite;
-use sight::{PlacedPrint, Sharpness, Sight, Wind};
+use sight::{PlacedPrint, Sight, Wind};
 use std::collections::HashMap;
 
 pub const SLOT_OF_THE_GROUND: u32 = 1;
@@ -46,7 +47,7 @@ impl Compositor<State> for MapRenderer {
     fn render(&mut self, frame: &mut Frame<'_, State>) {
         let slot = frame.effect_slot(SLOT_OF_THE_GROUND).map(|slot| slot.scale);
         let sight = slot.and_then(|pixels_to_a_point| {
-            Some((Sight::of(&frame.rt.state.map, frame.rt.state.now)?, pixels_to_a_point))
+            Some((Sight::of(&frame.rt.state.map, frame.rt.state.now, pixels_to_a_point)?, pixels_to_a_point))
         });
         self.has_drawn_a_map = sight.is_some();
         let Some((sight, pixels_to_a_point)) = sight else {
@@ -292,7 +293,7 @@ impl Engine {
             targets: vec![FORMAT_OF_TEXELS; TEXTURES_OF_A_SQUARE as usize],
             reads: self.layout_of_a_square.clone(),
         })?;
-        let floats = prints.iter().flat_map(|PlacedPrint { place: Place { corner, size }, opacity, .. }| {
+        let floats = prints.iter().flat_map(|PlacedPrint { pixels: Place { corner, size }, opacity, .. }| {
             [corner[0], corner[1], size[0], size[1], *opacity]
         });
         let floats = self.floats_of_the_squares.with(frame, BufferUsages::VERTEX, floats);
@@ -350,11 +351,7 @@ impl Engine {
         let its_own = sight.textures_of_its_own.clone().map_or([None, None], |its_own| its_own.map(Some));
         let others: Vec<TextureView> =
             weather.iter().chain([&its_own]).flatten().map(|texels| self.texture(frame, texels.as_ref())).collect();
-        let sharpness = match sight.sharpness_of_the_ground {
-            Sharpness::PixelsToAPoint(pixels) => pixels,
-            Sharpness::AsTheScreen => pixels_to_a_point,
-        };
-        let facts = self.gather_facts(frame, &squares, sight.size, sharpness);
+        let facts = self.gather_facts(frame, &squares, &sight.facts);
         let textures = facts.iter().chain(&others).map(BindingResource::TextureView);
         let reads = [floats.as_entire_binding(), BindingResource::Sampler(&self.smoothly)].into_iter().chain(textures);
         Some(Ground { pipeline, reads: bind(frame.device, &self.layout_of_a_lens, reads) })
@@ -368,26 +365,21 @@ impl Engine {
         })
     }
 
-    fn gather_facts(
-        &mut self,
-        frame: &mut Frame<'_, State>,
-        squares: &Squares,
-        size: [f32; 2],
-        pixels_to_a_point: f32,
-    ) -> [TextureView; 2] {
-        let pixels = size.map(|v| (v * pixels_to_a_point).round().max(1.0) as u32);
+    fn gather_facts(&mut self, frame: &mut Frame<'_, State>, squares: &Squares, sheet: &Canvas) -> [TextureView; 2] {
+        let pixels = sheet.pixels().map(|side| side.max(1));
         self.facts.take_if(|facts| facts.size != pixels);
         let facts = self.facts.get_or_insert_with(|| Facts::new(frame.device, pixels));
-        let sheet = |view| {
+        let cleared = |view| {
             let ops = Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Store };
             Some(RenderPassColorAttachment { view, depth_slice: None, resolve_target: None, ops })
         };
         let mut pass = frame.encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("facts of the map"),
-            color_attachments: &facts.land_and_lines.each_ref().map(sheet),
+            color_attachments: &facts.land_and_lines.each_ref().map(cleared),
             ..Default::default()
         });
-        let whole_target = Slot { corner: [0.0; 2], size_of_the_target: pixels.map(|v| v as f32), pixels_to_a_point };
+        let whole_target =
+            Slot { corner: [0.0; 2], size_of_the_target: pixels.map(|v| v as f32), pixels_to_a_point: 1.0 };
         squares.draw(&mut pass, whole_target);
         facts.land_and_lines.clone()
     }

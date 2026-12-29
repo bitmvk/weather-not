@@ -47,10 +47,12 @@ pub struct PartsOfTheNextWeather {
 pub fn shader(
     style: Style,
     camera: &Camera,
+    facts: &Canvas,
     weather: &Canvas,
     next: PartsOfTheNextWeather,
 ) -> (&'static Source, Parameters) {
     let pattern = Pattern::under(camera);
+    let facts = camera.edges_on_screen(&facts.edges());
     let on_the_screen =
         |canvas: &Canvas| camera.edges_on_screen(&canvas.copy_nearest_to(camera.view.center[0]).edges());
     let (weather, world) = (on_the_screen(weather), on_the_screen(&ATLAS_CANVAS));
@@ -61,6 +63,8 @@ pub fn shader(
         .with("CORNER_OF_THE_PATTERN", &pattern.at_the_corner)
         .with("CORNER_ONCE_TWICE_AS_FINE", &pattern.at_the_corner_once_twice_as_fine)
         .with("BECOMES_TWICE_AS_FINE", &[pattern.becomes_twice_as_fine])
+        .with("CORNER_OF_THE_FACTS", &facts.corner)
+        .with("SIZE_OF_THE_FACTS", &facts.size)
         .with("CORNER_OF_THE_WEATHER", &weather.corner)
         .with("SIZE_OF_THE_WEATHER", &weather.size)
         .with("PART_OF_THE_NEXT_WEATHER", &[next.around_the_screen])

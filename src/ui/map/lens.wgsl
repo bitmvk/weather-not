@@ -112,12 +112,8 @@ fn streets_of(covers: vec3<f32>) -> Streets {
     return Streets(min(covers.x * 2.0, 1.0), max(covers.x * 2.0 - 1.0, 0.0), covers.y, covers.z);
 }
 
-fn covers_at(p: vec2<f32>) -> vec3<f32> {
-    return textureSampleLevel(lines_on_the_land, smoothly, p / seen.size, 0.0).rgb;
-}
-
 fn streets_at(p: vec2<f32>) -> Streets {
-    return streets_of(covers_at(p));
+    return streets_of(lines_at(p));
 }
 
 fn streets_across(middle: vec2<f32>, size: vec2<f32>) -> Streets {
