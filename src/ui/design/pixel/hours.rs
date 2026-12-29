@@ -1,5 +1,5 @@
 use super::card::{self, Face};
-use super::colors::Colors;
+use super::colors::{Mode, Palette};
 use super::dots::{Dots, is_on_the_chequerboard, threshold};
 use super::lettering::{print, print_width};
 use super::look::{Look, SIDE};
@@ -12,7 +12,7 @@ use crate::ui::design::chart::Scale;
 use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
 use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
-use crate::ui::palette::{Rgb, rgb};
+use crate::ui::palette::Rgb;
 use crate::ui::parts::wind_arrow;
 use crate::units::{Celsius, DegreesFromNorth, UnixSeconds, ZeroToOne};
 use crate::weather::{HOUR, Hour};
@@ -81,7 +81,7 @@ struct Words {
 }
 
 impl Row {
-    fn new(report: &Report, hour: &Hour, facts_below: Option<String>, top: i32) -> Row {
+    fn new(report: &Report, hour: &Hour, facts_below: Option<String>, top: i32, mode: Mode) -> Row {
         let suns = report.suns(hour.time, hour.time + HOUR);
         let suns = suns.iter().map(|sun| report.words_of(sun));
         let below: Vec<String> = facts_below.into_iter().chain(suns).collect();
@@ -89,7 +89,7 @@ impl Row {
             time: hour.time,
             top,
             tall: ROW + LINE_BELOW * below.len() as i32,
-            face: Face { colors: Colors::under(&Sight::of_hour(report, hour)), wetness: hour.wetness() },
+            face: Face { colors: Palette::under(&Sight::of_hour(report, hour)).page(mode), wetness: hour.wetness() },
             margin: hour.margin.unwrap_or(0.0),
             label: report.label_of(hour),
             words: Words {
@@ -204,7 +204,7 @@ impl Hours {
         for (i, hour) in hours.iter().enumerate() {
             let top = rows.last().map_or(0, Row::end);
             let facts_below = (!columns.below.is_empty()).then(|| columns.facts_below(i, "  "));
-            rows.push(Row::new(report, hour, facts_below, top));
+            rows.push(Row::new(report, hour, facts_below, top, look.mode));
         }
         let scale = Scale::of_the_hours(hours);
         let [from, to] = columns.line.map(|points| points / look.raster.dot);
@@ -351,11 +351,11 @@ impl Hours {
     }
 
     pub fn picked_row(&self, row: usize) -> El {
-        const NEARLY_WHITE: Rgb = rgb(0xFFFDF0);
-        el().child(self.time_and_temperature(row, NEARLY_WHITE, Emphasis::Picked))
-            .child(self.feels(row, NEARLY_WHITE, Emphasis::Picked))
-            .child(self.numbers_at_the_right(row, NEARLY_WHITE, Emphasis::Picked))
-            .child(self.lines_below(row, NEARLY_WHITE).absolute(0.0, self.look.raster.points(ROW)))
+        let ink = self.look.mode.ink_of_the_picked_hour();
+        el().child(self.time_and_temperature(row, ink, Emphasis::Picked))
+            .child(self.feels(row, ink, Emphasis::Picked))
+            .child(self.numbers_at_the_right(row, ink, Emphasis::Picked))
+            .child(self.lines_below(row, ink).absolute(0.0, self.look.raster.points(ROW)))
     }
 }
 

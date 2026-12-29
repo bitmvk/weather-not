@@ -150,6 +150,9 @@ pub fn show(pixels: &Pixels, [wide, tall]: [i32; 2], raster: Raster) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::barry::Scene;
+    use crate::ui::design::pixel::colors::Palette;
+    use crate::ui::design::sight::Sight;
 
     #[test]
     fn every_threshold_of_the_pattern_is_there_once() {
@@ -161,7 +164,7 @@ mod tests {
 
     #[test]
     fn the_lightest_and_the_darkest_tone_have_no_shades() {
-        let colors = super::super::colors::NIGHT;
+        let colors = Palette::under(&Sight::sample(Scene::Night)).landscape;
         for (x, y) in (0..64).map(|i| (i % 8, i / 8)) {
             assert_eq!(color_of_a_tone(DARKEST, x, y, colors), colors.ground());
             assert_eq!(color_of_a_tone(LIGHTEST, x, y, colors), colors.ink());

@@ -1,5 +1,5 @@
-use super::colors::Colors;
-use super::dots::{DARKEST, Dots, Raster, Tone, color_of_a_tone, show, threshold};
+use super::colors::{Colors, Mode, Palette};
+use super::dots::{Dots, Raster, Tone, color_of_a_tone, show, threshold};
 use super::loch::{Loch, Moment};
 use super::number::{Number, Turn};
 use crate::ui::design::Seconds;
@@ -19,6 +19,7 @@ pub struct View {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
+    pub mode: Mode,
     pub wide: usize,
     pub tall_landscape: usize,
     pub tall_with_the_bare_ground: usize,
@@ -98,17 +99,18 @@ impl Set {
     }
 
     fn paint(&mut self, moment: Moment) {
-        let Frame { wide, tall_landscape, tall_with_the_bare_ground, number } = self.frame;
+        let Frame { mode, wide, tall_landscape, tall_with_the_bare_ground, number } = self.frame;
         let tall = tall_with_the_bare_ground.max(tall_landscape);
-        let new = Layer::new(&mut self.loch, &self.view, moment);
-        let old = self.change.as_ref().map(|change| (Layer::new(&mut self.loch, &change.from, moment), change.done));
+        let new = Layer::new(&mut self.loch, &self.view, mode, moment);
+        let old =
+            self.change.as_ref().map(|change| (Layer::new(&mut self.loch, &change.from, mode, moment), change.done));
         let mut dots = Dots::paint(wide, tall, |x, y| {
             let dot = y as usize * wide + x as usize;
             let layer = match &old {
                 Some((old, done)) if has_yet_to_change(x, y, tall, *done) => old,
                 _ => &new,
             };
-            Some(color_of_a_tone(layer.tones.get(dot).copied().unwrap_or(DARKEST), x, y, layer.colors))
+            Some(color_of_a_tone(layer.tones.get(dot).copied().unwrap_or(mode.tone_of_the_page()), x, y, layer.colors))
         });
         if let Some((number, temperature)) = number.zip(self.view.temperature.as_deref()) {
             let turn = self.change.as_ref().map_or(Turn::standing_still(temperature), |change| Turn {
@@ -128,8 +130,11 @@ struct Layer {
 }
 
 impl Layer {
-    fn new(loch: &mut Loch, view: &View, moment: Moment) -> Layer {
-        Layer { tones: loch.paint(&view.sight, moment), colors: Colors::under(&view.sight) }
+    fn new(loch: &mut Loch, view: &View, mode: Mode, moment: Moment) -> Layer {
+        Layer {
+            tones: loch.paint(&view.sight, moment, mode.tone_of_the_page()),
+            colors: Palette::under(&view.sight).landscape,
+        }
     }
 }
 
@@ -146,6 +151,7 @@ fn stamp(dots: &mut Dots, number: Number, turn: &Turn, colors: Colors) {
 }
 
 pub struct Cutout {
+    pub mode: Mode,
     pub size: [usize; 2],
     pub tall_landscape: usize,
     pub left_out_at_the_top: usize,
@@ -157,7 +163,7 @@ impl Cutout {
     pub fn draw(&self, view: &View, raster: Raster, share_there: impl Fn(ZeroToOne, ZeroToOne) -> f32) -> El {
         let [wide, tall] = self.size;
         let mut loch = Loch::small([wide, self.tall_landscape], self.cabin);
-        let Layer { tones, colors } = Layer::new(&mut loch, view, Moment::STILL);
+        let Layer { tones, colors } = Layer::new(&mut loch, view, self.mode, Moment::STILL);
         let mut dots = Dots::paint(wide, tall, |x, y| {
             let (across, down) = (x as f32 / wide as f32, y as f32 / tall as f32);
             let tone = tones.get((y as usize + self.left_out_at_the_top) * wide + x as usize)?;
@@ -185,7 +191,7 @@ mod tests {
         let [wide, tall_landscape, tall_with_the_bare_ground] =
             [411.0, 411.0 * 1.5, 900.0].map(|points| raster.dots_to_cover(points));
         let number = Some(Number::fitting([12, 20], 34.0, wide as f32 * 0.6, 4));
-        let frame = Frame { wide, tall_landscape, tall_with_the_bare_ground, number };
+        let frame = Frame { mode: Mode::Dark, wide, tall_landscape, tall_with_the_bare_ground, number };
         for (name, weather) in [("rain", Weather::Rain), ("partly cloudy", Weather::Partly)] {
             let sight = Sight { weather, from_sunrise_to_sunset: 0.4, from_sunset_to_sunrise: 0.3, is_dark: false };
             let mut set = Set::new(frame, View { sight, temperature: Some("12°".into()) });

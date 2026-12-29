@@ -1,4 +1,4 @@
-use super::colors::{Colors, NIGHT};
+use super::colors::{Colors, Mode, Palette};
 use super::dots::{Dots, Raster};
 use super::lettering::{Letters, Setting, print, print_width};
 use super::number::{Number, Turn};
@@ -23,7 +23,7 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
         return without_a_forecast(widget, size, raster);
     };
-    let brush = Brush::new(widget, Colors::under(&Sight::of_report(&face.report)), raster);
+    let brush = Brush::new(widget, &Sight::of_report(&face.report), raster);
     match widget.choice.kind() {
         Kind::Forecast if face.is_wide() => forecast(&face, brush),
         Kind::Week if face.has_room_for_a_chart() => week(&face, brush),
@@ -36,8 +36,16 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
 }
 
 #[derive(Clone, Copy)]
+pub enum Behind {
+    TheLandscape,
+    ThePage,
+}
+
+#[derive(Clone, Copy)]
 pub struct Brush {
+    pub mode: Mode,
     pub colors: Colors,
+    landscape: Colors,
     pub ink: Rgb,
     pub quiet: Rgb,
     pub dim: Rgb,
@@ -46,9 +54,12 @@ pub struct Brush {
 }
 
 impl Brush {
-    fn new(widget: &Widget, colors: Colors, raster: Raster) -> Brush {
-        let Colors([ground, deep, middle, light]) = colors;
+    fn new(widget: &Widget, sight: &Sight, raster: Raster) -> Brush {
         let is_on_the_wallpaper = widget.choice.see_through;
+        let (mode, palette) = (Mode::of(widget.phone.appearance), Palette::under(sight));
+        let landscape = palette.landscape;
+        let colors = if is_on_the_wallpaper { landscape } else { palette.page(mode) };
+        let Colors([ground, deep, middle, light]) = colors;
         let (ink, quiet, dim) = if widget.stands_on_a_light_wallpaper() {
             (ground, ground, deep)
         } else if is_on_the_wallpaper {
@@ -56,7 +67,7 @@ impl Brush {
         } else {
             (light, middle, deep)
         };
-        Brush { colors, ink, quiet, dim, is_on_the_wallpaper, raster }
+        Brush { mode, colors, landscape, ink, quiet, dim, is_on_the_wallpaper, raster }
     }
 
     pub fn ground(self) -> El {
@@ -67,12 +78,17 @@ impl Brush {
         Letters::Dots { pixels_per_point: self.raster.pixels_per_point }
     }
 
-    pub fn name_of_a_chosen_place(self, widget: &Widget, width: f32) -> Option<El> {
+    pub fn name_of_a_chosen_place(self, widget: &Widget, width: f32, behind: Behind) -> Option<El> {
         const EDGE: [[f32; 2]; 4] = [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]];
         let place = widget.place_to_name()?;
-        let mut name = print(&place.name, 14.0, 700.0, self.ink).grow(1.0).min_w(0.0).truncate().key("place");
+        let colors = match behind {
+            Behind::TheLandscape => self.landscape,
+            Behind::ThePage => self.colors,
+        };
+        let ink = if self.is_on_the_wallpaper { self.ink } else { colors.ink() };
+        let mut name = print(&place.name, 14.0, 700.0, ink).grow(1.0).min_w(0.0).truncate().key("place");
         if !self.is_on_the_wallpaper {
-            let ground = self.colors.ground().into();
+            let ground = colors.ground().into();
             name = EDGE.into_iter().fold(name, |name, [x, y]| name.text_shadow(x, y, 0.0, ground));
         }
         Some(row().absolute(0.0, 0.0).size(width, NAME_OF_THE_PLACE).px(SIDE).items_center().child(name))
@@ -84,14 +100,14 @@ pub fn height_of_the_name(widget: &Widget) -> f32 {
 }
 
 fn without_a_forecast(widget: &Widget, size: [f32; 2], raster: Raster) -> El {
-    let brush = Brush::new(widget, NIGHT, raster);
+    let brush = Brush::new(widget, &WeatherInSight::NONE.sight(), raster);
     let head = &widget.words_until_there_is_a_forecast();
     let view = View { sight: WeatherInSight::NONE.sight(), temperature: None };
     let layout = Layout::new(size, height_of_the_name(widget), &view, brush);
     on_tap(sheet(widget, size, || brush.ground()), Tap::Open, "weather not".into())
         .children(layout.landscape(&view, brush))
         .child(layout.words(head, None, brush))
-        .children(brush.name_of_a_chosen_place(widget, size[0]))
+        .children(brush.name_of_a_chosen_place(widget, size[0], layout.behind_the_name()))
 }
 
 struct Layout {
@@ -120,6 +136,18 @@ impl Layout {
         Layout { size: [width, height], top, landscape, are_words_beside_it }
     }
 
+    fn has_room_for_a_picture(&self, [_, tall]: [f32; 2]) -> bool {
+        const LEAST_TO_SHOW_BELOW_A_NAME: f32 = 44.0;
+        self.top == 0.0 || tall - self.top >= LEAST_TO_SHOW_BELOW_A_NAME
+    }
+
+    fn behind_the_name(&self) -> Behind {
+        match self.landscape {
+            Some(room) if self.has_room_for_a_picture(room) => Behind::TheLandscape,
+            _ => Behind::ThePage,
+        }
+    }
+
     fn number(&self, temperature: &str, [wide, tall]: [usize; 2], dot: f32) -> Number {
         const CLEAR_OF_THE_ROUND_CORNER: f32 = 11.0;
         let is_beside = self.are_words_beside_it;
@@ -131,7 +159,6 @@ impl Layout {
     }
 
     fn landscape(&self, view: &View, brush: Brush) -> Option<El> {
-        const LEAST_TO_SHOW_BELOW_A_NAME: f32 = 44.0;
         const DOTS_FOR_A_CABIN_BESIDE_THE_NUMBER: usize = 120;
         let room = self.landscape?;
         let raster = brush.raster;
@@ -139,8 +166,7 @@ impl Layout {
         let [wide, tall] = size;
         let temperature = view.temperature.as_deref();
         let number = temperature.map(|temperature| self.number(temperature, size, raster.dot));
-        let is_too_little_left = self.top > 0.0 && room[1] - self.top < LEAST_TO_SHOW_BELOW_A_NAME;
-        if brush.is_on_the_wallpaper || is_too_little_left {
+        if brush.is_on_the_wallpaper || !self.has_room_for_a_picture(room) {
             let mut dots = Dots::see_through(wide, tall);
             if let Some((number, temperature)) = number.zip(temperature) {
                 number.each_dot(&Turn::standing_still(temperature), |x, y| dots.set(x, y, brush.ink));
@@ -151,7 +177,14 @@ impl Layout {
             Some(_) => (wide > DOTS_FOR_A_CABIN_BESIDE_THE_NUMBER).then_some(0.6),
             None => Some(super::loch::Loch::CABIN),
         };
-        let cutout = Cutout { size, tall_landscape: tall * 7 / 5, left_out_at_the_top: tall / 8, number, cabin };
+        let cutout = Cutout {
+            mode: brush.mode,
+            size,
+            tall_landscape: tall * 7 / 5,
+            left_out_at_the_top: tall / 8,
+            number,
+            cabin,
+        };
         Some(cutout.draw(view, raster, |across, down| {
             if self.are_words_beside_it { ((1.0 - across) * 4.0).min((1.0 - down) * 7.0) } else { (1.0 - down) * 5.0 }
         }))
@@ -221,20 +254,23 @@ enum Reading {
     OnlyWords,
 }
 
-fn headline(face: &Face, brush: Brush, reading: Reading, size: [f32; 2]) -> El {
+fn with_the_headline(page: El, face: &Face, brush: Brush, reading: Reading, size: [f32; 2]) -> El {
     let top = height_of_the_name(face.widget);
+    let name = |behind| brush.name_of_a_chosen_place(face.widget, size[0], behind);
     let (rows, remark) = match face.report.headline() {
         Headline::Warning { title, remark } => {
-            return alarm(brush, title, Some(remark), [size[0], size[1] - top]).absolute(0.0, top);
+            let alarm = alarm(brush, title, Some(remark), [size[0], size[1] - top]).absolute(0.0, top);
+            return page.child(alarm).children(name(Behind::ThePage));
         }
         Headline::Barry { rows, remark } => (rows, remark),
     };
     let temperature = (reading == Reading::WithTheTemperature).then(|| face.temperature_now());
     let view = View { sight: Sight::of_report(&face.report), temperature };
     let layout = Layout::new(size, top, &view, brush);
-    on_tap(el().absolute(0.0, 0.0).size(size[0], size[1]), Tap::Open, read_aloud(rows, remark))
+    let headline = on_tap(el().absolute(0.0, 0.0).size(size[0], size[1]), Tap::Open, read_aloud(rows, remark))
         .children(layout.landscape(&view, brush))
-        .child(layout.words(rows, Some(remark), brush))
+        .child(layout.words(rows, Some(remark), brush));
+    page.child(headline).children(name(layout.behind_the_name()))
 }
 
 fn forecast(face: &Face, brush: Brush) -> El {
@@ -256,16 +292,13 @@ fn forecast(face: &Face, brush: Brush) -> El {
             .children(fact);
         on_tap(column, hour.tap, hour.label)
     });
-    face.sheet_that_opens_the_app(|| brush.ground())
-        .child(headline(face, brush, Reading::WithTheTemperature, [width, height - tall - 2.0]))
-        .children(brush.name_of_a_chosen_place(face.widget, width))
-        .children(hours)
+    let page = face.sheet_that_opens_the_app(|| brush.ground());
+    with_the_headline(page, face, brush, Reading::WithTheTemperature, [width, height - tall - 2.0]).children(hours)
 }
 
 fn barry(face: &Face, brush: Brush) -> El {
-    face.sheet_that_opens_the_app(|| brush.ground())
-        .child(headline(face, brush, Reading::OnlyWords, face.size))
-        .children(brush.name_of_a_chosen_place(face.widget, face.size[0]))
+    let page = face.sheet_that_opens_the_app(|| brush.ground());
+    with_the_headline(page, face, brush, Reading::OnlyWords, face.size)
 }
 
 fn small(face: &Face, brush: Brush) -> El {
@@ -289,8 +322,7 @@ fn small(face: &Face, brush: Brush) -> El {
             .items_center()
             .children(words_in_the_foot())
     };
-    face.sheet_that_opens_the_app(|| brush.ground())
-        .child(headline(face, brush, Reading::WithTheTemperature, [width, height - foot]))
-        .children(brush.name_of_a_chosen_place(face.widget, width))
+    let page = face.sheet_that_opens_the_app(|| brush.ground());
+    with_the_headline(page, face, brush, Reading::WithTheTemperature, [width, height - foot])
         .children(has_a_foot.then(foot_with_words))
 }

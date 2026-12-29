@@ -1,4 +1,3 @@
-use super::colors::{Colors, NIGHT};
 use super::hours::{self, List};
 use super::lettering::{Letters, Setting, print};
 use super::look::{Look, SIDE};
@@ -31,24 +30,26 @@ const GAP_OVER_WORDS_ALONE: f32 = 8.0;
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let is_moving = s.designs.top_of_home.moves(cx, is_covered);
     let bottom = cx.safe_area()[2] + BUTTONS;
+    let quiet_night = Look::new(s, cx, &WeatherInSight::NONE.sight());
     let (scroll, ground, content) = match home {
         Home::Weather(report) => {
             let sight = Sight::of_report(report);
-            let look = Look::new(cx, Colors::under(&sight));
+            let look = Look::new(s, cx, &sight);
             (Scroll::Forecast, look.colors.ground(), forecast(s, cx, look, report, sight, is_moving, is_covered))
         }
         Home::WaitingForAForecast(error) => {
             let help = error.map(|error| {
-                let trouble = print(problem(error, s.settings.source), 15.0, 400.0, NIGHT.ink()).wrap().w_full();
+                let trouble =
+                    print(problem(error, s.settings.source), 15.0, 400.0, quiet_night.colors.ink()).wrap().w_full();
                 col().w_full().pt(18.0).gap(16.0).child(trouble).child(button_that_may_help(&s.theme(cx), error))
             });
             let script = &s.desk.script;
-            let page = barry_in_a_quiet_night(s, cx, &script.head, &script.tail, is_moving);
-            (Scroll::Forecast, NIGHT.ground(), page.children(help))
+            let page = barry_in_a_quiet_night(s, cx, quiet_night, &script.head, &script.tail, is_moving);
+            (Scroll::Forecast, quiet_night.colors.ground(), page.children(help))
         }
         Home::AdBreak(ad) => {
-            let page = barry_in_a_quiet_night(s, cx, &ad.said.head, &ad.said.tail, is_moving);
-            (Scroll::AdBreak, NIGHT.ground(), page)
+            let page = barry_in_a_quiet_night(s, cx, quiet_night, &ad.said.head, &ad.said.tail, is_moving);
+            (Scroll::AdBreak, quiet_night.colors.ground(), page)
         }
     };
     let end_of_the_first_screen = cx.window_size().1 - bottom;
@@ -132,6 +133,7 @@ fn landscape_and_what_goes_with_it(
 
     let number = look.number(top, tall);
     let frame = Frame {
+        mode: look.mode,
         wide: raster.dots_to_cover(look.width),
         tall_landscape: raster.dots_to_cover(tall),
         tall_with_the_bare_ground: raster.dots_to_cover(tall + below),
@@ -207,11 +209,11 @@ fn warning(look: Look, title: &str, advice: &str) -> Sized {
     Sized { view: el().w_full().px(SIDE).child(sign), height: large.height() + small.height() + GAP + 2.0 * PADDING }
 }
 
-fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, head: &[String], tail: &str, is_moving: bool) -> El {
-    let look = Look::new(cx, NIGHT);
+fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, look: Look, head: &[String], tail: &str, is_moving: bool) -> El {
     let height = cx.window_size().1;
     let tall = (height * LANDSCAPE_OVER_WORDS_ALONE).min(460.0);
     let frame = Frame {
+        mode: look.mode,
         wide: look.raster.dots_to_cover(look.width),
         tall_landscape: look.raster.dots_to_cover(tall),
         tall_with_the_bare_ground: look.raster.dots_to_cover(height - cx.safe_area()[2] - BUTTONS),
@@ -238,7 +240,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let day = &report.days[index];
     let sight = Sight::of_day(report, day);
-    let look = Look::new(cx, Colors::under(&sight));
+    let look = Look::new(s, cx, &sight);
     let (quiet, ink) = (look.colors.quiet(), look.colors.ink());
     let fact = |words: String| print(words, 15.0, 400.0, ink).wrap().w_full();
     let title = row()
@@ -288,6 +290,7 @@ fn landscape_of_a_day(s: &State, look: Look, report: &Report, index: usize, sigh
     let number = look.number(0.0, TALL_THAT_THE_NUMBER_IS_MADE_FOR);
     let tall = look.raster.dots_to_cover(TALL);
     let frame = Frame {
+        mode: look.mode,
         wide: look.raster.dots_to_cover(look.width),
         tall_landscape: tall,
         tall_with_the_bare_ground: tall,
@@ -320,7 +323,7 @@ fn back_and_days_to_step_between(look: Look, report: &Report, shown: usize) -> E
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
     let bottom = cx.safe_area()[2];
-    let look = Look::new(cx, super::colors_on_screen(s));
+    let look = Look::new(s, cx, &s.weather_in_sight().sight());
     let ink = look.colors.ink();
     let (name, picture) = (name_of_the_city(s), |sprite: Sprite| el().w(66.0).child(sprite.draw(look.raster, ink)));
     let city = el().child(look.big(name, 28.0, ink).shrink().truncate());
@@ -331,7 +334,7 @@ pub fn bar(s: &State, cx: &Cx<State>) -> El {
 }
 
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
-    let look = Look::new(cx, Colors::under(&Sight::of_report(report)));
+    let look = Look::new(s, cx, &Sight::of_report(report));
     let hours = hours::list(s, cx, look, report, hours, Screen::OF_AN_EXAMPLE);
     el().w_full().fill(look.colors.ground().into()).child(hours.view)
 }

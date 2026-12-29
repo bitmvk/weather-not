@@ -24,7 +24,7 @@ use crate::ui::app::State;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
-use colors::Colors;
+use colors::{Mode, Palette};
 use marks::Marks;
 use rune::Tx;
 use stage::Stage;
@@ -70,15 +70,11 @@ impl Own {
     }
 }
 
-fn colors_on_screen(s: &State) -> Colors {
-    Colors::under(&s.weather_in_sight().sight())
-}
-
 fn theme(s: &State) -> Theme {
     const JERSEY_LOOKS_AS_LARGE_AT: f32 = 1.35;
-    let colors = colors_on_screen(s);
+    let colors = Palette::under(&s.weather_in_sight().sight()).page(Mode::of(s.appearance_on_screen()));
     let (ground, ink) = (colors.ground(), colors.ink());
-    let box_ground = ground.mix(colors.deep(), 0.45);
+    let box_ground = colors.ground_of_a_box();
     Theme {
         page: ground,
         bar_and_cities: ground,

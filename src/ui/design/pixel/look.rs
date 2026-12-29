@@ -1,8 +1,9 @@
-use super::colors::Colors;
+use super::colors::{Colors, Mode, Palette};
 use super::dots::Raster;
 use super::lettering::Letters;
 use super::number::Number;
 use crate::ui::app::State;
+use crate::ui::design::sight::Sight;
 use crate::ui::palette::Rgb;
 use rune::{Cx, El, el};
 
@@ -12,12 +13,21 @@ pub const SIDE: f32 = 22.0;
 pub struct Look {
     pub width: f32,
     pub raster: Raster,
+    pub mode: Mode,
     pub colors: Colors,
+    landscape: Colors,
 }
 
 impl Look {
-    pub fn new(cx: &Cx<State>, colors: Colors) -> Look {
-        Look { width: cx.window_size().0, raster: Raster::new(cx.env().scale), colors }
+    pub fn new(s: &State, cx: &Cx<State>, sight: &Sight) -> Look {
+        let (mode, palette) = (Mode::of(s.appearance_on_screen()), Palette::under(sight));
+        Look {
+            width: cx.window_size().0,
+            raster: Raster::new(cx.env().scale),
+            mode,
+            colors: palette.page(mode),
+            landscape: palette.landscape,
+        }
     }
 
     pub fn between_the_sides(self) -> f32 {
@@ -36,8 +46,8 @@ impl Look {
         const SIZE: f32 = 28.0;
         const EDGE_IN_HALF_DOTS: [[f32; 2]; 6] =
             [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [1.0, 1.0], [2.0, 2.0]];
-        let (half_a_dot, ground) = (self.raster.dot * 0.5, self.colors.ground().into());
-        let words = self.big(words, SIZE, self.colors.ink());
+        let (half_a_dot, ground) = (self.raster.dot * 0.5, self.landscape.ground().into());
+        let words = self.big(words, SIZE, self.landscape.ink());
         EDGE_IN_HALF_DOTS
             .into_iter()
             .fold(words, |words, [x, y]| words.text_shadow(x * half_a_dot, y * half_a_dot, 0.0, ground))

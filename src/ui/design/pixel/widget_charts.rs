@@ -1,10 +1,10 @@
-use super::colors::Colors;
-use super::dots::{DARKEST, Dots, Fill, color_of_a_tone, threshold};
+use super::colors::{Colors, Palette};
+use super::dots::{Dots, Fill, color_of_a_tone, threshold};
 use super::lettering::{print, print_width};
 use super::loch::{Loch, Moment};
 use super::sprite::Sprite;
 use super::tables::bar_from_to;
-use super::widget::{ALARM, Brush, alarm, height_of_the_name};
+use super::widget::{ALARM, Behind, Brush, alarm, height_of_the_name};
 use crate::report::{greatest_chance_in, name_of_what_falls};
 use crate::ui::design::chart::LEAST_DEGREES_IN_A_GRAPH;
 use crate::ui::design::sight::Sight;
@@ -26,10 +26,11 @@ struct Sheet {
 impl Sheet {
     fn with_a_warning_over_the_chart(face: &Face, brush: Brush, behind: Option<El>) -> Sheet {
         let (width, below_the_name) = (face.size[0], height_of_the_name(face.widget));
+        let behind_the_name = if behind.is_some() { Behind::TheLandscape } else { Behind::ThePage };
         let page = face
             .sheet_that_opens_the_app(|| brush.ground())
             .children(behind)
-            .children(brush.name_of_a_chosen_place(face.widget, width));
+            .children(brush.name_of_a_chosen_place(face.widget, width, behind_the_name));
         match face.warning() {
             Some(title) => {
                 let alarm = alarm(brush, title, None, [width, ALARM]).absolute(0.0, below_the_name);
@@ -224,7 +225,8 @@ pub fn hours(face: &Face, brush: Brush) -> El {
         let (ink, quiet) = if brush.is_on_the_wallpaper {
             (brush.ink, brush.quiet)
         } else {
-            (Colors::under(sight).ink(), Colors::under(sight).quiet())
+            let page = Palette::under(sight).page(brush.mode);
+            (page.ink(), page.quiet())
         };
         let picture = || el().h(icon).center().child(Sprite::of(part.sky, part.is_dark).draw(brush.raster, ink));
         let column = col()
@@ -257,7 +259,9 @@ fn landscape_in_the_light_of_each(
     let tall_landscape = (foot * 3 / 2).max(LEAST_HEIGHT_OF_THE_LANDSCAPE);
     let left_out_at_the_top = (tall_landscape - foot) / 3;
     let mut loch = Loch::small([wide, tall_landscape], None);
-    let lights: Vec<_> = sights.iter().map(|sight| (loch.paint(sight, Moment::STILL), Colors::under(sight))).collect();
+    let tone_of_the_page = brush.mode.tone_of_the_page();
+    let light = |sight| (loch.paint(sight, Moment::STILL, tone_of_the_page), Palette::under(sight).landscape);
+    let lights: Vec<_> = sights.iter().map(light).collect();
     let column = width_of_a_column / raster.dot;
     let paint = |x: i32, y: i32| {
         let threshold = threshold(x, y);
@@ -265,7 +269,7 @@ fn landscape_in_the_light_of_each(
         let (tones, colors) = &lights[((scattered / column) as usize).min(lights.len() - 1)];
         let is_landscape = (foot as f32 - y as f32) / DOTS_TO_FADE_INTO_THE_GROUND > threshold;
         let dot = || (y as usize + left_out_at_the_top) * wide + x as usize;
-        let tone = if is_landscape { tones[dot()] } else { DARKEST };
+        let tone = if is_landscape { tones[dot()] } else { tone_of_the_page };
         Some(color_of_a_tone(tone, x, y, *colors))
     };
     Dots::paint(wide, tall, paint).draw(raster).absolute(0.0, 0.0)

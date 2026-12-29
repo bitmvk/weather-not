@@ -191,25 +191,25 @@ impl Picture<'_> {
         }
     }
 
-    pub fn grass_and_reeds(&mut self) {
+    pub fn grass_and_reeds(&mut self, tone: Tone) {
         let (tall, unit) = (self.sheet.tall as f32, self.loch.unit);
         let (pace, reach) = if self.air.is_windy { (0.5, 2.0) } else { (0.09, 0.7) };
         for x in 0..self.sheet.wide {
             let lean = ((self.time * pace + x as f32 * 0.2).sin() * reach).round() as i32;
             for y in self.loch.tops_of_the_grass[x as usize].floor() as i32..self.sheet.tall {
                 let is_tip = (y as f32) < tall * 0.92;
-                self.sheet.put(x + if is_tip { lean } else { 0 }, y, DARKEST);
+                self.sheet.put(x + if is_tip { lean } else { 0 }, y, tone);
             }
         }
         if self.loch.has_reeds {
-            self.reeds(pace);
+            self.reeds(pace, tone);
         }
         for y in (tall - 7.0 * unit).floor() as i32..self.sheet.tall {
-            (0..self.sheet.wide).for_each(|x| self.sheet.put(x, y, DARKEST));
+            (0..self.sheet.wide).for_each(|x| self.sheet.put(x, y, tone));
         }
     }
 
-    fn reeds(&mut self, pace: f32) {
+    fn reeds(&mut self, pace: f32, tone: Tone) {
         const ON_THE_LEFT: i32 = 6;
         const ALL: i32 = 9;
         let (wide, tall, unit) = (self.sheet.wide as f32, self.sheet.tall as f32, self.loch.unit);
@@ -222,11 +222,11 @@ impl Picture<'_> {
             for y in 0..height.ceil() as i32 {
                 let x = across * wide + lean * (1.0 - y as f32 / height);
                 let down = tall - 14.0 * unit - height + y as f32;
-                self.sheet.put_near(x, down, DARKEST);
+                self.sheet.put_near(x, down, tone);
                 let is_thick_head = y > 2 && (y as f32) < 9.0 * unit;
                 if is_thick_head {
-                    self.sheet.put_near(x + 1.0, down, DARKEST);
-                    self.sheet.put_near(x - 1.0, down, DARKEST);
+                    self.sheet.put_near(x + 1.0, down, tone);
+                    self.sheet.put_near(x - 1.0, down, tone);
                 }
             }
         }

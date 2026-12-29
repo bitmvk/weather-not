@@ -205,7 +205,7 @@ impl Loch {
         }
     }
 
-    pub fn paint(&mut self, sight: &Sight, moment: Moment) -> Vec<Tone> {
+    pub fn paint(&mut self, sight: &Sight, moment: Moment, tone_of_the_page: Tone) -> Vec<Tone> {
         const BEATS_FROM_BOLT_TO_BOLT: u32 = 34;
         const BEATS_OF_THE_LAMP: u32 = 14;
         let Moment { beat, is_still } = moment;
@@ -231,7 +231,7 @@ impl Loch {
         if is_flash || (has_lightning && is_still) {
             picture.bolt(beat / BEATS_FROM_BOLT_TO_BOLT);
         }
-        picture.grass_and_reeds();
+        picture.grass_and_reeds(tone_of_the_page);
         picture.sheet.tones
     }
 
