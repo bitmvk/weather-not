@@ -31,7 +31,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let is_moving = s.designs.top_of_home.moves(cx, is_covered);
     let bottom = cx.safe_area()[2] + BUTTONS;
     let quiet_night = Look::new(s, cx, &WeatherInSight::NONE.sight());
-    let (scroll, ground, content) = match home {
+    let (scroll, ground, page) = match home {
         Home::Weather(report) => {
             let sight = Sight::of_report(report);
             let look = Look::new(s, cx, &sight);
@@ -45,16 +45,20 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
             });
             let script = &s.desk.script;
             let page = barry_in_a_quiet_night(s, cx, quiet_night, &script.head, &script.tail, is_moving);
-            (Scroll::Forecast, quiet_night.colors.ground(), page.children(help))
+            (Scroll::Forecast, quiet_night.colors.ground(), Page { view: page.view.children(help), ..page })
         }
         Home::AdBreak(ad) => {
             let page = barry_in_a_quiet_night(s, cx, quiet_night, &ad.said.head, &ad.said.tail, is_moving);
             (Scroll::AdBreak, quiet_night.colors.ground(), page)
         }
     };
-    let end_of_the_first_screen = cx.window_size().1 - bottom;
-    let scroll = scroll.past_the_scene_at_the_top(end_of_the_first_screen);
-    el().w_full().h_full().fill(ground.into()).child(scroll.child(content.w_full().pb(bottom + 24.0)))
+    let scroll = scroll.past_the_scene_at_the_top(page.foot_of_the_landscape);
+    el().w_full().h_full().fill(ground.into()).child(scroll.child(page.view.w_full().pb(bottom + 24.0)))
+}
+
+struct Page {
+    view: El,
+    foot_of_the_landscape: f32,
 }
 
 struct Sized {
@@ -70,7 +74,7 @@ fn forecast(
     sight: Sight,
     is_moving: bool,
     is_covered: bool,
-) -> El {
+) -> Page {
     let [top, _, bottom, _] = cx.safe_area();
     let first_screen = cx.window_size().1 - bottom - BUTTONS;
     let ink = look.colors.ink();
@@ -97,12 +101,14 @@ fn forecast(
         .child(details(look, "Right now", &report.details()))
         .children(trouble)
         .child(button.child(print(words, 14.0, 400.0, look.colors.quiet())));
-    col()
+    let first = landscape_and_what_goes_with_it(s, look, report, sight, [top, first_screen], is_moving);
+    let view = col()
         .w_full()
-        .child(landscape_and_what_goes_with_it(s, look, report, sight, [top, first_screen], is_moving))
+        .child(first.view)
         .child(always_in_its_place(rain))
         .child(look.heading("Next 24 hours"))
-        .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours))
+        .child(hours_and_what_their_card_may_reach_over(hours, after_the_hours));
+    Page { view, ..first }
 }
 
 fn hours_and_what_their_card_may_reach_over(hours: List, after_the_hours: El) -> El {
@@ -116,7 +122,7 @@ fn landscape_and_what_goes_with_it(
     sight: Sight,
     [top, first_screen]: [f32; 2],
     is_moving: bool,
-) -> El {
+) -> Page {
     const FEELS_AND_WIND: f32 = 26.0;
     const LEAST_LANDSCAPE: f32 = 230.0;
     const TALLEST_PER_WIDTH_LIKE_A_POSTER: f32 = 1.5;
@@ -148,13 +154,15 @@ fn landscape_and_what_goes_with_it(
         .child(always_in_its_place(advisory.map(|sign| sign.view)))
         .child(talk.view)
         .child(el().w_full().h(FEELS_AND_WIND).px(SIDE).pt(6.0).child(feels_and_wind));
-    let view = View { sight, temperature: Some(temperature) };
-    el().w_full()
+    let landscape = View { sight, temperature: Some(temperature) };
+    let view = el()
+        .w_full()
         .h(tall + below)
-        .child(s.designs.pixel.home.borrow_mut().show(frame, view, is_moving, raster))
+        .child(s.designs.pixel.home.borrow_mut().show(frame, landscape, is_moving, raster))
         .child(reading)
         .child(look.line_on_the_landscape(now.sky.name()).absolute(SIDE, number.y_below_it(raster)))
-        .child(below_the_landscape.absolute(0.0, tall))
+        .child(below_the_landscape.absolute(0.0, tall));
+    Page { view, foot_of_the_landscape: tall }
 }
 
 fn advisory(look: Look, title: &str) -> Sized {
@@ -209,7 +217,7 @@ fn warning(look: Look, title: &str, advice: &str) -> Sized {
     Sized { view: el().w_full().px(SIDE).child(sign), height: large.height() + small.height() + GAP + 2.0 * PADDING }
 }
 
-fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, look: Look, head: &[String], tail: &str, is_moving: bool) -> El {
+fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, look: Look, head: &[String], tail: &str, is_moving: bool) -> Page {
     let height = cx.window_size().1;
     let tall = (height * LANDSCAPE_OVER_WORDS_ALONE).min(460.0);
     let frame = Frame {
@@ -221,7 +229,9 @@ fn barry_in_a_quiet_night(s: &State, cx: &Cx<State>, look: Look, head: &[String]
     };
     let view = View { sight: WeatherInSight::NONE.sight(), temperature: None };
     let landscape = s.designs.pixel.home.borrow_mut().show(frame, view, is_moving, look.raster);
-    col().w_full().px(SIDE).pt(tall + GAP_OVER_WORDS_ALONE).child(landscape).child(line_and_remark(look, head, tail))
+    let words = line_and_remark(look, head, tail);
+    let view = col().w_full().px(SIDE).pt(tall + GAP_OVER_WORDS_ALONE).child(landscape).child(words);
+    Page { view, foot_of_the_landscape: tall }
 }
 
 fn line_and_remark(look: Look, head: &[String], tail: &str) -> El {
@@ -239,7 +249,7 @@ fn line_and_remark(look: Look, head: &[String], tail: &str) -> El {
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let [top, _, bottom, _] = cx.safe_area();
     let day = &report.days[index];
-    let sight = Sight::of_day(report, day);
+    let sight = Sight::of_day(report.forecast, day);
     let look = Look::new(s, cx, &sight);
     let (quiet, ink) = (look.colors.quiet(), look.colors.ink());
     let fact = |words: String| print(words, 15.0, 400.0, ink).wrap().w_full();

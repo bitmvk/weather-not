@@ -1,4 +1,5 @@
 mod ad_break;
+mod bars_of_the_phone;
 mod forecasts;
 mod navigation;
 mod places;
@@ -68,6 +69,7 @@ pub struct State {
     handle: Option<AppHandle<State>>,
     pub settings: Settings,
     pub appearance_of_the_phone: Appearance,
+    phone_knows_it_is_dark_behind_the_clock: Option<bool>,
     pub now: UnixSeconds,
     pub frozen: bool,
     pub plays_the_opening: bool,
@@ -103,6 +105,7 @@ impl State {
         let mut state = State {
             handle,
             appearance_of_the_phone: appearance::of_the_phone(),
+            phone_knows_it_is_dark_behind_the_clock: None,
             now: jiff::Timestamp::now().as_second(),
             frozen: false,
             plays_the_opening: true,
@@ -296,6 +299,7 @@ impl State {
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
         self.forget_small_pictures_out_of_sight();
+        self.keep_the_clock_of_the_phone_readable(tx);
         let has_moved = self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx);
         has_moved | self.keep_barry_up()
     }

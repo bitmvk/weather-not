@@ -7,7 +7,7 @@ mod street;
 mod tables;
 mod widget;
 
-use super::Design;
+use super::{Design, as_dark_as_the_page};
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -30,6 +30,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/ink-dark.webp"),
     ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
+    is_dark_behind_the_clock: as_dark_as_the_page,
     is_handwritten: false,
 };
 

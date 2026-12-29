@@ -94,8 +94,8 @@ impl Sight {
         Sight::at(report.place, &report.zone, hour.middle(), Weather::of(hour))
     }
 
-    pub fn of_day(report: &Report, day: &Day) -> Sight {
-        let nearest_to_noon = report.forecast.hour_nearest_to_noon(day).clone();
+    pub fn of_day(forecast: &Forecast, day: &Day) -> Sight {
+        let nearest_to_noon = forecast.hour_nearest_to_noon(day).clone();
         let hour = Hour { sky: day.sky, temp: day.high, ..nearest_to_noon };
         Sight {
             weather: Weather::of(&hour),
@@ -169,6 +169,10 @@ impl<'a> WeatherInSight<'a> {
 
     pub fn of_a_widget(widget: &'a Widget) -> WeatherInSight<'a> {
         WeatherInSight::over(widget.place.as_ref(), widget.forecast.as_deref(), widget.now)
+    }
+
+    pub fn is_unknown(&self) -> bool {
+        self.0.is_none()
     }
 
     pub fn sight(&self) -> Sight {

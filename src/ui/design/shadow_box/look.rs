@@ -43,6 +43,10 @@ impl Inks {
         let quiet = (0..=8).rev().map(share).find(is_readable).unwrap_or(ink);
         Inks { ink, quiet }
     }
+
+    pub fn are_light(self) -> bool {
+        self.ink == LIGHT_INK
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -75,7 +79,7 @@ impl Colours {
         let across = front_from_left_to_right(scene, [0.0, 360.0]);
         let front = across[STOPS / 2];
         let hills = scene.color_of_the_nearest_hill();
-        let is_dark = Inks::on(&across, hills).ink == LIGHT_INK;
+        let is_dark = Inks::on(&across, hills).are_light();
         let tint = if is_dark { hills.mix(rgb(0xDCE6F8), 0.62) } else { hills };
         let on_the_front = Inks::on(&across, tint);
         let on_the_scene = Inks::on(&WHERE_THE_WORDS_ARE.map(|at| scene.color_at(at)), tint);

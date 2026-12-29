@@ -118,11 +118,14 @@ impl Look {
             Paper::Light => {
                 let sky = self.mood.sky(self.sun, Paper::Light);
                 let ink = self.mood.ink_for_small_words(sky);
-                let is_a_light_sky = ink.contrast(rgb(0)) < sky.contrast(rgb(0));
-                let drops = if is_a_light_sky { Drops::DEEP } else { Drops::PALE };
-                Look { sky, ink, drops, ..self }
+                let look = Look { sky, ink, ..self };
+                Look { drops: if look.is_dark() { Drops::PALE } else { Drops::DEEP }, ..look }
             }
         }
+    }
+
+    pub fn is_dark(&self) -> bool {
+        self.ink.contrast(rgb(0)) >= self.sky.contrast(rgb(0))
     }
 
     pub fn sample(scene: Scene) -> Look {

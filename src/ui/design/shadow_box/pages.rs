@@ -309,7 +309,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let scenery = &s.designs.shadow_box.day;
     let zoom = zoom_of_a_day(cx);
     let (day, units) = (&report.days[index], report.units);
-    let shown = scenery.show(s, Sight::of_day(report, day));
+    let shown = scenery.show(s, Sight::of_day(report.forecast, day));
     let look = Look::new(shown.colours, cx);
     let [top, _, bottom, _] = cx.safe_area();
     let in_the_header = look.for_a_bar();

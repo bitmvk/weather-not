@@ -336,7 +336,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let own = &s.designs.ascii;
     let ([top, _, bottom, _], height) = (cx.safe_area(), cx.window_size().1);
     let day = &report.days[index];
-    let sight = Sight::of_day(report, day);
+    let sight = Sight::of_day(report.forecast, day);
     let paper = paper_for_a_page(cx, Inks::under(&sight, s.appearance_on_screen().is_dark));
     let Inks { black, blue, orange, .. } = paper.inks;
     let [low, high] = [day.low, day.high].map(|celsius| report.units.temp(celsius));

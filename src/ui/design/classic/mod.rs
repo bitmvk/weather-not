@@ -11,7 +11,7 @@ mod widget;
 mod widget_graph;
 mod widget_ribbon;
 
-use super::{Design, Seconds};
+use super::{Design, PageWithASky, Seconds, as_dark_as_the_page};
 use crate::barry::Scene;
 use crate::ui::app::State;
 use crate::ui::bar;
@@ -41,6 +41,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/classic-dark.webp"),
     ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
+    is_dark_behind_the_clock,
     is_handwritten: true,
 };
 
@@ -80,6 +81,16 @@ fn theme(s: &State) -> Theme {
         navigation_bar_on_every_main_page: None,
         brush: None,
         colours_instead_of_shades: None,
+    }
+}
+
+fn is_dark_behind_the_clock(s: &State, page: PageWithASky) -> bool {
+    let weather = s.weather_in_sight();
+    let paper = Paper::of(&s.appearance_on_screen());
+    match page {
+        PageWithASky::Home if weather.is_unknown() => sky_without_weather(paper).is_dark(),
+        PageWithASky::Home => weather.sky().over(paper).is_dark(),
+        PageWithASky::Day(..) => as_dark_as_the_page(s, page),
     }
 }
 

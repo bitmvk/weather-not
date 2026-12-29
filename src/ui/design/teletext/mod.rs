@@ -8,7 +8,7 @@ mod widget;
 mod widget_graph;
 mod widget_table;
 
-use super::Design;
+use super::{Design, as_dark_as_the_page};
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family, style};
@@ -41,6 +41,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/teletext-dark.webp"),
     ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
+    is_dark_behind_the_clock: as_dark_as_the_page,
     is_handwritten: false,
 };
 

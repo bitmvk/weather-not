@@ -260,7 +260,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let (date, away, sky) = (report.date_of(index), report.away(index), day.sky.name());
     name_and_sky(&mut stack, [&away, sky], &format!("{date}, {away}. {sky}"));
     let motion = Motion { turning, goes_on: false };
-    let sight = Sight::of_day(report, day);
+    let sight = Sight::of_day(report.forecast, day);
     picture(s, cx, &mut stack, &own.wall_of_the_day, &sight, motion, SHARE_OF_THE_PICTURE_OF_HOME);
     let facts = [
         ("Low", units.temp(day.low)),

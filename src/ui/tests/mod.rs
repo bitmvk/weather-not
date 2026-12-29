@@ -1,5 +1,6 @@
 mod ascii;
 mod bubble;
+mod clock_of_the_phone;
 mod from_the_home_screen;
 mod grouped;
 mod large_letters;

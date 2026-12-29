@@ -71,6 +71,10 @@ impl Palette {
         }
     }
 
+    pub fn has_a_pale_sky(self) -> bool {
+        self == FOG
+    }
+
     pub fn page(self, mode: Mode) -> Colors {
         match mode {
             Mode::Light => self.pale_page,

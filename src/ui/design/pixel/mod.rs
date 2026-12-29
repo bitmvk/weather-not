@@ -19,7 +19,7 @@ mod widget_charts;
 
 use super::album::Album;
 use super::typist::Typist;
-use super::{Design, Seconds};
+use super::{Design, PageWithASky, Seconds, as_dark_as_the_page};
 use crate::ui::app::State;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{Icon, family};
@@ -46,6 +46,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/pixel-dark.webp"),
     ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
+    is_dark_behind_the_clock,
     is_handwritten: false,
 };
 
@@ -67,6 +68,13 @@ impl Own {
     #[cfg(test)]
     pub fn beats(&self) -> u32 {
         self.home.borrow().rhythm.beats
+    }
+}
+
+fn is_dark_behind_the_clock(s: &State, page: PageWithASky) -> bool {
+    match page {
+        PageWithASky::Home => !Palette::under(&s.weather_in_sight().sight()).has_a_pale_sky(),
+        PageWithASky::Day(..) => as_dark_as_the_page(s, page),
     }
 }
 

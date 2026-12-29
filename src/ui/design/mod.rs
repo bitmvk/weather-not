@@ -36,7 +36,7 @@ use crate::map::look::Look;
 use crate::net::Error;
 use crate::report::Report;
 use crate::units::UnixSeconds;
-use crate::weather::{Hour, Source};
+use crate::weather::{Day, Forecast, Hour, Source};
 use rune::{Cx, El, Tx, col, el, row};
 use scroll::{SceneAtTheTop, Scroll};
 
@@ -53,7 +53,18 @@ pub struct Design {
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
     pub small_picture_by_day_and_by_night: [&'static [u8]; 2],
     pub map_by_day_and_by_night: [&'static Look; 2],
+    pub is_dark_behind_the_clock: fn(&State, PageWithASky) -> bool,
     pub is_handwritten: bool,
+}
+
+#[derive(Clone, Copy)]
+pub enum PageWithASky<'a> {
+    Home,
+    Day(&'a Forecast, &'a Day),
+}
+
+pub fn as_dark_as_the_page(s: &State, _: PageWithASky) -> bool {
+    s.appearance_on_screen().is_dark
 }
 
 impl Design {

@@ -326,7 +326,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     let in_a_bar = look.for_a_bar();
     let scenery = &s.designs.ink.day;
     let (day, units) = (&report.days[index], report.units);
-    let sight = Sight::of_day(report, day);
+    let sight = Sight::of_day(report.forecast, day);
     let [top, _, bottom, _] = cx.safe_area();
     let height_of_the_tabs = bottom + days(&in_a_bar).tall();
     let height = height_of_the_street(cx, &look).min(TALLEST_STREET);

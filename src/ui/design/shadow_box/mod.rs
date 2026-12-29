@@ -10,7 +10,8 @@ mod sheets;
 mod tables;
 mod widget;
 
-use super::Design;
+use super::sight::Sight;
+use super::{Design, PageWithASky};
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -33,6 +34,7 @@ pub const DESIGN: Design = Design {
         include_bytes!("../../../../assets/designs/shadow-box-dark.webp"),
     ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
+    is_dark_behind_the_clock,
     is_handwritten: false,
 };
 
@@ -40,6 +42,15 @@ pub const DESIGN: Design = Design {
 pub struct Own {
     home: Scenery,
     day: Scenery,
+}
+
+fn is_dark_behind_the_clock(s: &State, page: PageWithASky) -> bool {
+    let Own { home, day } = &s.designs.shadow_box;
+    let shown = match page {
+        PageWithASky::Home => home.show(s, s.weather_in_sight().sight()),
+        PageWithASky::Day(forecast, of_the_page) => day.show(s, Sight::of_day(forecast, of_the_page)),
+    };
+    shown.colours.on_the_scene.are_light()
 }
 
 fn theme(s: &State) -> Theme {

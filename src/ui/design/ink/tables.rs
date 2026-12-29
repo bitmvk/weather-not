@@ -102,7 +102,7 @@ fn slice_of_the_roofs(report: &Report, index: usize, roofs: &Pixels, slice: Slic
     const TIMES_THE_SUN: f32 = 0.5;
     const TOP_OF_THE_SUN_S_SKY: f32 = 152.0;
     let Slice { left, wide, tall, zoom, unseen, page } = slice;
-    let sight = Sight::of_day(report, &report.days[index]);
+    let sight = Sight::of_day(report.forecast, &report.days[index]);
     let window = Window {
         size: [wide, tall],
         zoom,
