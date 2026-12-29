@@ -251,6 +251,7 @@ macro_rules! few_and_many_facts {
                 many_facts_of_a_source_that_gives_little(s);
                 s.settings.shown = Shown::default();
                 s.open(Page::Settings);
+                s.open(Page::PlacesForFacts);
                 s.open(Page::WhatIsShown(PlaceForFacts::TheHours));
             },
             "-choose-units" => |s| {
@@ -372,6 +373,26 @@ const SCENES_OF_EVERY_DESIGN: &[Scene] = of_every_design! {
     "settings" => |s| {
         rain(s, 2);
         s.open(Page::Settings);
+    },
+    "settings-barry" => |s| {
+        rain(s, 2);
+        s.open(Page::Settings);
+        s.open(Page::Barry);
+    },
+    "settings-source" => |s| {
+        rain(s, 2);
+        s.open(Page::Settings);
+        s.open(Page::Source);
+    },
+    "settings-shown" => |s| {
+        rain(s, 2);
+        s.open(Page::Settings);
+        s.open(Page::PlacesForFacts);
+    },
+    "settings-units" => |s| {
+        rain(s, 2);
+        s.open(Page::Settings);
+        s.open(Page::Units);
     },
     "widget" => |s| {
         spring_week_with_some_of_everything(s, 2);
@@ -539,6 +560,7 @@ fn rain_with_units_of_no_set(s: &mut State) {
 fn choose(s: &mut State, place: PlaceForFacts, shown: Shown) {
     rain_with(s, shown);
     s.open(Page::Settings);
+    s.open(Page::PlacesForFacts);
     s.open(Page::WhatIsShown(place));
 }
 

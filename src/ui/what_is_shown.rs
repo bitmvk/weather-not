@@ -84,13 +84,15 @@ impl PlaceForFacts {
     }
 }
 
-pub fn rows(s: &State, t: &Theme) -> El {
+pub fn places(s: &State, cx: &Cx<State>) -> El {
+    let t = &s.theme(cx);
     let report = s.report();
     let row = |place: PlaceForFacts| {
         let shown = facts_to_choose_from(s, report.as_ref(), place).shown;
         t.link_and_about(place.title(), &in_a_sentence(place, &shown), move |s, _| s.open(Page::WhatIsShown(place)))
     };
-    t.section("What is shown").children(t.options(PlaceForFacts::ALL.map(row)))
+    let rows = t.options(PlaceForFacts::ALL.map(row));
+    t.page(cx, "What is shown", "places for facts", col().gap(t.between_options()).children(rows))
 }
 
 fn in_a_sentence(place: PlaceForFacts, facts: &[Fact]) -> String {

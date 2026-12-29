@@ -149,6 +149,26 @@ fn a_map_theme_is_chosen_by_its_picture_and_the_page_stays_open() {
 }
 
 #[test]
+fn every_row_of_the_settings_opens_a_page_that_leads_back() {
+    let rows = [
+        ("Design, Classic", Page::Designs),
+        ("Map theme, Classic, like the design", Page::MapThemes),
+        ("Barry", Page::Barry),
+        ("What is shown", Page::PlacesForFacts),
+        ("Units", Page::Units),
+        ("Forecast source", Page::Source),
+        ("Licences and credits", Page::About),
+    ];
+    let mut rt = open_in_a_window("classic", "settings", (360.0, 1400.0));
+    for (row, page) in rows {
+        tap_the_one_called(&mut rt, row);
+        assert_eq!(rt.state.pages, [Page::Settings, page], "{row}");
+        rt.update(|s, _| assert!(s.back()));
+        wait(&mut rt, 60);
+    }
+}
+
+#[test]
 fn the_settings_are_where_they_were_after_choosing_a_design() {
     let mut rt = open_in_a_window("ink", "settings", (320.0, 480.0));
     let top_of_the_row = |rt: &Runtime<State>| {

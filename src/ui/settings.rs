@@ -3,11 +3,13 @@ use super::design::DESIGNS;
 use super::map::theme;
 use super::onboarding::units;
 use super::theme::Theme;
-use super::{what_is_shown, widget_page};
+use super::widget_page;
 use crate::appearance::LightOrDark;
 use crate::barry::Level;
 use crate::map_choice::{DrawnLike, Surface};
-use crate::units::{Clock, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units};
+use crate::units::{
+    Clock, SetOfUnits, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units,
+};
 use crate::weather::{Source, open_meteo};
 use rune::{Cx, El, col, row};
 
@@ -15,54 +17,75 @@ const CODE: &str = "https://github.com/bitmvk/weather-not";
 
 pub fn view(s: &State, cx: &Cx<State>) -> El {
     let t = s.theme(cx);
-    let design = s.design();
-    let small_picture = s.small_pictures.of(design, s.appearance().is_dark);
+    let about = t.link("Licences and credits", |s, _| s.open(Page::About));
+    let version = concat!("weather not ", env!("CARGO_PKG_VERSION"), ". Free software under the GNU GPL, version 3.");
+    let content = col()
+        .gap(30.0)
+        .child(t.section("Look").children(t.options([row_of_the_design(s, &t), row_of_the_map_theme(s, &t)])))
+        .child(light_or_dark(s, &t))
+        .child(t.section("Forecast").children(t.options(rows_of_the_forecast(s, &t))))
+        .child(widget_page::list(s, &t))
+        .child(t.section("About").children(t.options([about])).child(t.note(version)));
+    t.page(cx, "Settings", "settings", content)
+}
+
+fn rows_of_the_forecast(s: &State, t: &Theme) -> [El; 4] {
+    let units = s.units();
+    let set = SetOfUnits::ALL.into_iter().find(|set| set.units() == units).map_or("Your own", SetOfUnits::name);
+    [
+        t.link_and_about("Barry", &barry_in_a_few_words(s), |s, _| s.open(Page::Barry)),
+        t.link_and_about("What is shown", "In the hours, the week and a day", |s, _| s.open(Page::PlacesForFacts)),
+        t.link_and_about("Units", &format!("{set}: {}", units.about()), |s, _| s.open(Page::Units)),
+        t.link_and_about("Forecast source", s.settings.source.name(), |s, _| s.open(Page::Source)),
+    ]
+}
+
+fn barry_in_a_few_words(s: &State) -> String {
+    let level = s.level().name();
+    match (s.design().is_handwritten, s.settings.always_print) {
+        (false, _) => level.to_owned(),
+        (true, false) => format!("{level}, in handwriting"),
+        (true, true) => format!("{level}, in print"),
+    }
+}
+
+pub fn barry(s: &State, cx: &Cx<State>) -> El {
+    let t = &s.theme(cx);
     let levels = Level::ALL.map(|level| {
-        t.choice(
-            level.name(),
-            &format!("{} \u{201c}{}\u{201d}", level.about(), level.line_about_ordinary_rain()),
-            s.level() == level,
-            move |s, _| {
-                s.set_level(level);
-            },
-        )
+        let about = format!("{} \u{201c}{}\u{201d}", level.about(), level.line_about_ordinary_rain());
+        t.choice(level.name(), &about, s.level() == level, move |s, _| {
+            s.set_level(level);
+        })
     });
     let print_on = s.settings.always_print;
-    let writing = [
-        t.choice("Handwriting", "A different hand each time he writes.", !print_on, |s, _| s.set_print(false)),
-        t.choice("Always print", "Easier to read.", print_on, |s, _| s.set_print(true)),
-    ];
+    let writing = || {
+        t.section("His writing").children(t.options([
+            t.choice("Handwriting", "A different hand each time he writes.", !print_on, |s, _| s.set_print(false)),
+            t.choice("Always print", "Easier to read.", print_on, |s, _| s.set_print(true)),
+        ]))
+    };
+    let content = col()
+        .gap(30.0)
+        .child(t.section("How rude is he?").children(t.options(levels)))
+        .children(s.design().is_handwritten.then(writing));
+    t.page(cx, "Barry", "barry", content)
+}
+
+pub fn source(s: &State, cx: &Cx<State>) -> El {
+    let t = &s.theme(cx);
     let sources = Source::ALL.map(|source| {
         t.choice(source.name(), source.about(), s.settings.source == source, move |s, _| s.set_source(source))
     });
-    let mut source = t.section("Forecast source").children(t.options(sources));
-    if s.settings.source == Source::OpenMeteo {
-        source = source.child(t.note("Running your own Open-Meteo server? Put its address here.")).child(t.field(
-            &s.server,
-            open_meteo::PUBLIC_SERVER,
-            |s| &mut s.server,
-        ));
-    }
+    let own_server = || {
+        t.section("Your own server")
+            .child(t.note("Running your own Open-Meteo server? Put its address here."))
+            .child(t.field(&s.server, open_meteo::PUBLIC_SERVER, |s| &mut s.server))
+    };
     let content = col()
         .gap(30.0)
-        .child(t.section("Design").child(t.link_with_a_picture(
-            &small_picture,
-            [design.name, design.about],
-            &format!("Design, {}", design.name),
-            |s, _| s.open(Page::Designs),
-        )))
-        .child(t.section("Map theme").child(row_of_the_map_theme(s, &t)))
-        .child(light_or_dark(s, &t))
-        .child(what_is_shown::rows(s, &t))
-        .child(t.section("How rude is Barry?").children(t.options(levels)))
-        .child(widget_page::list(s, &t))
-        .children(s.design().is_handwritten.then(|| t.section("His writing").children(t.options(writing))))
-        .child(t.section("Units").child(units(s, &t)).child(t.link("Each unit on its own", |s, _| s.open(Page::Units))))
-        .child(source)
-        .child(t.section("About").child(t.link("Licences and credits", |s, _| s.open(Page::About))).child(t.note(
-            concat!("weather not ", env!("CARGO_PKG_VERSION"), ". Free software under the GNU GPL, version 3."),
-        )));
-    t.page(cx, "Settings", "settings", content)
+        .child(col().w_full().gap(t.between_options()).children(t.options(sources)))
+        .children((s.settings.source == Source::OpenMeteo).then(own_server));
+    t.page(cx, "Forecast source", "source", content)
 }
 
 fn light_or_dark(s: &State, t: &Theme) -> El {
@@ -71,6 +94,17 @@ fn light_or_dark(s: &State, t: &Theme) -> El {
     t.section("Light or dark")
         .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips))
         .child(t.note("For the app and its map. Widgets always go with the phone."))
+}
+
+fn row_of_the_design(s: &State, t: &Theme) -> El {
+    let design = s.design();
+    let small_picture = s.small_pictures.of(design, s.appearance().is_dark);
+    t.link_with_a_picture(
+        &small_picture,
+        ["Design", &format!("{}. {}", design.name, design.about)],
+        &format!("Design, {}", design.name),
+        |s, _| s.open(Page::Designs),
+    )
 }
 
 pub fn designs(s: &State, cx: &Cx<State>) -> El {
@@ -84,18 +118,11 @@ pub fn designs(s: &State, cx: &Cx<State>) -> El {
 }
 
 fn row_of_the_map_theme(s: &State, t: &Theme) -> El {
-    const FOLLOWS: &str = "Follow the design";
     let name = theme::name_of(s.settings.map_surface, s);
-    let follows = s.is_map_drawn_like(&DrawnLike::TheDesign);
-    let about = match s.settings.map_surface {
-        Surface::Street => "Streets, wherever you are.".to_owned(),
-        Surface::Satellite => "Photographs from space.".to_owned(),
-        Surface::Drawing if follows => format!("Your map is drawn in {name}."),
-        Surface::Drawing => "Your map always looks like this.".to_owned(),
-    };
-    let title = if follows { FOLLOWS } else { name };
+    let about =
+        if s.is_map_drawn_like(&DrawnLike::TheDesign) { format!("{name}, like the design") } else { name.to_owned() };
     let small_picture = s.small_pictures.of_a_map(s.map_style());
-    t.link_with_a_picture(&small_picture, [title, &about], &format!("Map theme, {title}"), |s, _| {
+    t.link_with_a_picture(&small_picture, ["Map theme", &about], &format!("Map theme, {about}"), |s, _| {
         s.open(Page::MapThemes)
     })
 }
@@ -127,7 +154,7 @@ pub fn map_themes(s: &State, cx: &Cx<State>) -> El {
     t.page(cx, "Map theme", "map themes", content)
 }
 
-pub fn each_unit(s: &State, cx: &Cx<State>) -> El {
+pub fn all_units(s: &State, cx: &Cx<State>) -> El {
     let t = &s.theme(cx);
     let now = s.units();
     let section =
@@ -157,13 +184,14 @@ pub fn each_unit(s: &State, cx: &Cx<State>) -> El {
     let clocks = chips(t, Clock::ALL, Clock::name, now.clock, |clock| Units { clock, ..now });
     let content = col()
         .gap(26.0)
+        .child(t.section("All at once").child(units(s, t)))
         .child(section("Temperature", temperatures))
         .child(section("Wind", winds))
         .child(section("Rain and snow", rains))
         .child(section("Pressure", pressures))
         .child(section("Distance", distances))
         .child(section("Clock", clocks));
-    t.page(cx, "Units", "each unit", content)
+    t.page(cx, "Units", "units", content)
 }
 
 pub fn alerts(s: &State, cx: &Cx<State>) -> El {
