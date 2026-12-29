@@ -294,3 +294,48 @@ fn borders_and_coasts_do_not_flicker_while_the_map_is_panned_and_zoomed() {
         }
     }
 }
+
+#[test]
+fn squares_of_the_next_zoom_change_nothing_until_they_appear_and_then_dots_hardly_flip_back() {
+    const PIXELS_TO_A_POINT: u32 = 3;
+    const MOST_THAT_DIFFER_BY_ROUNDING: usize = 300;
+    const MOST_FLIPS_FOR_EACH_PIXEL_THAT_ENDS_UP_DIFFERENT: usize = 4;
+    const QUARTER_DOUBLINGS_FROM_HOME_BETWEEN_TWO_ZOOMS_THAT_ARE_DRAWN: f64 = 1.5;
+    let mut window = Window::of_a_phone_with(PIXELS_TO_A_POINT);
+    let between = Camera::HOME_ZOOM * (QUARTER_DOUBLINGS_FROM_HOME_BETWEEN_TWO_ZOOMS_THAT_ARE_DRAWN / 4.0).exp2();
+    let over_the_himalaya = |zoom: f64| crate::map::world::View { center: crate::map::world::world(85.0, 27.0), zoom };
+    let count = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| are_far_apart(**a, **b)).count();
+    for design in ["pixel", "classic", "ink"] {
+        let mut rt = open_a_map();
+        rt.update(|s, _| s.show_the_map_of_a_small_picture());
+        draw_like(&mut rt, Surface::Drawing, DrawnLike::Always(design.into()));
+        rt.update(|s, _| {
+            s.map.camera.jump(over_the_himalaya(between * 0.99999));
+            s.tend_map();
+            s.map.picture.board.appear(1.0);
+            s.map.camera.jump(over_the_himalaya(between * 1.00001));
+        });
+        let before = window.show_the_ground_alone(&mut rt);
+        rt.update(|s, tx| {
+            s.tend_map();
+            assert!(s.map.picture.board.is_appearing());
+            tx.live_only();
+        });
+        let put_up = window.show_the_ground_alone(&mut rt);
+        let changed = count(&before, &put_up);
+        assert!(changed <= MOST_THAT_DIFFER_BY_ROUNDING, "{design}: {changed} change before anything appears");
+        let (mut last, mut flips) = (put_up, 0);
+        while rt.state.map.picture.board.is_appearing() {
+            rt.update(|s, tx| {
+                s.map.picture.board.appear(0.034);
+                tx.live_only();
+            });
+            let now = window.show_the_ground_alone(&mut rt);
+            flips += count(&last, &now);
+            last = now;
+        }
+        let in_all = count(&before, &last);
+        assert!(in_all > 0, "{design}: the next zoom looks the same");
+        assert!(flips <= MOST_FLIPS_FOR_EACH_PIXEL_THAT_ENDS_UP_DIFFERENT * in_all, "{design}: {flips} for {in_all}");
+    }
+}

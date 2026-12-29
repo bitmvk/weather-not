@@ -164,7 +164,7 @@ fn moving_the_map_builds_nothing() {
 fn details_on_screen(rt: &Runtime<State>) -> Vec<Option<Detail>> {
     let Map { camera, picture, .. } = &rt.state.map;
     let detail = |spot: Spot| {
-        let square = picture.board.find(spot.view())?;
+        let square = picture.board.newest(spot.view())?;
         let is_drawn_in = |detail: &Detail| square.site.canvas.scale == detail.pixels_to_a_point();
         [Detail::Sketch, Detail::Full].into_iter().find(is_drawn_in)
     };
@@ -209,7 +209,7 @@ fn new_squares_fade_in_over_what_was_there() {
     let mut rt = open("map");
     let least_there = |rt: &Runtime<State>| {
         let Map { camera, picture, .. } = &rt.state.map;
-        let opacity = |spot: Spot| picture.board.find(spot.view()).expect("a square").opacity;
+        let opacity = |spot: Spot| picture.board.newest(spot.view()).expect("a square").opacity;
         Spot::covering(camera.view, camera.size).into_iter().map(opacity).fold(1.0, f32::min)
     };
     blow(&mut rt, 2);
@@ -242,7 +242,7 @@ fn numbers_beside_the_cities_leave_the_squares_as_they_are() {
         s.map.camera.zoom(2.0, [WIDTH / 2.0, HEIGHT / 2.0]);
         s.tend_map();
         assert!(has_temps(s));
-        let is_there = |spot: &Spot| s.map.picture.board.find(spot.view()).is_some();
+        let is_there = |spot: &Spot| s.map.picture.board.newest(spot.view()).is_some();
         assert!(without_numbers.iter().all(is_there), "squares of the same weather are hidden");
     });
 }

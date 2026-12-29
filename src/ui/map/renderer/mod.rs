@@ -26,6 +26,7 @@ pub const SLOT_OF_THE_WIND: u32 = 2;
 const TEXTURES_OF_A_SQUARE: u32 = 2;
 const TEXTURES_OF_A_LENS: u32 = 8;
 const FORMAT_OF_TEXELS: TextureFormat = TextureFormat::Rgba8Unorm;
+const FINER_FORMAT_FOR_FACTS_THAT_FADE_INTO_OTHERS: TextureFormat = TextureFormat::Rgb10a2Unorm;
 const CORNERS_OF_A_QUAD: std::ops::Range<u32> = 0..4;
 const BYTES_OF_A_FLOAT: u64 = size_of::<f32>() as u64;
 
@@ -188,7 +189,7 @@ impl Facts {
     fn new(device: &Device, size: [u32; 2]) -> Facts {
         let sheet = || {
             let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
-            texture(device, size, usage).create_view(&Default::default())
+            texture(device, size, FINER_FORMAT_FOR_FACTS_THAT_FADE_INTO_OTHERS, usage).create_view(&Default::default())
         };
         Facts { size, land_and_lines: [sheet(), sheet()] }
     }
@@ -290,7 +291,7 @@ impl Engine {
             vertex: "corner_of_a_square",
             fragment: "facts",
             floats_of_an_instance: PLACE_AND_OPACITY,
-            targets: vec![FORMAT_OF_TEXELS; TEXTURES_OF_A_SQUARE as usize],
+            targets: vec![FINER_FORMAT_FOR_FACTS_THAT_FADE_INTO_OTHERS; TEXTURES_OF_A_SQUARE as usize],
             reads: self.layout_of_a_square.clone(),
         })?;
         let floats = prints.iter().flat_map(|PlacedPrint { pixels: Place { corner, size }, opacity, .. }| {
@@ -448,14 +449,14 @@ fn extent([width, height]: [u32; 2]) -> Extent3d {
     Extent3d { width, height, depth_or_array_layers: 1 }
 }
 
-fn texture(device: &Device, size: [u32; 2], usage: TextureUsages) -> rune::gpu::Texture {
+fn texture(device: &Device, size: [u32; 2], format: TextureFormat, usage: TextureUsages) -> rune::gpu::Texture {
     device.create_texture(&TextureDescriptor {
         label: None,
         size: extent(size),
         mip_level_count: 1,
         sample_count: 1,
         dimension: TextureDimension::D2,
-        format: FORMAT_OF_TEXELS,
+        format,
         usage,
         view_formats: &[],
     })
@@ -463,7 +464,8 @@ fn texture(device: &Device, size: [u32; 2], usage: TextureUsages) -> rune::gpu::
 
 fn upload(device: &Device, queue: &Queue, texels: &Texels) -> TextureView {
     let [width, height] = texels.size();
-    let texture = texture(device, [width, height], TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST);
+    let texture =
+        texture(device, [width, height], FORMAT_OF_TEXELS, TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST);
     queue.write_texture(
         TexelCopyTextureInfo { texture: &texture, mip_level: 0, origin: Origin3d::ZERO, aspect: TextureAspect::All },
         texels.rgba(),

@@ -299,7 +299,7 @@ impl Map {
         const MOST_SKETCHED_AT_ONCE: usize = 24;
         const MOST_DRAWN_IN_FULL_AT_ONCE: usize = 8;
         let board = &self.picture.board;
-        let find = |spot: &Spot| board.find(spot.view()).filter(|square| square.site.style == style);
+        let find = |spot: &Spot| board.newest(spot.view()).filter(|square| square.site.style == style);
         let missing = |spots: &[Spot]| spots.iter().copied().filter(|spot| find(spot).is_none()).collect::<Vec<_>>();
         let missing_beneath = missing(&wanted.beneath_the_screen);
         let missing_on_screen = missing(&wanted.on_screen);
@@ -386,7 +386,7 @@ impl Map {
             tiles: scene.tiles.clone(),
             finish: has_no_outlines_as_it_is_enlarged,
         };
-        let is_drawn = self.atlas.board.find(ATLAS_CANVAS.view).is_some_and(|square| square.site == site);
+        let is_drawn = self.atlas.board.newest(ATLAS_CANVAS.view).is_some_and(|square| square.site == site);
         let to_draw = (!is_drawn).then(|| Patch { sites: vec![site], tiles: tiles.clone() });
         let stills = self.stills_in_hand(On::Atlas, &scene);
         Some(Order { scene, tiles, stills, fields: self.stock.fields.clone(), to_draw: to_draw.into_iter().collect() })

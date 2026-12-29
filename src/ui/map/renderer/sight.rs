@@ -1,11 +1,11 @@
 use crate::map::world::{Canvas, Edges, View};
 use crate::map::{Between, PaintedGround, ShownAs, Texels};
 use crate::ui::map::Map;
-use crate::ui::map::board::{Detail, most_a_drawn_zoom_is_stretched, nearest_zoom_that_is_drawn};
+use crate::ui::map::board::{Detail, Square, most_a_drawn_zoom_is_stretched, nearest_zoom_that_is_drawn};
 use crate::ui::map::breeze::Streak;
 use crate::ui::map::camera::{Camera, Place};
 use crate::ui::map::lens::{self, PartsOfTheNextWeather};
-use crate::ui::map::painter::{ATLAS_CANVAS, Print};
+use crate::ui::map::painter::Print;
 use crate::ui::palette::Rgb;
 use crate::ui::shader::{Parameters, Source};
 use crate::units::UnixSeconds;
@@ -109,17 +109,18 @@ fn pixels_under(edges: &Edges, sheet: &Canvas) -> Place {
 }
 
 fn prints_on(sheet: &Canvas, Map { camera, picture, atlas, .. }: &Map) -> Vec<PlacedPrint> {
-    let edges = sheet.edges();
-    let seen = picture.board.seen_from_the_lowest(nearest_zoom_that_is_drawn(camera.view.zoom), edges);
-    let world = atlas.board.find(ATLAS_CANVAS.view).filter(|_| !seen.cover_all_of_the_place);
-    let mut prints = Vec::new();
-    for square in world.into_iter().chain(seen.squares) {
-        for copy in square.copies_within(&edges) {
-            let pixels = pixels_under(&copy, sheet);
-            let placed =
-                |(print, opacity): (&PaintedGround, f32)| PlacedPrint { print: print.clone(), pixels, opacity };
-            prints.extend(square.prints_from_the_lowest().map(placed));
-        }
-    }
-    prints
+    let (edges, zoom) = (sheet.edges(), nearest_zoom_that_is_drawn(camera.view.zoom));
+    let around_the_screen = picture.board.seen_from_the_lowest(zoom, edges);
+    let of_the_world = if around_the_screen.cover_all_of_the_place {
+        Vec::new()
+    } else {
+        atlas.board.seen_from_the_lowest(zoom, edges).squares
+    };
+    let squares = of_the_world.into_iter().chain(around_the_screen.squares);
+    let placed = |square: &Square, copy: Edges| PlacedPrint {
+        print: square.print.clone(),
+        pixels: pixels_under(&copy, sheet),
+        opacity: square.opacity,
+    };
+    squares.flat_map(|square| square.copies_within(&edges).into_iter().map(|copy| placed(square, copy))).collect()
 }

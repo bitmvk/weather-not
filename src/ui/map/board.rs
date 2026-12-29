@@ -116,17 +116,11 @@ const ALL_THERE: f32 = 1.0;
 
 pub struct Square {
     pub site: Site,
-    print: PaintedGround,
-    print_from_before: Option<PaintedGround>,
+    pub print: PaintedGround,
     pub opacity: f32,
 }
 
 impl Square {
-    pub fn prints_from_the_lowest(&self) -> impl Iterator<Item = (&PaintedGround, f32)> {
-        let the_old_shows_until_the_new_is_all_there = self.print_from_before.as_ref().map(|old| (old, ALL_THERE));
-        the_old_shows_until_the_new_is_all_there.into_iter().chain([(&self.print, self.opacity)])
-    }
-
     pub fn copies_within(&self, reach: &Edges) -> Vec<Edges> {
         let square = self.site.canvas.edges();
         let copies = EVERY_COPY_IN_REACH.map(|turn| square.turned_around_the_world(turn));
@@ -135,10 +129,6 @@ impl Square {
 
     fn is_all_there(&self) -> bool {
         self.opacity >= ALL_THERE
-    }
-
-    fn hides_what_lies_beneath(&self) -> bool {
-        self.is_all_there() || self.print_from_before.is_some()
     }
 
     fn waits_for_its_tiles(&self) -> bool {
@@ -154,17 +144,17 @@ pub struct Seen<'a> {
 
 #[derive(Default)]
 pub struct Board {
-    squares: Vec<Square>,
+    squares_from_the_oldest: Vec<Square>,
     has_been_seen: bool,
 }
 
 impl Board {
-    pub fn find(&self, view: View) -> Option<&Square> {
-        self.squares.iter().find(|square| square.site.canvas.view == view)
+    pub fn newest(&self, view: View) -> Option<&Square> {
+        self.squares_from_the_oldest.iter().rfind(|square| square.site.canvas.view == view)
     }
 
     fn squares_from_the_lowest(&self, zoom: f64) -> impl Iterator<Item = &Square> {
-        let mut squares: Vec<&Square> = self.squares.iter().collect();
+        let mut squares: Vec<&Square> = self.squares_from_the_oldest.iter().collect();
         let further = |square: &Square| (square.site.canvas.view.zoom / zoom).ln().abs();
         squares.sort_by(|a, b| {
             let blank_ones_first = b.waits_for_its_tiles().cmp(&a.waits_for_its_tiles());
@@ -174,32 +164,41 @@ impl Board {
     }
 
     pub fn put_up(&mut self, drawn: Vec<Ground>, style: Style) {
-        self.squares.retain(|square| square.site.style == style);
-        self.has_been_seen &= !self.squares.is_empty();
-        for Ground { site, painted } in drawn {
-            let before = self.squares.iter().position(|square| square.site.canvas.view == site.canvas.view);
-            let before = before.map(|i| self.squares.swap_remove(i));
-            self.squares.push(Square {
-                site,
-                print: painted,
-                print_from_before: before.map(|before| before.print),
-                opacity: if self.has_been_seen { 0.0 } else { ALL_THERE },
-            });
+        self.squares_from_the_oldest.retain(|square| square.site.style == style);
+        self.has_been_seen &= !self.squares_from_the_oldest.is_empty();
+        let opacity = if self.has_been_seen { 0.0 } else { ALL_THERE };
+        let squares = drawn.into_iter().map(|Ground { site, painted }| Square { site, print: painted, opacity });
+        self.squares_from_the_oldest.extend(squares);
+        self.take_down_what_newer_ones_replace();
+    }
+
+    fn take_down_what_newer_ones_replace(&mut self) {
+        let mut replaced: Vec<View> = Vec::new();
+        let mut squares: Vec<Square> = Vec::new();
+        for square in std::mem::take(&mut self.squares_from_the_oldest).into_iter().rev() {
+            let view = square.site.canvas.view;
+            if replaced.contains(&view) {
+                continue;
+            }
+            if square.is_all_there() {
+                replaced.push(view);
+            }
+            squares.push(square);
         }
+        squares.reverse();
+        self.squares_from_the_oldest = squares;
     }
 
     pub fn is_appearing(&self) -> bool {
-        self.squares.iter().any(|square| !square.is_all_there())
+        self.squares_from_the_oldest.iter().any(|square| !square.is_all_there())
     }
 
     pub fn appear(&mut self, seconds: f32) {
         self.has_been_seen |= seconds > 0.0;
-        for square in self.squares.iter_mut().filter(|square| !square.is_all_there()) {
+        for square in self.squares_from_the_oldest.iter_mut().filter(|square| !square.is_all_there()) {
             square.opacity = (square.opacity + seconds / SECONDS_TO_APPEAR).min(ALL_THERE);
-            if square.is_all_there() {
-                square.print_from_before = None;
-            }
         }
+        self.take_down_what_newer_ones_replace();
     }
 
     pub fn seen_from_the_lowest(&self, zoom: f64, place: Edges) -> Seen<'_> {
@@ -211,7 +210,7 @@ impl Board {
             let is_uncovered = |copy: &Edges| not_covered_yet.iter().any(|part| part.overlaps(copy));
             if copies.iter().any(is_uncovered) {
                 seen.push(highest);
-                if highest.hides_what_lies_beneath() {
+                if highest.is_all_there() {
                     for copy in copies {
                         not_covered_yet = not_covered_yet.iter().flat_map(|part| part.without(&copy)).collect();
                     }
@@ -237,13 +236,13 @@ impl Board {
             (1.0 + squares_away) * times_it_fits_in_the_world
         };
         let (mut squares, mut others): (Vec<Square>, Vec<Square>) =
-            std::mem::take(&mut self.squares).into_iter().partition(is_wanted);
+            std::mem::take(&mut self.squares_from_the_oldest).into_iter().partition(is_wanted);
         others.sort_by(|a, b| is_missed_less(a).total_cmp(&is_missed_less(b)));
         let (mut seen, mut others): (Vec<Square>, Vec<Square>) = others.into_iter().partition(is_seen);
         others.truncate(wanted.len().saturating_sub(seen.len()));
         others.append(&mut seen);
         squares.append(&mut others);
-        self.squares = squares;
+        self.squares_from_the_oldest = squares;
     }
 }
 
@@ -279,7 +278,8 @@ mod tests {
             let screen = Canvas { view: view(0.0), size, scale: 1.0 }.edges();
             let on_the_world = Edges { top: screen.top.max(0.0), bottom: screen.bottom.min(1.0), ..screen };
             let mut not_covered = vec![on_the_world];
-            for copy in board_of(&spots).squares.iter().flat_map(|square| square.copies_within(&screen)) {
+            for copy in board_of(&spots).squares_from_the_oldest.iter().flat_map(|square| square.copies_within(&screen))
+            {
                 not_covered = not_covered.iter().flat_map(|part| part.without(&copy)).collect();
             }
             assert!(not_covered.is_empty(), "{x} {zoom}: {not_covered:?}");
@@ -301,14 +301,13 @@ mod tests {
                 finish: Finish::PictureWithOutlines,
             },
             print: PaintedGround { ground: Texels::see_through(), lines: None },
-            print_from_before: None,
             opacity: ALL_THERE,
         };
-        Board { squares: spots.iter().map(square).collect(), has_been_seen: false }
+        Board { squares_from_the_oldest: spots.iter().map(square).collect(), has_been_seen: false }
     }
 
     fn has_all(board: &Board, spots: &[Spot]) -> bool {
-        spots.iter().all(|spot| board.find(spot.view()).is_some())
+        spots.iter().all(|spot| board.newest(spot.view()).is_some())
     }
 
     #[test]
@@ -328,7 +327,7 @@ mod tests {
 
         let mut board = board_of(&[before, coarser, wanted.clone()].concat());
         board.keep_what_is_wanted_or_seen_and_some_more(&wanted, &screen);
-        assert!(has_all(&board, &wanted) && board.squares.len() <= 2 * wanted.len());
+        assert!(has_all(&board, &wanted) && board.squares_from_the_oldest.len() <= 2 * wanted.len());
     }
 
     #[test]
@@ -338,33 +337,69 @@ mod tests {
         let closer = View { zoom: close.zoom * 2.0, ..close };
         let spots = [close, closer].map(|view| Spot::covering(view, [10.0; 2])[0]);
         let mut board = board_of(&spots);
-        board.squares.iter_mut().for_each(|square| square.site.style = Style::Designed(look));
+        board.squares_from_the_oldest.iter_mut().for_each(|square| square.site.style = Style::Designed(look));
         let highest = |board: &Board| board.squares_from_the_lowest(closer.zoom).last().unwrap().site.canvas.view.zoom;
         assert_eq!(highest(&board), closer.zoom);
-        board.squares[0].site.tiles = TileId::covering(Style::Designed(look), &spots[0].canvas(Detail::Full));
-        assert!(!board.squares[0].site.tiles.is_empty());
+        board.squares_from_the_oldest[0].site.tiles =
+            TileId::covering(Style::Designed(look), &spots[0].canvas(Detail::Full));
+        assert!(!board.squares_from_the_oldest[0].site.tiles.is_empty());
         assert_eq!(highest(&board), close.zoom);
     }
 
+    fn opacities_from_the_lowest(board: &Board, spots: &[Spot]) -> Vec<(f64, f32)> {
+        let place = spots[0].canvas(Detail::Full).edges();
+        let seen = board.seen_from_the_lowest(spots[0].zoom, place).squares;
+        seen.iter().map(|square| (square.site.canvas.view.zoom, square.opacity)).collect()
+    }
+
     #[test]
-    fn a_square_drawn_anew_shows_what_was_there_until_it_is_all_there() {
+    fn a_square_drawn_anew_appears_over_the_ones_from_before_however_little_they_show() {
         let spot = Spot::covering(HOME, [10.0; 2])[0];
         let mut board = board_of(&[spot]);
         board.has_been_seen = true;
         let ground = |detail: Detail| {
-            let site = Site { canvas: spot.canvas(detail), ..board_of(&[spot]).squares[0].site.clone() };
+            let site =
+                Site { canvas: spot.canvas(detail), ..board_of(&[spot]).squares_from_the_oldest[0].site.clone() };
             Ground::new(site, &[])
         };
-        board.put_up(vec![ground(Detail::Sketch)], Style::Night);
-        let square = |board: &Board| {
-            let square = board.find(spot.view()).unwrap();
-            (square.opacity, square.print_from_before.is_some(), square.hides_what_lies_beneath())
+        let opacities = |board: &Board| -> Vec<f32> {
+            opacities_from_the_lowest(board, &[spot]).into_iter().map(|(_, opacity)| opacity).collect()
         };
-        assert_eq!(square(&board), (0.0, true, true));
-        board.appear(SECONDS_TO_APPEAR / 2.0);
-        assert_eq!(square(&board), (0.5, true, true));
+        board.put_up(vec![ground(Detail::Sketch)], Style::Night);
+        assert_eq!(opacities(&board), [1.0, 0.0]);
+        board.appear(SECONDS_TO_APPEAR / 4.0);
+        board.put_up(vec![ground(Detail::Full)], Style::Night);
+        assert_eq!(opacities(&board), [1.0, 0.25, 0.0]);
+        board.appear(SECONDS_TO_APPEAR * 0.75);
+        assert_eq!(opacities(&board), [1.0, 0.75]);
         board.appear(SECONDS_TO_APPEAR);
-        assert_eq!(square(&board), (1.0, false, true));
+        assert_eq!(opacities(&board), [1.0]);
+        assert_eq!(board.squares_from_the_oldest.len(), 1);
+    }
+
+    #[test]
+    fn a_square_whose_streets_arrive_does_not_hide_the_streets_under_it_at_once() {
+        let look = Style::Designed(crate::ui::design::DESIGNS[0].map_by_day_and_by_night[0]);
+        let close = View { zoom: Camera::HOME_ZOOM * 16.0, ..HOME };
+        let closer = View { zoom: close.zoom * 2.0, ..close };
+        let [far, near] = [close, closer].map(|view| Spot::covering(view, [10.0; 2])[0]);
+        let mut board = board_of(&[far, near]);
+        for square in &mut board.squares_from_the_oldest {
+            square.site.style = look;
+        }
+        let with_streets = |spot: Spot| Site {
+            canvas: spot.canvas(Detail::Full),
+            style: look,
+            tiles: TileId::covering(look, &spot.canvas(Detail::Full)),
+            finish: Finish::PictureWithOutlines,
+        };
+        board.squares_from_the_oldest[0].site = with_streets(far);
+        board.has_been_seen = true;
+        let print = PaintedGround { ground: Texels::see_through(), lines: None };
+        board.put_up(vec![Ground { site: with_streets(near), painted: print }], look);
+        let of_the_streets: Vec<(f64, f32)> =
+            opacities_from_the_lowest(&board, &[near]).into_iter().rev().take(2).collect();
+        assert_eq!(of_the_streets, [(near.zoom, 0.0), (far.zoom, ALL_THERE)]);
     }
 
     #[test]
