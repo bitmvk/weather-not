@@ -1,3 +1,4 @@
+mod inks;
 mod map;
 mod pages;
 mod picture;
@@ -11,7 +12,8 @@ use super::Design;
 use crate::ui::app::State;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family, style};
-use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
+use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
+use inks::Inks;
 use rune::tok::TextStyle;
 use rune::{El, col, el, row, text};
 
@@ -42,12 +44,13 @@ pub const DESIGN: Design = Design {
     is_handwritten: false,
 };
 
-fn theme(_: &State) -> Theme {
+fn theme(s: &State) -> Theme {
+    let inks = Inks::on_screen(s);
     Theme {
-        page: BLACK,
-        bar_and_cities: BLACK,
-        panel_over_the_map: BLACK,
-        ink: WHITE,
+        page: inks.page,
+        bar_and_cities: inks.page,
+        panel_over_the_map: inks.page,
+        ink: inks.words,
         picked: YELLOW,
         ink_on_picked: BLACK,
         font: family::TELETEXT_NARROW,
@@ -70,15 +73,7 @@ fn theme(_: &State) -> Theme {
         arrow_back: Icon::Back,
         navigation_bar_on_every_main_page: None,
         brush: None,
-        colours_instead_of_shades: Some(WholeColours {
-            quiet_words: CYAN,
-            box_ground: BLUE,
-            edge: CYAN,
-            layer_that_is_on: BLUE,
-            ink_on_a_layer: WHITE,
-            control_that_is_on: WHITE,
-            track: BLACK,
-        }),
+        colours_instead_of_shades: Some(inks.of_the_shared_pages),
     }
 }
 

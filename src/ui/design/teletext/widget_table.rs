@@ -1,9 +1,7 @@
+use super::inks::Inks;
 use super::picture::{LEAST_WIDTH_OF_A_BAR, bar_from_to, block_for_a_height, size_of_the_weather};
-use super::widget::{
-    ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground, ink, on_black_where_the_wallpaper_is_light,
-    picture, width_of_plain_words,
-};
-use super::{CYAN, Columns, Grid, TALL_WIDTH_PER_SIZE, WHITE, YELLOW};
+use super::widget::{ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground, picture, width_of_plain_words};
+use super::{Columns, Grid, TALL_WIDTH_PER_SIZE};
 use crate::ui::face::{Face, Part, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, on_tap, temperatures_of};
 use crate::ui::palette::Rgb;
 use crate::units::Extent;
@@ -51,9 +49,9 @@ fn table(face: &Face, mut parts: Vec<Part>, least_width_of_a_column: f32) -> El 
         };
         on_tap(part_of_the_table, part.tap, part.label)
     };
-    face.sheet_that_opens_the_app(ground)
+    face.sheet_that_opens_the_app(|| ground(Inks::of_a_widget(face.widget)))
         .child(banner_with_the_temperature(face))
-        .children(warning.map(|title| alarm(title, [width, ALARM]).absolute(0.0, HEAD)))
+        .children(warning.map(|title| alarm(face, title, [width, ALARM]).absolute(0.0, HEAD)))
         .children(parts.into_iter().enumerate().map(place))
 }
 
@@ -73,7 +71,7 @@ impl RowLayout {
 
     fn new([width, tall]: [f32; 2], has_low: bool, longest_fact: Option<usize>) -> RowLayout {
         const AROUND_THE_BAR: Columns = 2.0;
-        const BLACK_BESIDE_THE_BAR: f32 = 6.0;
+        const SPACE_BESIDE_THE_BAR: f32 = 6.0;
         let is_wide = width + 2.0 * SIDE >= WIDE_FROM;
         let block = block_for_a_height((tall - 4.0).min(24.0));
         let sky = (width >= 130.0).then(|| size_of_the_weather(block)[0] + 6.0);
@@ -86,7 +84,7 @@ impl RowLayout {
         let columns = Self::NAME + fact.unwrap_or(0.0) + low + gap + Self::TEMPERATURE;
         let as_tall_as_the_row = (tall - 1.0) * TALL_WIDTH_PER_SIZE;
         let letters = Grid { letter: PLAIN.letter.min(as_tall_as_the_row).min(room / columns) };
-        let left_for_the_bar = room - letters.x(columns + AROUND_THE_BAR) - BLACK_BESIDE_THE_BAR;
+        let left_for_the_bar = room - letters.x(columns + AROUND_THE_BAR) - SPACE_BESIDE_THE_BAR;
         let has_bar = is_wide && left_for_the_bar >= LEAST_WIDTH_OF_A_BAR;
         let bar = has_bar.then(|| [left_for_the_bar, (tall * 0.45).min(14.0)]);
         RowLayout { letters, block, sky, fact, low: Self::TEMPERATURE + gap, bar }
@@ -95,42 +93,39 @@ impl RowLayout {
     fn draw(&self, face: &Face, part: &Part, fact: Option<&str>, span: Extent) -> El {
         let g = self.letters;
         let units = face.report.units;
-        let color = |color| ink(face.widget, color);
-        let cell = |columns: Columns, words: String, ink: Rgb| {
-            row().w(g.x(columns)).justify_end().child(g.tall(words, color(ink)))
-        };
+        let inks = Inks::of_a_widget(face.widget);
+        let cell =
+            |columns: Columns, words: String, ink: Rgb| row().w(g.x(columns)).justify_end().child(g.tall(words, ink));
         let sky = |width: f32| el().w(width).child(picture(face, part.sky, part.is_dark, self.block));
-        let bar = |size: [f32; 2]| {
-            let bar = bar_from_to(part.low.unwrap_or(span.least), part.high, span, size);
-            on_black_where_the_wallpaper_is_light(face.widget, bar).ml(g.letter)
-        };
+        let bar =
+            |size: [f32; 2]| bar_from_to(inks, part.low.unwrap_or(span.least), part.high, span, size).ml(g.letter);
         row()
             .items_center()
-            .child(el().w(g.x(Self::NAME)).child(g.tall(&part.name, color(YELLOW))))
+            .child(el().w(g.x(Self::NAME)).child(g.tall(&part.name, inks.yellow)))
             .children(self.sky.map(sky))
-            .children(self.fact.zip(fact).map(|(columns, fact)| cell(columns, fact.to_owned(), CYAN)))
-            .children(part.low.map(|low| cell(self.low, units.temp(low), CYAN)))
+            .children(self.fact.zip(fact).map(|(columns, fact)| cell(columns, fact.to_owned(), inks.cyan)))
+            .children(part.low.map(|low| cell(self.low, units.temp(low), inks.cyan)))
             .children(self.bar.map(bar))
             .child(el().grow(1.0))
-            .child(cell(Self::TEMPERATURE, units.temp(part.high), WHITE))
+            .child(cell(Self::TEMPERATURE, units.temp(part.high), inks.words))
     }
 }
 
 fn column(face: &Face, part: &Part, fact: Option<&str>, tall: f32) -> El {
     const SMALLER: Grid = Grid { letter: 6.5 };
     let units = face.report.units;
-    let color = |color| ink(face.widget, color);
+    let inks = Inks::of_a_widget(face.widget);
     let room = tall - if part.low.is_some() { 20.0 } else { 0.0 };
-    let fact = fact.filter(|_| room >= 98.0).map(|fact| PLAIN.say(fact, color(CYAN)).h(16.0));
+    let fact = fact.filter(|_| room >= 98.0).map(|fact| PLAIN.say(fact, inks.cyan).h(16.0));
     let numbers = if room >= 80.0 { PLAIN } else { SMALLER };
     col()
         .items_center()
         .justify_center()
         .gap(3.0)
-        .child(PLAIN.say(&part.name, color(YELLOW)).h(16.0))
+        .child(PLAIN.say(&part.name, inks.yellow).h(16.0))
         .children((room >= 68.0).then(|| picture(face, part.sky, part.is_dark, 2.0)))
-        .child(numbers.tall(units.temp(part.high), color(WHITE)))
-        .children(part.low.map(|low| numbers.tall(units.temp(low), color(CYAN))))
+        .child(numbers.tall(units.temp(part.high), inks.words))
+        .children(part.low.map(|low| numbers.tall(units.temp(low), inks.cyan)))
         .children(fact)
 }
 

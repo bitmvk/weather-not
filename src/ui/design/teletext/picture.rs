@@ -1,9 +1,10 @@
-use super::{BLUE, CYAN, GREEN, RED, WHITE, YELLOW};
+use super::inks::Inks;
+use super::{BLUE, CYAN, WHITE, YELLOW};
 use crate::ui::palette::Rgb;
 use crate::ui::parts::small_drawing;
 use crate::units::{Celsius, Extent};
 use crate::weather::Sky;
-use rune::{El, Shape};
+use rune::{El, Shape, el};
 
 const BLOCKS_ACROSS: usize = 16;
 const BLOCKS_DOWN: usize = 12;
@@ -43,6 +44,13 @@ pub fn weather(sky: Sky, is_dark: bool, block: f32) -> El {
     }
     let [width, height] = size_of_the_weather(block);
     small_drawing(shape, [width, height])
+}
+
+pub fn on_its_ground(inks: Inks, picture: El, block: f32) -> El {
+    match inks.ground_of_a_picture {
+        Some(ground) => el().px(block).py(block).fill(ground.into()).child(picture),
+        None => picture,
+    }
 }
 
 fn color_of(letter: u8) -> Option<Rgb> {
@@ -140,17 +148,17 @@ fn rows_of(sky: Sky, is_dark: bool) -> [&'static str; BLOCKS_DOWN] {
     }
 }
 
-pub fn heat(temp: Celsius) -> Rgb {
+pub fn heat(temp: Celsius, inks: Inks) -> Rgb {
     match temp {
-        t if t < 0.0 => WHITE,
-        t if t < 10.0 => CYAN,
-        t if t < 19.0 => GREEN,
-        t if t < 27.0 => YELLOW,
-        _ => RED,
+        t if t < 0.0 => inks.words,
+        t if t < 10.0 => inks.cyan,
+        t if t < 19.0 => inks.green,
+        t if t < 27.0 => inks.yellow,
+        _ => inks.red,
     }
 }
 
-pub fn rain(millimetres_per_hour: &[f32], [width, height]: [f32; 2]) -> El {
+pub fn rain(inks: Inks, millimetres_per_hour: &[f32], [width, height]: [f32; 2]) -> El {
     const MOST_BLOCKS: usize = 8;
     const BLUE_BLOCKS: usize = 2;
     const LEAST_DRIZZLE: f32 = 0.05;
@@ -160,7 +168,7 @@ pub fn rain(millimetres_per_hour: &[f32], [width, height]: [f32; 2]) -> El {
     for (i, &rate) in millimetres_per_hour.iter().enumerate() {
         let part = if rate < LEAST_DRIZZLE { 0.0 } else { (rate / DOWNPOUR).sqrt().min(1.0) };
         for k in 0..(part * MOST_BLOCKS as f32).ceil() as usize {
-            let color = if k < BLUE_BLOCKS { BLUE } else { CYAN };
+            let color = if k < BLUE_BLOCKS { BLUE } else { inks.cyan };
             let block = [i as f32 * step, height - (k + 1) as f32 * tall, step - 3.0, tall - 1.5];
             shape = shape.rounded_rect(block, 0.0, color.into());
         }
@@ -173,14 +181,14 @@ const GAP_BETWEEN_BLOCKS_OF_A_BAR: f32 = 1.0;
 const LEAST_WIDTH_OF_A_BLOCK: f32 = 0.25;
 pub const LEAST_WIDTH_OF_A_BAR: f32 = BLOCKS_OF_A_BAR as f32 * (LEAST_WIDTH_OF_A_BLOCK + GAP_BETWEEN_BLOCKS_OF_A_BAR);
 
-pub fn bar_from_to(from: Celsius, to: Celsius, span: Extent, [width, height]: [f32; 2]) -> El {
+pub fn bar_from_to(inks: Inks, from: Celsius, to: Celsius, span: Extent, [width, height]: [f32; 2]) -> El {
     const THIN_LINE: f32 = 2.0;
     let (wide, degrees) = (width / BLOCKS_OF_A_BAR as f32, span.length().max(1.0) / BLOCKS_OF_A_BAR as f32);
     let mut shape = Shape::new();
     for i in 0..BLOCKS_OF_A_BAR {
         let middle = span.least + (i as f32 + 0.5) * degrees;
         let is_in = middle + degrees / 2.0 > from && middle - degrees / 2.0 < to;
-        let (tall, color) = if is_in { (height, heat(middle)) } else { (THIN_LINE, BLUE) };
+        let (tall, color) = if is_in { (height, heat(middle, inks)) } else { (THIN_LINE, BLUE) };
         let block = [i as f32 * wide, (height - tall) / 2.0, wide - GAP_BETWEEN_BLOCKS_OF_A_BAR, tall];
         shape = shape.rounded_rect(block, 0.0, color.into());
     }
@@ -189,11 +197,15 @@ pub fn bar_from_to(from: Celsius, to: Celsius, span: Extent, [width, height]: [f
 
 #[cfg(test)]
 mod tests {
+    use super::super::inks::{ON_BLACK, ON_WHITE};
     use super::*;
 
     #[test]
     fn every_heat_has_its_colour() {
-        assert_eq!([-5.0, 5.0, 15.0, 22.0, 35.0].map(heat), [WHITE, CYAN, GREEN, YELLOW, RED]);
+        for inks in [ON_WHITE, ON_BLACK] {
+            let Inks { words, cyan, green, yellow, red, .. } = inks;
+            assert_eq!([-5.0, 5.0, 15.0, 22.0, 35.0].map(|temp| heat(temp, inks)), [words, cyan, green, yellow, red]);
+        }
     }
 
     #[test]

@@ -1,6 +1,7 @@
+use super::BLUE;
+use super::inks::Inks;
 use super::picture::heat;
-use super::widget::{ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground, ink};
-use super::{BLUE, CYAN, GREEN, WHITE, YELLOW};
+use super::widget::{ALARM, HEAD, PLAIN, alarm, banner_with_the_temperature, ground};
 use crate::report::{greatest_chance_in, name_of_what_falls};
 use crate::ui::design::chart::LEAST_DEGREES_IN_A_GRAPH;
 use crate::ui::face::{Face, SPACE_AT_THE_SIDES as SIDE};
@@ -21,12 +22,13 @@ pub fn graph(face: &Face) -> El {
     let (over_the_facts, below) = warning(face);
     let top = below + ROW + 9.0;
     let step = (width - 2.0 * SIDE) / hours.len() as f32;
-    let piles = Piles { face, hours, temps, step, height: height - top - ROW - 6.0 };
+    let inks = Inks::of_a_widget(face.widget);
+    let piles = Piles { face, inks, hours, temps, step, height: height - top - ROW - 6.0 };
     let area_of = |hours: std::ops::Range<usize>| {
         let wide = hours.len() as f32 * step;
         el().absolute(SIDE + hours.start as f32 * step, top).size(wide, height - top)
     };
-    face.sheet_that_opens_the_app(ground)
+    face.sheet_that_opens_the_app(|| ground(inks))
         .child(banner_with_the_temperature(face))
         .children(over_the_facts)
         .child(facts(face, hours, temps).absolute(SIDE, below + 5.0))
@@ -37,42 +39,44 @@ pub fn graph(face: &Face) -> El {
 
 fn warning(face: &Face) -> (Option<El>, f32) {
     match face.warning() {
-        Some(title) => (Some(alarm(title, [face.size[0], ALARM]).absolute(0.0, HEAD)), HEAD + ALARM),
+        Some(title) => (Some(alarm(face, title, [face.size[0], ALARM]).absolute(0.0, HEAD)), HEAD + ALARM),
         None => (None, HEAD),
     }
 }
 
 fn facts(face: &Face, hours: &[Hour], temps: Extent) -> El {
     let (width, units) = (face.size[0], face.report.units);
-    let color = |color| ink(face.widget, color);
+    let Inks { words, yellow, cyan, green, .. } = Inks::of_a_widget(face.widget);
     let fact = |name: &str, value: String, ink: Rgb| {
-        let name = (width >= 300.0).then(|| PLAIN.say(name, color(GREEN)));
-        row().gap(PLAIN.letter).children(name).child(PLAIN.say(value, color(ink)))
+        let name = (width >= 300.0).then(|| PLAIN.say(name, green));
+        row().gap(PLAIN.letter).children(name).child(PLAIN.say(value, ink))
     };
     let what_falls = name_of_what_falls(hours);
     let rain = greatest_chance_in(hours).filter(|_| width >= 130.0);
     row()
         .size(width - 2.0 * SIDE, ROW)
         .gap(2.0 * PLAIN.letter)
-        .child(fact("High", units.temp(temps.most), YELLOW))
-        .child(fact("Low", units.temp(temps.least), WHITE))
-        .children(rain.map(|rain| fact(what_falls, rain, CYAN)))
+        .child(fact("High", units.temp(temps.most), yellow))
+        .child(fact("Low", units.temp(temps.least), words))
+        .children(rain.map(|rain| fact(what_falls, rain, cyan)))
 }
 
 fn names_of_the_hours(face: &Face, hours: &[Hour], step: f32) -> Vec<El> {
     const HOURS_APART: usize = 6;
+    let Inks { yellow, .. } = Inks::of_a_widget(face.widget);
     let [width, height] = face.size;
     let name = |(i, hour): (usize, &Hour)| {
         let name = face.report.name_of(hour);
         let left = SIDE + i as f32 * step;
         let fits = left + PLAIN.x(name.chars().count() as f32) <= width - 6.0;
-        fits.then(|| PLAIN.say(name, ink(face.widget, YELLOW)).absolute(left, height - ROW - 3.0))
+        fits.then(|| PLAIN.say(name, yellow).absolute(left, height - ROW - 3.0))
     };
     hours.iter().enumerate().step_by(HOURS_APART).filter_map(name).collect()
 }
 
 struct Piles<'a> {
     face: &'a Face<'a>,
+    inks: Inks,
     hours: &'a [Hour],
     temps: Extent,
     step: f32,
@@ -86,7 +90,7 @@ impl Piles<'_> {
             let left = i as f32 * self.step;
             if !self.face.report.is_dark(hour) {
                 let line_of_daylight = [left, self.height + 1.0, self.step, 2.5];
-                shape = shape.rounded_rect(line_of_daylight, 0.0, self.ink(YELLOW).into());
+                shape = shape.rounded_rect(line_of_daylight, 0.0, self.inks.yellow.into());
             }
             for (k, color) in self.blocks_from_the_ground_up(hour).into_iter().enumerate() {
                 let block = [left, self.height - (k + 1) as f32 * BLOCK, self.step - 2.0, BLOCK - 1.2];
@@ -94,10 +98,6 @@ impl Piles<'_> {
             }
         }
         canvas(shape).size(self.face.size[0] - 2.0 * SIDE, self.height + 4.0)
-    }
-
-    fn ink(&self, color: Rgb) -> Rgb {
-        ink(self.face.widget, color)
     }
 
     fn blocks_from_the_ground_up(&self, hour: &Hour) -> Vec<Rgb> {
@@ -108,13 +108,14 @@ impl Piles<'_> {
         let degrees = span / (most * 0.7);
         let count = (under_the_coldest + (hour.temp - coldest) / degrees).round() as usize;
         let wet = (hour.wetness() * most * 0.28).ceil() as usize;
-        let warmth_of = |k: usize| heat(coldest + (k as f32 + 0.5 - under_the_coldest) * degrees);
-        (0..count).map(|k| if k < wet { BLUE } else { self.ink(warmth_of(k)) }).collect()
+        let warmth_of = |k: usize| heat(coldest + (k as f32 + 0.5 - under_the_coldest) * degrees, self.inks);
+        (0..count).map(|k| if k < wet { BLUE } else { warmth_of(k) }).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::inks::ON_WHITE;
     use super::*;
     use crate::ui::widget::sample;
     use crate::widget_choice::Choice;
@@ -129,6 +130,7 @@ mod tests {
             let hours = &face.report.ahead;
             let piles = Piles {
                 face: &face,
+                inks: Inks::of_a_widget(&widget),
                 hours,
                 temps: face.temperatures_of_the_next(hours.len()),
                 step: 14.0,
@@ -140,7 +142,7 @@ mod tests {
         assert!(on_dark.contains(&BLUE));
         assert!(on_dark.iter().zip(&on_light).all(|(dark, light)| match *dark {
             BLUE => *light == BLUE,
-            warmth => light.contrast(WHITE) > warmth.contrast(WHITE),
+            warmth => light.contrast(ON_WHITE.page) > warmth.contrast(ON_WHITE.page),
         }));
     }
 }

@@ -1,15 +1,15 @@
-use super::picture::{block_for_a_height, size_of_the_weather, weather};
+use super::inks::Inks;
+use super::picture::{block_for_a_height, on_its_ground, size_of_the_weather, weather};
 use super::setting::Setting;
 use super::widget_graph::graph;
 use super::widget_table;
-use super::{BLACK, BLUE, CYAN, Columns, GREEN, Grid, RED, WHITE, YELLOW};
+use super::{BLUE, Columns, Grid, WHITE, YELLOW};
 use crate::barry::read_aloud;
 use crate::report::{FactBesideTheTemperature, Headline};
 use crate::ui::design::wrapping::wrap;
 use crate::ui::face::{
     Face, LEAST_WIDTH_OF_AN_HOUR, SPACE_AT_THE_SIDES as SIDE, WIDE_FROM, facts_as_wide_as, on_tap, sheet,
 };
-use crate::ui::palette::Rgb;
 use crate::ui::widget::{Kind, Tap, Widget};
 use crate::weather::Sky;
 use rune::{El, col, el, row};
@@ -32,32 +32,20 @@ pub fn view(widget: &Widget, size: [f32; 2]) -> El {
 }
 
 fn without_a_forecast(widget: &Widget, [width, height]: [f32; 2]) -> El {
-    let page = on_tap(sheet(widget, [width, height], ground), Tap::Open, "weather not".into());
+    let page =
+        on_tap(sheet(widget, [width, height], || ground(Inks::of_a_widget(widget))), Tap::Open, "weather not".into());
     let head = &widget.words_until_there_is_a_forecast();
     let (banner, top) = banner_of_a_chosen_place(widget, width);
     let words = large_rows(widget, head, [width - 2.0 * SIDE, height - top - 16.0]).absolute(SIDE, top + 8.0);
     page.children(banner).child(words)
 }
 
-pub fn ground() -> El {
-    el().absolute(0.0, 0.0).w_full().h_full().fill(BLACK.into())
-}
-
-pub fn ink(widget: &Widget, color: Rgb) -> Rgb {
-    const DARKER_ON_A_LIGHT_WALLPAPER: f32 = 0.55;
-    match color {
-        _ if !widget.stands_on_a_light_wallpaper() => color,
-        WHITE => BLACK,
-        color => color.mix(BLACK, DARKER_ON_A_LIGHT_WALLPAPER),
-    }
-}
-
-pub fn on_black_where_the_wallpaper_is_light(widget: &Widget, blocks: El) -> El {
-    if widget.stands_on_a_light_wallpaper() { el().px(3.0).py(2.0).fill(BLACK.into()).child(blocks) } else { blocks }
+pub fn ground(inks: Inks) -> El {
+    el().absolute(0.0, 0.0).w_full().h_full().fill(inks.page.into())
 }
 
 pub fn picture(face: &Face, sky: Sky, is_dark: bool, block: f32) -> El {
-    on_black_where_the_wallpaper_is_light(face.widget, weather(sky, is_dark, block))
+    on_its_ground(Inks::of_a_widget(face.widget), weather(sky, is_dark, block), block)
 }
 
 fn picture_of_now(face: &Face, block: f32) -> El {
@@ -99,20 +87,26 @@ fn banner_of_a_chosen_place(widget: &Widget, width: f32) -> (Option<El>, f32) {
 }
 
 fn large_rows(widget: &Widget, head: &[String], room: [f32; 2]) -> El {
-    let color = |i: usize| ink(widget, if i.is_multiple_of(2) { WHITE } else { YELLOW });
+    let inks = Inks::of_a_widget(widget);
+    let color = |i: usize| if i.is_multiple_of(2) { inks.words } else { inks.yellow };
     let words = Setting::keeping_the_rows_if_large_enough(head, room).draw(color);
     col().size(room[0], room[1]).justify_center().child(words)
 }
 
-pub fn alarm(title: &str, [width, height]: [f32; 2]) -> El {
+pub fn alarm(face: &Face, title: &str, [width, height]: [f32; 2]) -> El {
     let words = Setting::filling(title, [width - 2.0 * SIDE, height - 6.0]).draw(|_| WHITE);
-    let sign = col().size(width, height).px(SIDE).justify_center().fill(RED.into()).child(words);
+    let sign = col()
+        .size(width, height)
+        .px(SIDE)
+        .justify_center()
+        .fill(Inks::of_a_widget(face.widget).red.into())
+        .child(words);
     on_tap(sign, Tap::Alerts, title.into())
 }
 
 pub fn plain_rows(face: &Face, rows: Vec<String>) -> impl Iterator<Item = El> {
-    let color = ink(face.widget, CYAN);
-    rows.into_iter().map(move |row| PLAIN.say(row, color).h(HEIGHT_OF_A_PLAIN_ROW))
+    let Inks { cyan, .. } = Inks::of_a_widget(face.widget);
+    rows.into_iter().map(move |row| PLAIN.say(row, cyan).h(HEIGHT_OF_A_PLAIN_ROW))
 }
 
 fn words(face: &Face, [left, top]: [f32; 2], [width, height]: [f32; 2]) -> El {
@@ -127,7 +121,7 @@ fn words(face: &Face, [left, top]: [f32; 2], [width, height]: [f32; 2]) -> El {
     let below = if has_remark { tall + 14.0 } else { 0.0 };
     let part = el().absolute(left, top).size(width, height);
     let part = match headline {
-        Headline::Warning { title, .. } => part.child(alarm(title, [width, height - below])),
+        Headline::Warning { title, .. } => part.child(alarm(face, title, [width, height - below])),
         Headline::Barry { rows: head, .. } => {
             let line = large_rows(face.widget, head, [inner, height - below - 8.0]).absolute(SIDE, 4.0);
             on_tap(part, Tap::Open, read_aloud(head, remark)).child(line)
@@ -147,18 +141,18 @@ fn forecast(face: &Face) -> El {
     let wide = (width - 2.0 * SIDE) / hours.len() as f32;
     let facts = if face.is_low() { None } else { facts_as_wide_as(wide, &hours, width_of_plain_words) };
     let tall = if facts.is_some() { 66.0 } else { 50.0 };
-    let color = |color| ink(face.widget, color);
+    let inks = Inks::of_a_widget(face.widget);
     let hours = hours.into_iter().enumerate().map(|(i, hour)| {
-        let fact = facts.as_ref().map(|facts| PLAIN.say(&facts[i], color(CYAN)).h(16.0));
+        let fact = facts.as_ref().map(|facts| PLAIN.say(&facts[i], inks.cyan).h(16.0));
         let column = col()
             .absolute(SIDE + wide * i as f32, height - tall)
             .size(wide, tall)
-            .child(PLAIN.say(&hour.name, color(GREEN)).h(16.0))
-            .child(PLAIN.tall(face.report.units.temp(hour.high), color(WHITE)))
+            .child(PLAIN.say(&hour.name, inks.green).h(16.0))
+            .child(PLAIN.tall(face.report.units.temp(hour.high), inks.words))
             .children(fact);
         on_tap(column, hour.tap, hour.label)
     });
-    face.sheet_that_opens_the_app(ground)
+    face.sheet_that_opens_the_app(|| ground(inks))
         .child(banner_with_the_temperature(face))
         .child(words(face, [0.0, HEAD], [width, height - HEAD - tall]))
         .children(hours)
@@ -166,13 +160,19 @@ fn forecast(face: &Face) -> El {
 
 fn barry(face: &Face) -> El {
     let [width, height] = face.size;
+    let inks = Inks::of_a_widget(face.widget);
     let (banner, top) = banner_of_a_chosen_place(face.widget, width);
-    face.sheet_that_opens_the_app(ground).children(banner).child(words(face, [0.0, top], [width, height - top]))
+    face.sheet_that_opens_the_app(|| ground(inks)).children(banner).child(words(
+        face,
+        [0.0, top],
+        [width, height - top],
+    ))
 }
 
 fn small(face: &Face) -> El {
+    let inks = Inks::of_a_widget(face.widget);
     let (banner, top) = banner_of_a_chosen_place(face.widget, face.size[0]);
-    let page = face.sheet_that_opens_the_app(ground).children(banner);
+    let page = face.sheet_that_opens_the_app(|| ground(inks)).children(banner);
     if face.is_wide() {
         page.children(temperature_beside_the_words(face, top))
     } else {
@@ -183,7 +183,7 @@ fn small(face: &Face) -> El {
 const MOST_TIMES_AS_BIG: f32 = 3.0;
 
 fn number(face: &Face, times: f32) -> El {
-    PLAIN.big(face.temperature_now(), times, ink(face.widget, WHITE))
+    PLAIN.big(face.temperature_now(), times, Inks::of_a_widget(face.widget).words)
 }
 
 fn letters_of_the_number(face: &Face) -> f32 {
@@ -191,9 +191,10 @@ fn letters_of_the_number(face: &Face) -> f32 {
 }
 
 fn chosen_fact(face: &Face) -> Option<El> {
+    let inks = Inks::of_a_widget(face.widget);
     let FactBesideTheTemperature { name, value } = face.chosen_fact_beside_the_temperature()?;
-    let words = row().gap(PLAIN.letter).child(PLAIN.say(name, ink(face.widget, CYAN)));
-    Some(words.child(PLAIN.say(value, ink(face.widget, WHITE))).h(HEIGHT_OF_A_PLAIN_ROW))
+    let words = row().gap(PLAIN.letter).child(PLAIN.say(name, inks.cyan));
+    Some(words.child(PLAIN.say(value, inks.words)).h(HEIGHT_OF_A_PLAIN_ROW))
 }
 
 fn temperature_beside_the_words(face: &Face, top: f32) -> [El; 2] {
