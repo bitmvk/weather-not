@@ -9,7 +9,6 @@ mod widget;
 
 use super::Design;
 use crate::ui::app::State;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{CALM_BRUSH, INK, PAPER, QUIET_ON_INK};
@@ -26,7 +25,10 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
     step: |_, _, _| false,
-    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/ink.webp")),
+    small_picture_by_day_and_by_night: [
+        include_bytes!("../../../../assets/designs/ink.webp"),
+        include_bytes!("../../../../assets/designs/ink-dark.webp"),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };

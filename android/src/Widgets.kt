@@ -71,8 +71,6 @@ internal object Widgets {
 
     private external fun fetch(files: String, cache: String)
 
-    private external fun followThePhone(files: String, cache: String): Boolean
-
     fun later(work: () -> Unit) = oneAfterTheOther.execute(work)
 
     fun fetchBlocking(context: Context) {
@@ -104,10 +102,9 @@ internal object Widgets {
 
     private fun modesToDraw(context: Context): List<Boolean> {
         val homeScreenCanSwitchBetweenTwoPictures = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val looksDifferentInTheDark = followThePhone(context.filesDir.path, context.cacheDir.path)
         val lightAndDark = listOf(false, true)
         val asThePhoneIsNow = listOf(Appearance.isDark(context))
-        return if (homeScreenCanSwitchBetweenTwoPictures && looksDifferentInTheDark) lightAndDark else asThePhoneIsNow
+        return if (homeScreenCanSwitchBetweenTwoPictures) lightAndDark else asThePhoneIsNow
     }
 
     private fun cornerOrZero(context: Context): Float {

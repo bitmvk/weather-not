@@ -105,18 +105,6 @@ macro_rules! in_light_and_dark {
     };
 }
 
-macro_rules! always_dark {
-    ($design:literal: $($scene:literal => $set:expr,)+) => {
-        &[$(in_one_design!($design true concat!($design, $scene), $set),)+]
-    };
-}
-
-macro_rules! in_light {
-    ($design:literal: $($scene:literal => $set:expr,)+) => {
-        &[$(in_one_design!($design false concat!($design, $scene), $set),)+]
-    };
-}
-
 macro_rules! scenes_of_a_design {
     ($design:literal $looks:ident) => {
         $looks! { $design:
@@ -427,8 +415,8 @@ const SCENES_OF_ONE_DESIGN: &[&[Scene]] = &[
     few_and_many_facts!("material" in_light_and_dark),
     few_and_many_facts!("one-ui" in_light_and_dark),
     few_and_many_facts!("ascii" in_light_and_dark),
-    few_and_many_facts!("split-flap" always_dark),
-    few_and_many_facts!("ink" always_dark),
+    few_and_many_facts!("split-flap" in_light_and_dark),
+    few_and_many_facts!("ink" in_light_and_dark),
     few_and_many_facts!("shadow-box" in_light_and_dark),
     live_maps!("classic" in_light_and_dark),
     live_maps!("teletext" in_light_and_dark),
@@ -448,10 +436,10 @@ const SCENES_OF_ONE_DESIGN: &[&[Scene]] = &[
     },
     scenes_of_a_design!("one-ui" in_light_and_dark),
     scenes_of_a_design!("ascii" in_light_and_dark),
-    scenes_of_a_design!("split-flap" always_dark),
-    scenes_of_a_design!("ink" always_dark),
+    scenes_of_a_design!("split-flap" in_light_and_dark),
+    scenes_of_a_design!("ink" in_light_and_dark),
     scenes_of_a_design!("shadow-box" in_light_and_dark),
-    in_light! { "teletext":
+    in_light_and_dark! { "teletext":
         "" => |s| rain(s, 2),
         "-hour" => |s| {
             rain(s, 2);
@@ -471,7 +459,7 @@ const SCENES_OF_ONE_DESIGN: &[&[Scene]] = &[
             s.open(Page::Settings);
         },
     },
-    in_light! { "pixel":
+    in_light_and_dark! { "pixel":
         "" => |s| spring_week_with_some_of_everything(s, 2),
         "-rain" => |s| rain(s, 2),
         "-hour" => |s| {

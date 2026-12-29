@@ -67,20 +67,6 @@ extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_fetch(
     });
 }
 
-#[unsafe(no_mangle)]
-extern "system" fn Java_io_github_bitmvk_weathernot_Widgets_followThePhone(
-    mut env: JNIEnv,
-    _widgets: JObject,
-    files: JString,
-    cache: JString,
-) -> jboolean {
-    let answer = or_throw(&mut env, |env| {
-        set_folders(env, &files, &cache)?;
-        Ok(widget::follows_the_phone())
-    });
-    answer.unwrap_or(false).into()
-}
-
 fn to_draw(
     ids: &[i32],
     kinds: &[i32],

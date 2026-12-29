@@ -9,7 +9,6 @@ mod widget_table;
 
 use super::Design;
 use crate::ui::app::State;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family, style};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
@@ -35,7 +34,10 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: |widget, size, _| widget::view(widget, size),
     step: |_, _, _| false,
-    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/teletext.webp")),
+    small_picture_by_day_and_by_night: [
+        include_bytes!("../../../../assets/designs/teletext.webp"),
+        include_bytes!("../../../../assets/designs/teletext-dark.webp"),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };

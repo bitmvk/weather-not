@@ -14,7 +14,6 @@ mod widget;
 
 use super::{Design, Seconds};
 use crate::ui::app::State;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
@@ -40,7 +39,10 @@ pub const DESIGN: Design = Design {
         s.designs.split_flap.step(clock, tx);
         false
     },
-    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/split-flap.webp")),
+    small_picture_by_day_and_by_night: [
+        include_bytes!("../../../../assets/designs/split-flap.webp"),
+        include_bytes!("../../../../assets/designs/split-flap-dark.webp"),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };

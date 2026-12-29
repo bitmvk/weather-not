@@ -68,15 +68,9 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
 fn light_or_dark(s: &State, t: &Theme) -> El {
     let chips = LightOrDark::ALL
         .map(|one| t.chip(one.name(), s.settings.light_or_dark == one, move |s, _| s.set_light_or_dark(one)));
-    let design = s.design();
-    let what_changes = if design.follows_the_phone() {
-        "For the app and its map. Widgets always go with the phone.".to_owned()
-    } else {
-        format!("{} has one look for its pages, so only the map changes.", design.name)
-    };
     t.section("Light or dark")
         .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips))
-        .child(t.note(&what_changes))
+        .child(t.note("For the app and its map. Widgets always go with the phone."))
 }
 
 pub fn designs(s: &State, cx: &Cx<State>) -> El {

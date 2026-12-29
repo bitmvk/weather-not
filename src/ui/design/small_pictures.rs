@@ -8,27 +8,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const WIDTH_BY_HEIGHT: f32 = 360.0 / 450.0;
 
-#[derive(Clone, Copy)]
-pub enum SmallPicture {
-    TheSameDayAndNight(&'static [u8]),
-    LightAndDark([&'static [u8]; 2]),
-}
-
-impl SmallPicture {
-    fn file(self, is_dark: bool) -> &'static [u8] {
-        match self {
-            SmallPicture::TheSameDayAndNight(file) => file,
-            SmallPicture::LightAndDark([light, dark]) => {
-                if is_dark {
-                    dark
-                } else {
-                    light
-                }
-            }
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Subject {
     Design { id: &'static str, is_dark: bool },
@@ -40,7 +19,7 @@ pub struct SmallPictures(RefCell<Vec<(Subject, Pixels)>>);
 
 impl SmallPictures {
     pub fn of(&self, design: &Design, is_dark: bool) -> Pixels {
-        let file = design.small_picture.file(is_dark);
+        let file = design.small_picture(is_dark);
         self.find_or_draw(Subject::Design { id: design.id, is_dark }, || unpack(file))
     }
 
@@ -99,7 +78,7 @@ mod tests {
     #[test]
     fn every_design_has_small_pictures_of_the_same_shape() {
         for (design, is_dark) in DESIGNS.iter().flat_map(|design| [(design, false), (design, true)]) {
-            let picture = webp::unpack(design.small_picture.file(is_dark)).unwrap();
+            let picture = webp::unpack(design.small_picture(is_dark)).unwrap();
             assert_eq!(picture.width as f32 / picture.height as f32, WIDTH_BY_HEIGHT, "{} {is_dark}", design.id);
         }
     }
@@ -117,9 +96,10 @@ mod tests {
     }
 
     #[test]
-    fn no_design_shows_the_picture_of_another() {
-        let files: HashSet<&[u8]> = DESIGNS.iter().map(|design| design.small_picture.file(false)).collect();
-        assert_eq!(files.len(), DESIGNS.len());
+    fn no_look_of_a_design_shows_the_picture_of_another() {
+        let files: HashSet<&[u8]> =
+            DESIGNS.iter().flat_map(|design| design.small_picture_by_day_and_by_night).collect();
+        assert_eq!(files.len(), 2 * DESIGNS.len());
     }
 
     #[test]

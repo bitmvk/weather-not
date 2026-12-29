@@ -39,7 +39,6 @@ use crate::units::UnixSeconds;
 use crate::weather::{Hour, Source};
 use rune::{Cx, El, Tx, col, el, row};
 use scroll::{SceneAtTheTop, Scroll};
-use small_pictures::SmallPicture;
 
 pub struct Design {
     pub id: &'static str,
@@ -52,14 +51,15 @@ pub struct Design {
     pub example_of_the_hours: fn(&State, &Cx<State>, &Report, &[Hour]) -> El,
     pub widget: fn(&Widget, [f32; 2], PixelsPerPoint) -> El,
     pub step: fn(&mut State, Seconds, &mut Tx) -> bool,
-    pub small_picture: SmallPicture,
+    pub small_picture_by_day_and_by_night: [&'static [u8]; 2],
     pub map_by_day_and_by_night: [&'static Look; 2],
     pub is_handwritten: bool,
 }
 
 impl Design {
-    pub fn follows_the_phone(&self) -> bool {
-        matches!(self.small_picture, SmallPicture::LightAndDark(_))
+    pub fn small_picture(&self, is_dark: bool) -> &'static [u8] {
+        let [by_day, by_night] = self.small_picture_by_day_and_by_night;
+        if is_dark { by_night } else { by_day }
     }
 
     pub fn map(&self, is_dark: bool) -> &'static Look {

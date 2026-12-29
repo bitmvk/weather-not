@@ -21,7 +21,6 @@ use super::album::Album;
 use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::ui::app::State;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::rgb;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles, WholeColours};
@@ -42,7 +41,10 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
     step: |s, clock, tx| s.designs.pixel.step(clock, tx),
-    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/pixel.webp")),
+    small_picture_by_day_and_by_night: [
+        include_bytes!("../../../../assets/designs/pixel.webp"),
+        include_bytes!("../../../../assets/designs/pixel-dark.webp"),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };

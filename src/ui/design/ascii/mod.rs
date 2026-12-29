@@ -21,7 +21,6 @@ use super::rhythm::Rhythm;
 use super::typist::Typist;
 use super::{Design, Seconds};
 use crate::ui::app::State;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use paper::{Inks, Paper};
@@ -40,10 +39,10 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
     step: |s, clock, tx| s.designs.ascii.step(clock, tx),
-    small_picture: SmallPicture::LightAndDark([
+    small_picture_by_day_and_by_night: [
         include_bytes!("../../../../assets/designs/ascii.webp"),
         include_bytes!("../../../../assets/designs/ascii-dark.webp"),
-    ]),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };

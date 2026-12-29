@@ -13,7 +13,6 @@ mod widget_ribbon;
 use super::{Design, Seconds};
 use crate::ui::app::State;
 use crate::ui::bar;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::palette::{WHITE, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, LARGE_AND_HEAVY, Roundness, Theme, Titles};
@@ -34,7 +33,10 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: home::example_of_the_hours,
     widget: |widget, size, _| widget::view(widget, size),
     step: blend_the_card_without_building_the_page,
-    small_picture: SmallPicture::TheSameDayAndNight(include_bytes!("../../../../assets/designs/classic.webp")),
+    small_picture_by_day_and_by_night: [
+        include_bytes!("../../../../assets/designs/classic.webp"),
+        include_bytes!("../../../../assets/designs/classic-dark.webp"),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: true,
 };

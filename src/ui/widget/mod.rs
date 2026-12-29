@@ -6,9 +6,7 @@ mod on_android;
 pub use super::offscreen::Painter;
 pub use crate::shown::Fact;
 pub use crate::widget_choice::{Choice, Kind, Placed, Spot};
-pub use home_screen::{
-    ToDraw, Wanted, draw_every_widget, fetch_what_is_due_blocking, follows_the_phone, on_placed, placed,
-};
+pub use home_screen::{ToDraw, Wanted, draw_every_widget, fetch_what_is_due_blocking, on_placed, placed};
 pub use link::{Tap, read_link};
 
 use super::design::Design;
@@ -87,7 +85,7 @@ impl Widget {
     }
 
     pub fn corner(&self) -> f32 {
-        self.phone.corner_of_widgets_from_android_12_on.filter(|_| self.design.follows_the_phone()).unwrap_or(ROUND)
+        self.phone.corner_of_widgets_from_android_12_on.unwrap_or(ROUND)
     }
 
     pub fn hand(&self) -> &'static Hand {
@@ -253,7 +251,7 @@ mod tests {
     fn rounding_to_whole_pixels_takes_no_hour_away() {
         let rounded_down = PictureSize { pixels: [837, 977], pixels_per_point: 2.326 };
         let a_hair_larger = PictureSize { pixels: [839, 979], ..rounded_down };
-        for design in DESIGNS.iter().filter(|design| design.follows_the_phone()) {
+        for design in DESIGNS {
             for kind in [Kind::Forecast, Kind::Hours, Kind::Week] {
                 let widget = Rc::new(sample("rain", design.id, of(kind)).unwrap());
                 let [parts, of_a_larger_one] = [&rounded_down, &a_hair_larger].map(|size| {

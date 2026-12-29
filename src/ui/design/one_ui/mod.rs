@@ -6,7 +6,6 @@ mod widget;
 use super::Design;
 use super::grouped::LEAST_FOR_A_FINGER;
 use crate::ui::app::State;
-use crate::ui::design::small_pictures::SmallPicture;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use look::{Colours, MARGIN, SUB_HEADER, TITLE_IN_THE_BAR};
@@ -22,10 +21,10 @@ pub const DESIGN: Design = Design {
     example_of_the_hours: pages::example_of_the_hours,
     widget: widget::view,
     step: |_, _, _| false,
-    small_picture: SmallPicture::LightAndDark([
+    small_picture_by_day_and_by_night: [
         include_bytes!("../../../../assets/designs/one-ui.webp"),
         include_bytes!("../../../../assets/designs/one-ui-dark.webp"),
-    ]),
+    ],
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
