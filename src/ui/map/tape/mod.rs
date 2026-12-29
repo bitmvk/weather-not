@@ -254,6 +254,7 @@ impl State {
         map.tape.motion = Motion::Playing(Play { from, seconds_at_the_end: 0.0, stopwatch });
         map.time_unless_latest = Some(from);
         map.failed = None;
+        map.close();
         tx.wake_at(tx.clock());
         self.tend_map();
     }

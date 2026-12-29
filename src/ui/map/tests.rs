@@ -1016,3 +1016,68 @@ fn a_map_like_a_design_asks_for_streets_before_they_show_and_from_further_away()
     let [near, further] = depths_asked_for(&mut rt, 900_000.0)[..] else { panic!("only one depth is asked for") };
     assert!(further < near);
 }
+
+fn asks_for_the_next_frame(rt: &Runtime<State>) -> bool {
+    rt.next_wake().is_some_and(|wake| wake.as_secs_f64() < FRAME)
+}
+
+type Cover = (&'static str, fn(&mut State), fn(&mut State));
+
+const COVERS: [Cover; 5] = [
+    ("the options", |s| s.map.open = Some(Panel::Sheet), |s| s.map.open = None),
+    ("the key", |s| s.map.open = Some(Panel::Key), |s| s.map.open = None),
+    ("the storms", |s| s.map.open = Some(Panel::AllStorms), |s| s.map.open = None),
+    ("the cities", |s| s.cities_open = true, |s| s.cities_open = false),
+    ("another app", |s| s.on_focus(false, &mut Tx::default()), |s| s.on_focus(true, &mut Tx::default())),
+];
+
+#[test]
+fn the_wind_blows_on_under_whatever_covers_the_map() {
+    let mut rt = open("map-wind");
+    let drops = |rt: &Runtime<State>| rt.state.map.breeze.places().collect::<Vec<_>>();
+    for (name, cover, uncover) in COVERS {
+        blow(&mut rt, 60);
+        rt.update(|s, _| cover(s));
+        let before = drops(&rt);
+        blow(&mut rt, 1);
+        assert!(!before.is_empty() && drops(&rt) != before, "it stops under {name}");
+        assert!(asks_for_the_next_frame(&rt), "{name}");
+        rt.update(|s, _| uncover(s));
+    }
+}
+
+#[test]
+fn time_that_plays_pauses_under_whatever_covers_the_map_and_then_plays_on() {
+    let mut rt = open("map");
+    rt.update(|s, tx| s.toggle_play(tx));
+    let time = |rt: &Runtime<State>| rt.state.map.time_unless_latest;
+    for (name, cover, uncover) in COVERS {
+        blow(&mut rt, 10);
+        let before = time(&rt);
+        rt.update(|s, _| cover(s));
+        blow(&mut rt, 30);
+        assert_eq!(time(&rt), before, "it plays under {name}");
+        assert!(!asks_for_the_next_frame(&rt), "{name}");
+        rt.update(|s, _| uncover(s));
+        blow(&mut rt, 10);
+        assert!(time(&rt) > before && rt.state.map.tape.is_playing(), "{name}");
+    }
+}
+
+#[test]
+fn play_closes_what_covers_the_map() {
+    let mut rt = open("map");
+    rt.update(|s, tx| {
+        s.map.open = Some(Panel::AllStorms);
+        s.toggle_play(tx);
+    });
+    assert!(rt.state.map.open.is_none() && rt.state.map.tape.is_playing());
+}
+
+#[test]
+fn a_flick_still_comes_to_rest_under_the_options() {
+    let mut rt = open("map");
+    swipe(&mut rt, 120.0, 620.0, 320.0);
+    rt.update(|s, _| s.map.open = Some(Panel::Sheet));
+    settle(&mut rt);
+}

@@ -286,14 +286,20 @@ impl State {
         self.map.open = Some(panel).filter(|panel| was_open.as_ref() != Some(panel));
     }
 
+    fn has_nothing_over_the_map(&self) -> bool {
+        self.pages.last() == Some(&Page::Map) && !self.cities_open && self.map.open.is_none()
+    }
+
     pub fn move_map(&mut self, clock: f64, tx: &mut Tx) -> bool {
         if self.pages.last() != Some(&Page::Map) {
             return false;
         }
         let choice = self.map_choice();
+        let can_time_pass = self.is_in_front && self.has_nothing_over_the_map();
         let map = &mut self.map;
         let was_panning = map.camera.is_moving();
-        let is_moving = was_panning || map.tape.is_moving_by_itself();
+        let is_tape_moving = if map.tape.is_playing() { can_time_pass } else { map.tape.is_moving_by_itself() };
+        let is_moving = was_panning || is_tape_moving;
         map.camera.advance(clock);
         map.blow(choice, clock);
         map.let_new_squares_appear(clock);
@@ -305,7 +311,9 @@ impl State {
             return false;
         }
         let was = map.time_on_the_label(self.now);
-        map.run_tape(choice, clock);
+        if is_tape_moving {
+            map.run_tape(choice, clock);
+        }
         let map = &self.map;
         let has_arrived = was_panning && !map.camera.is_moving();
         let has_new_time = map.time_on_the_label(self.now) != was;

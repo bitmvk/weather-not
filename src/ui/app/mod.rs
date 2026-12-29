@@ -71,6 +71,7 @@ pub struct State {
     pub appearance_of_the_phone: Appearance,
     phone_knows_it_is_dark_behind_the_clock: Option<bool>,
     pub now: UnixSeconds,
+    pub is_in_front: bool,
     pub frozen: bool,
     pub plays_the_opening: bool,
 
@@ -107,6 +108,7 @@ impl State {
             appearance_of_the_phone: appearance::of_the_phone(),
             phone_knows_it_is_dark_behind_the_clock: None,
             now: jiff::Timestamp::now().as_second(),
+            is_in_front: true,
             frozen: false,
             plays_the_opening: true,
             step: (!settings.onboarded).then_some(Step::Level),
@@ -298,6 +300,9 @@ impl State {
     }
 
     pub fn before_every_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        if !tx.window_visible() {
+            return false;
+        }
         self.forget_small_pictures_out_of_sight();
         self.keep_the_clock_of_the_phone_readable(tx);
         let has_moved = self.tick(clock, tx) | self.open_the_hour_tapped_on_the_home_screen(tx);
@@ -337,6 +342,10 @@ impl State {
         self.refresh(false);
         self.tend_map();
         true
+    }
+
+    pub fn on_focus(&mut self, is_in_front: bool, _: &mut Tx) {
+        self.is_in_front = is_in_front;
     }
 
     pub fn on_visible(&mut self, visible: bool, tx: &mut Tx) {
@@ -450,6 +459,19 @@ mod tests {
         arrive(&mut rt);
         wait(&mut rt, FRAMES_A_SECOND / 10);
         assert!(rt.state.ad.is_none());
+    }
+
+    #[test]
+    fn a_hidden_app_does_nothing_and_asks_for_nothing_until_it_shows_again() {
+        let mut rt = aged(0);
+        rt.update(|s, _| (s.frozen, s.now) = (false, s.now - 2 * MINUTE));
+        let time = rt.state.now;
+        rt.set_live_visible(false);
+        rt.update(|s, tx| assert!(!s.before_every_frame(tx.clock(), tx)));
+        assert_eq!(rt.state.now, time);
+        rt.set_live_visible(true);
+        rt.update(|s, tx| assert!(s.before_every_frame(tx.clock(), tx)));
+        assert!(rt.state.now > time);
     }
 
     #[test]

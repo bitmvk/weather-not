@@ -53,6 +53,7 @@ pub fn start() {
     appearance::on_change(move |new| for_the_colours.update(move |s: &mut State, _| s.the_phone_changes_to(new)));
     app.compositor(map::MapRenderer::default())
         .init(move || State::new(Some(handle), Settings::load()))
+        .on_focus(State::on_focus)
         .on_visibility(State::on_visible)
         .on_network_change(State::on_network)
         .on_open_url(State::on_link)
