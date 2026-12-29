@@ -1,5 +1,4 @@
-use super::BEHIND_THE_FLAPS;
-use super::face::SIGNAL;
+use super::colours::{BEHIND_THE_BLACK_FLAPS, SIGNAL};
 use crate::map::look::{Edge, HOW_FACTS_ARE_WRITTEN, Lens, Lettering, Look, StandsOut};
 use crate::ui::fonts::family;
 use crate::ui::palette::{Rgb, rgb};
@@ -71,9 +70,9 @@ const BLACK_FLAPS: Flaps = Flaps {
     side_street: rgb(0x8A8B90),
     main_street: rgb(0xD8D8D4),
     signal: SIGNAL,
-    behind: BEHIND_THE_FLAPS,
+    behind: BEHIND_THE_BLACK_FLAPS,
     letters: rgb(0xF4F4F2),
-    around_the_letters: BEHIND_THE_FLAPS,
+    around_the_letters: BEHIND_THE_BLACK_FLAPS,
     edge_of_a_name: rgb(0x050505),
 };
 

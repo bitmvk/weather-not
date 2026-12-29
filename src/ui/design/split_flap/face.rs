@@ -1,20 +1,7 @@
+use super::colours::{Look, NEARLY_BLACK, NEARLY_WHITE};
 use crate::ui::design::wrapping::wrap_evenly;
-use crate::ui::palette::{Rgb, rgb};
+use crate::ui::palette::Rgb;
 use crate::ui::parts::Icon;
-
-pub const WHITE: Rgb = rgb(0xF4F4F2);
-pub const QUIET: Rgb = rgb(0xB9B9B6);
-pub const SIGNAL: Rgb = rgb(0xFF6A3D);
-pub const BLACK: Rgb = rgb(0x101011);
-const QUIET_ON_LIGHT: Rgb = rgb(0x4A4A4A);
-
-pub const DARK: Rgb = rgb(0x232325);
-pub const DETAIL: Rgb = rgb(0x333337);
-pub const LIGHT: Rgb = rgb(0xF4F4F2);
-const LIKELY: Rgb = rgb(0x808083);
-const LIKELY_ON_LIGHT: Rgb = rgb(0x6A6A6D);
-const UNLIT: Rgb = rgb(0x1E1E20);
-const UNLIT_ON_LIGHT: Rgb = rgb(0xD9D9D6);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Figure {
@@ -51,14 +38,18 @@ pub struct Face {
     pub sign: Sign,
 }
 
-fn as_seen_on_the_lower_leaf(ground: Rgb) -> Rgb {
+pub fn as_seen_on_the_lower_leaf(ground: Rgb) -> Rgb {
     const SHADE_UNDER_THE_HINGE: f32 = 0.097;
     Rgb(ground.0.map(|v| v - SHADE_UNDER_THE_HINGE * (0.5 + 0.5 * v)))
 }
 
+fn ink_that_stands_out_on(ground: Rgb) -> Rgb {
+    if ground.contrast(NEARLY_WHITE) > ground.contrast(NEARLY_BLACK) { NEARLY_WHITE } else { NEARLY_BLACK }
+}
+
 impl Face {
     pub fn blank(ground: Rgb) -> Face {
-        Face::with_a_sign(Sign::Blank, WHITE, ground)
+        Face::with_a_sign(Sign::Blank, ink_that_stands_out_on(ground), ground)
     }
 
     pub fn with_a_sign(sign: Sign, ink: Rgb, ground: Rgb) -> Face {
@@ -67,7 +58,7 @@ impl Face {
     }
 
     pub fn in_two_colours([top, foot]: [Rgb; 2]) -> Face {
-        Face { top: top.bytes(), foot: foot.bytes(), ink: WHITE.bytes(), sign: Sign::Blank }
+        Face { top: top.bytes(), foot: foot.bytes(), ink: ink_that_stands_out_on(foot).bytes(), sign: Sign::Blank }
     }
 
     pub fn is_a_letter(&self) -> bool {
@@ -103,51 +94,6 @@ impl Side {
             Side::Middle => free / 2,
             Side::Right => free,
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Look {
-    pub ink: Rgb,
-    pub quiet: Rgb,
-    pub ground: Rgb,
-    likely: Rgb,
-    unlit: Rgb,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Bar {
-    Unlit,
-    Likely,
-    Lit,
-    Signal,
-}
-
-impl Bar {
-    pub fn paint(self, look: Look) -> Rgb {
-        match self {
-            Bar::Unlit => look.unlit,
-            Bar::Likely => look.likely,
-            Bar::Lit => LIGHT,
-            Bar::Signal => SIGNAL,
-        }
-    }
-}
-
-impl Look {
-    pub const USUAL: Look = Look { ink: WHITE, quiet: QUIET, ground: DARK, likely: LIKELY, unlit: UNLIT };
-    pub const PICKED: Look =
-        Look { ink: BLACK, quiet: QUIET_ON_LIGHT, ground: LIGHT, likely: LIKELY_ON_LIGHT, unlit: UNLIT_ON_LIGHT };
-    pub const OF_A_DETAIL: Look = Look { ground: DETAIL, ..Look::USUAL };
-    pub const ALARM: Look = Look { ink: BLACK, quiet: BLACK, ground: SIGNAL, ..Look::USUAL };
-    pub const ADVICE: Look = Look { ink: SIGNAL, ..Look::USUAL };
-
-    pub fn on(self, ground: Rgb) -> Look {
-        Look { ground, ..self }
-    }
-
-    pub fn quietly(self) -> Look {
-        Look { ink: self.quiet, ..self }
     }
 }
 
@@ -237,10 +183,10 @@ pub fn side_by_side(parts: impl IntoIterator<Item = Vec<Line>>) -> Vec<Line> {
     all
 }
 
-pub fn large_number(temperature: &str, columns: usize, flaps_down: usize) -> Vec<Line> {
+pub fn large_number(temperature: &str, columns: usize, flaps_down: usize, look: Look) -> Vec<Line> {
     if flaps_down < 2 {
         let words = in_capitals(temperature);
-        return vec![line_saying(&words, words.chars().count().min(columns), Side::Left, Look::USUAL)];
+        return vec![line_saying(&words, words.chars().count().min(columns), Side::Left, look)];
     }
     let digits: Vec<char> = temperature.trim_end_matches('°').chars().collect();
     let width_of_a_degree = if flaps_down > 2 { 2 } else { 1 };
@@ -251,7 +197,7 @@ pub fn large_number(temperature: &str, columns: usize, flaps_down: usize) -> Vec
     let usual = (2..=flaps_down + 1).rev().find(fits).unwrap_or(2);
     let part = |figure, across: usize| {
         let drawing = Drawing { figure, flaps_across: across as u8, flaps_down: flaps_down as u8 };
-        drawing.lines(Look::USUAL)
+        drawing.lines(look)
     };
     let parts = digits.iter().map(|&digit| part(Figure::Digit(digit), width_of(digit, usual)));
     side_by_side(parts.chain([part(Figure::Degree, width_of_a_degree)]))
@@ -273,7 +219,7 @@ mod tests {
     #[test]
     fn every_letter_of_a_sentence_has_a_flap_and_no_line_is_too_long() {
         let said = "Piss off, no it isn't. It's blazing sun and you're in a coat.";
-        let lines = lines_saying(said, 28, Look::USUAL);
+        let lines = lines_saying(said, 28, Look::BLACK_FLAPS);
         assert!(lines.iter().all(|line| line.len() == 28));
         assert_eq!(lines.iter().map(|line| words_on(line)).collect::<Vec<_>>().join(" "), said.to_uppercase());
     }
@@ -285,13 +231,13 @@ mod tests {
 
     #[test]
     fn a_name_with_a_value_keeps_the_value_whole() {
-        let line = line_with_a_value("Strongest wind", "22 km/h", 14, Look::USUAL);
+        let line = line_with_a_value("Strongest wind", "22 km/h", 14, Look::BLACK_FLAPS);
         assert_eq!(words_on(&line), "STRON… 22 KM/H");
     }
 
     #[test]
     fn a_large_number_gets_narrower_digits_where_the_board_is_narrow() {
-        let wide = |temperature, columns| large_number(temperature, columns, 4)[0].len();
+        let wide = |temperature, columns| large_number(temperature, columns, 4, Look::BLACK_FLAPS)[0].len();
         assert_eq!([wide("10°", 28), wide("−12°", 28), wide("100°", 28)], [12, 16, 17]);
         assert_eq!([wide("10°", 14), wide("−12°", 14), wide("100°", 14)], [12, 13, 14]);
     }

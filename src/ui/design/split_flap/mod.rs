@@ -1,4 +1,5 @@
 mod board;
+mod colours;
 mod face;
 mod grid;
 mod hours;
@@ -14,11 +15,10 @@ mod widget;
 
 use super::{Design, Seconds};
 use crate::ui::app::State;
-use crate::ui::palette::{Rgb, rgb};
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
 use board::Board;
-use face::{BLACK, SIGNAL, WHITE};
+use colours::Colours;
 use hours::BoardOfHours;
 use rune::Tx;
 use signs::Signs;
@@ -46,8 +46,6 @@ pub const DESIGN: Design = Design {
     map_by_day_and_by_night: [&map::LIGHT, &map::DARK],
     is_handwritten: false,
 };
-
-const BEHIND_THE_FLAPS: Rgb = rgb(0x0A0A0B);
 
 #[derive(Default)]
 pub struct Own {
@@ -94,6 +92,14 @@ impl Own {
     }
 
     #[cfg(test)]
+    pub fn everything_on_the_boards(&self) -> String {
+        let boards = self.boards_without_hours().map(|board| board.borrow().faces());
+        let walls = [&self.wall, &self.wall_of_the_day].map(|wall| wall.borrow().board.faces());
+        let hours = [&self.hours, &self.hours_of_the_day].map(|hours| hours.borrow().board.faces());
+        format!("{boards:?} {walls:?} {hours:?}")
+    }
+
+    #[cfg(test)]
     pub fn sizes_of_the_flaps(&self) -> Vec<board::FlapSize> {
         let boards = self.boards_without_hours().map(|board| board.borrow().size());
         let walls = [&self.wall, &self.wall_of_the_day].map(|wall| wall.borrow().board.size());
@@ -102,16 +108,17 @@ impl Own {
     }
 }
 
-fn theme(_: &State) -> Theme {
+fn theme(s: &State) -> Theme {
     const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (24.0, 600.0);
-    let (ink, quiet, plate) = (WHITE, rgb(0xC9C9C6), rgb(0x1D1D1F));
+    let colours = Colours::on_screen(s);
+    let (ink, plate) = (colours.usual.ink, colours.plate_of_a_setting);
     Theme {
-        page: BEHIND_THE_FLAPS,
-        bar_and_cities: BEHIND_THE_FLAPS,
-        panel_over_the_map: BEHIND_THE_FLAPS,
+        page: colours.behind_the_flaps,
+        bar_and_cities: colours.behind_the_flaps,
+        panel_over_the_map: colours.behind_the_flaps,
         ink,
         picked: ink,
-        ink_on_picked: BLACK,
+        ink_on_picked: colours.picked.ink,
         font: family::ONE_UI,
         titles: Titles {
             font: family::ONE_UI,
@@ -133,13 +140,13 @@ fn theme(_: &State) -> Theme {
         navigation_bar_on_every_main_page: None,
         brush: None,
         colours_instead_of_shades: Some(WholeColours {
-            quiet_words: quiet,
+            quiet_words: colours.quiet_words_of_a_setting,
             box_ground: plate,
-            edge: rgb(0x3A3A3D),
+            edge: colours.edge_of_a_panel,
             layer_that_is_on: plate,
             ink_on_a_layer: ink,
-            control_that_is_on: SIGNAL,
-            track: rgb(0x2C2C2F),
+            control_that_is_on: colours.control_that_is_on,
+            track: colours.track_of_a_switch,
         }),
     }
 }

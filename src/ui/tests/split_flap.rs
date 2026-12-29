@@ -1,4 +1,5 @@
 use super::*;
+use crate::appearance::Appearance;
 use crate::ui::tide::Side;
 use crate::units::UnixSeconds;
 use rune::ElementInfo;
@@ -203,4 +204,52 @@ fn a_screen_reader_says_when_the_sun_sets_and_rises() {
     for sun in ["Sunset 18:22", "Sunrise 07:46"] {
         assert_eq!(labels.iter().filter(|label| *label == sun).count(), 1, "{sun} in {labels:?}");
     }
+}
+
+fn turn_dark(rt: &mut Runtime<State>) {
+    rt.update(|s, _| s.the_phone_changes_to(Appearance { is_dark: true, ..s.appearance_of_the_phone }));
+}
+
+#[test]
+fn boards_kept_between_frames_turn_to_the_other_colours_with_the_phone() {
+    const SCENES_WHOSE_PICTURES_STAND_STILL: [&str; 2] = ["split-flap-clear", "split-flap-day"];
+    for (scene, has_an_open_hour) in SCENES_WHOSE_PICTURES_STAND_STILL.into_iter().flat_map(|s| [(s, false), (s, true)])
+    {
+        let open = |scene: &str| {
+            let mut rt = open_the_board(scene);
+            if has_an_open_hour {
+                rt.update(|s, _| s.hour = s.report().map(|report| report.ahead[2].time));
+            }
+            wait(&mut rt, 90);
+            rt
+        };
+        let boards = |rt: &Runtime<State>| rt.state.designs.split_flap.everything_on_the_boards();
+        let opened_in_the_dark = open(&format!("{scene}-dark"));
+        let mut changed_later = open(scene);
+        turn_dark(&mut changed_later);
+        wait(&mut changed_later, 5);
+        assert!(changed_later.state.designs.split_flap.is_turning(), "{scene}: the flaps turn over");
+        wait(&mut changed_later, 90);
+        assert!(!changed_later.state.designs.split_flap.is_turning(), "{scene}: it comes to rest");
+        assert!(boards(&opened_in_the_dark) == boards(&changed_later), "{scene}: a flap kept its old colour");
+    }
+}
+
+#[test]
+fn boards_under_the_settings_have_the_other_colours_once_they_are_seen() {
+    let boards = |rt: &Runtime<State>| rt.state.designs.split_flap.everything_on_the_boards();
+    let mut opened_in_the_dark = open_the_board("split-flap-clear-dark");
+    let mut changed_later = open_the_board("split-flap-clear");
+    for rt in [&mut opened_in_the_dark, &mut changed_later] {
+        wait(rt, 10);
+        rt.update(|s, _| s.open(Page::Settings));
+        wait(rt, 60);
+    }
+    turn_dark(&mut changed_later);
+    for rt in [&mut opened_in_the_dark, &mut changed_later] {
+        wait(rt, 5);
+        rt.update(|s, _| assert!(s.back()));
+        wait(rt, 90);
+    }
+    assert!(boards(&opened_in_the_dark) == boards(&changed_later), "a flap kept its old colour");
 }

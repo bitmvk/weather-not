@@ -1,3 +1,4 @@
+use super::colours::{Colours, Flaps};
 use crate::ui::design::noise::grain;
 use crate::ui::design::sight::{Sight, Weather};
 use crate::units::ZeroToOne;
@@ -15,13 +16,74 @@ pub fn lines_of_a_whole_picture(columns: usize) -> f32 {
 type Point = [f32; 2];
 
 const SUN: Point = [17.5, 12.0];
+const RADIUS_OF_THE_SUN: f32 = 7.0;
+const RADIUS_OF_A_HOT_SUN: f32 = 5.8;
+const SUN_BEHIND_A_CLOUD: Point = [19.5, 8.6];
+const MOON_BEHIND_A_CLOUD: Point = [21.5, 7.6];
+const RADIUS_BEHIND_A_CLOUD: f32 = 6.0;
+const CLOUD_BEFORE_THE_SUN: (Point, f32) = ([12.5, 20.0], 1.12);
 const FIRST_SPOT_UNDER_THE_CLOUD: f32 = 15.2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    Night,
+    Day,
+    DayInInk,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Picture {
     pub weather: Weather,
-    pub is_dark: bool,
+    pub sky: Sky,
 }
+
+struct Shades {
+    sky: f32,
+    cloud: [f32; 2],
+    times_the_cloud_of_a_storm: f32,
+    sun_or_moon: f32,
+    rings: [f32; 2],
+    wind: f32,
+    falls: f32,
+    least_of_a_bank_of_fog: f32,
+    times_a_bank_of_fog: f32,
+}
+
+const LIGHT_BY_NIGHT: Shades = Shades {
+    sky: 0.04,
+    cloud: [0.74, 0.38],
+    times_the_cloud_of_a_storm: 0.65,
+    sun_or_moon: 0.96,
+    rings: [0.24, 0.04],
+    wind: 0.80,
+    falls: 0.92,
+    least_of_a_bank_of_fog: 0.16,
+    times_a_bank_of_fog: 0.62,
+};
+
+const LIGHT_BY_DAY: Shades = Shades {
+    sky: 0.10,
+    cloud: [0.98, 0.46],
+    times_the_cloud_of_a_storm: 0.65,
+    sun_or_moon: 1.0,
+    rings: [0.52, 0.06],
+    wind: 0.98,
+    falls: 1.0,
+    least_of_a_bank_of_fog: 0.0,
+    times_a_bank_of_fog: 1.0,
+};
+
+const INK_BY_DAY: Shades = Shades {
+    sky: 0.0,
+    cloud: [0.24, 0.60],
+    times_the_cloud_of_a_storm: 1.45,
+    sun_or_moon: 0.0,
+    rings: [0.24, 0.0],
+    wind: 0.80,
+    falls: 1.0,
+    least_of_a_bank_of_fog: 0.0,
+    times_a_bank_of_fog: 0.70,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tip {
@@ -55,14 +117,38 @@ struct Leaf {
 }
 
 impl Picture {
-    pub fn of(sight: &Sight) -> Picture {
-        Picture { weather: sight.weather, is_dark: sight.is_dark }
+    pub fn of(sight: &Sight, flaps: Flaps) -> Picture {
+        let sky = match (sight.is_dark, flaps) {
+            (true, _) => Sky::Night,
+            (false, Flaps::Black) => Sky::Day,
+            (false, Flaps::White) => Sky::DayInInk,
+        };
+        Picture { weather: sight.weather, sky }
+    }
+
+    pub fn colours(self) -> &'static Colours {
+        Colours::of(match self.sky {
+            Sky::Night | Sky::Day => Flaps::Black,
+            Sky::DayInInk => Flaps::White,
+        })
+    }
+
+    fn is_dark(self) -> bool {
+        self.sky == Sky::Night
+    }
+
+    fn shades(self) -> &'static Shades {
+        match self.sky {
+            Sky::Night => &LIGHT_BY_NIGHT,
+            Sky::Day => &LIGHT_BY_DAY,
+            Sky::DayInInk => &INK_BY_DAY,
+        }
     }
 
     pub fn moves(self) -> bool {
         use Weather::*;
         matches!(self.weather, Drizzle | Rain | Storm | Snow | Ice | Fog | Wind)
-            || self.is_dark && matches!(self.weather, Clear | Hot | Cold | Partly)
+            || self.is_dark() && matches!(self.weather, Clear | Hot | Cold | Partly)
     }
 
     pub fn tips(self, size: [usize; 2], beat: i32) -> Vec<Tip> {
@@ -79,56 +165,71 @@ impl Picture {
             print.spot([column as f32 + within(k % ACROSS), row as f32 + within(k / ACROSS)])
         });
         let count = (ACROSS * ACROSS) as f32;
-        if self.weather == Weather::Storm {
-            const UP_FOR_THE_BOLT: ZeroToOne = 0.96;
-            let inside = points.clone().filter(|&point| is_in_the_bolt(point)).count() as f32;
-            if inside > count / 2.0 {
-                return Tip { up: UP_FOR_THE_BOLT, is_signal: true };
-            }
+        let signals = points.clone().filter(|&point| self.is_a_signal_at(point)).count() as f32;
+        if signals > count / 2.0 {
+            const UP_FOR_A_SIGNAL: ZeroToOne = 0.96;
+            return Tip { up: UP_FOR_A_SIGNAL, is_signal: true };
         }
         let shape = points.map(|point| self.shape(point, beat)).sum::<f32>() / count;
         let leaf = Leaf { column, row, middle: print.spot([column as f32 + 0.5, row as f32 + 0.5]) };
         Tip { up: self.what_falls_or_shines(leaf, beat, shape).clamp(0.0, 1.0), is_signal: false }
     }
 
+    fn is_a_signal_at(self, p: Point) -> bool {
+        let has_an_orange_sun = self.sky == Sky::DayInInk;
+        match self.weather {
+            Weather::Storm => is_in_the_bolt(p),
+            _ if !has_an_orange_sun => false,
+            Weather::Clear | Weather::Cold => is_in_the_sun(p, SUN, RADIUS_OF_THE_SUN),
+            Weather::Hot => is_in_the_sun(p, SUN, RADIUS_OF_A_HOT_SUN) || is_in_a_ray(p),
+            Weather::Partly => {
+                is_in_the_sun(p, SUN_BEHIND_A_CLOUD, RADIUS_BEHIND_A_CLOUD)
+                    && !is_in_or_beside_the_cloud_before_the_sun(p)
+            }
+            _ => false,
+        }
+    }
+
     fn shape(self, p: Point, beat: i32) -> f32 {
         const LARGE_CLOUD: (Point, f32) = ([15.0, 11.2], 1.28);
-        let is_dark = self.is_dark;
-        let sky = if is_dark { 0.04 } else { 0.10 };
-        let shades = if is_dark { [0.74, 0.38] } else { [0.98, 0.46] };
-        let sun_or_moon = |at, radius| if is_dark { moon(p, at, radius) } else { sun(p, at, radius) };
+        let is_dark = self.is_dark();
+        let look = self.shades();
+        let (sky, shades) = (look.sky, look.cloud);
+        let sun_or_moon = |at, radius| {
+            let is_lit = if is_dark { is_in_the_moon(p, at, radius) } else { is_in_the_sun(p, at, radius) };
+            if is_lit { look.sun_or_moon } else { rings_around(p, at, radius, look.rings) }
+        };
         let large_cloud = |shades| cloud(p, LARGE_CLOUD, shades);
         match self.weather {
-            Weather::Hot if !is_dark => sun_with_rays(p),
-            Weather::Clear | Weather::Cold | Weather::Hot => sun_or_moon(SUN, 7.0),
+            Weather::Hot if !is_dark => sun_with_rays(p, look),
+            Weather::Clear | Weather::Cold | Weather::Hot => sun_or_moon(SUN, RADIUS_OF_THE_SUN),
             Weather::Partly => {
-                let at = if is_dark { [21.5, 7.6] } else { [19.5, 8.6] };
-                let (cloud_at, times, gap) = ([12.5, 20.0], 1.12, 0.14);
-                let is_beside_the_cloud = cloud(p, (cloud_at, times + gap), shades).is_some();
-                let behind = || if is_beside_the_cloud { sky } else { sun_or_moon(at, 6.0) };
-                cloud(p, (cloud_at, times), shades).unwrap_or_else(behind)
+                let at = if is_dark { MOON_BEHIND_A_CLOUD } else { SUN_BEHIND_A_CLOUD };
+                let is_beside_the_cloud = is_in_or_beside_the_cloud_before_the_sun(p);
+                let behind = || if is_beside_the_cloud { sky } else { sun_or_moon(at, RADIUS_BEHIND_A_CLOUD) };
+                cloud(p, CLOUD_BEFORE_THE_SUN, shades).unwrap_or_else(behind)
             }
             Weather::Cloudy => cloud(p, ([12.6, 19.6], 1.25), shades)
                 .or_else(|| cloud(p, ([20.0, 9.6], 0.95), shades.map(|shade| shade * 0.5)))
                 .unwrap_or(sky),
             Weather::Drizzle | Weather::Rain | Weather::Ice => large_cloud(shades).unwrap_or(sky * 0.6),
-            Weather::Storm => large_cloud(shades.map(|shade| shade * 0.65)).unwrap_or(sky * 0.4),
+            Weather::Storm => {
+                large_cloud(shades.map(|shade| shade * look.times_the_cloud_of_a_storm)).unwrap_or(sky * 0.4)
+            }
             Weather::Snow if is_in_the_large_flake(p) => 0.98,
             Weather::Snow => sky * 0.7,
-            Weather::Fog => fog(p, is_dark, beat),
-            Weather::Wind => {
-                let blows = if is_dark { 0.80 } else { 0.98 };
-                if is_in_the_wind(p) { blows * gust(p, beat) } else { sky * 0.7 }
-            }
+            Weather::Fog => fog(p, look, beat),
+            Weather::Wind if is_in_the_wind(p) => look.wind * gust(p, beat),
+            Weather::Wind => sky * 0.7,
         }
     }
 
     fn what_falls_or_shines(self, leaf: Leaf, beat: i32, shape: f32) -> f32 {
         let Leaf { column, row, middle } = leaf;
         let is_under_the_cloud = middle[1] >= FIRST_SPOT_UNDER_THE_CLOUD;
-        let light = if self.is_dark { 0.92 } else { 1.0 };
+        let light = self.shades().falls;
         match self.weather {
-            weather if weather.is_fair() && self.is_dark => {
+            weather if weather.is_fair() && self.is_dark() => {
                 const DARK_ENOUGH_FOR_A_STAR: f32 = 0.2;
                 if shape < DARK_ENOUGH_FOR_A_STAR { shape.max(star(leaf, beat)) } else { shape }
             }
@@ -161,28 +262,34 @@ fn rings_around(p: Point, at: Point, radius: f32, [brightest, darkest]: [f32; 2]
     (brightest * (1.0 - FALLS_WITH_EVERY_FLAP * beyond + rings)).max(darkest)
 }
 
-fn sun(p: Point, at: Point, radius: f32) -> f32 {
-    if apart_as_seen(p, at) < radius { 1.0 } else { rings_around(p, at, radius, [0.52, 0.06]) }
+fn is_in_the_sun(p: Point, at: Point, radius: f32) -> bool {
+    apart_as_seen(p, at) < radius
 }
 
-fn sun_with_rays(p: Point) -> f32 {
+fn is_in_a_ray(p: Point) -> bool {
     const RAYS: f32 = 12.0;
-    const RADIUS: f32 = 5.8;
     let from = [p[0] - SUN[0], (p[1] - SUN[1]) * TALL_PER_WIDE];
     let far = from[0].hypot(from[1]);
     let from_the_middle_of_a_ray = (from[1].atan2(from[0]) * RAYS / TAU).rem_euclid(1.0) - 0.5;
-    let is_in_a_ray = (7.3..11.2).contains(&far) && from_the_middle_of_a_ray.abs() * far * TAU / RAYS < 0.85;
-    match far {
-        far if far < RADIUS => 1.0,
-        _ if is_in_a_ray => 0.92,
-        _ => rings_around(p, SUN, RADIUS, [0.36, 0.06]),
+    (7.3..11.2).contains(&far) && from_the_middle_of_a_ray.abs() * far * TAU / RAYS < 0.85
+}
+
+fn sun_with_rays(p: Point, look: &Shades) -> f32 {
+    const RAY_BESIDE_THE_SUN: f32 = 0.92;
+    const SHARE_LEFT_BETWEEN_THE_RAYS: f32 = 0.36 / 0.52;
+    match p {
+        p if is_in_the_sun(p, SUN, RADIUS_OF_A_HOT_SUN) => look.sun_or_moon,
+        p if is_in_a_ray(p) => look.sun_or_moon * RAY_BESIDE_THE_SUN,
+        p => {
+            let [brightest, darkest] = look.rings;
+            rings_around(p, SUN, RADIUS_OF_A_HOT_SUN, [brightest * SHARE_LEFT_BETWEEN_THE_RAYS, darkest])
+        }
     }
 }
 
-fn moon(p: Point, at: Point, radius: f32) -> f32 {
+fn is_in_the_moon(p: Point, at: Point, radius: f32) -> bool {
     let bite = [at[0] + radius * 0.5, at[1] - radius * 0.24];
-    let is_lit = apart_as_seen(p, at) < radius && apart_as_seen(p, bite) > radius * 0.88;
-    if is_lit { 0.96 } else { rings_around(p, at, radius, [0.24, 0.04]) }
+    apart_as_seen(p, at) < radius && apart_as_seen(p, bite) > radius * 0.88
 }
 
 fn star(Leaf { column, row, middle }: Leaf, beat: i32) -> f32 {
@@ -197,6 +304,12 @@ fn star(Leaf { column, row, middle }: Leaf, beat: i32) -> f32 {
         (beat + (of_this_one(4) * BEATS_BETWEEN_TWINKLES as f32) as i32).rem_euclid(BEATS_BETWEEN_TWINKLES) == 1;
     let light = 0.35 + 0.6 * of_this_one(9);
     if twinkles { light * 0.4 } else { light }
+}
+
+fn is_in_or_beside_the_cloud_before_the_sun(p: Point) -> bool {
+    const GAP: f32 = 0.14;
+    let (at, times) = CLOUD_BEFORE_THE_SUN;
+    cloud(p, (at, times + GAP), [0.0; 2]).is_some()
 }
 
 fn cloud(p: Point, (at, times): (Point, f32), [top, foot]: [f32; 2]) -> Option<f32> {
@@ -275,8 +388,9 @@ fn is_in_a_small_flake([x, y]: Point, beat: i32) -> bool {
     })
 }
 
-fn fog(p: Point, is_dark: bool, beat: i32) -> f32 {
+fn fog(p: Point, look: &Shades, beat: i32) -> f32 {
     const HALF_A_BANK: f32 = 1.05;
+    const BETWEEN_THE_BANKS: f32 = 0.05;
     const BANKS: [[f32; 4]; 7] = [
         [2.0, 23.0, 3.0, 0.42],
         [7.0, 29.0, 7.0, 0.66],
@@ -292,8 +406,7 @@ fn fog(p: Point, is_dark: bool, beat: i32) -> f32 {
         let drift = (beat as f32 * 0.25 + i as f32).sin() * 2.0 * towards;
         from_a_line(p, [from + drift, y], [to + drift, y]) < HALF_A_BANK
     });
-    let light = bank.map_or(0.05, |(_, bank)| bank[3]);
-    if is_dark && bank.is_some() { 0.16 + light * 0.62 } else { light }
+    bank.map_or(BETWEEN_THE_BANKS, |(_, bank)| look.least_of_a_bank_of_fog + bank[3] * look.times_a_bank_of_fog)
 }
 
 fn is_in_the_wind(p: Point) -> bool {
@@ -324,14 +437,17 @@ fn gust(p: Point, beat: i32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::design::sight::WeatherInSight;
 
     const USUAL: [usize; 2] = [28, 24];
 
     #[test]
     fn a_sun_is_as_wide_as_it_is_tall_on_every_board() {
         const LIT: f32 = 0.9;
-        for [across, down] in [USUAL, [28, 16], [14, 12], [32, 26]] {
-            let tips = Picture { weather: Weather::Clear, is_dark: false }.tips([across, down], 0);
+        let boards = [USUAL, [28, 16], [14, 12], [32, 26]];
+        let skies = [Sky::Day, Sky::DayInInk];
+        for ([across, down], sky) in boards.into_iter().flat_map(|board| skies.map(|sky| (board, sky))) {
+            let tips = Picture { weather: Weather::Clear, sky }.tips([across, down], 0);
             let is_lit = |column: usize, row: usize| tips[row * across + column].up > LIT;
             let wide = (0..across).filter(|&column| (0..down).any(|row| is_lit(column, row))).count();
             let tall = (0..down).filter(|&row| (0..across).any(|column| is_lit(column, row))).count();
@@ -341,7 +457,7 @@ mod tests {
 
     #[test]
     fn a_wider_board_has_the_same_picture_in_its_middle() {
-        let picture = Picture { weather: Weather::Partly, is_dark: false };
+        let picture = Picture { weather: Weather::Partly, sky: Sky::Day };
         let [across, down] = USUAL;
         let (usual, wide) = (picture.tips(USUAL, 0), picture.tips([across + 10, down], 0));
         for row in 0..down {
@@ -350,6 +466,28 @@ mod tests {
                 assert_eq!(usual.is_signal, wide.is_signal);
                 assert!((usual.up - wide.up).abs() < 0.001, "{} and {}", usual.up, wide.up);
             }
+        }
+    }
+
+    #[test]
+    fn a_night_is_the_same_black_panel_on_both_boards_and_a_day_is_not() {
+        let mut sight = WeatherInSight::NONE.sight();
+        let pictures = |sight: &Sight| [Flaps::Black, Flaps::White].map(|flaps| Picture::of(sight, flaps));
+        sight.is_dark = true;
+        let [on_black, on_white] = pictures(&sight);
+        assert_eq!(on_black, on_white);
+        sight.is_dark = false;
+        let [on_black, on_white] = pictures(&sight);
+        assert_ne!(on_black, on_white);
+    }
+
+    #[test]
+    fn the_sun_is_a_signal_only_on_white_flaps() {
+        let has_a_signal = |weather, sky| Picture { weather, sky }.tips(USUAL, 0).iter().any(|tip| tip.is_signal);
+        for weather in [Weather::Clear, Weather::Hot, Weather::Cold, Weather::Partly] {
+            assert!(has_a_signal(weather, Sky::DayInInk), "{weather:?}");
+            assert!(!has_a_signal(weather, Sky::Day), "{weather:?}");
+            assert!(!has_a_signal(weather, Sky::Night), "{weather:?}");
         }
     }
 }

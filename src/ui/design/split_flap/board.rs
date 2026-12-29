@@ -1,4 +1,5 @@
-use super::face::{DARK, Face, Line};
+use super::colours::Colours;
+use super::face::{Face, Line};
 use super::pace::Pace;
 use super::signs::{COUNT_OF_DIGITS, FIRST_SIGN_IN_BETWEEN, SIGNS_IN_A_TILE, SIGNS_IN_BETWEEN, Signs, TILES_ACROSS};
 use crate::ui::design::noise::grain;
@@ -13,6 +14,7 @@ const SETTLES_FOR_TURNS: f32 = 0.9;
 const TEXELS_OF_A_FACE: usize = 4;
 const TEXELS_OF_A_TURN: usize = 2;
 const TEXELS_OF_A_TURNING_FLAP: usize = 2 * TEXELS_OF_A_FACE + TEXELS_OF_A_TURN;
+const THE_FRAME_IS_SEEN: f32 = 0.0;
 const NOW_IN_MILLISECONDS: f32 = 30_000.0;
 
 static FLAPS: Source = Source::new(
@@ -95,12 +97,26 @@ impl Board {
         self.ends > 0.0
     }
 
-    pub fn show(&mut self, signs: &RefCell<Signs>, lines: &[Line], size: FlapSize, turning: Turning) -> El {
-        self.turn_to(signs, lines, size, turning);
-        self.view(signs)
+    pub fn show(
+        &mut self,
+        signs: &RefCell<Signs>,
+        lines: &[Line],
+        size: FlapSize,
+        colours: &Colours,
+        turning: Turning,
+    ) -> El {
+        self.turn_to(signs, lines, size, colours, turning);
+        self.view(signs, colours)
     }
 
-    pub fn turn_to(&mut self, signs: &RefCell<Signs>, lines: &[Line], size: FlapSize, turning: Turning) {
+    pub fn turn_to(
+        &mut self,
+        signs: &RefCell<Signs>,
+        lines: &[Line],
+        size: FlapSize,
+        colours: &Colours,
+        turning: Turning,
+    ) {
         let columns = lines.first().map_or(1, Vec::len);
         assert!(lines.iter().all(|line| line.len() == columns), "a board has lines of one length");
         let has_the_same_flaps = columns == self.columns && size == self.size;
@@ -112,7 +128,7 @@ impl Board {
         }
         (self.columns, self.size) = (columns, size);
         self.flaps = match turning {
-            Some(pace) => self.flaps_turning_to(faces, pace),
+            Some(pace) => self.flaps_turning_to(faces, colours, pace),
             None => faces.map(|face| Flap { face, turn: None }).collect(),
         };
         self.changes = self.changes.wrapping_add(1);
@@ -123,13 +139,18 @@ impl Board {
         self.now.get_or_insert_with(|| Live::new(0.0))
     }
 
-    fn flaps_turning_to(&mut self, faces: impl Iterator<Item = Option<Face>>, pace: &'static Pace) -> Vec<Flap> {
+    fn flaps_turning_to(
+        &mut self,
+        faces: impl Iterator<Item = Option<Face>>,
+        colours: &Colours,
+        pace: &'static Pace,
+    ) -> Vec<Flap> {
         let now = self.now().get();
         let mut first_changed_line = None;
         let flap = |(place, face): (usize, Option<Face>)| {
             let before = self.flaps.get(place).copied();
             let Some(face) = face else { return Flap { face: None, turn: None } };
-            let was = before.unwrap_or(Flap { face: Some(Face::blank(DARK)), turn: None });
+            let was = before.unwrap_or(Flap { face: Some(Face::blank(colours.usual.ground)), turn: None });
             let Some(face_before) = was.face.filter(|_| was.face != Some(face)) else {
                 return Flap { face: Some(face), turn: was.turn };
             };
@@ -195,13 +216,16 @@ impl Board {
         self.data.set(TEXELS_ACROSS as u32, down as u32, rgba);
     }
 
-    fn view(&mut self, signs: &RefCell<Signs>) -> El {
+    fn view(&mut self, signs: &RefCell<Signs>, colours: &Colours) -> El {
         let lines = self.flaps.len() / self.columns;
         let [wide, tall] = [self.columns as f32 * self.size.wide(), lines as f32 * self.size.tall()];
         let shader = Parameters::default()
             .with("COLUMNS", &[self.columns as f32])
             .with("LINES", &[lines as f32])
             .with("WIDTH_OF_A_FLAP", &[self.size.pixels_wide as f32])
+            .with("LIGHT_LEFT_ON_THE_HINGE", &[colours.light_left_on_the_hinge])
+            .with("LIGHT_LEFT_IN_A_GAP", &[colours.light_left_in_a_gap.unwrap_or(THE_FRAME_IS_SEEN)])
+            .with("SHADE_OF_A_TURNING_LEAF", &[colours.shade_of_a_turning_leaf])
             .with_live("NOW", self.now())
             .of(&FLAPS)
             .texture(&self.data)
@@ -218,7 +242,7 @@ impl Board {
 
     #[cfg(test)]
     pub fn faces(&self) -> Vec<Line> {
-        self.flaps.chunks(self.columns).map(|line| line.iter().map(|flap| flap.face).collect()).collect()
+        self.flaps.chunks(self.columns.max(1)).map(|line| line.iter().map(|flap| flap.face).collect()).collect()
     }
 }
 
@@ -267,7 +291,8 @@ fn texels_of_a_turn(flap: &Flap) -> [Texel; TEXELS_OF_A_TURN] {
 
 #[cfg(test)]
 mod tests {
-    use super::super::face::{Look, Side, line_saying};
+    use super::super::colours::{BLACK_BOARD, Look};
+    use super::super::face::{Side, line_saying};
     use super::super::pace::{CHANGING, TURNING};
     use super::*;
 
@@ -283,8 +308,8 @@ mod tests {
     impl Hall {
         fn show(&mut self, lines: &[&str], turning: Turning) {
             let lines: Vec<Line> =
-                lines.iter().map(|words| line_saying(words, COLUMNS, Side::Left, Look::USUAL)).collect();
-            self.board.turn_to(&self.signs, &lines, SIZE, turning);
+                lines.iter().map(|words| line_saying(words, COLUMNS, Side::Left, Look::BLACK_FLAPS)).collect();
+            self.board.turn_to(&self.signs, &lines, SIZE, &BLACK_BOARD, turning);
         }
 
         fn turning(&self) -> Vec<usize> {
@@ -319,7 +344,7 @@ mod tests {
         hall.show(&["15:00"], Some(&CHANGING));
         hall.show(&["16:00"], None);
         assert!(!hall.board.is_turning() && hall.turning().is_empty());
-        assert_eq!(hall.board.faces(), [line_saying("16:00", COLUMNS, Side::Left, Look::USUAL)]);
+        assert_eq!(hall.board.faces(), [line_saying("16:00", COLUMNS, Side::Left, Look::BLACK_FLAPS)]);
     }
 
     #[test]
@@ -338,7 +363,7 @@ mod tests {
         hall.wait(0.04);
         hall.show(&["3"], Some(&TURNING));
         let turn = hall.turn_of_the_first_flap();
-        assert_eq!(Some(turn.before), line_saying("1", 1, Side::Left, Look::USUAL)[0]);
+        assert_eq!(Some(turn.before), line_saying("1", 1, Side::Left, Look::BLACK_FLAPS)[0]);
         assert!((turn.starts - (first.starts - 0.04)).abs() < 0.001, "started again at {}", turn.starts);
     }
 
@@ -351,7 +376,7 @@ mod tests {
         hall.wait(0.11);
         hall.show(&["3"], Some(&TURNING));
         let turn = hall.turn_of_the_first_flap();
-        assert_eq!(Some(turn.before), line_saying("2", 1, Side::Left, Look::USUAL)[0]);
+        assert_eq!(Some(turn.before), line_saying("2", 1, Side::Left, Look::BLACK_FLAPS)[0]);
         assert!((turn.starts - first.starts).abs() < 0.001, "a new turn starts at {}", turn.starts);
     }
 
@@ -370,8 +395,8 @@ mod tests {
         let mut hall = Hall::default();
         hall.show(&["14:00"], None);
         let larger = FlapSize { pixels_wide: 48, ..SIZE };
-        let lines = [line_saying("15:00", COLUMNS / 2, Side::Left, Look::USUAL)];
-        hall.board.turn_to(&hall.signs, &lines, larger, Some(&CHANGING));
+        let lines = [line_saying("15:00", COLUMNS / 2, Side::Left, Look::BLACK_FLAPS)];
+        hall.board.turn_to(&hall.signs, &lines, larger, &BLACK_BOARD, Some(&CHANGING));
         assert!(!hall.board.is_turning());
     }
 }

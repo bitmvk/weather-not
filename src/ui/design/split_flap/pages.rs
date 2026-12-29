@@ -1,8 +1,8 @@
-use super::BEHIND_THE_FLAPS;
 use super::board::{Board, Turning};
+use super::colours::{Colours, Look};
 use super::face::{
-    DARK, DETAIL, Drawing, Figure, Line, Look, Side, blank, count_of_flaps, fit_on_a_line, large_number, line_saying,
-    line_with_a_value, line_with_both, side_by_side,
+    Drawing, Figure, Line, Side, blank, count_of_flaps, fit_on_a_line, large_number, line_saying, line_with_a_value,
+    line_with_both, side_by_side,
 };
 use super::grid::{Grid, Stack};
 use super::hours;
@@ -57,12 +57,12 @@ fn turning(s: &State, cx: &Cx<State>, board: &RefCell<Board>) -> Turning {
 
 pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     let own = &s.designs.split_flap;
-    let grid = Grid::of_the_window(cx);
+    let (grid, colours) = (Grid::of_the_window(cx), Colours::on_screen(s));
     let turning = if is_covered { None } else { turning(s, cx, &own.home) };
     let top = &s.designs.top_of_home;
     let is_seen = !is_covered && !top.is_out_of_sight();
     let motion = Motion { turning: turning.filter(|_| is_seen), goes_on: top.moves(cx, is_covered) };
-    let mut stack = Stack::new(grid, cx.safe_area()[0] + ABOVE_THE_FIRST_LINE);
+    let mut stack = Stack::new(grid, colours, cx.safe_area()[0] + ABOVE_THE_FIRST_LINE);
     let scroll = match home {
         Home::Weather(report) => {
             let screen = Screen {
@@ -92,7 +92,7 @@ pub fn home(s: &State, cx: &Cx<State>, home: &Home, is_covered: bool) -> El {
     stack.blank_lines_down_to(top_of_the_bar);
     let content = stack.print(&own.home, &own.signs, below, turning);
     let scroll = scroll.past_the_scene_at_the_top(cx.window_size().1);
-    el().w_full().h_full().fill(BEHIND_THE_FLAPS.into()).child(scroll.child(content))
+    el().w_full().h_full().fill(colours.behind_the_flaps.into()).child(scroll.child(content))
 }
 
 fn picture(
@@ -111,14 +111,16 @@ fn picture(
     let most = grid.lines_that_fit(cx.window_size().1 * MOST_OF_THE_SCREEN).max(FEWEST_LINES);
     let lines = of_the_columns.clamp(FEWEST_LINES, most);
     let size = [grid.columns, lines];
-    let view = wall.borrow_mut().show(&s.designs.split_flap.signs, Picture::of(sight), size, grid.flap, motion);
+    let picture = Picture::of(sight, stack.colours.flaps);
+    let view =
+        wall.borrow_mut().show(&s.designs.split_flap.signs, picture, stack.colours.flaps, size, grid.flap, motion);
     let place = stack.bare_lines(lines);
     stack.press(view, place);
 }
 
 fn name_and_sky(stack: &mut Stack, [name, sky]: [&str; 2], read_aloud: &str) {
     let columns = stack.grid.columns;
-    let look = Look::USUAL;
+    let look = stack.colours.usual;
     let place = if fit_on_a_line(name, sky, columns) {
         stack.lines([line_with_both(name, sky, columns, look)])
     } else {
@@ -131,22 +133,22 @@ fn name_and_sky(stack: &mut Stack, [name, sky]: [&str; 2], read_aloud: &str) {
 fn number_and_facts(stack: &mut Stack, temperature: &str, facts: &[(&str, String)]) -> Range<usize> {
     const TALL: usize = 4;
     const MOST_BETWEEN: usize = 2;
-    let columns = stack.grid.columns;
-    let number = large_number(temperature, columns, TALL);
+    let (columns, look) = (stack.grid.columns, stack.colours.usual);
+    let number = large_number(temperature, columns, TALL, look);
     let wide = number[0].len();
     let widest_fact =
         facts.iter().map(|(name, value)| count_of_flaps(name) + 1 + count_of_flaps(value)).max().unwrap_or(0);
     let room = columns - wide;
     let line = |fact: Option<&(&str, String)>, wide: usize| match fact {
-        Some((name, value)) => line_with_a_value(name, value, wide, Look::USUAL),
-        None => blank(wide, DARK),
+        Some((name, value)) => line_with_a_value(name, value, wide, look),
+        None => blank(wide, look.ground),
     };
     let place = if widest_fact < room {
         let between = (room - widest_fact).min(MOST_BETWEEN);
         let facts = (0..TALL).map(|i| line(facts.get(i), room - between)).collect();
-        stack.lines(side_by_side([number, vec![blank(between, DARK); TALL], facts]))
+        stack.lines(side_by_side([number, vec![blank(between, look.ground); TALL], facts]))
     } else {
-        let number = side_by_side([number, vec![blank(room, DARK); TALL]]);
+        let number = side_by_side([number, vec![blank(room, look.ground); TALL]]);
         let facts: Vec<Line> = facts.iter().map(|fact| line(Some(fact), columns)).collect();
         stack.lines(number.into_iter().chain(facts))
     };
@@ -190,18 +192,18 @@ fn forecast(
 
     match report.headline() {
         Headline::Warning { title, remark } => {
-            let place = headline(stack, title, remark, Look::ALARM);
+            let place = headline(stack, title, remark, stack.colours.alarm);
             stack.press(severe_sign_that_opens_the_warnings(el(), title, remark), place);
         }
         Headline::Barry { rows, remark } => {
-            let place = headline(stack, &rows.join(" "), remark, Look::USUAL);
+            let place = headline(stack, &rows.join(" "), remark, stack.colours.usual);
             stack.read_aloud(&read_aloud(rows, remark), place);
         }
     }
     if let Some(alert) = report.advisory() {
         let from = stack.next();
         stack.blank_line();
-        stack.say(&alert.title, Look::ADVICE);
+        stack.say(&alert.title, stack.colours.advice);
         stack.press(sign_that_opens_the_warnings(el(), alert.title.clone()), from..stack.next());
     }
     if let Some(soon) = &report.soon {
@@ -220,7 +222,7 @@ fn forecast(
     let (button, words) = button_that_updates_and_its_words(s, report);
     let from = stack.next();
     stack.blank_line();
-    stack.say(&words, Look::USUAL.quietly());
+    stack.say(&words, stack.colours.usual.quietly());
     stack.press(button, from..stack.next());
 }
 
@@ -235,7 +237,7 @@ fn quiet_night(
     let name = s.place().map_or("", |place| place.name.as_str());
     name_and_sky(stack, [name, ""], name);
     picture(s, cx, stack, &s.designs.split_flap.wall, &WeatherInSight::NONE.sight(), motion, 1.0);
-    let place = headline(stack, head, tail, Look::USUAL);
+    let place = headline(stack, head, tail, stack.colours.usual);
     stack.read_aloud(&format!("{head} {tail}"), place);
     let Some(error) = error else { return };
     title(stack, &problem(error, s.settings.source));
@@ -250,11 +252,11 @@ fn quiet_night(
 pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     const SHARE_OF_THE_PICTURE_OF_HOME: f32 = 0.66;
     let own = &s.designs.split_flap;
-    let grid = Grid::of_the_window(cx);
+    let (grid, colours) = (Grid::of_the_window(cx), Colours::on_screen(s));
     let ([top, _, bottom, _], height) = (cx.safe_area(), cx.window_size().1);
     let (day, units) = (&report.days[index], report.units);
     let turning = turning(s, cx, &own.day);
-    let mut stack = Stack::new(grid, 0.0);
+    let mut stack = Stack::new(grid, colours, 0.0);
     let (date, away, sky) = (report.date_of(index), report.away(index), day.sky.name());
     name_and_sky(&mut stack, [&away, sky], &format!("{date}, {away}. {sky}"));
     let motion = Motion { turning, goes_on: false };
@@ -269,7 +271,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     stack.read_aloud(&format!("{} to {}", units.temp(day.low), units.temp(day.high)), place);
     stack.blank_line();
     for words in [report.fall_on(day), report.wind(day.wind, day.wind_from), report.sun_on(day)] {
-        stack.say_aloud_too(&words, Look::USUAL);
+        stack.say_aloud_too(&words, colours.usual);
     }
 
     let height_of_the_tabs = height_of_a_bar(&grid) + bottom;
@@ -285,30 +287,30 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
     details(&mut stack, "The day", &report.details_of(day));
     let content = stack.print(&own.day, &own.signs, BELOW_THE_LAST_LINE, turning);
     page_of_a_day(col())
-        .fill(BEHIND_THE_FLAPS.into())
+        .fill(colours.behind_the_flaps.into())
         .pt(top)
         .child(header_of_a_day(s, cx, &grid, [report.day_name(index), &date]))
         .child(Scroll::Day.view().grow(1.0).min_h(0.0).child(content))
         .child(days_to_step_between(s, cx, &grid, report, index).h(height_of_the_tabs))
 }
 
-fn icon(icon: Icon, grid: &Grid) -> Vec<Line> {
+fn icon(icon: Icon, grid: &Grid, look: Look) -> Vec<Line> {
     let drawing = Drawing {
         figure: Figure::Icon(icon),
         flaps_across: columns_of_a_button(grid) as u8,
         flaps_down: lines_of_a_bar(grid) as u8,
     };
-    drawing.lines(Look::USUAL)
+    drawing.lines(look)
 }
 
-fn lines_in_a_bar(words: [&str; 2], columns: usize, side: Side, grid: &Grid) -> Vec<Line> {
-    let looks = [Look::USUAL, Look::USUAL.quietly()];
+fn lines_in_a_bar(words: [&str; 2], columns: usize, side: Side, grid: &Grid, look: Look) -> Vec<Line> {
+    let looks = [look, look.quietly()];
     let lines = words.into_iter().zip(looks).map(|(words, look)| line_saying(words, columns, side, look));
     lines.take(lines_of_a_bar(grid)).collect()
 }
 
 fn board_of_a_bar(s: &State, grid: &Grid, board: &RefCell<Board>, lines: &[Line], turning: Turning) -> El {
-    let flaps = board.borrow_mut().show(&s.designs.split_flap.signs, lines, grid.flap, turning);
+    let flaps = board.borrow_mut().show(&s.designs.split_flap.signs, lines, grid.flap, Colours::on_screen(s), turning);
     el().absolute(0.0, ABOVE_AND_BELOW_A_BAR)
         .size(grid.width, grid.tall(lines.len()))
         .child(flaps.absolute(grid.left, 0.0))
@@ -316,9 +318,10 @@ fn board_of_a_bar(s: &State, grid: &Grid, board: &RefCell<Board>, lines: &[Line]
 
 fn header_of_a_day(s: &State, cx: &Cx<State>, grid: &Grid, words: [&str; 2]) -> El {
     let board = &s.designs.split_flap.header;
+    let look = Colours::on_screen(s).usual;
     let for_the_arrow = columns_of_a_button(grid);
-    let words = lines_in_a_bar(words, grid.columns - for_the_arrow, Side::Left, grid);
-    let lines = side_by_side([icon(Icon::Back, grid), words]);
+    let words = lines_in_a_bar(words, grid.columns - for_the_arrow, Side::Left, grid, look);
+    let lines = side_by_side([icon(Icon::Back, grid, look), words]);
     let flaps = board_of_a_bar(s, grid, board, &lines, turning(s, cx, board));
     let back = grid.place(button_that_leaves_the_day(el()), 0..for_the_arrow, 0..lines.len());
     el().size(grid.width, height_of_a_bar(grid)).child(flaps.child(back))
@@ -327,22 +330,23 @@ fn header_of_a_day(s: &State, cx: &Cx<State>, grid: &Grid, words: [&str; 2]) -> 
 fn days_to_step_between(s: &State, cx: &Cx<State>, grid: &Grid, report: &Report, shown: usize) -> El {
     const FEWEST_FLAPS_WITH_A_GAP: usize = 3;
     const LONGEST_NAME: usize = 3;
+    let colours = Colours::on_screen(s);
     let days = report.days.len();
     let step = (grid.columns / days).max(1);
     let gap = usize::from(step >= FEWEST_FLAPS_WITH_A_GAP);
     let wide = (step - gap).min(LONGEST_NAME);
     let tab = |i: usize| {
-        let ground = if gap == 0 && i % 2 == 1 { DETAIL } else { DARK };
-        let look = if i == shown { Look::PICKED } else { Look::USUAL.on(ground) };
+        let ground = if gap == 0 && i % 2 == 1 { colours.of_a_detail.ground } else { colours.usual.ground };
+        let look = if i == shown { colours.picked } else { colours.usual.on(ground) };
         let name: String = report.day_name(i).chars().take(wide).collect();
         let date = report.zone.day_of_the_month(report.days[i].noon()).to_string();
         let lines = [name, date].map(|words| line_saying(&words, wide, Side::Middle, look));
         let lines = lines.into_iter().skip(2 - lines_of_a_bar(grid)).collect();
-        side_by_side([lines, vec![blank(step - wide, DARK); lines_of_a_bar(grid)]])
+        side_by_side([lines, vec![blank(step - wide, colours.usual.ground); lines_of_a_bar(grid)]])
     };
     let before = (grid.columns + gap - (step * days).min(grid.columns)) / 2;
     let after = grid.columns.saturating_sub(before + step * days);
-    let margin = |columns: usize| vec![blank(columns, DARK); lines_of_a_bar(grid)];
+    let margin = |columns: usize| vec![blank(columns, colours.usual.ground); lines_of_a_bar(grid)];
     let tabs = (0..days).map(tab);
     let lines = side_by_side(std::iter::once(margin(before)).chain(tabs).chain([margin(after)]));
     let lines: Vec<Line> = lines.into_iter().map(|line| line[..grid.columns].to_vec()).collect();
@@ -353,30 +357,31 @@ fn days_to_step_between(s: &State, cx: &Cx<State>, grid: &Grid, report: &Report,
         let from = before + i * step;
         grid.place(tab_of_a_day(report, i, i == shown), from..from + step, 0..lines.len())
     };
-    el().key("tabs").w_full().fill(BEHIND_THE_FLAPS.into()).child(flaps.children((0..days).map(press)))
+    el().key("tabs").w_full().fill(colours.behind_the_flaps.into()).child(flaps.children((0..days).map(press)))
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let grid = Grid::of_the_window(cx);
+    let (grid, colours) = (Grid::of_the_window(cx), Colours::on_screen(s));
     let for_a_button = columns_of_a_button(&grid);
     let for_the_name = grid.columns - 2 * for_a_button;
     let name = name_of_the_city(s);
     let clock = s.place().map_or(String::new(), |place| s.units().clock(place.zone().hour(s.now)));
-    let words = lines_in_a_bar([name, &clock], for_the_name, Side::Middle, &grid);
-    let lines = side_by_side([icon(Icon::Sliders, &grid), words, icon(Icon::Globe, &grid)]);
+    let words = lines_in_a_bar([name, &clock], for_the_name, Side::Middle, &grid, colours.usual);
+    let lines =
+        side_by_side([icon(Icon::Sliders, &grid, colours.usual), words, icon(Icon::Globe, &grid, colours.usual)]);
     let board = &s.designs.split_flap.bar;
     let looks = board_of_a_bar(s, &grid, board, &lines, turning(s, cx, board));
     let side = || row().w(grid.left + for_a_button as f32 * grid.flap.wide());
     bar_across_the_bottom([side(), row(), side()], name)
         .h(height_of_a_bar(&grid) + cx.safe_area()[2])
         .pb(cx.safe_area()[2])
-        .fill(BEHIND_THE_FLAPS.into())
+        .fill(colours.behind_the_flaps.into())
         .child(looks)
 }
 
 pub fn example_of_the_hours(s: &State, cx: &Cx<State>, report: &Report, hours: &[Hour]) -> El {
     let own = &s.designs.split_flap;
-    let mut stack = Stack::new(Grid::of_the_window(cx), 0.0);
+    let mut stack = Stack::new(Grid::of_the_window(cx), Colours::on_screen(s), 0.0);
     hours::example(&mut stack, report, hours);
     stack.print(&own.example, &own.signs, 0.0, turning(s, cx, &own.example))
 }

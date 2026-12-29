@@ -1,4 +1,5 @@
-use super::face::{Bar, Face, Line, Look, Side, fit_on_a_line, line_with_a_value};
+use super::colours::{Bar, Look};
+use super::face::{Face, Line, Side, fit_on_a_line, line_with_a_value};
 use super::grid::Stack;
 use super::hours::flap_of;
 use super::table::{Column, RANK_OF_A_CHOSEN_FACT, Table, WhatDoesNotFit};
@@ -10,7 +11,7 @@ use crate::weather::forecast::temperatures_of_days;
 
 pub fn title(stack: &mut Stack, words: &str) {
     stack.blank_line();
-    stack.say_aloud_too(words, Look::USUAL);
+    stack.say_aloud_too(words, stack.colours.usual);
 }
 
 pub fn table_of_the_week<'a>(
@@ -46,49 +47,50 @@ pub fn week(stack: &mut Stack, report: &Report) {
     let table = table_of_the_week(report, None, stack.grid.columns, WhatDoesNotFit::GoesBelow);
     table.paint_the_names(stack);
     for i in 0..report.days.len() {
-        let from = stack.lines(table.row(i, Look::USUAL)).start;
+        let from = stack.lines(table.row(i, stack.colours.usual)).start;
         stack.blank_line();
         stack.press(row_that_opens_a_day(report, i), from..stack.next());
     }
 }
 
 pub fn details(stack: &mut Stack, title: &str, details: &[Detail]) {
-    let columns = stack.grid.columns;
+    let (columns, look) = (stack.grid.columns, stack.colours.usual);
     if !details.is_empty() {
-        stack.say_aloud_too(title, Look::USUAL);
+        stack.say_aloud_too(title, look);
     }
     for detail in details {
         let subject = detail.subject.name();
         let with_the_note = format!("{subject}, {}", after_a_comma(&detail.note));
         let value_with_unit = detail.value_with_unit();
         let place = if !detail.note.is_empty() && fit_on_a_line(&with_the_note, &detail.value, columns) {
-            stack.lines([line_with_a_value(&with_the_note, &detail.value, columns, Look::USUAL)])
+            stack.lines([line_with_a_value(&with_the_note, &detail.value, columns, look)])
         } else if fit_on_a_line(subject, &value_with_unit, columns) {
-            stack.lines([line_with_a_value(subject, &value_with_unit, columns, Look::USUAL)])
+            stack.lines([line_with_a_value(subject, &value_with_unit, columns, look)])
         } else {
-            let from = stack.say(subject, Look::USUAL.quietly()).start;
-            from..stack.lines([line_with_a_value("", &value_with_unit, columns, Look::USUAL)]).end
+            let from = stack.say(subject, look.quietly()).start;
+            from..stack.lines([line_with_a_value("", &value_with_unit, columns, look)]).end
         };
         stack.read_aloud(&format!("{subject}: {}. {}", detail.value, detail.note), place);
     }
 }
 
-pub fn lit_from_below(height: usize, line: usize, lines: usize) -> Face {
+pub fn lit_from_below(height: usize, line: usize, lines: usize, look: Look) -> Face {
     let leaves_from_below = 2 * (lines - line);
     let leaf = |up: usize| if up <= height { Bar::Lit } else { Bar::Unlit };
-    Face::in_two_colours([leaf(leaves_from_below), leaf(leaves_from_below - 1)].map(|leaf| leaf.paint(Look::USUAL)))
+    Face::in_two_colours([leaf(leaves_from_below), leaf(leaves_from_below - 1)].map(|leaf| leaf.paint(look)))
 }
 
 pub fn rain_soon(stack: &mut Stack, soon: &NextTwoHours) {
     const LINES: usize = 2;
-    let columns = stack.grid.columns;
+    let (columns, look) = (stack.grid.columns, stack.colours.usual);
     let rates = &soon.millimetres_per_hour_by_quarter;
     let most = soon.rate_that_fills_the_height();
     let height = |flap: usize| {
         let rate = rates[flap * rates.len() / columns];
         if rate > 0.0 { (rate / most * (2 * LINES) as f32).ceil() as usize } else { 0 }
     };
-    let line = |line| -> Line { (0..columns).map(|flap| Some(lit_from_below(height(flap), line, LINES))).collect() };
+    let line =
+        |line| -> Line { (0..columns).map(|flap| Some(lit_from_below(height(flap), line, LINES, look))).collect() };
     stack.lines((0..LINES).map(line));
     let names = stack.bare_lines(1).start;
     let count = NextTwoHours::HALF_HOURS.len();

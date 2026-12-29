@@ -1,7 +1,8 @@
 use super::board::{Board, Turning};
+use super::colours::{Bar, Colours, Look};
 use super::face::{
-    Bar, DARK, Line, Look, Side as Edge, blank, count_of_flaps, fit_on_a_line, line_saying, line_with_a_value,
-    line_with_both, lines_saying,
+    Line, Side as Edge, blank, count_of_flaps, fit_on_a_line, line_saying, line_with_a_value, line_with_both,
+    lines_saying,
 };
 use super::grid::{Grid, Stack};
 use super::pace::TURNING;
@@ -105,9 +106,9 @@ impl NameAndValue {
         [self.name, self.name_in_short].into_iter().any(|name| fit_on_a_line(name, &self.value, columns))
     }
 
-    fn line(&self, columns: usize) -> Line {
+    fn line(&self, columns: usize, look: Look) -> Line {
         let name = if fit_on_a_line(self.name, &self.value, columns) { self.name } else { self.name_in_short };
-        line_with_a_value(name, &self.value, columns, Look::OF_A_DETAIL)
+        line_with_a_value(name, &self.value, columns, look)
     }
 }
 
@@ -116,8 +117,7 @@ fn facts_of(report: &Report, hour: &Hour) -> Vec<NameAndValue> {
     facts.map(|fact| NameAndValue { name: fact.name, name_in_short: fact.name_in_short, value: fact.value }).collect()
 }
 
-fn details_of(report: &Report, hour: &Hour, columns: usize) -> Vec<Line> {
-    let look = Look::OF_A_DETAIL;
+fn details_of(report: &Report, hour: &Hour, columns: usize, look: Look) -> Vec<Line> {
     let (sky, amount) = report.sky_and_amount(hour);
     let mut lines = match amount {
         Some(amount) if fit_on_a_line(sky, &amount, columns) => vec![line_with_both(sky, &amount, columns, look)],
@@ -126,11 +126,11 @@ fn details_of(report: &Report, hour: &Hour, columns: usize) -> Vec<Line> {
         }
         None => lines_saying(sky, columns, look),
     };
-    lines.extend(lines_of_facts(facts_of(report, hour), columns));
+    lines.extend(lines_of_facts(facts_of(report, hour), columns, look));
     lines
 }
 
-fn lines_of_facts(facts: Vec<NameAndValue>, columns: usize) -> Vec<Line> {
+fn lines_of_facts(facts: Vec<NameAndValue>, columns: usize, look: Look) -> Vec<Line> {
     const FEWEST_COLUMNS_FOR_TWO: usize = 26;
     const BETWEEN_TWO: usize = 2;
     let wide = if columns < FEWEST_COLUMNS_FOR_TWO { columns } else { (columns - BETWEEN_TWO) / 2 };
@@ -139,13 +139,13 @@ fn lines_of_facts(facts: Vec<NameAndValue>, columns: usize) -> Vec<Line> {
     let mut facts = facts.into_iter().peekable();
     while let Some(fact) = facts.next() {
         if !(has_room_for_two && fact.fits(wide)) {
-            lines.push(fact.line(columns));
+            lines.push(fact.line(columns, look));
             continue;
         }
-        let mut line = blank(columns, Look::OF_A_DETAIL.ground);
-        line[..wide].copy_from_slice(&fact.line(wide));
+        let mut line = blank(columns, look.ground);
+        line[..wide].copy_from_slice(&fact.line(wide, look));
         if let Some(beside_it) = facts.next_if(|next| next.fits(wide)) {
-            line[columns - wide..].copy_from_slice(&beside_it.line(wide));
+            line[columns - wide..].copy_from_slice(&beside_it.line(wide, look));
         }
         lines.push(line);
     }
@@ -164,15 +164,16 @@ struct RowOfTheSun {
     lines: Range<usize>,
 }
 
-fn lines_of_a_sun(words: &str, columns: usize) -> Vec<Line> {
+fn lines_of_a_sun(words: &str, columns: usize, look: Look) -> Vec<Line> {
     let has_room = count_of_flaps(words) <= columns;
     let (name, time) = words.split_once(' ').filter(|_| !has_room).unwrap_or((words, ""));
     let lines = [name, time].into_iter().filter(|words| !words.is_empty());
-    lines.map(|words| line_saying(words, columns, Edge::Left, Look::ADVICE)).collect()
+    lines.map(|words| line_saying(words, columns, Edge::Left, look)).collect()
 }
 
 struct Hours {
     grid: Grid,
+    colours: &'static Colours,
     rows: Vec<RowOfAnHour>,
     suns: Vec<RowOfTheSun>,
     lines: Vec<Line>,
@@ -182,37 +183,38 @@ struct Hours {
 }
 
 impl Hours {
-    fn new(grid: Grid, report: &Report, hours: &[Hour], table: &Table) -> Hours {
+    fn new(grid: Grid, colours: &'static Colours, report: &Report, hours: &[Hour], table: &Table) -> Hours {
         let mut lines = Vec::new();
         let mut rows = Vec::with_capacity(hours.len());
         let mut suns = Vec::new();
         for (i, hour) in hours.iter().enumerate() {
             let from = lines.len();
-            lines.extend(table.row(i, Look::USUAL));
+            lines.extend(table.row(i, colours.usual));
             rows.push(RowOfAnHour {
                 hour: hour.clone(),
                 label: report.label_of(hour),
                 lines: from..lines.len(),
-                when_picked: table.row(i, Look::PICKED),
+                when_picked: table.row(i, colours.picked),
             });
             for sun in report.suns(hour.time, hour.time + HOUR) {
                 let words = report.words_of(&sun);
                 let from = lines.len();
-                lines.extend(lines_of_a_sun(&words, grid.columns));
+                lines.extend(lines_of_a_sun(&words, grid.columns, colours.advice));
                 suns.push(RowOfTheSun { words, lines: from..lines.len() });
             }
         }
-        let details = hours.iter().map(|hour| details_of(report, hour, grid.columns).len());
+        let details = hours.iter().map(|hour| details_of(report, hour, grid.columns, colours.of_a_detail).len());
         let lines_of_details = details.max().unwrap_or(0);
         let temperatures = temperatures_of(hours);
-        Hours { grid, rows, suns, lines, lines_of_details, temperatures, bars: table.bars().unwrap_or(0..grid.columns) }
+        let bars = table.bars().unwrap_or(0..grid.columns);
+        Hours { grid, colours, rows, suns, lines, lines_of_details, temperatures, bars }
     }
 
     fn with_room_for_the_details(mut self) -> Hours {
         let have_no_room_above = self.rows.iter().filter(|row| row.lines.start < self.lines_of_details);
         let least = have_no_room_above.map(|row| row.lines.end + self.lines_of_details).max().unwrap_or(0);
         let least = least.max(self.lines.len());
-        self.lines.resize(least, blank(self.grid.columns, DARK));
+        self.lines.resize(least, blank(self.grid.columns, self.colours.usual.ground));
         self
     }
 
@@ -261,8 +263,9 @@ impl Hours {
         if let Some((row, place_of_the_details)) = open {
             let RowOfAnHour { hour, lines: place, when_picked, .. } = &self.rows[row];
             lines[place.clone()].clone_from_slice(when_picked);
-            let mut details = details_of(report, hour, self.grid.columns);
-            details.resize(place_of_the_details.len(), blank(self.grid.columns, Look::OF_A_DETAIL.ground));
+            let look = self.colours.of_a_detail;
+            let mut details = details_of(report, hour, self.grid.columns, look);
+            details.resize(place_of_the_details.len(), blank(self.grid.columns, look.ground));
             lines[place_of_the_details].clone_from_slice(&details);
         }
         lines
@@ -297,7 +300,7 @@ impl BoardOfHours {
             self.when_closed.clone_from(&hours.lines);
         }
         let turning = if the_hours_are_the_same { changing.map(|_| &TURNING) } else { changing };
-        self.board.show(signs, lines, hours.grid.flap, turning)
+        self.board.show(signs, lines, hours.grid.flap, hours.colours, turning)
     }
 }
 
@@ -332,7 +335,7 @@ pub fn list(
     let grid = stack.grid;
     let table = table(report, hours, None, grid.columns, WhatDoesNotFit::GoesBelow);
     table.paint_the_names(stack);
-    let hours = Rc::new(Hours::new(grid, report, hours, &table).with_room_for_the_details());
+    let hours = Rc::new(Hours::new(grid, stack.colours, report, hours, &table).with_room_for_the_details());
     let grip = Grip {
         hours: (0..hours.rows.len()).map(|row| hours.place_of(row)).collect(),
         row: grid.tall(table.lines_of_a_row()),
@@ -370,7 +373,7 @@ pub fn list(
 pub fn example(stack: &mut Stack, report: &Report, hours: &[Hour]) {
     let table = table(report, hours, None, stack.grid.columns, WhatDoesNotFit::GoesBelow);
     table.paint_the_names(stack);
-    stack.lines(Hours::new(stack.grid, report, hours, &table).lines);
+    stack.lines(Hours::new(stack.grid, stack.colours, report, hours, &table).lines);
 }
 
 #[cfg(test)]
@@ -384,13 +387,13 @@ mod tests {
             name_in_short,
             value: value.to_owned(),
         });
-        lines_of_facts(facts.collect(), columns).iter().map(|line| words_on(line)).collect()
+        lines_of_facts(facts.collect(), columns, Look::BLACK_FLAPS).iter().map(|line| words_on(line)).collect()
     }
 
     #[test]
     fn a_time_of_the_sun_is_never_cut() {
         let said = |words, columns| -> Vec<String> {
-            lines_of_a_sun(words, columns).iter().map(|line| words_on(line)).collect()
+            lines_of_a_sun(words, columns, Look::BLACK_FLAPS).iter().map(|line| words_on(line)).collect()
         };
         assert_eq!(said("Sunrise 6:14 AM", 28), ["SUNRISE 6:14 AM"]);
         assert_eq!(said("Sunrise 6:14 AM", 14), ["SUNRISE", "6:14 AM"]);

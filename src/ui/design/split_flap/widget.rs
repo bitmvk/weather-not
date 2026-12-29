@@ -1,8 +1,8 @@
-use super::BEHIND_THE_FLAPS;
 use super::board::Board;
+use super::colours::{Bar, Colours, Look};
 use super::face::{
-    Bar, DARK, Drawing, Face as FaceOfAFlap, Figure, Line, Look, Side, bare, blank, count_of_flaps, fit_on_a_line,
-    large_number, line_saying, line_with_a_value, lines_saying, sentence, side_by_side,
+    Drawing, Face as FaceOfAFlap, Figure, Line, Side, bare, blank, count_of_flaps, fit_on_a_line, large_number,
+    line_saying, line_with_a_value, lines_saying, sentence, side_by_side,
 };
 use super::grid::Grid;
 use super::hours;
@@ -32,7 +32,7 @@ pub fn view(widget: &Widget, size: [f32; 2], pixels_per_point: PixelsPerPoint) -
     let mut case = Case::new(widget, size, pixels_per_point);
     let Some(face) = Face::once_there_is_a_forecast(widget, size) else {
         let head = widget.words_until_there_is_a_forecast().join(" ");
-        let words = Words { head: &head, remark: "", look: Look::USUAL };
+        let words = Words { head: &head, remark: "", look: case.colours.usual };
         case.add(words.as_large_as_fits(case.columns(), case.lines_left()));
         return case.finish(|ground| on_tap(sheet(widget, size, ground), Tap::Open, "weather not".into()));
     };
@@ -69,6 +69,7 @@ fn column_of_the_chosen_fact(face: &Face, parts: &[Part]) -> Option<Column<'stat
 struct Case {
     size: [f32; 2],
     grid: Grid,
+    colours: &'static Colours,
     top: f32,
     count_of_lines: usize,
     lines: Vec<Line>,
@@ -86,6 +87,7 @@ impl Case {
         let mut case = Case {
             size,
             grid,
+            colours: Colours::of_a_widget(widget),
             top: (free / 2.0 * pixels_per_point).floor() / pixels_per_point,
             count_of_lines,
             lines: Vec::new(),
@@ -94,7 +96,7 @@ impl Case {
             zones: Vec::new(),
         };
         if let Some(place) = widget.place_to_name() {
-            let name = line_saying(&place.name, case.columns(), Side::Left, Look::USUAL.quietly());
+            let name = line_saying(&place.name, case.columns(), Side::Left, case.colours.usual.quietly());
             let line = case.add(vec![name]);
             let spoken = case.grid.place(el().key("place").label(place.name.clone()), 0..case.columns(), line);
             case.over.push(spoken);
@@ -136,9 +138,10 @@ impl Case {
         }
         let whole = lines_of_a_whole_picture(self.columns()).round() as usize;
         let lines = (self.lines_left() - LINES_BELOW_A_PICTURE).min(whole.max(1));
-        let picture = Picture::of(&Sight::of_report(&face.report));
+        let picture = Picture::of(&Sight::of_report(&face.report), self.colours.flaps);
         let size = [self.columns(), lines];
-        let view = Wall::default().show(&self.signs, picture, size, self.grid.flap, Motion::default());
+        let view =
+            Wall::default().show(&self.signs, picture, self.colours.flaps, size, self.grid.flap, Motion::default());
         let place = self.add(vec![bare(self.columns()); lines]);
         let view = self.grid.place(view, 0..self.columns(), place);
         self.over.push(view);
@@ -146,10 +149,10 @@ impl Case {
 
     fn finish(mut self, page: impl FnOnce(&dyn Fn() -> El) -> El) -> El {
         let [wide, tall] = self.size;
-        self.lines.resize(self.count_of_lines, blank(self.grid.columns, DARK));
-        let flaps = Board::default().show(&self.signs, &self.lines, self.grid.flap, None);
+        self.lines.resize(self.count_of_lines, blank(self.grid.columns, self.colours.usual.ground));
+        let flaps = Board::default().show(&self.signs, &self.lines, self.grid.flap, self.colours, None);
         let height = self.grid.tall(self.count_of_lines);
-        page(&|| el().absolute(0.0, 0.0).size(wide, tall).fill(BEHIND_THE_FLAPS.into())).child(
+        page(&|| el().absolute(0.0, 0.0).size(wide, tall).fill(self.colours.behind_the_flaps.into())).child(
             el().absolute(0.0, self.top)
                 .size(wide, height)
                 .child(flaps.absolute(self.grid.left, 0.0))
@@ -232,19 +235,19 @@ struct Said {
 }
 
 impl Said {
-    fn of(face: &Face) -> Said {
+    fn of(face: &Face, colours: &Colours) -> Said {
         match face.report.headline() {
             Headline::Warning { title, remark } => Said {
                 head: title.to_owned(),
                 remark: remark.to_owned(),
-                look: Look::ALARM,
+                look: colours.alarm,
                 tap: Tap::Alerts,
                 label: title.to_owned(),
             },
             Headline::Barry { rows, remark } => Said {
                 head: rows.join(" "),
                 remark: remark.to_owned(),
-                look: Look::USUAL,
+                look: colours.usual,
                 tap: Tap::Open,
                 label: read_aloud(rows, remark),
             },
@@ -257,12 +260,12 @@ impl Said {
 }
 
 fn number_and_words(face: &Face, case: &mut Case, lines: usize) {
-    let said = Said::of(face);
+    let said = Said::of(face, case.colours);
     let temperature = face.temperature_now();
-    let columns = case.columns();
+    let (columns, look) = (case.columns(), case.colours.usual);
     let from = case.lines.len();
     let number = |tall: usize| {
-        let number = large_number(&temperature, columns, tall);
+        let number = large_number(&temperature, columns, tall, look);
         let wide = number[0].len();
         (number, wide)
     };
@@ -271,8 +274,8 @@ fn number_and_words(face: &Face, case: &mut Case, lines: usize) {
         let fits = |tall: &usize| said.words().head_fits(room_beside(tall).max(1), lines);
         let tall = (1..=TALLEST_NUMBER.min(lines)).rev().find(fits).unwrap_or(1);
         let (mut number, wide) = number(tall);
-        number.resize(lines, blank(wide, DARK));
-        let between = vec![blank(1, DARK); lines];
+        number.resize(lines, blank(wide, look.ground));
+        let between = vec![blank(1, look.ground); lines];
         let words = said.words().lines(room_beside(&tall), lines);
         let place = case.add(side_by_side([number, between, words]));
         return case.tap(wide + 1..columns, place, said.tap, said.label);
@@ -284,7 +287,7 @@ fn number_and_words(face: &Face, case: &mut Case, lines: usize) {
     let tall = above_the_words.unwrap_or_else(|| if face.warning().is_some() { 0 } else { alone() });
     if tall > 0 {
         let (number, wide) = number(tall);
-        let free = vec![blank(columns.saturating_sub(wide), DARK); tall];
+        let free = vec![blank(columns.saturating_sub(wide), look.ground); tall];
         case.add(side_by_side([number, free]));
     }
     if above_the_words.is_some() || tall == 0 {
@@ -294,27 +297,27 @@ fn number_and_words(face: &Face, case: &mut Case, lines: usize) {
     case.tap(0..columns, words..from + lines, said.tap, said.label);
 }
 
-fn high_and_low(face: &Face, columns: usize) -> Line {
+fn high_and_low(face: &Face, columns: usize, look: Look) -> Line {
     let report = &face.report;
     let [high, low] = [report.high, report.low].map(|celsius| report.units.temp(celsius));
     let half = columns / 2;
     let named = [format!("High {high}"), format!("Low {low}")];
     let has_room = named.iter().all(|words| count_of_flaps(words) <= half);
     let [high, low] = if has_room { named } else { [high, low] };
-    let low = line_saying(&low, columns - half, Side::Right, Look::USUAL.quietly());
-    [line_saying(&high, half, Side::Left, Look::USUAL), low].concat()
+    let low = line_saying(&low, columns - half, Side::Right, look.quietly());
+    [line_saying(&high, half, Side::Left, look), low].concat()
 }
 
 fn small(face: &Face, case: &mut Case) {
     const FEWEST_LINES_WITH_HIGH_AND_LOW: usize = 5;
     case.picture(face);
-    let (lines, columns) = (case.lines_left(), case.columns());
+    let (lines, columns, look) = (case.lines_left(), case.columns(), case.colours.usual);
     let fact = face.chosen_fact_beside_the_temperature();
     let fact = fact.map(|fact| {
         let name = if fit_on_a_line(fact.name, &fact.value, columns) { fact.name } else { "" };
-        line_with_a_value(name, &fact.value, columns, Look::USUAL)
+        line_with_a_value(name, &fact.value, columns, look)
     });
-    let high_and_low = face.warning().is_none().then(|| high_and_low(face, columns));
+    let high_and_low = face.warning().is_none().then(|| high_and_low(face, columns, look));
     let below: Vec<Line> = [fact, high_and_low].into_iter().flatten().collect();
     let kept_for_them = if lines >= FEWEST_LINES_WITH_HIGH_AND_LOW { below.len() } else { 0 };
     number_and_words(face, case, lines - kept_for_them);
@@ -323,7 +326,7 @@ fn small(face: &Face, case: &mut Case) {
 
 fn barry(face: &Face, case: &mut Case) {
     case.picture(face);
-    let said = Said::of(face);
+    let said = Said::of(face, case.colours);
     let place = case.add(said.words().as_large_as_fits(case.columns(), case.lines_left()));
     case.tap(0..case.columns(), place, said.tap, said.label);
 }
@@ -334,7 +337,7 @@ fn forecast(face: &Face, case: &mut Case) {
     const LINES_OF_THE_NUMBER_BELOW_A_PICTURE: usize = 1;
     const BETWEEN_TWO_HOURS: usize = 1;
     case.picture(face);
-    let (units, wide) = (face.report.units, case.grid.flap.wide());
+    let (units, wide, usual) = (face.report.units, case.grid.flap.wide(), case.colours.usual);
     let width_of = |words: &str| count_of_flaps(words) as f32 * wide;
     let name_in_short = |hour: &Hour| hours::without_minutes_or_spaces(&face.report.name_of(hour));
     let words = |hour: &Hour| [units.temp(hour.temp), name_in_short(hour)].map(|words| count_of_flaps(&words));
@@ -363,8 +366,8 @@ fn forecast(face: &Face, case: &mut Case) {
         let name = &hours[i].name;
         if every_name_fits { name.clone() } else { hours::without_minutes_or_spaces(name) }
     };
-    let mut lines = vec![line(&name, Look::USUAL.quietly()), line(&|i| units.temp(hours[i].high), Look::USUAL)];
-    lines.extend(facts.map(|facts| line(&|i| facts[i].clone(), Look::USUAL.quietly())));
+    let mut lines = vec![line(&name, usual.quietly()), line(&|i| units.temp(hours[i].high), usual)];
+    lines.extend(facts.map(|facts| line(&|i| facts[i].clone(), usual.quietly())));
     let edges: Vec<usize> = (0..=hours.len()).map(edge).collect();
     let from = case.add(lines).start;
     for (hour, edge) in hours.into_iter().zip(edges.windows(2)) {
@@ -376,7 +379,7 @@ fn alarm_above_the_rest(face: &Face, case: &mut Case) {
     const MOST_OF_THE_WIDGET: f32 = 0.55;
     let Some(title) = face.warning() else { return };
     let most = ((case.lines_left() as f32 * MOST_OF_THE_WIDGET) as usize).max(1);
-    let words = Words { head: title, remark: "", look: Look::ALARM };
+    let words = Words { head: title, remark: "", look: case.colours.alarm };
     let lines = sentence(title, case.columns()).len().min(most);
     let place = case.add(words.lines(case.columns(), lines));
     case.tap(0..case.columns(), place, Tap::Alerts, title.to_owned());
@@ -389,9 +392,9 @@ fn rows_of_a_table(face: &Face, case: &mut Case, table: &Table, mut parts: Vec<P
     let last = parts.len() - 1;
     let has_room_between = left > 2 * last;
     for (i, part) in parts.into_iter().enumerate() {
-        let from = case.add(table.row(i, Look::USUAL)).start;
+        let from = case.add(table.row(i, case.colours.usual)).start;
         if has_room_between && i < last {
-            case.add(vec![blank(case.columns(), DARK)]);
+            case.add(vec![blank(case.columns(), case.colours.usual.ground)]);
         }
         if i == last {
             case.tap_to_the_foot(0..case.columns(), from, part.tap, part.label);
@@ -412,7 +415,7 @@ fn graph(face: &Face, case: &mut Case) {
     let ahead = &face.report.ahead;
     let hours = if face.is_wide() { &ahead[..] } else { &ahead[..ahead.len().min(HOURS_ON_A_NARROW_ONE)] };
     let (temps, units) = (face.temperatures_of_the_next(hours.len()), face.report.units);
-    let columns = case.columns();
+    let (columns, look) = (case.columns(), case.colours.usual);
 
     if case.lines_left() >= FEWEST_LINES_WITH_FACTS {
         let falls = greatest_chance_in(hours).map(|rain| format!("{} {rain}", name_of_what_falls(hours)));
@@ -422,7 +425,7 @@ fn graph(face: &Face, case: &mut Case) {
             let longer = format!("{all}  {fact}");
             if count_of_flaps(&longer) <= columns { longer } else { all }
         });
-        case.add(vec![line_saying(&facts.unwrap_or_default(), columns, Side::Left, Look::USUAL)]);
+        case.add(vec![line_saying(&facts.unwrap_or_default(), columns, Side::Left, look)]);
     }
     let [highest, lowest] = [temps.most, temps.least].map(|celsius| units.temp(celsius));
     let widest = count_of_flaps(&highest).max(count_of_flaps(&lowest)) + 1;
@@ -450,7 +453,7 @@ fn graph(face: &Face, case: &mut Case) {
             up if up < line_at[flap] && !face.report.is_dark(hour) => Bar::Likely,
             _ => Bar::Unlit,
         };
-        bar.paint(Look::USUAL)
+        bar.paint(look)
     };
     let line_with = |celsius: f32| lines - 1 - leaf_of(celsius).min(leaves - 1) / 2;
     let plot = (0..lines).map(|line| {
@@ -461,7 +464,7 @@ fn graph(face: &Face, case: &mut Case) {
             line if line == line_with(temps.least) => lowest.as_str(),
             _ => "",
         };
-        let name = line_saying(name, axis, Side::Left, Look::USUAL.quietly());
+        let name = line_saying(name, axis, Side::Left, look.quietly());
         name.into_iter().chain((0..across).map(flap)).collect()
     });
     let plot = plot.collect();
@@ -474,9 +477,9 @@ fn graph(face: &Face, case: &mut Case) {
         let wide = step.min(across - flap);
         let name = names[hour_at(flap)].as_str();
         let name = if count_of_flaps(name) <= wide { name } else { "" };
-        line_saying(name, wide, Side::Left, Look::USUAL.quietly())
+        line_saying(name, wide, Side::Left, look.quietly())
     });
-    let below = blank(axis, DARK).into_iter().chain(below).collect();
+    let below = blank(axis, look.ground).into_iter().chain(below).collect();
     case.add(vec![below]);
 
     let wide = case.grid.flap.wide();

@@ -1,4 +1,5 @@
-use super::face::{Bar, Face, Line, Look, Side, blank, count_of_flaps, write};
+use super::colours::{Bar, Look};
+use super::face::{Face, Line, Side, blank, count_of_flaps, write};
 use super::grid::Stack;
 use crate::report::FactOnAWidget;
 use crate::ui::design::cells::{Cell, Fitted, fit, lines, most_by_rank, side_by_side};
@@ -306,7 +307,7 @@ impl<'a> Table<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::face::{LIGHT, words_on};
+    use super::super::face::words_on;
     use super::*;
 
     fn table(wide: usize, what_does_not_fit: WhatDoesNotFit) -> Table<'static> {
@@ -327,7 +328,7 @@ mod tests {
     }
 
     fn words(table: &Table) -> Vec<String> {
-        table.row(1, Look::USUAL).iter().map(|line| words_on(line)).collect()
+        table.row(1, Look::BLACK_FLAPS).iter().map(|line| words_on(line)).collect()
     }
 
     #[test]
@@ -362,7 +363,10 @@ mod tests {
             Column::of_words("", 1, vec![String::new()]).needed(),
             Column::of_words("High", 2, vec!["11°".to_owned()]),
         ];
-        assert_eq!(words_on(&Table::new(columns, 7, WhatDoesNotFit::IsLeftOut).row(0, Look::USUAL)[0]), "WED 11°");
+        assert_eq!(
+            words_on(&Table::new(columns, 7, WhatDoesNotFit::IsLeftOut).row(0, Look::BLACK_FLAPS)[0]),
+            "WED 11°"
+        );
     }
 
     #[test]
@@ -374,7 +378,7 @@ mod tests {
                 Column::of_words("", 2, words("2.7 cm")).or_in_short(words("2.7 cm")).needed(),
                 Column::of_words("High", 1, words("−7°")).needed(),
             ];
-            words_on(&Table::new(columns, wide, WhatDoesNotFit::IsLeftOut).row(0, Look::USUAL)[0])
+            words_on(&Table::new(columns, wide, WhatDoesNotFit::IsLeftOut).row(0, Look::BLACK_FLAPS)[0])
         };
         assert_eq!([14, 13, 12].map(table), ["WED 2.7 CM −7°", "WED 2.7CM −7°", "WED 2.7  −7°"]);
     }
@@ -395,7 +399,7 @@ mod tests {
             let time = Column::of_words("Time", 0, vec!["15:00 and later".to_owned()]);
             Table::new([time].into_iter().chain(facts).collect(), 14, WhatDoesNotFit::GoesBelow)
         };
-        let said = words_on(&table(["6°", "28", "1013", "44"]).row(0, Look::USUAL)[1]);
+        let said = words_on(&table(["6°", "28", "1013", "44"]).row(0, Look::BLACK_FLAPS)[1]);
         assert_eq!(said, " 6° 28 1013 44");
     }
 
@@ -411,7 +415,7 @@ mod tests {
                 WhatDoesNotFit::IsLeftOut,
             )
         };
-        let words = |wide| [0, 1].map(|row| words_on(&table(wide).row(row, Look::USUAL)[0]));
+        let words = |wide| [0, 1].map(|row| words_on(&table(wide).row(row, Look::BLACK_FLAPS)[0]));
         assert_eq!(words(12), ["NOW      10°", "15:00   −12°"]);
         assert_eq!(words(7), ["NOW 10°", "15 −12°"]);
         assert_eq!(words(6), ["NOW", "15"]);
@@ -428,8 +432,9 @@ mod tests {
 
     #[test]
     fn a_picked_row_is_light_from_end_to_end() {
-        let row = table(28, WhatDoesNotFit::GoesBelow).row(0, Look::PICKED);
-        let beside_the_bars = row[0].iter().flatten().filter(|face| face.top == LIGHT.bytes()).count();
+        let row = table(28, WhatDoesNotFit::GoesBelow).row(0, Look::WHITE_FLAPS);
+        let beside_the_bars =
+            row[0].iter().flatten().filter(|face| face.top == Look::WHITE_FLAPS.ground.bytes()).count();
         assert_eq!(beside_the_bars, 28 - 8);
     }
 }

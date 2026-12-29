@@ -1,8 +1,10 @@
 use super::board::{Board, FlapSize, Turning};
-use super::face::{DARK, Line, Look, QUIET, Side, bare, blank, lines_saying};
+use super::colours::{Colours, Look};
+use super::face::{Line, Side, bare, blank, lines_saying};
 use super::signs::Signs;
 use crate::ui::app::State;
 use crate::ui::design::{PixelsPerPoint, times_the_letters};
+use crate::ui::palette::Rgb;
 use crate::ui::parts::{family, style};
 use rune::tok::TextStyle;
 use rune::{Cx, El, el, text};
@@ -71,7 +73,7 @@ impl Grid {
             .size(columns.len() as f32 * self.flap.wide(), self.tall(lines.len()))
     }
 
-    pub fn painted(&self, words: &str, columns: Range<usize>, line: usize, side: Side) -> El {
+    pub fn painted(&self, words: &str, columns: Range<usize>, line: usize, side: Side, ink: Rgb) -> El {
         const SHARE_OF_THE_HEIGHT: f32 = 0.52;
         const BESIDE_THE_WORDS: f32 = 2.0;
         const SPACE_FOR_ROUNDING: f32 = 1.0;
@@ -88,21 +90,22 @@ impl Grid {
             Side::Right => free,
         };
         let x = self.left + columns.start as f32 * self.flap.wide() + BESIDE_THE_WORDS + before;
-        let words = text(words.to_owned()).font(print(size)).color(QUIET.into()).truncate();
+        let words = text(words.to_owned()).font(print(size)).color(ink.into()).truncate();
         el().absolute(x, self.tall(line)).size(wide, self.flap.tall()).child(words)
     }
 }
 
 pub struct Stack {
     pub grid: Grid,
+    pub colours: &'static Colours,
     top: f32,
     lines: Vec<Line>,
     over: Vec<El>,
 }
 
 impl Stack {
-    pub fn new(grid: Grid, top: f32) -> Stack {
-        Stack { grid, top, lines: Vec::new(), over: Vec::new() }
+    pub fn new(grid: Grid, colours: &'static Colours, top: f32) -> Stack {
+        Stack { grid, colours, top, lines: Vec::new(), over: Vec::new() }
     }
 
     pub fn next(&self) -> usize {
@@ -116,12 +119,12 @@ impl Stack {
     }
 
     pub fn blank_line(&mut self) {
-        self.lines([blank(self.grid.columns, DARK)]);
+        self.lines([blank(self.grid.columns, self.colours.usual.ground)]);
     }
 
     pub fn blank_lines_down_to(&mut self, y: f32) {
         let free = self.grid.lines_that_fit(y - self.top).saturating_sub(self.next());
-        self.lines(std::iter::repeat_n(blank(self.grid.columns, DARK), free));
+        self.lines(std::iter::repeat_n(blank(self.grid.columns, self.colours.usual.ground), free));
     }
 
     pub fn is_taller_than(&self, y: f32) -> bool {
@@ -159,13 +162,13 @@ impl Stack {
     }
 
     pub fn paint(&mut self, words: &str, columns: Range<usize>, line: usize, side: Side) {
-        self.over.push(self.grid.painted(words, columns, line, side));
+        self.over.push(self.grid.painted(words, columns, line, side, self.colours.words_on_the_frame));
     }
 
     pub fn print(self, board: &RefCell<Board>, signs: &RefCell<Signs>, below: f32, turning: Turning) -> El {
-        let Stack { grid, top, lines, over } = self;
+        let Stack { grid, colours, top, lines, over } = self;
         let tall = grid.tall(lines.len());
-        let flaps = board.borrow_mut().show(signs, &lines, grid.flap, turning);
+        let flaps = board.borrow_mut().show(signs, &lines, grid.flap, colours, turning);
         let page = el().absolute(0.0, top).size(grid.width, tall).child(flaps.absolute(grid.left, 0.0)).children(over);
         el().size(grid.width, top + tall + below).instant_changes().child(page)
     }

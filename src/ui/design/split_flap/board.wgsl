@@ -2,7 +2,6 @@ const PI: f32 = 3.14159265;
 const HALF_A_GAP: f32 = 0.5;
 const CORNER: f32 = 1.3;
 const HALF_A_HINGE: f32 = 0.33;
-const LIGHT_LEFT_ON_THE_HINGE: f32 = 0.38;
 
 fn bytes(stored: vec3<f32>) -> vec3<u32> {
     return vec3<u32>(round(rune_linear_to_srgb(stored) * 255.0));
@@ -63,7 +62,7 @@ fn plate(face: Face, at: vec2<f32>) -> vec3<f32> {
     let ground = select(lower, upper, at.y < half);
     let printed = mix(ground, face.ink, ink_of_the_sign(face.sign, at));
     let hinge = clamp(HALF_A_HINGE * u_rune.scale + 0.5 - away, 0.0, 1.0);
-    return printed * mix(1.0, LIGHT_LEFT_ON_THE_HINGE, hinge);
+    return printed * mix(1.0, rune_param(LIGHT_LEFT_ON_THE_HINGE), hinge);
 }
 
 fn inside_the_flap(at: vec2<f32>) -> f32 {
@@ -140,6 +139,10 @@ fn light_in_the_gap(ground: vec3<f32>) -> f32 {
 }
 
 fn seen(face: Face, at: vec2<f32>) -> vec4<f32> {
+    let light_left_in_a_gap = rune_param(LIGHT_LEFT_IN_A_GAP);
+    if (light_left_in_a_gap > 0.0) {
+        return vec4<f32>(plate(face, at) * mix(light_left_in_a_gap, 1.0, inside_the_flap(at)), 1.0);
+    }
     let ground = select(face.foot, face.top, at.y < rune_param(WIDTH_OF_A_FLAP));
     let covers = mix(light_in_the_gap(ground), 1.0, inside_the_flap(at));
     return vec4<f32>(plate(face, at), covers);
@@ -164,7 +167,7 @@ fn turning(faces: Pair, turn: Turn, at: vec2<f32>) -> vec4<f32> {
     let is_above = y < 0.0;
     let v = abs(y) / half;
     let is_front = up > 0.0;
-    let strength = select(1.0, 0.12, is_light(faces.before) && is_light(faces.after));
+    let strength = select(rune_param(SHADE_OF_A_TURNING_LEAF), 0.12, is_light(faces.before) && is_light(faces.after));
 
     var still: vec4<f32>;
     if (is_above) {
