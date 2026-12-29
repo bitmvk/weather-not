@@ -16,6 +16,8 @@ pub struct Inks {
     pub of_the_shared_pages: WholeColours,
 }
 
+const PALE_BLUE: Rgb = rgb(0xCCDDFF);
+
 pub const ON_WHITE: Inks = Inks {
     page: WHITE,
     words: BLACK,
@@ -26,9 +28,9 @@ pub const ON_WHITE: Inks = Inks {
     ground_of_a_picture: Some(BLUE),
     of_the_shared_pages: WholeColours {
         quiet_words: BLUE,
-        box_ground: CYAN,
+        box_ground: PALE_BLUE,
         edge: BLUE,
-        layer_that_is_on: CYAN,
+        layer_that_is_on: PALE_BLUE,
         ink_on_a_layer: BLACK,
         control_that_is_on: BLACK,
         track: WHITE,
@@ -98,5 +100,6 @@ mod tests {
         are_readable(&[BLACK, ON_WHITE.red], YELLOW);
         are_readable(&[BLACK], GREEN);
         are_readable(&[WHITE], ON_WHITE.red);
+        are_readable(&[BLACK, BLUE], PALE_BLUE);
     }
 }
