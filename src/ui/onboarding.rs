@@ -140,5 +140,5 @@ pub fn units(s: &State, t: &Theme) -> El {
                     .map(|set| t.chip(set.name(), s.units() == set.units(), move |s, _| s.use_the_set_of_units(set))),
             ),
         )
-        .child(t.note(&s.units().about()))
+        .child(t.note(&s.units().about_with_the_name_of_their_set()))
 }

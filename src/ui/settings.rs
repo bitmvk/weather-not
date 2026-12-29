@@ -7,9 +7,7 @@ use super::widget_page;
 use crate::appearance::LightOrDark;
 use crate::barry::Level;
 use crate::map_choice::{DrawnLike, Surface};
-use crate::units::{
-    Clock, SetOfUnits, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units,
-};
+use crate::units::{Clock, UnitOfDistance, UnitOfPressure, UnitOfRain, UnitOfTemperature, UnitOfWind, Units};
 use crate::weather::{Source, open_meteo};
 use rune::{Cx, El, col, row};
 
@@ -30,12 +28,10 @@ pub fn view(s: &State, cx: &Cx<State>) -> El {
 }
 
 fn rows_of_the_forecast(s: &State, t: &Theme) -> [El; 4] {
-    let units = s.units();
-    let set = SetOfUnits::ALL.into_iter().find(|set| set.units() == units).map_or("Your own", SetOfUnits::name);
     [
         t.link_and_about("Barry", &barry_in_a_few_words(s), |s, _| s.open(Page::Barry)),
         t.link_and_about("What is shown", "In the hours, the week and a day", |s, _| s.open(Page::PlacesForFacts)),
-        t.link_and_about("Units", &format!("{set}: {}", units.about()), |s, _| s.open(Page::Units)),
+        t.link_and_about("Units", &s.units().about_with_the_name_of_their_set(), |s, _| s.open(Page::Units)),
         t.link_and_about("Forecast source", s.settings.source.name(), |s, _| s.open(Page::Source)),
     ]
 }

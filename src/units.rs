@@ -283,6 +283,11 @@ impl Clock {
 }
 
 impl Units {
+    pub fn about_with_the_name_of_their_set(self) -> String {
+        let name = SetOfUnits::ALL.into_iter().find(|set| set.units() == self).map_or("Your own", SetOfUnits::name);
+        format!("{name}: {}", self.about())
+    }
+
     pub fn about(self) -> String {
         format!("{}, {}, {}", self.temperature.name(), self.wind.name(), self.rain.name())
     }
@@ -511,6 +516,14 @@ mod tests {
     fn a_set_says_what_it_said_before_units_were_chosen_one_by_one() {
         let about = SetOfUnits::ALL.map(|set| set.units().about());
         assert_eq!(about, ["°C, km/h, mm", "°C, mph, mm", "°F, mph, inches"]);
+    }
+
+    #[test]
+    fn units_of_no_set_are_called_your_own() {
+        let of_a_sailor = Units { wind: UnitOfWind::Knots, ..SetOfUnits::Metric.units() };
+        assert_eq!(of_a_sailor.about_with_the_name_of_their_set(), "Your own: °C, knots, mm");
+        let british = SetOfUnits::British.units();
+        assert_eq!(british.about_with_the_name_of_their_set(), "British: °C, mph, mm");
     }
 
     #[test]
