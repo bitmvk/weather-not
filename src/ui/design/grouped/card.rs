@@ -82,7 +82,7 @@ fn sky_and_fall(look: &Look, report: &Report, hour: &Hour) -> El {
                 .grow(1.0)
                 .min_w(0.0)
                 .children(name_beside)
-                .children(hour.margin.map(|margin| small(report.units.margin(margin)))),
+                .children(report.likely_range_of(hour).map(|fact| small(fact.in_words()))),
         )
         .child(col().items_end().child(big(first)).child(small(second)));
     col().w_full().children(name_above).child(sky_beside_the_fall)

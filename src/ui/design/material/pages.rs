@@ -483,7 +483,7 @@ pub fn day(s: &State, cx: &Cx<State>, report: &Report, index: usize) -> El {
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let look = Look::new(s, cx, &s.weather_under_the_ad_break().sky());
+    let look = Look::new(s, cx, &s.weather_in_sight().sky());
     let (roles, letters, bottom) =
         (look.roles, look.grouped.letters_no_larger_than(LARGEST_LETTERS_IN_A_BAR), cx.safe_area()[2]);
     let is_on_the_map = s.pages.last() == Some(&Page::Map);

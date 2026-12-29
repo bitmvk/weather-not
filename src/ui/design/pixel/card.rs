@@ -162,14 +162,13 @@ fn sky_and_fall(look: Look, report: &Report, hour: &Hour, ink: Rgb) -> El {
         Some(chance) => (chance, format!("{} {what}", fall.amount_with_unit)),
         None => (fall.amount_with_unit, what.to_owned()),
     };
-    let margin = hour.margin.map(|margin| format!("temp {}", report.units.margin_in_words(margin)));
     row()
         .w_full()
         .h(38.0)
         .gap(5.0)
         .items_center()
         .child(Sprite::of(hour.sky, report.is_dark(hour)).draw(look.raster, ink))
-        .child(two_rows(hour.sky.name().to_owned(), margin))
+        .child(two_rows(hour.sky.name().to_owned(), report.likely_range_of(hour).map(|fact| fact.in_words())))
         .child(el().grow(1.0))
         .child(two_rows(big, Some(small)).items_end())
 }

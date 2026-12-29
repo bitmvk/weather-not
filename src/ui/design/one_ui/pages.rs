@@ -492,7 +492,7 @@ fn days_to_step_between(look: Look, report: &Report, shown: usize, bottom: f32) 
 }
 
 pub fn bar(s: &State, cx: &Cx<State>) -> El {
-    let look = Look::new(s, cx, &s.weather_under_the_ad_break().sky());
+    let look = Look::new(s, cx, &s.weather_in_sight().sky());
     let (bottom, ink) = (cx.safe_area()[2], look.colours.ink);
     let picture =
         |icon: Icon| el().size(LEAST_FOR_A_FINGER, LEAST_FOR_A_FINGER).press_scale(0.9).child(icon.draw(26.0, ink));

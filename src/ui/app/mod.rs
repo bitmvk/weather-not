@@ -200,10 +200,6 @@ impl State {
         WeatherInSight::over(self.place(), forecast.map(Rc::as_ref), self.now)
     }
 
-    pub fn weather_under_the_ad_break(&self) -> WeatherInSight<'_> {
-        WeatherInSight::over(self.place(), self.forecast().map(Rc::as_ref), self.now)
-    }
-
     fn what_the_news_is_made_from(&self) -> WhatTheNewsIsMadeFrom {
         let forecast = self.place().zip(self.forecast()).map(|(place, f)| (place.key(), f.source, f.fetched));
         WhatTheNewsIsMadeFrom {

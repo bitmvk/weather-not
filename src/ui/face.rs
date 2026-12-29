@@ -91,7 +91,7 @@ impl<'a> Face<'a> {
             Part {
                 label: format!("{name}, {}{facts}", self.report.units.temp(hour.temp)),
                 name,
-                sky: self.report.sky_measured_now_if_it_is_the_first(hour),
+                sky: hour.sky,
                 is_dark: self.report.is_dark(hour),
                 chance: hour.chance,
                 high: hour.temp,

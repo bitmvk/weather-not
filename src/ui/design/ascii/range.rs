@@ -1,7 +1,7 @@
 use super::block::{Block, SignAt};
 use super::paper::{Column, Inks, Row};
 use crate::interpolation::{curve_past_hours, value_on_a_curve};
-use crate::ui::design::chart::RuleOfTheScale;
+use crate::ui::design::chart::Scale;
 use crate::units::Celsius;
 use crate::weather::Hour;
 
@@ -27,7 +27,7 @@ pub struct Range {
 impl Range {
     pub fn new(hours: &[(Row, &Hour)], rows_of_an_hour: usize, [from, to]: [Column; 2], finer: usize) -> Range {
         let margin = |hour: &Hour| hour.margin.unwrap_or(0.0);
-        let scale = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(hours.iter().map(|(_, hour)| *hour));
+        let scale = Scale::of_the_hours(hours.iter().map(|(_, hour)| *hour));
         let curve_of = |value: &dyn Fn(&Hour) -> f32| {
             let points: Vec<_> = hours.iter().map(|(row, hour)| [*row as f32, value(hour)]).collect();
             curve_past_hours(&points, rows_of_an_hour as f32)

@@ -3,7 +3,7 @@ use super::{ARROW_OR_DROP, LEAST_FOR_A_FINGER, Look, Pair, Sizes};
 use crate::report::{self, Report};
 use crate::shown::Fact;
 use crate::ui::app::State;
-use crate::ui::design::chart::{RuleOfTheScale, Scale, likely_range};
+use crate::ui::design::chart::{Scale, likely_range};
 use crate::ui::design::floating_card::{self, Line, room_for_a_card};
 use crate::ui::design::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
 use crate::ui::design::slide::{RoomForABubble, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
@@ -151,7 +151,7 @@ impl Columns {
         let line_starts = look.padding + icon + GAP + time + GAP;
         let words_end = end - room_at_the_end;
         let line_ends = words_end - temperature - GAP;
-        let scale = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(hours);
+        let scale = Scale::of_the_hours(hours);
         if line_ends - line_starts >= NARROWEST_LINE {
             let words = Words::BesideTheLine { under_the_time, at_the_end };
             Columns { look, words, words_end, line: [line_starts, line_ends], scale }

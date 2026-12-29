@@ -7,7 +7,7 @@ use crate::report::{Report, SunEvent};
 use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::chart::{
-    RuleOfTheScale, Scale, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve,
+    Scale, likely_range, line_coloured_by_heat, mesh_as_a_fill_leaves_notches_in_a_tall_curve,
 };
 use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
 use crate::ui::design::slide::{
@@ -52,7 +52,7 @@ pub fn view(s: &State, report: &Report, hours: &[Hour], name: &str, mood: Mood, 
             below,
         ),
         has_likely_range: hours.iter().any(|h| h.margin.is_some()),
-        scale: SCALE.of_the_hours(hours),
+        scale: Scale::of_the_hours_and_how_they_feel(hours),
         columns,
     };
     hours.draw(name)
@@ -70,7 +70,6 @@ struct Hours<'a> {
     scale: Scale,
 }
 
-const SCALE: RuleOfTheScale = RuleOfTheScale { least_degrees: 1.0, is_centred: false, takes_in_the_feeling: true };
 const END_OF_THE_TEMPERATURE: f32 = 100.0;
 const SIDE: f32 = 22.0;
 const NUMBERS_BESIDE_THE_LINE: NumbersBesideTheLine = NumbersBesideTheLine {

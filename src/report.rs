@@ -98,6 +98,10 @@ impl FactOfAnHour {
     pub fn value_with_unit(&self) -> String {
         with_its_unit(&self.value, self.unit)
     }
+
+    pub fn in_words(&self) -> String {
+        format!("{} {}", self.name, self.value_with_unit())
+    }
 }
 
 fn with_its_unit(value: &str, unit: &str) -> String {
@@ -227,9 +231,10 @@ impl<'a> Report<'a> {
 
     pub fn sky_and_fall_of(&self, hour: &Hour) -> [String; 2] {
         let fall = self.fall_in(hour);
-        let margin = hour.margin.map_or(String::new(), |margin| format!(", {}", self.units.margin(margin)));
+        let likely = self.likely_range_of(hour);
+        let likely = likely.map_or(String::new(), |fact| format!(", {} {}", fact.name_in_short, fact.value));
         let chance = fall.chance.as_ref().map_or(String::new(), |chance| format!(", {chance} chance"));
-        [format!("{}{margin}", hour.sky.name()), format!("{} of {}{chance}", fall.amount_with_unit, fall.name())]
+        [format!("{}{likely}", hour.sky.name()), format!("{} of {}{chance}", fall.amount_with_unit, fall.name())]
     }
 
     pub fn wind(&self, speed: KilometresPerHour, from: DegreesFromNorth) -> String {
@@ -265,10 +270,6 @@ impl<'a> Report<'a> {
     pub fn is_now(&self, hour: &Hour) -> bool {
         let first_that_has_not_ended = self.ahead.iter().find(|ahead| ahead.time + HOUR > self.time);
         first_that_has_not_ended.is_some_and(|first| first.time == hour.time)
-    }
-
-    pub fn sky_measured_now_if_it_is_the_first(&self, hour: &Hour) -> Sky {
-        if hour.time == self.ahead[0].time { self.now.sky } else { hour.sky }
     }
 
     pub fn name_of(&self, hour: &Hour) -> String {
@@ -501,9 +502,12 @@ impl<'a> Report<'a> {
         (name, (fallen >= LEAST_TO_COUNT).then_some(fall.amount_with_unit))
     }
 
-    pub fn likely_from_and_to(&self, hour: &Hour) -> Option<[String; 2]> {
-        let margin = hour.margin?;
-        Some([hour.temp - margin, hour.temp + margin].map(|celsius| self.units.temp(celsius)))
+    pub fn likely_range_of(&self, hour: &Hour) -> Option<FactOfAnHour> {
+        self.fact_of_an_hour(Fact::LikelyRange, hour)
+    }
+
+    pub fn facts_and_likely_range_of(&self, hour: &Hour) -> impl Iterator<Item = FactOfAnHour> {
+        self.facts_of(hour).into_iter().chain(self.likely_range_of(hour))
     }
 
     pub fn details_read_aloud(&self, hour: &Hour) -> String {
@@ -514,8 +518,8 @@ impl<'a> Report<'a> {
         let is_said_already = |fact: &&Fact| matches!(fact, Fact::FeelsLike | Fact::Wind);
         let known = PlaceForFacts::AnOpenHour.facts_from_the_most_usual_on().iter();
         let known = known.filter(|fact| !is_said_already(fact)).filter_map(|&fact| self.fact_of_an_hour(fact, hour));
-        let facts = known.map(|fact| format!("{} {}", fact.name, fact.value_with_unit()));
-        let likely = self.likely_from_and_to(hour).map(|[least, most]| format!("Likely {least} to {most}"));
+        let facts = known.map(|fact| fact.in_words());
+        let likely = self.likely_range_of(hour).map(|fact| fact.in_words());
         let all = [self.label_of(hour), sky, wind].into_iter().chain(facts).chain(likely);
         all.map(|words| format!("{words}.")).collect::<Vec<_>>().join(" ")
     }
@@ -700,12 +704,8 @@ fn names_in_an_open_hour(fact: Fact, units: Units) -> Option<[&'static str; 2]> 
         Fact::Visibility => ["Visibility", "sight"],
         Fact::Wind => ["Wind", "wind"],
         Fact::FeelsLike => ["Feels like", "feels"],
-        Fact::ChanceOfRain
-        | Fact::AmountOfRain
-        | Fact::LikelyRange
-        | Fact::AirQuality
-        | Fact::Daylight
-        | Fact::Moon => return None,
+        Fact::LikelyRange => ["Likely", "likely"],
+        Fact::ChanceOfRain | Fact::AmountOfRain | Fact::AirQuality | Fact::Daylight | Fact::Moon => return None,
     })
 }
 
@@ -1078,7 +1078,9 @@ mod tests {
             with_a_report(hour_with_every_fact(), shown, |report| report.details_read_aloud(&report.ahead[1]))
         });
         assert_eq!(usual, nothing);
-        for words in ["Gusts 32 km/h", "Humidity 85%", "UV 2", "Cloud 90%", "Pressure 998 hPa", "Visibility 6 km"] {
+        for words in
+            ["Gusts 32 km/h", "Humidity 85%", "UV 2", "Cloud 90%", "Pressure 998 hPa", "Visibility 6 km", "Likely ±1°"]
+        {
             assert!(usual.contains(words), "{words} is not in {usual}");
         }
         assert_eq!(usual.matches("Wind").count(), 1, "{usual}");

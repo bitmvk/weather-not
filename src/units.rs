@@ -298,19 +298,11 @@ impl Units {
     }
 
     pub fn margin(self, celsius: Celsius) -> String {
-        format!("±{}", self.degrees_of_a_margin(celsius))
-    }
-
-    pub fn margin_in_words(self, celsius: Celsius) -> String {
-        format!("within {}", self.degrees_of_a_margin(celsius))
-    }
-
-    fn degrees_of_a_margin(self, celsius: Celsius) -> String {
         let value = match self.temperature {
             UnitOfTemperature::Fahrenheit => celsius * FAHRENHEIT_PER_CELSIUS,
             UnitOfTemperature::Celsius => celsius,
         };
-        format!("{}°", value.round().max(LEAST_MARGIN_AFTER_ROUNDING))
+        format!("±{}°", value.round().max(LEAST_MARGIN_AFTER_ROUNDING))
     }
 
     pub fn wind_unit(self) -> &'static str {

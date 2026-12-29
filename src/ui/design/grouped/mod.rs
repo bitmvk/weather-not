@@ -133,9 +133,8 @@ impl Look {
     pub fn rain_soon(&self, soon: &NextTwoHours) -> El {
         const TALLEST: f32 = 44.0;
         const LEAST: f32 = 4.0;
-        const POURS_FROM: f32 = 2.5;
         let amounts = &soon.millimetres_per_hour_by_quarter;
-        let most = amounts.iter().copied().fold(POURS_FROM, f32::max);
+        let most = soon.rate_that_fills_the_height();
         let bars = amounts.iter().map(|amount| {
             let tall = (amount / most * TALLEST).max(LEAST);
             let color = if *amount > 0.0 { self.accent } else { self.track };

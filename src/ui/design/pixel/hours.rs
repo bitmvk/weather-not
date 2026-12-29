@@ -8,7 +8,7 @@ use crate::interpolation::{curve_past_hours, lerp, value_on_a_curve};
 use crate::report::Report;
 use crate::shown::Fact;
 use crate::ui::app::State;
-use crate::ui::design::chart::RuleOfTheScale;
+use crate::ui::design::chart::Scale;
 use crate::ui::design::rows_of_hours::{AtTheRight, ColumnsBesideTheLine, NumbersBesideTheLine};
 use crate::ui::design::sight::Sight;
 use crate::ui::design::slide::{Grip, PlaceOfAnHour, Screen, layer_that_stays_when_empty_so_nothing_after_it_moves};
@@ -206,7 +206,7 @@ impl Hours {
             let facts_below = (!columns.below.is_empty()).then(|| columns.facts_below(i, "  "));
             rows.push(Row::new(report, hour, facts_below, top));
         }
-        let scale = RuleOfTheScale::FROM_THE_COLDEST.of_the_hours(hours);
+        let scale = Scale::of_the_hours(hours);
         let [from, to] = columns.line.map(|points| points / look.raster.dot);
         let dots_per_degree = (to - from) / scale.degrees;
         let x = |hour: &Hour| scale.x(hour.temp, [from, to]);

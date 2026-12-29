@@ -124,14 +124,14 @@ mod tests {
     }
 
     #[test]
-    fn barry_names_the_high_and_low_that_are_on_the_screen() {
+    fn barry_and_the_hours_start_with_what_is_measured_now() {
         use crate::report::Report;
         use crate::shown::Shown;
-        use crate::weather::{HOUR, Hour, Source};
+        use crate::weather::{HOUR, Hour, Sky, Source};
         let forecast_says_it_is_hottest_now = |i: i64| if i == 0 { 30.0 } else { 12.0 + (i % 5) as f32 };
         let hours =
             (0..48).map(|i| Hour { time: i * HOUR, temp: forecast_says_it_is_hottest_now(i), ..Hour::default() });
-        let measured = Hour { time: 0, temp: 9.0, ..Hour::default() };
+        let measured = Hour { time: 0, temp: 9.0, sky: Sky::Fog, ..Hour::default() };
         let forecast = Forecast {
             source: Source::OpenMeteo,
             fetched: 0,
@@ -149,6 +149,7 @@ mod tests {
         let Briefing { now, .. } = Briefing::new(&forecast, &glasgow, units, time);
         assert_eq!([now.high, now.low], [report.high, report.low].map(|celsius| units.temp(celsius)));
         assert_eq!([report.high, report.low], [16.0, 9.0]);
+        assert_eq!([0, 1].map(|i| report.ahead[i].sky), [Sky::Fog, Hour::default().sky]);
     }
 
     #[test]

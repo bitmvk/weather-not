@@ -79,7 +79,7 @@ fn fall_and_sky(report: &Report, hour: &Hour, fall: Fall) -> El {
     let sky = col()
         .items_end()
         .child(quiet(hour.sky.name(), 11.0))
-        .children(hour.margin.map(|margin| quiet(report.units.margin(margin), 11.0)));
+        .children(report.likely_range_of(hour).map(|fact| quiet(fact.in_words(), 11.0)));
     row().w_full().items_center().gap(6.0).child(print(big, 30.0, 700.0, WHITE)).child(small.grow(1.0)).child(sky)
 }
 

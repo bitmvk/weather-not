@@ -35,9 +35,8 @@ pub fn hours(face: &Face) -> El {
         let scene = Scene::most_noteworthy(hour, std::slice::from_ref(hour), sun.is_dark());
         Look::of(hour, scene, sun).mood.light_and_ground_under_the_hours(sun)
     };
-    let as_forecast = report.forecast.next_24_hours(report.time);
     let least_width = face.width_of_an_hour_with_the_chosen_fact(LEAST_WIDTH_OF_A_COLUMN, width_of_a_fact);
-    ribbon(face, face.hours(), least_width, as_forecast.iter().map(light).collect())
+    ribbon(face, face.hours(), least_width, report.ahead.iter().map(light).collect())
 }
 
 struct Ribbon<'a> {

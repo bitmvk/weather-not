@@ -35,7 +35,7 @@ pub const DESIGN: Design = Design {
 const SCALE_OF_CORNERS: &[f32] = &[0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 28.0, 32.0, 48.0];
 
 fn theme(s: &State) -> Theme {
-    let roles = Roles::of(&s.appearance_on_screen(), &s.weather_under_the_ad_break().sky());
+    let roles = Roles::of(&s.appearance_on_screen(), &s.weather_in_sight().sky());
     Theme {
         page: roles.page,
         bar_and_cities: roles.sheet,

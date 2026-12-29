@@ -11,7 +11,7 @@ use crate::report::Report;
 use crate::shown::Fact;
 use crate::ui::app::State;
 use crate::ui::design::button_that_closes_the_details_and_reads_them_aloud;
-use crate::ui::design::chart::RuleOfTheScale;
+use crate::ui::design::chart::Scale;
 use crate::ui::design::slide::{self, Grip, PlaceOfAnHour, RoomForABubble, Screen};
 use crate::ui::tide::Side;
 use crate::units::{Celsius, Extent};
@@ -83,7 +83,7 @@ fn hour_alone(name: &str) -> String {
 }
 
 fn temperatures_of(hours: &[Hour]) -> Extent {
-    RuleOfTheScale::CENTRED.of_the_hours(hours).shown
+    Scale::of_the_hours(hours).shown
 }
 
 pub fn flap_of(celsius: Celsius, all: Extent, count: usize) -> usize {
@@ -112,16 +112,8 @@ impl NameAndValue {
 }
 
 fn facts_of(report: &Report, hour: &Hour) -> Vec<NameAndValue> {
-    let likely = report.likely_from_and_to(hour).map(|[least, most]| {
-        let is_below_zero = !least.starts_with(|sign: char| sign.is_ascii_digit());
-        let margin = report.units.margin(hour.margin.unwrap_or(0.0));
-        let value = if is_below_zero { margin } else { format!("{}\u{2013}{most}", least.trim_end_matches('°')) };
-        NameAndValue { name: "Likely", name_in_short: "Range", value }
-    });
-    let facts = report.facts_of(hour).into_iter();
-    let facts =
-        facts.map(|fact| NameAndValue { name: fact.name, name_in_short: fact.name_in_short, value: fact.value });
-    facts.chain(likely).collect()
+    let facts = report.facts_and_likely_range_of(hour);
+    facts.map(|fact| NameAndValue { name: fact.name, name_in_short: fact.name_in_short, value: fact.value }).collect()
 }
 
 fn details_of(report: &Report, hour: &Hour, columns: usize) -> Vec<Line> {

@@ -83,16 +83,17 @@ pub struct Conditions {
 impl Conditions {
     pub fn over(place: &Place, forecast: &Forecast, time: UnixSeconds) -> Conditions {
         let now = forecast.at(time);
-        let ahead = with_the_temperature_measured_now(&now, forecast.next_24_hours(time));
+        let expected = forecast.next_24_hours(time);
         let sun = place.sun_at(time);
-        let scene = Scene::most_noteworthy(&now, &ahead, sun.is_dark());
+        let scene = Scene::most_noteworthy(&now, expected, sun.is_dark());
+        let ahead = starting_with_what_is_measured_now(&now, expected);
         Conditions { time, temperatures_ahead: temperatures(&ahead), now, ahead, sun, scene }
     }
 }
 
-fn with_the_temperature_measured_now(now: &Hour, next_24_hours: &[Hour]) -> Vec<Hour> {
+fn starting_with_what_is_measured_now(now: &Hour, next_24_hours: &[Hour]) -> Vec<Hour> {
     let mut ahead = next_24_hours.to_vec();
-    (ahead[0].temp, ahead[0].feels) = (now.temp, now.feels);
+    (ahead[0].temp, ahead[0].feels, ahead[0].sky) = (now.temp, now.feels, now.sky);
     ahead
 }
 

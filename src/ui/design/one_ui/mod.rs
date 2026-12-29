@@ -38,7 +38,7 @@ pub struct Own {
 const CORNER_OF_A_BUTTON: f32 = 18.0;
 
 fn theme(s: &State) -> Theme {
-    let colours = Colours::of(&s.appearance_on_screen(), &s.weather_under_the_ad_break().sky());
+    let colours = Colours::of(&s.appearance_on_screen(), &s.weather_in_sight().sky());
     Theme {
         page: colours.page,
         bar_and_cities: colours.page,

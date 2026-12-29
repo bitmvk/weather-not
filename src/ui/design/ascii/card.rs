@@ -39,7 +39,7 @@ fn facts(report: &Report, hour: &Hour, wide: usize) -> Vec<Fact> {
         });
         std::iter::once((sky.to_owned(), String::new())).chain(amount).collect()
     };
-    let facts = report.facts_of(hour).into_iter().flat_map(|fact| {
+    let facts = report.facts_and_likely_range_of(hour).flat_map(|fact| {
         let whole = (fact.name.to_owned(), fact.value_with_unit());
         let in_short = (starting_with_a_capital(fact.name_in_short), fact.value);
         match (fits(&whole), fits(&in_short)) {
@@ -48,11 +48,7 @@ fn facts(report: &Report, hour: &Hour, wide: usize) -> Vec<Fact> {
             (false, false) => vec![(whole.0, String::new()), (String::new(), whole.1)],
         }
     });
-    let likely = report.likely_from_and_to(hour).map(|[least, most]| {
-        let whole = ("Likely".to_owned(), format!("{least} to {most}"));
-        if fits(&whole) { whole } else { ("Likely".to_owned(), report.units.margin(hour.margin.unwrap_or(0.0))) }
-    });
-    falls.into_iter().chain(facts).chain(likely).collect()
+    falls.into_iter().chain(facts).collect()
 }
 
 fn between_the_borders([from, to]: [Column; 2]) -> [Column; 2] {

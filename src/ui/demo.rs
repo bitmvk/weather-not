@@ -10,7 +10,9 @@ use crate::shown::{Fact, FactsToShow, PlaceForFacts, Shown};
 use crate::store::Settings;
 use crate::ui::palette::rgb;
 use crate::units::{Clock, SetOfUnits, UnitOfPressure, UnitOfWind, UnitsChosenOneByOne};
-use crate::weather::{Air, Alert, DAY, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source};
+use crate::weather::{
+    Air, Alert, DAY, FORECAST_GETS_STALE_AFTER, Forecast, HOUR, Hour, RainByQuarterHour, Sky, Source,
+};
 use std::f32::consts::PI;
 use std::sync::LazyLock;
 
@@ -177,9 +179,7 @@ macro_rules! scenes_of_a_design {
             "-where" => |s| s.step = Some(Step::Place),
             "-week" => |s| spring_week_with_some_of_everything(s, 2),
             "-break" => |s| {
-                rain(s, 2);
-                s.forget();
-                s.hide_a_stale_forecast_behind_an_ad_break();
+                an_ad_break_over_old_rain(s);
             },
             "-map" => |s| {
                 rain(s, 2);
@@ -407,9 +407,7 @@ const SCENES_OF_EVERY_DESIGN: &[Scene] = of_every_design! {
         s.forget();
     },
     "break" => |s| {
-        rain(s, 2);
-        s.forget();
-        s.hide_a_stale_forecast_behind_an_ad_break();
+        an_ad_break_over_old_rain(s);
     },
 };
 
@@ -521,6 +519,13 @@ fn in_a_design(s: &mut State, design_id: &str, is_dark: bool, set: fn(&mut State
 fn clear_with_colors_from(s: &mut State, wallpaper: u32) {
     s.appearance_of_the_phone.palettes = Palettes::sample(rgb(wallpaper));
     one_sky_all_day(s, (Sky::Clear, 13), 18.0);
+}
+
+fn an_ad_break_over_old_rain(s: &mut State) {
+    rain(s, 2);
+    s.now += FORECAST_GETS_STALE_AFTER;
+    s.hide_a_stale_forecast_behind_an_ad_break();
+    assert!(s.ad.is_some() && s.forecast().is_some(), "the old rain waits behind the ad");
 }
 
 fn rain_in_clean_words(s: &mut State) {

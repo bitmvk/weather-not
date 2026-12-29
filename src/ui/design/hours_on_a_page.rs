@@ -1,4 +1,4 @@
-use super::chart::{RuleOfTheScale, Scale};
+use super::chart::Scale;
 use super::floating_card::{self, FROM_THE_ROW, Line, room_for_a_card};
 use super::grouped::{LEAST_FOR_A_FINGER, Letters, Size};
 use super::rows_of_hours::{FactInALine, Rows, two_in_a_line_where_they_fit};
@@ -333,7 +333,7 @@ impl Columns {
             },
             end_of_the_temperature,
             end_of_the_feeling,
-            scale: RuleOfTheScale::CENTRED.of_the_hours(hours),
+            scale: Scale::of_the_hours(hours),
         }
     }
 
@@ -527,17 +527,11 @@ impl WordsOfACard {
             None => (sky.to_owned(), amount),
         };
         let fall = amount_below_the_title.map(|amount| (starting_with_a_capital(report.fall_in(hour).name()), amount));
-        let facts = report.facts_of(hour).into_iter().map(|fact| {
+        let facts = report.facts_and_likely_range_of(hour).map(|fact| {
             let (name, value) = (fact.name.to_owned(), fact.value_with_unit());
             if self.fit_in_a_line(&name, &value, wide) { (name, value) } else { (name, fact.value) }
         });
-        let likely = report.likely_from_and_to(hour).map(|[least, most]| {
-            let from_and_to = format!("{least} to {most}");
-            let is_short = self.fit_in_a_line("Likely", &from_and_to, wide);
-            let value = if is_short { from_and_to } else { report.units.margin(hour.margin.unwrap_or(0.0)) };
-            ("Likely".to_owned(), value)
-        });
-        TitleAndFacts { title, facts: fall.into_iter().chain(facts).chain(likely).collect() }
+        TitleAndFacts { title, facts: fall.into_iter().chain(facts).collect() }
     }
 
     fn view(&self, [ink, quiet]: [Rgb; 2], report: &Report, hour: &Hour, wide: f32) -> El {
