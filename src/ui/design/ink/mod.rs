@@ -11,7 +11,7 @@ use super::Design;
 use crate::ui::app::State;
 use crate::ui::parts::{Icon, family};
 use crate::ui::theme::{AS_DESIGNED, Button, ChoicesInARow, Roundness, Theme, Titles, WholeColours};
-use look::{CALM_BRUSH, INK, PAPER, QUIET_ON_INK};
+use look::{CALM_BRUSH, Colours};
 use pages::Scenery;
 
 pub const DESIGN: Design = Design {
@@ -39,16 +39,16 @@ pub struct Own {
     day: Scenery,
 }
 
-fn theme(_: &State) -> Theme {
+fn theme(s: &State) -> Theme {
     const LETTERS_AND_WEIGHT_OF_A_TITLE: (f32, f32) = (30.0, 400.0);
-    let track = INK.mix(PAPER, 0.16);
+    let Colours { page, brushed, quiet, ground_of_a_box, .. } = Colours::on_screen(s);
     Theme {
-        page: INK,
-        bar_and_cities: INK,
-        panel_over_the_map: INK,
-        ink: PAPER,
-        picked: PAPER,
-        ink_on_picked: INK,
+        page,
+        bar_and_cities: page,
+        panel_over_the_map: page,
+        ink: brushed,
+        picked: brushed,
+        ink_on_picked: page,
         font: family::BOOK,
         titles: Titles {
             font: family::POSTER,
@@ -70,13 +70,13 @@ fn theme(_: &State) -> Theme {
         navigation_bar_on_every_main_page: None,
         brush: Some(CALM_BRUSH),
         colours_instead_of_shades: Some(WholeColours {
-            quiet_words: QUIET_ON_INK,
-            box_ground: track,
-            edge: QUIET_ON_INK,
-            layer_that_is_on: track,
-            ink_on_a_layer: PAPER,
-            control_that_is_on: PAPER,
-            track,
+            quiet_words: quiet,
+            box_ground: ground_of_a_box,
+            edge: quiet,
+            layer_that_is_on: ground_of_a_box,
+            ink_on_a_layer: brushed,
+            control_that_is_on: brushed,
+            track: ground_of_a_box,
         }),
     }
 }

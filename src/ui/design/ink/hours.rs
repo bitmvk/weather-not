@@ -1,5 +1,5 @@
 use super::chart::{Chart, Row, Turn};
-use super::look::{BODY, BRUSH_NEAR_WORDS, CALM_BRUSH, INK, Look, MARGIN, PAPER, QUIET_ON_INK};
+use super::look::{BODY, BRUSH_NEAR_WORDS, CALM_BRUSH, Colours, Look, MARGIN};
 use crate::report::Report;
 use crate::ui::app::State;
 use crate::ui::design::grouped::Size;
@@ -21,10 +21,11 @@ const PAPER_OF_THE_HOURS: &str = "hours";
 
 pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<Chart, Pixels>) -> El {
     const DOT: f32 = 22.0;
+    let Colours { page, quiet, paper, ink, .. } = look.colours;
     let is_dark = |hour: &&Hour| report.is_between_sunset_and_sunrise(hour.time);
     let starts_of_dark_hours: Vec<_> = hours.hours.iter().filter(is_dark).map(|hour| hour.time).collect();
     let starts_in_the_dark = |hour: &Hour| starts_of_dark_hours.contains(&hour.time);
-    let ink_of_the_words = |hour: &Hour| if starts_in_the_dark(hour) { PAPER } else { INK };
+    let ink_of_the_words = |hour: &Hour| if starts_in_the_dark(hour) { paper } else { ink };
     let one_ink = |ink: Rgb| InksOfARow { ink, quiet: ink, rain: ink, wind: ink };
     let temperature = Print::new(look.poster, TEMPERATURE);
     let look_of_the_hours = hours_on_a_page::Look {
@@ -37,25 +38,25 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         small: book(look, 500.0),
         rain: book(look, 600.0),
         head: Print::new(look.caption, HEAD),
-        inks_of_the_heads: one_ink(QUIET_ON_INK),
+        inks_of_the_heads: one_ink(quiet),
         inks: &|hour| one_ink(ink_of_the_words(hour)),
         above_the_rows: look.caption.height(HEAD) + 6.0,
         below_the_rows: 10.0,
         glide: Curve::Spring(Spring::new(0.24, 0.0)),
         picked: &|[wide, tall]| {
-            let line = Surface::default().with_an_edge(LINE_OF_A_FRAME, INK);
+            let line = Surface::default().with_an_edge(LINE_OF_A_FRAME, ink);
             let frame = CALM_BRUSH.paint(el().w_full().h_full(), "picked hour", line);
             el().size(wide, tall).px(MARGIN).child(frame)
         },
-        dot: CALM_BRUSH.ring(el(), PAPER.into(), INK.into()),
+        dot: CALM_BRUSH.ring(el(), paper.into(), ink.into()),
         size_of_the_dot: DOT,
         card: CardOfAnHour {
             look: BRUSH_NEAR_WORDS.paint(
                 el(),
                 "card of an hour",
-                Surface::filled(PAPER).with_an_edge(LINE_OF_A_FRAME, INK),
+                Surface::filled(paper).with_an_edge(LINE_OF_A_FRAME, ink),
             ),
-            inks: [INK, INK],
+            inks: [ink, ink],
             words: WordsOfACard {
                 title: Print::new(look.poster, TITLE_OF_A_CARD),
                 name: book(look, 500.0),
@@ -68,7 +69,7 @@ pub fn view(s: &State, look: &Look, report: &Report, hours: Hours, kept: &Kept<C
         let above = drawn.above_the_rows;
         let chart = chart(look, &starts_in_the_dark, of_the_rows, drawn);
         let pixels = kept.get(&chart, Chart::pixels);
-        let around = BRUSH_NEAR_WORDS.page_around_a_picture(PAPER_OF_THE_HOURS, INK.into());
+        let around = BRUSH_NEAR_WORDS.page_around_a_picture(PAPER_OF_THE_HOURS, page.into());
         let around = el().absolute(MARGIN, above).size(look.inner(), chart.tall).child(around);
         BehindTheHours {
             picture: el().child(el().pt(above).child(chart.view(&pixels))).child(around),
@@ -103,6 +104,7 @@ fn chart(look: &Look, starts_in_the_dark: &dyn Fn(&Hour) -> bool, hours: &[Hour]
         (is_dark != will_be_dark).then_some(Turn { from, until, is_into_the_dark: will_be_dark })
     });
     Chart {
+        colours: look.colours,
         width: look.width,
         tall: rows.height,
         tall_of_an_hour: rows.tall,

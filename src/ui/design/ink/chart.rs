@@ -1,4 +1,4 @@
-use super::look::{INK, PAPER};
+use super::look::Colours;
 use crate::shown::PlaceForFacts;
 use crate::ui::design::floating_card::x_of_the_line;
 use crate::ui::design::hours_on_a_page::{Marks, WordsInARow};
@@ -65,6 +65,7 @@ pub struct Turn {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chart {
+    pub colours: Colours,
     pub width: f32,
     pub tall: f32,
     pub tall_of_an_hour: f32,
@@ -110,8 +111,8 @@ impl Chart {
             .with("PANEL", &self.panel)
             .with("TURNS", &turns)
             .with("END_OF_THE_WORDS", &[self.end_of_the_words_of_a_turn])
-            .with("INK", &INK.0)
-            .with("PAPER", &PAPER.0)
+            .with("INK", &self.colours.ink.0)
+            .with("PAPER", &self.colours.paper.0)
     }
 
     pub fn in_the_ink_of_the_ground_below(&self, marks_in_ink_on_paper: Marks, pixels: &Pixels) -> El {
@@ -150,8 +151,10 @@ mod tests {
     #[test]
     fn rain_can_be_seen_by_day_and_at_night() {
         const LEAST_CONTRAST_OF_A_MARK: f32 = 3.0;
-        for (rain, ground) in [(RAIN_ON_PAPER, PAPER), (RAIN_ON_INK, INK)] {
-            assert!(rain.contrast(ground) >= LEAST_CONTRAST_OF_A_MARK, "{rain:?} on {ground:?}");
+        for Colours { paper, ink, .. } in [false, true].map(Colours::of) {
+            for (rain, ground) in [(RAIN_ON_PAPER, paper), (RAIN_ON_INK, ink)] {
+                assert!(rain.contrast(ground) >= LEAST_CONTRAST_OF_A_MARK, "{rain:?} on {ground:?}");
+            }
         }
     }
 }

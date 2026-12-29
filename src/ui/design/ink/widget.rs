@@ -1,4 +1,4 @@
-use super::look::{BODY, BRUSH, CALM_BRUSH, INK, PAPER, QUIET_ON_INK, WARNING};
+use super::look::{BODY, BRUSH, CALM_BRUSH, Colours, WARNING};
 use super::pages::{WindowOnTheStreet, street_with_the_temperature};
 use super::street::{self, Drawing};
 use crate::ui::design::PixelsPerPoint;
@@ -21,17 +21,18 @@ const HEADLINES: &[Size] = &[
 
 pub fn view(widget: &Widget, size: [f32; 2], _: PixelsPerPoint) -> El {
     let sight = WeatherInSight::of_a_widget(widget).sight();
+    let Colours { page, brushed, quiet, sun, paper, .. } = Colours::of(widget.phone.appearance.is_dark);
     let letters = |family| Letters { family, times: 1.0 };
     let look = widget::Look {
         letters: letters(family::BOOK),
         letters_of_a_headline: letters(family::POSTER),
-        ground: INK,
+        ground: page,
         weather: &|_| el(),
-        inks: Pair { ground: INK, ink: PAPER, quiet: QUIET_ON_INK },
-        accent: PAPER,
-        track: PAPER.alpha(0.3),
-        sky: SkyInks { cloud: PAPER, rain: PAPER, gold: street::SUNLIGHT },
-        warning: Pair { ground: WARNING, ink: PAPER, quiet: PAPER },
+        inks: Pair { ground: page, ink: brushed, quiet },
+        accent: brushed,
+        track: brushed.alpha(0.3),
+        sky: SkyInks { cloud: brushed, rain: brushed, gold: sun },
+        warning: Pair { ground: WARNING, ink: paper, quiet: paper },
         now: None,
         headlines_from_the_largest: HEADLINES,
         number: Size::new(56.0, 60.0, 400.0),
@@ -59,6 +60,7 @@ fn emblem(look: &widget::Look, sight: &Sight, reading: Reading, [wide, tall]: [f
         drawing: &Drawing::under(sight).picture().into_pixels(),
         is_moving: false,
         brush: BRUSH.without_dry_hairs(),
+        page: look.ground,
     };
     street_with_the_temperature(look.letters_of_a_headline, sight, window, &reading.temperature)
 }
