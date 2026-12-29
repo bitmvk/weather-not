@@ -15,7 +15,7 @@ name = "weather_not"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250", default-features = false, features = [
+rune = { git = "https://github.com/anomalyco/rune", rev = "69838344718e28d85cd114b9b295ff3e97c401f1", default-features = false, features = [
     "accessibility",
     "layer-effects",
     "partial-damage",
@@ -25,7 +25,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f12
     "uber-shaders",
     "wgsl-compiler",
 ] }
-rune-font = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250", default-features = false }
+rune-font = { git = "https://github.com/anomalyco/rune", rev = "69838344718e28d85cd114b9b295ff3e97c401f1", default-features = false }
 jiff = { version = "0.2", features = ["serde", "tzdb-bundle-always"] }
 image-webp = "0.2"
 serde = { version = "1", features = ["derive", "rc"] }
@@ -37,7 +37,7 @@ ureq = { version = "3", features = ["json"] }
 jni = "0.21"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "0fcaae165aa0fbbc12f1259894cecd0ba3f49250" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "69838344718e28d85cd114b9b295ff3e97c401f1" }
 
 [build-dependencies]
 weather-not-lint = { path = "lint" }
